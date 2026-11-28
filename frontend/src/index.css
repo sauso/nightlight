@@ -4032,13 +4032,15 @@ html.setup-wizard body::before { content: ""; position: fixed; top: 0; left: 0; 
    `background` (never as text colour or SVG fill: test/paletteTokens.test.jsx forbids both), the timeline's --sleep-asleep paints
    the time-asleep bars and the drift dots, everything else is the card, border, text and accent tokens. ---- */
 
-/* The controls: a Week | Month switch (the shared .seg-track) and the previous / title / next row. The empty `actions` box is room for
-   the Download button a later change adds; empty, it takes no space. */
+/* The controls: a Week | Month switch (the shared .seg-track), the Download PDF button on the right of it, and the previous / title /
+   next row. `.btn` is full width by default; here it sits beside the switch at its own width, and `nowrap` keeps "Download PDF" on
+   one line when a 360px phone squeezes the switch instead. */
 .report-controls { display: flex; flex-direction: column; gap: 12px; margin: 4px 0 14px; }
 .report-controls__row { display: flex; align-items: center; gap: 10px; }
-.report-seg { flex: 1 1 auto; max-width: 280px; }
-.report-controls__actions { margin-left: auto; display: flex; align-items: center; }
-.report-controls__actions:empty { display: none; }
+.report-seg { flex: 1 1 auto; max-width: 280px; min-width: 0; }
+.report-controls__actions { margin-left: auto; display: flex; align-items: center; flex: none; }
+.report-controls__actions .btn { width: auto; white-space: nowrap; }
+.report-controls .report-note { margin: 0; }
 .report-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .report-nav__btn { flex: none; width: var(--tap); height: var(--tap); display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-elevated); color: var(--accent-text); font: inherit; cursor: pointer; }
 .report-nav__btn:disabled { opacity: 0.4; cursor: default; }

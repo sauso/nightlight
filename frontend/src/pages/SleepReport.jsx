@@ -1,17 +1,20 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { ArrowDown, ArrowRight, ArrowUp, ChevronLeft, ChevronRight, Minus, Moon } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUp, ChevronLeft, ChevronRight, Download, Minus, Moon } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useCameras } from '../lib/CamerasContext.jsx';
+import { useHomeTime } from '../lib/useHomeTime.js';
 import AppHeader from '../components/AppHeader.jsx';
 import LoadFailed from '../components/LoadFailed.jsx';
 import NavRow from '../components/NavRow.jsx';
 import { DriftCard, NightBars } from '../components/ReportCharts.jsx';
-import { bandOfValue, bandWord, minutesText } from '../lib/sleepScoreText.js';
+import { bandOfValue, bandWord } from '../lib/sleepScoreText.js';
 import { formatDayKey } from '../lib/homeTime.js';
+import { reportPdfFileName, saveBlobDownload } from '../lib/saveBlobDownload.js';
 import {
-  FIGURE_TILES, isReportShape, notReadyWords, canGoNext, canGoPrevious, changeText, chartModel, gapSummary, localeWeekStart, nextPeriodDate,
-  periodTitle, periodWord, previousPeriodDate, readReportParams, reportApiPath, reportQuery, spreadText, typicalText,
+  ESTIMATE_NOTE, comparedWithText, contextChangedText, extremeRows, insufficientText, isReportShape, notReadyWords,
+  canGoNext, canGoPrevious, changeText, chartModel, gapSummary, localeWeekStart, nextPeriodDate, periodTitle, periodWord,
+  previousPeriodDate, readReportParams, reportApiPath, reportFigures, reportQuery, soFarText, spreadText, typicalText,
 } from '../lib/reportFormat.js';
 
 // The weekly and monthly sleep report (issue #1236): how a child slept over a calendar week or month, beside the period before
@@ -28,19 +31,25 @@ import {
 // from the answer's own bounds (the day before `from`, the day after `to`), so the week and month arithmetic is done once, on
 // the server.
 //
-// WITH NO PDF YET: the heading row has room for one more button on its right (a later change adds Download); nothing renders there.
+// DOWNLOAD PDF. The button on the right of the controls row saves the period CURRENTLY SHOWN as a PDF, made on this device from the
+// answer already on screen: nothing more is requested and nothing is sent anywhere. The sentences and figures in it come from the
+// same helpers as this page (lib/reportFormat.js), laid out by lib/reportLayout.js and drawn by lib/reportPdf.js. THE PDF LIBRARY IS
+// IMPORTED ON THE FIRST CLICK, never with this page (see downloadPdf): most visits to this page never download one.
 
 const KIND_BUTTONS = [{ kind: 'week', label: 'Week' }, { kind: 'month', label: 'Month' }];
 
 const TREND_ICON = { up: ArrowUp, down: ArrowDown, steady: ArrowRight, none: Minus };
 
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+// Shown when making the PDF itself fails (a chunk that did not load, an odd report). A failure to SAVE brings its own plain-language
+// message (an app too old to export files, no room on the device), so the two are told apart.
+const MAKE_FAILED = 'Couldn’t make the PDF. Try again.';
 
 export default function SleepReport() {
   const { id } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const { kids } = useCameras();
   const kid = kids.find((k) => k.id === id);
+  const { zone } = useHomeTime();
   const { kind, date } = readReportParams(searchParams);
   // The viewer's own first day of the week, once per mount (the locale does not change under an open page).
   const weekStart = useMemo(() => localeWeekStart(), []);
@@ -73,6 +82,41 @@ export default function SleepReport() {
   const loading = !current;
   const empty = Boolean(report) && report.earliest_night_date == null;
 
+  // The PDF button. `busy` while it is being made and saved, `error` the sentence to show when it failed, `note` the quiet line a
+  // phone needs because a save there has no download bar ("Saved to your Downloads folder."; a browser says nothing, see
+  // saveBlobDownload). A MOUNTED FLAG: the PDF takes a moment on first use (the library is fetched) and the person can leave the page
+  // meanwhile, and a state update on a page that has gone would be a leak, not a message anyone could read.
+  const [pdf, setPdf] = useState({ busy: false, error: '', note: '' });
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  // A message belongs to the period it was about: moving to another period (or a retry) clears it. Not while a PDF is being made.
+  useEffect(() => { setPdf((p) => (p.busy || (!p.error && !p.note) ? p : { busy: false, error: '', note: '' })); }, [key]);
+
+  async function downloadPdf() {
+    // Captured now: the person may step to another period while the file is being made, and the file must be the one they asked for.
+    const shown = report;
+    if (!shown || pdf.busy) return;
+    const shownKind = kind;
+    setPdf({ busy: true, error: '', note: '' });
+    let bytes;
+    try {
+      // ⚠️ DYNAMIC IMPORT, NOT A STATIC ONE. pdf-lib is about 430 kB (about 180 kB gzipped, measured on the build) and only a person pressing this button
+      // needs it; a static import would put it in this page's chunk and every visit would pay for it (the same reason hls.js is
+      // imported only by the player that needs it, docs/architecture.md "What is in the first download").
+      const { reportPdfBytes } = await import('../lib/reportPdf.js');
+      bytes = await reportPdfBytes(shown, { childName: kid?.name, kind: shownKind, locale: navigator.language, now: new Date(), timeZone: zone });
+    } catch {
+      if (mounted.current) setPdf({ busy: false, error: MAKE_FAILED, note: '' });
+      return;
+    }
+    try {
+      const note = await saveBlobDownload(reportPdfFileName({ childName: kid?.name, kind: shownKind, from: shown.period.from }), bytes, 'application/pdf');
+      if (mounted.current) setPdf({ busy: false, error: '', note });
+    } catch (err) {
+      if (mounted.current) setPdf({ busy: false, error: err?.message || 'Couldn’t save the file on this device.', note: '' });
+    }
+  }
+
   const go = (next) => setSearchParams(next);
   const pickKind = (next) => { if (next !== kind) go(reportQuery(next, date)); };
 
@@ -94,9 +138,16 @@ export default function SleepReport() {
                     aria-pressed={kind === b.kind} onClick={() => pickKind(b.kind)}>{b.label}</button>
                 ))}
               </div>
-              {/* The room for the Download button (a later change). Nothing renders here yet. */}
-              <div className="report-controls__actions" />
+              {/* Disabled until there is a report on screen to save: while loading and after a failed request there is none. (A child with no
+                  saved night at all has no controls row, so no button either.) */}
+              <div className="report-controls__actions">
+                <button type="button" className="btn btn-secondary" disabled={!report || pdf.busy} onClick={downloadPdf}>
+                  <Download size={16} aria-hidden="true" /> {pdf.busy ? 'Preparing…' : 'Download PDF'}
+                </button>
+              </div>
             </div>
+            {pdf.error && <p className="report-note" role="alert">{pdf.error}</p>}
+            {pdf.note && <p className="report-note" role="status">{pdf.note}</p>}
             <div className="report-nav">
               <button type="button" className="report-nav__btn" aria-label={`Previous ${word}`} disabled={!prevOk}
                 onClick={() => go(reportQuery(kind, previousPeriodDate(report.period)))}>
@@ -137,45 +188,28 @@ function EmptyReport() {
 }
 
 function ReportBody({ report, kind, childId }) {
-  const { summary, comparison, nights } = report;
+  const { summary, nights } = report;
   const model = useMemo(() => chartModel(report), [report]);
   const gaps = gapSummary(model.slots);
-  const word = periodWord(kind);
-  const tiles = FIGURE_TILES.filter((t) => summary[t.key] != null);
-  // "Not enough nights": no figure of the report is ready. The chart and its gaps are still drawn, so the person can see WHY.
-  const insufficient = !tiles.some((t) => summary[t.key]?.ready && typicalText(t.key, summary[t.key].value) !== null);
-  const counted = Number.isFinite(summary.nights_counted) ? summary.nights_counted : 0;
-  const inPeriod = Number.isFinite(summary.nights_in_period) ? summary.nights_in_period : 0;
-  // Only a note this build knows is shown; a code it does not know is ignored (forward compatible, see docs).
-  const contextChanged = Array.isArray(report.notes) && report.notes.includes('context_changed');
+  // The figures, the "not enough nights" test and the sentences are worked out in lib/reportFormat.js, shared with the PDF
+  // (lib/reportLayout.js), so the two cannot word the same report differently.
+  const figures = reportFigures(report);
+  const { tiles, insufficient, counted } = figures;
+  const soFar = soFarText(report, kind, figures);
 
   return (
     <>
-      {report.period.complete === false && (
-        <p className="report-note" role="status">
-          {inPeriod > 0
-            ? `So far: ${counted} of ${plural(inPeriod, 'night', 'nights')}. This ${word} is still running, and its figures can change.`
-            : `So far: no nights have finished yet this ${word}.`}
-        </p>
-      )}
-      {contextChanged && (
-        <p className="report-note">
-          The camera or sleep window changed within this and the previous {word}, so some comparisons may not be like for like.
-        </p>
-      )}
+      {soFar && <p className="report-note" role="status">{soFar}</p>}
+      {figures.contextChanged && <p className="report-note">{contextChangedText(kind)}</p>}
 
-      {insufficient ? <Insufficient counted={counted} inPeriod={inPeriod} word={word} /> : (
+      {insufficient ? <Insufficient text={insufficientText(kind, figures)} /> : (
         <>
           <section aria-labelledby="report-typical-h">
             <h2 className="section-title" id="report-typical-h">A typical night</h2>
             <dl className="report-tiles">
-              {tiles.map((t) => <Tile key={t.key} spec={t} figure={summary[t.key]} comparison={comparison?.[t.key]} counted={counted} />)}
+              {tiles.map((t) => <Tile key={t.spec.key} spec={t.spec} figure={t.figure} comparison={t.comparison} counted={counted} />)}
             </dl>
-            <p className="report-hint">
-              {report.previous
-                ? `Changes are against ${periodTitle(kind, report.previous.from, report.previous.to)}.`
-                : `There is no earlier ${word} with saved nights to compare with.`}
-            </p>
+            <p className="report-hint">{comparedWithText(report, kind)}</p>
           </section>
           <Extremes summary={summary} childId={childId} />
         </>
@@ -194,22 +228,17 @@ function ReportBody({ report, kind, childId }) {
       <DriftCard nights={nights} summary={summary} />
 
       <div className="report-est">
-        <Moon size={13} aria-hidden="true" /> Estimated from movement &amp; sound over each night window — a sleep-pattern guide, not a medical measurement.
+        <Moon size={13} aria-hidden="true" /> {ESTIMATE_NOTE}
       </div>
     </>
   );
 }
 
-function Insufficient({ counted, inPeriod, word }) {
+function Insufficient({ text }) {
   return (
     <div className="card report-insufficient" role="status">
       <h2 className="card-heading">Not enough nights yet</h2>
-      <p>
-        {counted > 0
-          ? `Only ${plural(counted, 'night', 'nights')} counted${inPeriod > 0 ? ` of ${inPeriod}` : ''} this ${word}, which is too few to say what a typical night was.`
-          : `No night counted this ${word}, so there is no typical night to show.`}
-        {' '}A night counts once it is over and the camera watched most of it. The chart below shows each night and why any did not count.
-      </p>
+      <p>{text}</p>
     </div>
   );
 }
@@ -250,23 +279,9 @@ function Tile({ spec, figure, comparison, counted }) {
 }
 
 // The two ends of the period, each a link to that night. Hidden when the server sends neither (fewer nights than it will rank).
-// With scores: the highest and the lowest score. Without (the child's score switch is off, so the server ranks by time asleep):
-// the most and the least sleep. "Best" and "worst" are the API's names; on the page they would judge a night, so it says what
-// was measured.
+// Which rows and what they say is extremeRows (lib/reportFormat.js), shared with the PDF.
 function Extremes({ summary, childId }) {
-  const { best_night: best, worst_night: worst } = summary;
-  const rows = [];
-  const row = (night, label) => {
-    if (!night || typeof night.date !== 'string') return;
-    const byScore = Number.isFinite(night.score);
-    const value = byScore ? String(Math.round(night.score)) : minutesText(night.asleep_minutes);
-    if (value === null) return;
-    rows.push({ night, label, value });
-  };
-  const hasScore = (n) => n && Number.isFinite(n.score);
-  const scored = hasScore(best) || hasScore(worst);
-  row(best, scored ? 'Highest score' : 'Most sleep');
-  row(worst, scored ? 'Lowest score' : 'Least sleep');
+  const rows = extremeRows(summary);
   if (!rows.length) return null;
   return (
     <div className="card report-links">

@@ -1147,6 +1147,7 @@ screen plus hls.js (about 560 kB of its 1,098 kB). Screens are now split by rout
 |---|---|---|
 | Screens | Sign-in, the live monitor, the nav bar, the Children, Cameras, Settings hub and Account roots, "Page not found" | Child detail, sleep detail, night review, child settings, camera settings, detection settings, every Settings sub-page, clips, About |
 | hls.js | Never | Only by a camera in **Compatibility (HLS)** mode on a browser without native HLS. The default WebRTC view and Safari/iOS (native HLS) never download it |
+| pdf-lib | Never | Only by the first press of **Download PDF** on the weekly and monthly report page (`lib/reportPdf.js`, a dynamic `import()`). It writes the PDF in the browser; nothing is sent to the server, and it needs no `unsafe-eval`, so the CSP is unchanged |
 
 While a screen's chunk loads, its slot shows "Loading…" with the nav bar and live monitor still on screen. If the
 fetch fails (the phone is offline), the slot shows "Couldn't load this screen" with a **Reload** button that
