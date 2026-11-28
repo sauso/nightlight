@@ -1116,8 +1116,11 @@ A read-only page at `/children/:id/reports`, open to every signed-in user (admin
 `.report-link` ("Weekly and monthly reports": a 44px line of `--accent-text` with a calendar icon and a chevron,
 `components/ReportLink.jsx`) under the child page's night card and under the sleep page's night strip. All its styles are `.report-*`.
 - **Frame.** Header "Reports" with the child's name as the back label. Then a **Week | Month** switch (the shared `.seg-track`,
-  `aria-pressed`), a previous / title / next row (44px buttons; the title is 18px, wraps and balances) and, to the right of the switch, an empty
-  box kept for the Download button a later change adds. `?period=week|month&date=YYYY-MM-DD` in the address is the whole state; no `date`
+  `aria-pressed`), a previous / title / next row (44px buttons; the title is 18px, wraps and balances) and, to the right of the switch, the
+  **Download PDF** button (`.btn .btn-secondary` at its own width, a download icon and the words; "Preparing…" and disabled while the file is
+  made, disabled while loading or failed, absent for the empty screen). It saves the period on screen as a PDF made on the device. Success is
+  quiet in a browser (the browser's own download bar is the feedback); the phone app, which has none, shows a one-line `.report-note` status
+  saying where the file went. A failure is an inline `.report-note` with `role="alert"`, never a browser popup. `?period=week|month&date=YYYY-MM-DD` in the address is the whole state; no `date`
   means today, worked out by the SERVER in the app's timezone, so the page never guesses it. The period title is built from the
   answer's calendar dates with `Intl` and printed as dates (no zone), the range by `formatRange` so the locale orders it. Previous is
   disabled before the first saved night, next is disabled for the period still running, and both wait while a period loads.

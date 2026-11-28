@@ -366,14 +366,7 @@ describe('Week | Month and the arrows', () => {
     expect(params(lastAsked(get)).get('period')).toBe('week');
   });
 
-  test('the room for a later Download button exists and renders nothing', async () => {
-    serve();
-    mount();
-    await screen.findByText('A typical night');
-    const room = document.querySelector('.report-controls__actions');
-    expect(room).not.toBeNull();
-    expect(room).toBeEmptyDOMElement();
-  });
+  // The Download PDF button that sits on the right of this row has its own tests: test/sleepReportDownload.test.jsx.
 });
 
 // ---- stale answers --------------------------------------------------------------------------------------------------
