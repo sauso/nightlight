@@ -215,9 +215,13 @@ describe('the Settings hub offers Connect a TV to every signed-in user', () => {
   beforeEach(() => {
     vi.spyOn(api, 'get').mockResolvedValue({ version: '1' });
   });
-  test.each([['admin', renderAsAdmin], ['caregiver', renderAsCaregiver]])('%s', async (_n, mount) => {
-    mount(<Settings />);
-    expect(await screen.findByRole('button', { name: /Connect a TV/ })).toBeTruthy();
+  test.each([['admin', renderAsAdmin], ['caregiver', renderAsCaregiver]])('%s: the row is there and opens /pair', async (_n, mount) => {
+    const view = mount(<><Routes>
+      <Route path="/settings" element={<Settings />} />
+      <Route path="/pair" element={<div>pair-page</div>} />
+    </Routes></>, { route: '/settings' });
+    await view.user.click(await screen.findByRole('button', { name: /Connect a TV/ }));
+    expect(await screen.findByText('pair-page')).toBeTruthy();
   });
 });
 

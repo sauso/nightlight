@@ -52,6 +52,31 @@ describe('the code box', () => {
     expect(posts).toEqual([]);
   });
 
+  // The code is NEVER taken from the address, whatever the parameter is called and wherever it sits (design §3 row 1b): the TV's QR
+  // carries none, so anything there came from somebody else. The names are the ones a "helpful" pre-fill would most likely read
+  // (code review of PR #1243). A router location carries both the query string and a hash fragment, so both are tried, and each
+  // is also written to the real window address in case the page reads that instead.
+  test.each(['c', 'code', 'user_code'])('★ ignores a code given as ?%s= or #%s= (and in a query inside the hash)', async (name) => {
+    mockApi();
+    const routes = [
+      `/pair?${name}=BCDFGHJK`,
+      `/pair#${name}=BCDFGHJK`,
+      `/pair#/?${name}=BCDFGHJK`,
+      `/pair?${name}=BCDFGHJK&${name}=bcdf-ghjk#${name}=BCDFGHJK`,
+    ];
+    for (const route of routes) {
+      window.history.replaceState(null, '', `/?${name}=BCDFGHJK#${name}=BCDFGHJK`);
+      const view = mount(CAREGIVER, route);
+      const box = await screen.findByLabelText('Code on the TV');
+      expect(box.value, route).toBe('');
+      expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
+      expect(document.body.textContent).not.toContain('BCDFGHJK');
+      view.unmount();
+    }
+    window.history.replaceState(null, '', '/');
+    expect(posts).toEqual([]);
+  });
+
   test('★ a typed code is sent in the body, as typed (the server normalises it), and Continue needs a code', async () => {
     mockApi();
     const view = mount(CAREGIVER);

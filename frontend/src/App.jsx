@@ -6,7 +6,7 @@ import { CamerasProvider } from './lib/CamerasContext.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import { isNativeApp, isTelevision, hasActiveBackgroundAudio, syncTailscaleEndpoint, saveNativeSession } from './lib/nativeBridge.js';
 import { isReloadHeld } from './lib/reloadGuard.js';
-import { markTvMode, signedOutPath } from './lib/tvMode.js';
+import { markTvMode, signedOutPath, useTvMode } from './lib/tvMode.js';
 import { initPushNotifications } from './lib/pushNotifications.js';
 import { applyViewportPolicy } from './lib/viewport.js';
 import { useSwipeBack } from './lib/useSwipeBack.js';
@@ -171,6 +171,7 @@ export function SetupGate({ user, children }) {
 // children) from ever mounting for a TV session: the nav bar, Settings, Account and their sign-out controls cannot work for it.
 export function Protected({ children, allowTv = false }) {
   const { user, loading } = useAuth();
+  useTvMode(); // re-render when the TV answer arrives, so the redirect below reads the current flag
   if (loading) return null;
   if (!user) return <Navigate to={signedOutPath()} replace />;
   if (user.kind === 'tv' && !allowTv) return <Navigate to="/tv" replace />;
@@ -182,6 +183,27 @@ export function AdminProtected({ children }) {
   if (loading) return null;
   if (!user) return <Navigate to="/login" replace />;
   if (user.role !== 'admin') return <Navigate to="/" replace />;
+  return children;
+}
+
+// The shared sign-in page, which a TV must never use: a password typed there makes an ORDINARY session, and a TV's only password
+// form is the one on /tv/pair, which asks for the watch-and-listen-only kind (design §6.3). The flag can turn on AFTER this page
+// has drawn (a 401 on a cold start beats the shell's TV answer, so api.js sends the TV here first; lib/tvMode.js), so it is read
+// reactively: the page moves on as soon as the TV is known, not only if it already was.
+function LoginRoute() {
+  const { user } = useAuth();
+  const tv = useTvMode();
+  if (user) return <Navigate to="/" replace />;
+  if (tv) return <Navigate to="/tv/pair" replace />;
+  return <Login />;
+}
+
+// For a PUBLIC screen a TV session has no business on: it bypasses Protected (nobody signed in is meant to see it), so Protected's
+// "a TV session goes to /tv" does not reach it, and the screen would show a signed-in TV a page of controls (sign out, replace the
+// session) it cannot use. Code review of PR #1243.
+function NotForTv({ children }) {
+  const { user } = useAuth();
+  if (user?.kind === 'tv') return <Navigate to="/tv" replace />;
   return children;
 }
 
@@ -283,12 +305,12 @@ function Shell() {
       <InstallPrompt />
       <PushBanner />
       <Routes>
-        <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login />} />
+        <Route path="/login" element={<LoginRoute />} />
         {/* #1094: the caregiver invite page, PUBLIC and outside the signed-in shell (a new caregiver has no account to sign in to yet).
             It handles a signed-in visitor itself (it asks, it never replaces a session). The optional `:token?` makes `/invite/<token>`
             and `/invite` ONE route, so the page stays mounted when it replaces the address with `/invite` to take the token out of
             history; two routes would remount it and ask the server twice. The server blocks the underlying calls in the public demo. */}
-        <Route path="/invite/:token?" element={<AcceptInvite />} />
+        <Route path="/invite/:token?" element={<NotForTv><AcceptInvite /></NotForTv>} />
         {/* The TV screen: any signed-in user (a caregiver watches the TV too), read-only, no admin gate. Deliberately NOT
             inside the `/*` shell below, which mounts LiveMonitor: that screen is always mounted and only pushed off-screen
             when another route is showing, so it would keep one WebRTC session per camera open behind the TV screen's own,
