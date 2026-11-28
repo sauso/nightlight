@@ -169,7 +169,7 @@ describe('a month of 31 nights', () => {
     expect(new Set(labels).size).toBe(31);
     for (const page of model.pages) {
       for (const op of page.ops) {
-        if (op.type !== 'text' || /Nightlight is not a safety device|^Page \d/.test(op.text)) continue;
+        if (op.type !== 'text' || /Nightlight is not a safety device|^Page \d|^Nightlight$/.test(op.text)) continue;
         expect(op.y, op.text).toBeLessThan(model.page.height - 44 - 30 + 1);
       }
     }
@@ -296,7 +296,7 @@ describe('names that do not fit', () => {
         for (const y of ys) { expect(y, op.text ?? op.type).toBeGreaterThanOrEqual(0); expect(y, op.text ?? op.type).toBeLessThanOrEqual(height); }
         if (op.type === 'text') {
           expect(op.x + measure(op.text, op.size, op.bold), op.text.slice(0, 20)).toBeLessThanOrEqual(width - 44 + 0.001);
-          if (!/Nightlight is not a safety device|^Page \d+ of/.test(op.text)) expect(op.y, op.text.slice(0, 20)).toBeLessThanOrEqual(height - 44 - 30 + 0.001);
+          if (!/Nightlight is not a safety device|^Page \d+ of|^Nightlight$/.test(op.text)) expect(op.y, op.text.slice(0, 20)).toBeLessThanOrEqual(height - 44 - 30 + 0.001);
         }
       }
     }
@@ -336,7 +336,7 @@ describe('names that do not fit', () => {
     for (const name of [undefined, null, '', '   ']) {
       const model = build(weekReport(), { childName: name });
       expect(all(model)).not.toMatch(/undefined|null/);
-      expect(textsOf(model)[0]).toBe('Weekly sleep report');
+      expect(textsOf(model).slice(0, 3)).toEqual(['Nightlight', 'Weekly sleep report', expect.stringMatching(/Nov/)]);
       expect(model.title).toMatch(/^Weekly sleep report - /);
     }
   });
