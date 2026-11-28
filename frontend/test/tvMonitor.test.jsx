@@ -1,4 +1,5 @@
-// The TV screen (src/pages/TvMonitor.jsx): big live tiles for a remote control. Read-only; OK toggles listening.
+// The TV screen (src/pages/TvMonitor.jsx): big live tiles for a remote control. Read-only; OK toggles that tile's
+// sound (any number of tiles can listen at once) and "Listen to all" / "Mute all" sets every shown tile.
 //
 // WHAT IS REAL HERE AND WHAT IS NOT. Real: the page, its focus and key handling, the camera list as the real context
 // publishes it, the localStorage it must not use. STUBBED: the two players (WhepPlayer, HlsPlayer), which render a
@@ -52,7 +53,8 @@ const cams = (n) => Array.from({ length: n }, (_, i) => ({ id: `k${i + 1}`, name
 function installLayout() {
   const box = (l, t, w, hh) => ({ left: l, top: t, right: l + w, bottom: t + hh, width: w, height: hh, x: l, y: t });
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function rectOf() {
-    if (this.classList.contains('tv-btn')) return box(1500, 0, 400, 60);
+    // Listen to all sits left of Reconnect, which stays top right; both above the tiles (the tiles start at 100).
+    if (this.classList.contains('tv-btn')) return /Reconnect/.test(this.textContent) ? box(1500, 0, 400, 60) : box(1050, 0, 400, 60);
     if (this.classList.contains('tv-hint')) return box(0, 1000, 1920, 80);
     if (this.classList.contains('tv-tile')) {
       const index = [...document.querySelectorAll('.tv-tile')].indexOf(this);
@@ -69,6 +71,8 @@ const ok = () => { press('Enter'); release('Enter'); };
 const tile = (id) => document.querySelector(`[data-camera-id="${id}"]`);
 const muted = (path) => screen.getByTestId(`whep-${path}`).dataset.muted;
 const reconnectButton = () => screen.getByRole('button', { name: 'Reconnect' });
+const listenAllButton = () => screen.getByRole('button', { name: /^(Listen to all|Mute all)$/ });
+const allMuted = () => ['p1', 'p2', 'p3'].map(muted);
 const mount = (opts = {}, render = renderAsAdmin) => render(<TvMonitor />, { cameras: CAMS, ...opts });
 // Without the first-launch hint bar (it is one more arrow-key target below the last row), for tests that walk the grid.
 const mountQuiet = (opts, render) => {
@@ -184,37 +188,46 @@ describe('★ loading, failed and empty are three different screens', () => {
   });
 });
 
-describe('★ OK toggles listening: the listening tile is the ONLY unmuted one', () => {
-  test('toggling tile A, then tile B: only B listens; pressing B again mutes everything', async () => {
+describe('★ OK toggles THAT tile\'s sound: any number of tiles can listen at once', () => {
+  test('★ OK on tile A, then on tile B: BOTH listen; OK again on A mutes only A', async () => {
     mount();
     // Every tile starts muted.
-    expect(['p1', 'p2', 'p3'].map(muted)).toEqual(['true', 'true', 'true']);
+    expect(allMuted()).toEqual(['true', 'true', 'true']);
 
     ok(); // tile A (c1)
-    expect(['p1', 'p2', 'p3'].map(muted)).toEqual(['false', 'true', 'true']);
+    expect(allMuted()).toEqual(['false', 'true', 'true']);
     expect(within(tile('c1')).getByText('Listening')).toBeTruthy();
     expect(tile('c1').getAttribute('aria-pressed')).toBe('true');
 
     press('ArrowRight'); // tile B (c2), which is OFFLINE: still focusable
     expect(document.activeElement).toBe(tile('c2'));
     ok();
-    expect(['p1', 'p2', 'p3'].map(muted)).toEqual(['true', 'false', 'true']); // A is muted again: only B listens
-    expect(within(tile('c1')).getByText('Muted')).toBeTruthy();
+    // Before the multi-listen change B's press muted A (one listener at a time); that is the behaviour changed on purpose.
+    expect(allMuted()).toEqual(['false', 'false', 'true']);
+    expect(within(tile('c1')).getByText('Listening')).toBeTruthy();
     expect(within(tile('c2')).getByText('Listening')).toBeTruthy();
+    expect(document.querySelectorAll('.tv-badge--on')).toHaveLength(2);
+
+    press('ArrowLeft');
+    ok(); // again on A: only A is muted
+    expect(allMuted()).toEqual(['true', 'false', 'true']);
+    expect(within(tile('c1')).getByText('Muted')).toBeTruthy();
     expect(document.querySelectorAll('.tv-badge--on')).toHaveLength(1);
 
+    press('ArrowRight');
     ok(); // again on B
-    expect(['p1', 'p2', 'p3'].map(muted)).toEqual(['true', 'true', 'true']);
+    expect(allMuted()).toEqual(['true', 'true', 'true']);
     expect(document.querySelectorAll('.tv-badge--on')).toHaveLength(0);
   });
 
-  test('MediaPlayPause does the same as OK, for the focused tile', () => {
+  test('★ MediaPlayPause toggles ONLY the focused tile and leaves the others as they were', () => {
     mount();
+    ok(); // c1 listens
     press('ArrowRight');
     press('MediaPlayPause');
-    expect(['p1', 'p2', 'p3'].map(muted)).toEqual(['true', 'false', 'true']);
+    expect(allMuted()).toEqual(['false', 'false', 'true']); // c1 untouched, c2 on
     press('MediaPlayPause');
-    expect(muted('p2')).toBe('true');
+    expect(allMuted()).toEqual(['false', 'true', 'true']); // only c2 off
   });
 
   test('the badge says Listening or Muted in WORDS, not only by icon or colour', () => {
@@ -267,15 +280,112 @@ describe('★ OK toggles listening: the listening tile is the ONLY unmuted one',
     expect(muted('p1')).toBe('false');
     rerenderWith({ cameras: CAMS.slice(1) });
     rerenderWith({ cameras: CAMS });
-    expect(['p1', 'p2', 'p3'].map(muted)).toEqual(['true', 'true', 'true']);
+    expect(allMuted()).toEqual(['true', 'true', 'true']);
+    expect(document.querySelectorAll('.tv-badge--on')).toHaveLength(0);
+  });
+
+  test('★ with SEVERAL listening, the ones that vanish and return come back muted and the ones that stayed keep listening', () => {
+    const { rerenderWith } = mount();
+    fireEvent.click(listenAllButton()); // c1, c2, c3 all listen
+    expect(allMuted()).toEqual(['false', 'false', 'false']);
+    rerenderWith({ cameras: [CAMS[0], CAMS[2]] }); // c2 vanishes (c1 and c3 stay)
+    expect(['p1', 'p3'].map(muted)).toEqual(['false', 'false']);
+    rerenderWith({ cameras: CAMS }); // c2 returns
+    expect(allMuted()).toEqual(['false', 'true', 'false']);
+    rerenderWith({ cameras: [] }); // everything vanishes at once (a flaky list read)
+    rerenderWith({ cameras: CAMS });
+    expect(allMuted()).toEqual(['true', 'true', 'true']);
     expect(document.querySelectorAll('.tv-badge--on')).toHaveLength(0);
   });
 
   test('clicking a tile (a mouse, in a desktop preview) toggles it the same way', () => {
     mount();
     fireEvent.click(tile('c3'));
-    expect(['p1', 'p2', 'p3'].map(muted)).toEqual(['true', 'true', 'false']);
+    expect(allMuted()).toEqual(['true', 'true', 'false']);
     expect(document.activeElement).toBe(tile('c3'));
+    fireEvent.click(tile('c1')); // a second click does not mute the first
+    expect(allMuted()).toEqual(['false', 'true', 'false']);
+  });
+});
+
+describe('★ Listen to all / Mute all', () => {
+  test('★ starts as "Listen to all" with nothing listening; pressing it sets EVERY shown camera, then "Mute all" clears them', () => {
+    mount();
+    expect(listenAllButton().textContent).toBe('Listen to all');
+    expect(document.querySelectorAll('.tv-badge--on')).toHaveLength(0);
+    fireEvent.click(listenAllButton());
+    expect(allMuted()).toEqual(['false', 'false', 'false']); // the disabled camera (c4) has no tile and is not in play
+    expect(document.querySelectorAll('.tv-badge--on')).toHaveLength(3);
+    expect(listenAllButton().textContent).toBe('Mute all');
+    fireEvent.click(listenAllButton());
+    expect(allMuted()).toEqual(['true', 'true', 'true']);
+    expect(listenAllButton().textContent).toBe('Listen to all');
+  });
+
+  test('★ the label follows the state: one camera on out of three is still "Listen to all", and pressing it turns the rest ON', () => {
+    mount();
+    ok(); // c1 only
+    expect(listenAllButton().textContent).toBe('Listen to all');
+    fireEvent.click(listenAllButton());
+    expect(allMuted()).toEqual(['false', 'false', 'false']); // it did not toggle c1 off
+    // Turning one off by hand moves the label back.
+    fireEvent.click(tile('c2'));
+    expect(allMuted()).toEqual(['false', 'true', 'false']);
+    expect(listenAllButton().textContent).toBe('Listen to all');
+    // ...and turning the last one on by hand moves it to "Mute all".
+    fireEvent.click(tile('c2'));
+    expect(listenAllButton().textContent).toBe('Mute all');
+  });
+
+  test('★ it is reachable with the arrow keys (Up from the tiles, Right to Reconnect) and Enter activates it', async () => {
+    const { user } = mount();
+    press('ArrowUp'); // from the first tile: the nearest button above is Listen to all
+    expect(document.activeElement).toBe(listenAllButton());
+    expect(document.querySelectorAll('.tv-tile[data-focused="true"]')).toHaveLength(0);
+    await user.keyboard('{Enter}');
+    expect(allMuted()).toEqual(['false', 'false', 'false']);
+    expect(document.activeElement).toBe(listenAllButton()); // pressing it does not move focus
+    press('ArrowRight');
+    expect(document.activeElement).toBe(reconnectButton());
+    press('ArrowLeft');
+    expect(document.activeElement).toBe(listenAllButton());
+    await user.keyboard('{Enter}');
+    expect(allMuted()).toEqual(['true', 'true', 'true']);
+    press('ArrowDown');
+    expect(document.querySelector('.tv-tile[data-focused="true"]')).not.toBeNull();
+  });
+
+  test('it shows an icon AND words, and is not offered on the loading, failed or empty screens (no tile to listen to)', () => {
+    const { unmount } = mount();
+    expect(listenAllButton().querySelector('svg')).not.toBeNull();
+    unmount();
+    mount({ cameras: [], camerasLoaded: true });
+    expect(screen.queryByRole('button', { name: /Listen to all|Mute all/ })).toBeNull();
+    expect(document.activeElement).toBe(reconnectButton());
+  });
+
+  test('★ the tiles\' own arrow order is unchanged with 1, 2 and 7 cameras', () => {
+    const walk = (count, keys) => {
+      const { unmount } = mountQuiet({ cameras: cams(count) });
+      const seen = [];
+      for (const key of keys) { press(key); seen.push(document.activeElement.dataset.cameraId); }
+      unmount();
+      return seen;
+    };
+    expect(walk(1, ['ArrowDown', 'ArrowLeft', 'ArrowRight'])).toEqual(['k1', 'k1', 'k1']); // nowhere to go
+    expect(walk(2, ['ArrowRight', 'ArrowDown', 'ArrowLeft'])).toEqual(['k2', 'k2', 'k1']);
+    // 7 in three columns: k1 k2 k3 / k4 k5 k6 / k7. Down from k2 goes k5, then the lone k7; Up from k7 is k4.
+    expect(walk(7, ['ArrowRight', 'ArrowDown', 'ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowRight']))
+      .toEqual(['k2', 'k5', 'k7', 'k4', 'k5', 'k6']);
+  });
+
+  test('it keeps no state outside memory: nothing is written to storage', () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    mount();
+    fireEvent.click(listenAllButton());
+    expect(setItem).not.toHaveBeenCalled();
+    expect(localStorage.length).toBe(0);
+    expect(sessionStorage.length).toBe(0);
   });
 });
 
@@ -311,9 +421,11 @@ describe('moving focus with the arrow keys', () => {
     expect(press('ArrowDown')).toBe(false); // fireEvent returns false when preventDefault was called
   });
 
-  test('Up from the first row reaches Reconnect, Down returns to a tile; OK on it does NOT toggle a tile', () => {
+  test('Up from the first row reaches the top bar, Down returns to a tile; OK on Reconnect does NOT toggle a tile', () => {
     mount();
     press('ArrowUp');
+    expect(document.activeElement).toBe(listenAllButton()); // the nearest button above the first tile
+    press('ArrowRight');
     expect(document.activeElement).toBe(reconnectButton());
     expect(document.querySelectorAll('.tv-tile[data-focused="true"]')).toHaveLength(0);
     ok(); // a real <button>: the browser's own click does the work; the page must not also toggle a tile
@@ -417,6 +529,19 @@ describe('★ full screen: Menu or a long OK press; Back and Escape leave', () =
     expect(tile('c1').className).toMatch(/tv-tile--full/);
   });
 
+  test('★ full screen keeps its own sound state and leaves every other tile\'s untouched, before, during and after', () => {
+    mount();
+    ok(); // c1 listens
+    press('ArrowRight'); // focus c2 (muted)
+    press('ContextMenu'); // c2 full screen: it is muted, and the hidden c1 keeps listening (its player stays mounted)
+    expect(tile('c2').className).toMatch(/tv-tile--full/);
+    expect(allMuted()).toEqual(['false', 'true', 'true']);
+    ok(); // c2 listens inside full screen
+    expect(allMuted()).toEqual(['false', 'false', 'true']);
+    press('ContextMenu'); // leave
+    expect(allMuted()).toEqual(['false', 'false', 'true']);
+  });
+
   test('a long press inside full screen leaves it', () => {
     vi.useFakeTimers();
     mount();
@@ -434,6 +559,7 @@ describe('the Reconnect button', () => {
     expect(h.whepMounts).toEqual(['p1', 'p2', 'p3']);
     ok(); // c1 listening
     press('ArrowUp');
+    press('ArrowRight'); // Listen to all is the nearer button above the tiles; Reconnect is to its right
     expect(document.activeElement).toBe(reconnectButton());
     await user.keyboard('{Enter}');
     expect([...h.whepMounts].sort()).toEqual(['p1', 'p1', 'p2', 'p2', 'p3', 'p3']);
@@ -503,8 +629,8 @@ describe('keeping the TV awake', () => {
 describe('the key hint', () => {
   test('shows the three keys on a first launch, below the tiles', () => {
     mount();
-    const hint = screen.getByRole('button', { name: /OK: listen/ });
-    expect(hint.textContent).toContain('OK: listen');
+    const hint = screen.getByRole('button', { name: /OK: sound on\/off/ });
+    expect(hint.textContent).toContain('OK: sound on/off');
     expect(hint.textContent).toContain('Hold OK: full screen');
     expect(hint.textContent).toContain('Back: exit');
   });
@@ -513,16 +639,16 @@ describe('the key hint', () => {
     const { user, unmount } = mount();
     press('ArrowDown'); // c3, the last row
     press('ArrowDown'); // the hint bar
-    const hint = screen.getByRole('button', { name: /OK: listen/ });
+    const hint = screen.getByRole('button', { name: /OK: sound on\/off/ });
     expect(document.activeElement).toBe(hint);
     await user.keyboard('{Enter}');
-    expect(screen.queryByRole('button', { name: /OK: listen/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /OK: sound on\/off/ })).toBeNull();
     expect(localStorage.getItem('nightlight_tv_hint_dismissed')).toBe('1');
     expect(document.activeElement).toBe(tile('c3'));
     // ...and a later launch does not show it again.
     unmount();
     mount();
-    expect(screen.queryByRole('button', { name: /OK: listen/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /OK: sound on\/off/ })).toBeNull();
   });
 
   test('★ it works without storage (private mode): shown, and it still dismisses for this launch', async () => {
@@ -531,14 +657,14 @@ describe('the key hint', () => {
     const { user } = mount();
     press('ArrowDown');
     press('ArrowDown');
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: /OK: listen/ }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /OK: sound on\/off/ }));
     await user.keyboard('{Enter}');
-    expect(screen.queryByRole('button', { name: /OK: listen/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /OK: sound on\/off/ })).toBeNull();
   });
 
   test('it is not shown on the loading, failed or empty screens (no tiles to hint about)', () => {
     mount({ cameras: [], camerasLoaded: true });
-    expect(screen.queryByRole('button', { name: /OK: listen/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /OK: sound on\/off/ })).toBeNull();
   });
 });
 
@@ -584,6 +710,8 @@ describe('★ read-only: no write request is ever issued', () => {
     press('ContextMenu'); // full screen
     press('Escape');
     press('ArrowUp');
+    await user.keyboard('{Enter}'); // Listen to all
+    press('ArrowRight');
     await user.keyboard('{Enter}'); // Reconnect
     press('ArrowDown');
     press('ArrowDown');
