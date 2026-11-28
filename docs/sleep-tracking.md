@@ -990,7 +990,43 @@ see it. The page opens on the current week.
   the page says **Not enough nights yet** and still shows the chart.
 - With the child's [Show sleep score](#turning-the-score-off) switch off, the page has no score and no score
   colours; the bars are time asleep, and the extremes are the most and the least sleep.
-- The page only reads. It sends nothing and changes nothing.
+- The page only reads. It sends nothing and changes nothing. **Download PDF** saves a copy of what you are
+  looking at (see [Download as PDF](#download-as-pdf)).
+
+### Download as PDF
+
+**Download PDF**, to the right of the Week and Month buttons, saves the week or month on screen as a PDF you can
+print or send to someone who looks after the child. An admin and a caregiver both have it. It is greyed out
+while the report loads or if loading failed, and a child with no saved night has no report to save.
+
+- **What is in it.** The same as the page: the child's name and the period, the "so far" line for a period still
+  running, the typical figures with how each changed since the period before (in words, such as "up 8 points",
+  so it still reads on a black-and-white print), the highest and lowest night, a bar for every night, the
+  charts of when they fell asleep and got up, and the note when the camera or sleep window changed. Each night
+  says its score band in words beside its bar, and a night that did not count is a dashed mark with its reason,
+  never a bar. A month of 31 nights runs onto a second page. With the child's
+  [Show sleep score](#turning-the-score-off) switch off there is no score anywhere in it. Every page says
+  when the file was made (in your home timezone, Settings → General) and that Nightlight is not a safety device.
+- **Made on your device.** The PDF is built in your browser or the app from the report already on screen.
+  Nothing is uploaded and the server is not asked for anything more. The PDF library is a small extra download
+  (about 180 kB compressed) fetched the first time you press the button; the rest of the page never loads it.
+- **The file name** is `nightlight-<name>-<week or month>-<first day>.pdf`, for example
+  `nightlight-sam-week-2026-11-02.pdf`. The name part keeps only lower-case letters a to z and digits 0 to 9, with a
+  hyphen in place of anything else ("Sam 2" becomes `sam-2`); accents are dropped ("Zoë" becomes `zoe`), and a
+  name with no such letters or digits becomes `child`. The child's id is never in it.
+- **Paper size** follows your browser's language and region: US Letter for the United States, Canada, Mexico and
+  the Philippines, A4 everywhere else. Other countries that use Letter get A4, which prints fine on Letter
+  paper.
+- **Where it goes.** In a desktop or phone browser it is a normal download, so it lands where your browser puts
+  downloads (or asks). In the Android app it is saved to the phone's Downloads folder, with the share sheet
+  as the fallback. In the iOS app it opens the share sheet: choose **Save to Files**. An app older than this
+  feature says to update it, because it cannot save files at all.
+- **Only Western European letters print.** The PDF uses the built-in Helvetica font, so a child's name (or a
+  date, if your language writes numbers in other digits) in Thai, Arabic, Chinese, Japanese, Korean, Cyrillic,
+  Greek, an emoji and the like prints as `?`. The page on screen is not affected. Adding a full font would make
+  the file and the download much larger, so this is a known limit.
+- **Not yet checked everywhere.** The file is tested by reading it back, not in every PDF viewer, and it has not
+  yet been tried in the Android and iOS apps' own viewers.
 
 ### What a report shows
 

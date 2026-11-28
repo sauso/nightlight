@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { formatDayKey } from '../lib/homeTime.js';
 import { clockText } from '../lib/sleepScoreText.js';
-import { driftDomain, slotLabel, slotName, spreadText } from '../lib/reportFormat.js';
+import { DRIFT_HINT, driftDomain, slotLabel, slotName, spreadText } from '../lib/reportFormat.js';
 
 // The two pictures on the weekly and monthly report page (issue #1236). Both are hand-rolled, no chart library, and both
 // take a model that lib/reportFormat.js has already worked out: nothing here decides what counts, how a figure is worded or
@@ -121,7 +121,7 @@ export function DriftCard({ nights, summary }) {
   return (
     <section className="card report-card" aria-labelledby="report-drift-h">
       <h2 className="card-heading" id="report-drift-h">Fell asleep and got up</h2>
-      <p className="report-hint">Each dot is one night. The dashed line is the typical time, and the shaded band is about where half the nights fell. Later times are higher up.</p>
+      <p className="report-hint">{DRIFT_HINT}</p>
       <DriftChart title="Fell asleep" nights={nights} field="onset_clock" figure={summary.onset_clock} />
       <DriftChart title="Got up" nights={nights} field="wake_clock" figure={summary.wake_clock} />
       <table className="report-sr">

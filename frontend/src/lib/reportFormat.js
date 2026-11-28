@@ -152,8 +152,8 @@ export function spreadText(spread) {
   return `half of nights within about ${n} ${n === 1 ? 'minute' : 'minutes'}`;
 }
 
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-// 25 -> "25 minutes", 1 -> "1 minute", 65 -> "1h 5m" (the same form the other sleep screens print; minutesText).
+export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+// 25 ->"25 minutes", 1 -> "1 minute", 65 -> "1h 5m" (the same form the other sleep screens print; minutesText).
 const lengthWords = (minutes) => (minutes < 60 ? plural(minutes, 'minute', 'minutes') : minutesText(minutes));
 
 // One figure's change against the previous period, as { trend, text }. `trend` picks the arrow ('up' | 'down' | 'steady' |
@@ -341,4 +341,80 @@ export function notReadyWords(figure, nightsCounted) {
   return Number.isFinite(measured) && Number.isFinite(nightsCounted) && measured < nightsCounted
     ? 'Not measured on enough of these nights'
     : 'Not enough nights yet';
+}
+
+// ---- what the page and the PDF both say -----------------------------------------------------------------------------
+//
+// ONE SOURCE OF TRUTH FOR THE WORDS (#1236, PDF download). The screen (pages/SleepReport.jsx) and the PDF (lib/reportLayout.js)
+// must say the same thing about the same report, so every sentence and every figure they share is worked out here, once. Nothing
+// below is new wording: each of these used to sit inline in the page and moved here unchanged, so the page's tests still pin it.
+
+// What the page and the PDF draw for one report: the figures that exist (a `summary` key this build lists and the server sent:
+// with the child's Show sleep score switch off there is no `score` key, so no score tile, and the word "score" is on none), and
+// whether the period has too few nights for ANY figure to be ready ("Not enough nights": the chart and its gaps are still drawn,
+// so a person can see why).
+export function reportFigures(report) {
+  const { summary, comparison } = report;
+  const tiles = FIGURE_TILES.filter((t) => summary[t.key] != null)
+    .map((spec) => ({ spec, figure: summary[spec.key], comparison: comparison?.[spec.key] }));
+  const insufficient = !tiles.some((t) => t.figure?.ready && typicalText(t.spec.key, t.figure.value) !== null);
+  const counted = Number.isFinite(summary.nights_counted) ? summary.nights_counted : 0;
+  const inPeriod = Number.isFinite(summary.nights_in_period) ? summary.nights_in_period : 0;
+  // Only a note this build knows is shown; a code it does not know is ignored (forward compatible, see docs).
+  const contextChanged = Array.isArray(report.notes) && report.notes.includes('context_changed');
+  return { tiles, insufficient, counted, inPeriod, contextChanged };
+}
+
+// The line over a period that is still running; null for a finished one.
+export function soFarText(report, kind, { counted, inPeriod }) {
+  if (report.period.complete !== false) return null;
+  const word = periodWord(kind);
+  return inPeriod > 0
+    ? `So far: ${counted} of ${plural(inPeriod, 'night', 'nights')}. This ${word} is still running, and its figures can change.`
+    : `So far: no nights have finished yet this ${word}.`;
+}
+
+export const contextChangedText = (kind) => (
+  `The camera or sleep window changed within this and the previous ${periodWord(kind)}, so some comparisons may not be like for like.`
+);
+
+// "Not enough nights yet" body text.
+export function insufficientText(kind, { counted, inPeriod }) {
+  const word = periodWord(kind);
+  const lead = counted > 0
+    ? `Only ${plural(counted, 'night', 'nights')} counted${inPeriod > 0 ? ` of ${inPeriod}` : ''} this ${word}, which is too few to say what a typical night was.`
+    : `No night counted this ${word}, so there is no typical night to show.`;
+  return `${lead} A night counts once it is over and the camera watched most of it. The chart below shows each night and why any did not count.`;
+}
+
+// The line under the figures: which period the changes are against.
+export const comparedWithText = (report, kind) => (
+  report.previous
+    ? `Changes are against ${periodTitle(kind, report.previous.from, report.previous.to)}.`
+    : `There is no earlier ${periodWord(kind)} with saved nights to compare with.`
+);
+
+// The hint over the two drift charts.
+export const DRIFT_HINT = 'Each dot is one night. The dashed line is the typical time, and the shaded band is about where half the nights fell. Later times are higher up.';
+
+export const ESTIMATE_NOTE = 'Estimated from movement & sound over each night window — a sleep-pattern guide, not a medical measurement.';
+
+// The two ends of the period: [{ night, label, value }], empty when the server sends neither. With scores: the highest and the
+// lowest score. Without (the child's score switch is off, so the server ranks by time asleep): the most and the least sleep.
+// "Best" and "worst" are the API's names; in print they would judge a night, so it says what was measured.
+export function extremeRows(summary) {
+  const { best_night: best, worst_night: worst } = summary;
+  const rows = [];
+  const row = (night, label) => {
+    if (!night || typeof night.date !== 'string') return;
+    const byScore = Number.isFinite(night.score);
+    const value = byScore ? String(Math.round(night.score)) : minutesText(night.asleep_minutes);
+    if (value === null) return;
+    rows.push({ night, label, value });
+  };
+  const hasScore = (n) => n && Number.isFinite(n.score);
+  const scored = hasScore(best) || hasScore(worst);
+  row(best, scored ? 'Highest score' : 'Most sleep');
+  row(worst, scored ? 'Lowest score' : 'Least sleep');
+  return rows;
 }
