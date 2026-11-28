@@ -4343,3 +4343,62 @@ html.setup-wizard body::before { content: ""; position: fixed; top: 0; left: 0; 
 @media (prefers-reduced-motion: reduce) {
   .tv-tile { transition: none; }
 }
+
+/* ---- The TV's sign-in screen (/tv/pair, pages/TvPair.jsx) -----------------------------------------------------------
+   Same rules as above (vh/vw, 5% margin, nothing under 2.6vh, focus drawn from data-focused). Numbers are 1080p pixels
+   divided by 10.8; judgement, looked at in a 1920x1080 desktop window, not measured on a TV. */
+.tv-pair__body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6vw;
+  margin: 4vh 0 5vh;
+}
+.tv-pair__main { flex: 1 1 auto; min-width: 0; max-width: 60vw; }
+.tv-pair__lead { margin: 0 0 2.5vh; font-size: 3vh; line-height: 1.4; color: var(--text-secondary); }
+/* The code is the thing a person reads across a room and types on a phone: very large, spaced, bold. */
+.tv-pair__code {
+  margin: 0 0 2.5vh;
+  font-size: 12vh;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+.tv-pair__code--empty { color: var(--text-secondary); }
+.tv-pair__expires, .tv-pair__status, .tv-pair__notice { margin: 0 0 1.5vh; font-size: 2.8vh; color: var(--text-secondary); }
+.tv-pair__status { color: var(--text-primary); font-weight: 600; }
+.tv-pair__notice { color: var(--text-primary); }
+/* A QR must be dark modules on a light ground to scan reliably: forced here instead of the theme's colours, which invert it in the
+   night theme (many phone cameras do not read an inverted code). */
+.tv-pair__qr { flex: 0 0 auto; }
+.tv-pair__qr .tailscale-qr { width: 36vh; margin: 0; }
+.tv-pair__qr .tailscale-qr__background { fill: #fff; }
+.tv-pair__qr .tailscale-qr__modules { fill: #000; }
+.tv-pair__qr .tailscale-qr figcaption { margin-top: 1.5vh; font-size: 2.6vh; }
+.tv-pair__alt { margin: 0 auto; display: flex; }
+
+.tv-pair__form { display: flex; flex-direction: column; gap: 2vh; max-width: 60vw; margin: 4vh auto; }
+.tv-pair__label { font-size: 2.8vh; font-weight: 700; }
+.tv-pair__error { margin: 0; padding: 2vh 3vh; font-size: 2.8vh; }
+.tv-input {
+  font: inherit;
+  font-size: 3vh;
+  min-height: 7vh;
+  padding: 1.2vh 2vh;
+  color: var(--text-primary);
+  background: var(--bg-elevated);
+  border: 0.3vh solid var(--border);
+  border-radius: 1.4vh;
+}
+.tv-input[data-focused='true'],
+.tv-pair__form .tv-btn[data-focused='true'] {
+  box-shadow: 0 0 0 0.4vh var(--bg), 0 0 0 1.4vh var(--accent-line);
+}
+.tv-pair__form .tv-btn { justify-content: center; }
+
+/* The approval page on a phone (pages/PairTv.jsx): the TV's label and its device text sit side by side, two separate elements. */
+.pair-review__who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 4px; }
+.pair-review__label { font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
+.pair-review__device { font-size: 14px; color: var(--text-secondary); overflow-wrap: anywhere; }

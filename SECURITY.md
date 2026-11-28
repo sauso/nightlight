@@ -170,8 +170,8 @@ or cancelled link work again until its 7 days are up, so cancel unexpected invit
 
 A TV (the Nightlight Android app on a television) can be signed in without typing a password on it (#1237). The TV
 shows a code; someone already signed in on their phone or computer types that code and approves it; the TV is then
-signed in **as that person**, with a **view-only** sign-in. This version has the server side; the screens for it (the
-TV's pairing screen, the approval page) come in the next update.
+signed in **as that person**, with a **view-only** sign-in. The TV's pairing screen is `/tv/pair` and the approval page is
+**Settings → Connect a TV** (`/pair`); [Android TV](docs/mobile.md#android-tv) walks through it.
 
 **What a TV sign-in can do:** watch and listen to the live cameras, and nothing else. No settings, children, sleep,
 recordings, clips, snapshots, accounts, sign-ins or alerts, and no talking back. It is a caregiver whichever account
@@ -182,8 +182,8 @@ makes the same kind of sign-in.
 extended). The code on the TV works once, for 10 minutes.
 
 **How to end it:** it is in the session lists (Account, and Settings → Users for an admin) like any sign-in; the next
-update marks its row as a TV, with the device that approved it (as that device's browser described itself: see the
-limits below). **Sign out** on its row ends it. Signing out the phone
+row is marked as a TV, with the device that approved it (as that device's browser described itself: see the
+limits below). **Disconnect** on its row ends it. Signing out the phone
 or computer that approved it **from the session list** also ends the TV; signing out on that phone itself does not, so
 signing out your phone does not switch off the living-room TV. Disabling or removing the account ends it, and so does
 changing the password from another device.

@@ -11,6 +11,8 @@ import AvatarEditor from '../components/AvatarEditor.jsx';
 import TwoFactorSection from '../components/TwoFactorSection.jsx';
 import { fileToAvatarDataUrl } from '../lib/imageResize.js';
 import { useLater } from '../lib/useLater.js';
+import SessionLines from '../components/SessionLines.jsx';
+import { revokeNote } from '../lib/tvSessions.js';
 
 const THEME_OPTIONS = [
   { value: 'light', label: 'Light', Icon: Sun },
@@ -174,9 +176,20 @@ export default function Account() {
     }
   }
 
+  // Ending a session also disconnects the TVs it connected (the server cascades on a revoke, design §8), so the person is told
+  // before it happens. Not for a plain "Sign out" at the bottom of the page, which ends nothing but this device's sign-in.
+  // The current session keeps its browser confirm() (its own test pins it) with the sentence added; any other session asks in a
+  // dialog, but only when the sentence applies (a TV is in the list): without one, ending another device stays one tap, as it was.
+  const [revoking, setRevoking] = useState(null);
+  function askToTerminate(s) {
+    if (!s.is_current && revokeNote(s, sessions)) { setRevoking(s); return; }
+    terminateSession(s);
+  }
+
   async function terminateSession(s) {
     if (s.is_current) {
-      if (!confirm('This will sign you out of this device too. Continue?')) return;
+      const note = revokeNote(s, sessions);
+      if (!confirm(`This will sign you out of this device too.${note ? ` ${note}` : ''} Continue?`)) return;
     }
     try {
       await api.del(`/auth/sessions/${s.id}`);
@@ -306,11 +319,10 @@ export default function Account() {
           {sessions.map((s) => (
             <div className="list-row" key={s.id}>
               <div className="list-row__main">
-                <div className="list-row__title">{s.device}{s.is_current ? ' (this device)' : ''}</div>
-                <div className="camera-tile__sub">Active {timeAgo(s.last_seen_at)}</div>
+                <SessionLines session={s} activeText={`Active ${timeAgo(s.last_seen_at)}`} />
               </div>
-              <button className="icon-btn" onClick={() => terminateSession(s)}>
-                Sign out
+              <button className="icon-btn" onClick={() => askToTerminate(s)}>
+                {s.kind === 'tv' ? 'Disconnect' : 'Sign out'}
               </button>
             </div>
           ))}
@@ -318,6 +330,16 @@ export default function Account() {
 
         <button className="btn btn-danger" onClick={logout}>Sign out</button>
       </main>
+
+      {revoking && (
+        <Modal title="Sign out this device?" onClose={() => setRevoking(null)}>
+          <p>{revoking.device} will have to sign in again. {revokeNote(revoking, sessions)}</p>
+          <ModalActions>
+            <button className="btn btn-secondary" type="button" onClick={() => setRevoking(null)}>Cancel</button>
+            <button className="btn btn-danger" type="button" onClick={() => { const s = revoking; setRevoking(null); terminateSession(s); }}>Sign out</button>
+          </ModalActions>
+        </Modal>
+      )}
 
       {changingPassword && (
         <Modal title="Change my password" onClose={() => setChangingPassword(false)}>

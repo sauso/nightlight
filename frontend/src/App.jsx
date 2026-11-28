@@ -6,6 +6,7 @@ import { CamerasProvider } from './lib/CamerasContext.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import { isNativeApp, isTelevision, hasActiveBackgroundAudio, syncTailscaleEndpoint, saveNativeSession } from './lib/nativeBridge.js';
 import { isReloadHeld } from './lib/reloadGuard.js';
+import { markTvMode, signedOutPath, useTvMode } from './lib/tvMode.js';
 import { initPushNotifications } from './lib/pushNotifications.js';
 import { applyViewportPolicy } from './lib/viewport.js';
 import { useSwipeBack } from './lib/useSwipeBack.js';
@@ -62,6 +63,10 @@ const ClipManagement = lazyPage(() => import('./pages/ClipManagement.jsx'));
 const About = lazyPage(() => import('./pages/About.jsx'));
 // The Android TV screen (docs/mobile.md "Android TV"). Lazy: nobody on a phone or a desktop ever opens it, so it stays out of the entry chunk.
 const TvMonitor = lazyPage(() => import('./pages/TvMonitor.jsx'));
+// #1237 phase 2: the TV's pairing screen, and the page that approves it. Lazy for the same reason: a phone never opens TvPair, and
+// PairTv is opened once in a while.
+const TvPair = lazyPage(() => import('./pages/TvPair.jsx'));
+const PairTv = lazyPage(() => import('./pages/PairTv.jsx'));
 
 // How long the app needs to have been backgrounded before we reload on return. Short
 // enough to catch a real "put the phone away for a bit" gap, long enough that quickly
@@ -157,10 +162,19 @@ export function SetupGate({ user, children }) {
 // admin screen, and the loading branch matters as much as the role one: returning null rather
 // than redirecting is what stops a page refresh bouncing a signed-in user to the login screen
 // while auth is still resolving.
-export function Protected({ children }) {
+//
+// A signed-out visitor goes to /login, or to the pairing screen when this page is a TV (lib/tvMode.js; design §8).
+//
+// `allowTv` is for the one screen a TV session may open (/tv). A TV session is refused by the server for everything but the
+// live cameras (planning/tv-pairing-design.md §6), so any other screen would only show a page of failed requests; it is sent
+// to /tv instead. That one redirect is also what keeps the phone shell (and the CamerasProvider inside it, which asks for the
+// children) from ever mounting for a TV session: the nav bar, Settings, Account and their sign-out controls cannot work for it.
+export function Protected({ children, allowTv = false }) {
   const { user, loading } = useAuth();
+  useTvMode(); // re-render when the TV answer arrives, so the redirect below reads the current flag
   if (loading) return null;
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) return <Navigate to={signedOutPath()} replace />;
+  if (user.kind === 'tv' && !allowTv) return <Navigate to="/tv" replace />;
   return children;
 }
 
@@ -169,6 +183,27 @@ export function AdminProtected({ children }) {
   if (loading) return null;
   if (!user) return <Navigate to="/login" replace />;
   if (user.role !== 'admin') return <Navigate to="/" replace />;
+  return children;
+}
+
+// The shared sign-in page, which a TV must never use: a password typed there makes an ORDINARY session, and a TV's only password
+// form is the one on /tv/pair, which asks for the watch-and-listen-only kind (design §6.3). The flag can turn on AFTER this page
+// has drawn (a 401 on a cold start beats the shell's TV answer, so api.js sends the TV here first; lib/tvMode.js), so it is read
+// reactively: the page moves on as soon as the TV is known, not only if it already was.
+function LoginRoute() {
+  const { user } = useAuth();
+  const tv = useTvMode();
+  if (user) return <Navigate to="/" replace />;
+  if (tv) return <Navigate to="/tv/pair" replace />;
+  return <Login />;
+}
+
+// For a PUBLIC screen a TV session has no business on: it bypasses Protected (nobody signed in is meant to see it), so Protected's
+// "a TV session goes to /tv" does not reach it, and the screen would show a signed-in TV a page of controls (sign out, replace the
+// session) it cannot use. Code review of PR #1243.
+function NotForTv({ children }) {
+  const { user } = useAuth();
+  if (user?.kind === 'tv') return <Navigate to="/tv" replace />;
   return children;
 }
 
@@ -193,13 +228,25 @@ function Shell() {
   //     app blank.
   const location = useLocation();
   const navigate = useNavigate();
-  const [tvRequested] = useState(() => new URLSearchParams(location.search).get('tv') === '1');
+  const [tvRequested] = useState(() => {
+    const requested = new URLSearchParams(location.search).get('tv') === '1';
+    // Recorded HERE, in the initialiser, not in an effect: Protected's <Navigate> is a child effect and runs before any effect of
+    // this component, so a signed-out ?tv=1 visit would already have been sent to /login by the time an effect here ran.
+    // Idempotent, so React's double-invoked initialiser does no harm.
+    if (requested) markTvMode();
+    return requested;
+  });
   const [isTv, setIsTv] = useState(() => (isNativeApp() ? null : false));
   const [tvArrived, setTvArrived] = useState(false);
   useEffect(() => {
     if (isTv !== null) return undefined;
     let cancelled = false;
-    isTelevision().then((tv) => { if (!cancelled) setIsTv(tv); });
+    isTelevision().then((tv) => {
+      if (cancelled) return;
+      // Before setIsTv, so the routes that render once `isTv` is known already say "this is a TV" (Protected reads it).
+      if (tv) markTvMode();
+      setIsTv(tv);
+    });
     return () => { cancelled = true; };
   }, [isTv]);
   // "Once" is recorded when /tv has actually been reached, NOT when the redirect is requested: the router applies a
@@ -224,8 +271,10 @@ function Shell() {
 
   // Once signed in (native app only), register for push notifications so detection alerts can
   // reach the phone when the app is backgrounded/closed. No-op in a browser.
+  // NOT for a TV session (`kind: 'tv'`): the server refuses it every push route (planning/tv-pairing-design.md §6.4), and a TV
+  // has no notifications to receive. The refusal is a 403, which signs nobody out, but it is a request that can only fail.
   useEffect(() => {
-    if (user) initPushNotifications();
+    if (user && user.kind !== 'tv') initPushNotifications();
   }, [user]);
 
   // Also once signed in (native app only): ask the server for its Tailscale address and hand it to the shell, which keeps
@@ -234,8 +283,12 @@ function Shell() {
   // addresses in force, so a token saved at sign-in, before it was learned, is saved again here; and a person who was already
   // signed in before this version is picked up at their next start). Only for a sign-in the server has just confirmed: `user` is
   // set after /auth/me answered. Not a "backfill when nothing is saved": native storage is written, never probed.
+  // A TV session skips the address lookup (the server refuses it /remote-access, design §6.4) but still keeps its token in the
+  // app, so the TV opens signed in the next time like any other install. The lookup only ever fed the phone's second address.
   useEffect(() => {
-    if (user) void syncTailscaleEndpoint().then(() => saveNativeSession(getToken()));
+    if (!user) return;
+    const learned = user.kind === 'tv' ? Promise.resolve() : syncTailscaleEndpoint();
+    void learned.then(() => saveNativeSession(getToken()));
   }, [user]);
 
   if (loading) return null;
@@ -252,19 +305,26 @@ function Shell() {
       <InstallPrompt />
       <PushBanner />
       <Routes>
-        <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login />} />
+        <Route path="/login" element={<LoginRoute />} />
         {/* #1094: the caregiver invite page, PUBLIC and outside the signed-in shell (a new caregiver has no account to sign in to yet).
             It handles a signed-in visitor itself (it asks, it never replaces a session). The optional `:token?` makes `/invite/<token>`
             and `/invite` ONE route, so the page stays mounted when it replaces the address with `/invite` to take the token out of
             history; two routes would remount it and ask the server twice. The server blocks the underlying calls in the public demo. */}
-        <Route path="/invite/:token?" element={<AcceptInvite />} />
+        <Route path="/invite/:token?" element={<NotForTv><AcceptInvite /></NotForTv>} />
         {/* The TV screen: any signed-in user (a caregiver watches the TV too), read-only, no admin gate. Deliberately NOT
             inside the `/*` shell below, which mounts LiveMonitor: that screen is always mounted and only pushed off-screen
             when another route is showing, so it would keep one WebRTC session per camera open behind the TV screen's own,
             doubling the load on the server and the cameras, and on a TV's small decoder budget that can starve the tiles
             that are visible. It also keeps the nav bar and the admin set-up banner off the TV. The cost is that going from
             /tv to another screen builds the shell afresh (one camera-list read); nothing on the TV screen links there. */}
-        <Route path="/tv" element={<Protected><CamerasProvider><TvMonitor /></CamerasProvider></Protected>} />
+        <Route path="/tv" element={<Protected allowTv><CamerasProvider><TvMonitor /></CamerasProvider></Protected>} />
+        {/* The TV's sign-in screen (#1237, phase 2): a code and a QR for a phone to approve, and a password form as the fallback.
+            PUBLIC and outside the shell for the same reasons as /tv, and because the person looking at it is signed out. */}
+        <Route path="/tv/pair" element={<TvPair />} />
+        {/* The page a phone or computer opens to approve a TV (the QR on the TV opens it; Settings → Connect a TV is the other way
+            in). PUBLIC on purpose, outside the shell: a signed-out visitor gets instructions here, never a sign-in form (design §2),
+            and the shell's Protected would send them to one. It decides for itself what each visitor sees. */}
+        <Route path="/pair" element={<PairTv />} />
         <Route
           path="/*"
           element={

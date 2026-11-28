@@ -29,7 +29,10 @@ export function useHardwareBack() {
         // nowhere to go, so let Back leave the app as usual.
         // `/tv` is a root too (the TV screen, opened by replacing `/`): with nothing behind it in history, stepping
         // back would do nothing at all and the remote's Back button would never leave the app.
-        if (path !== '/' && path !== '/login' && path !== '/tv') {
+        // `/tv/pair` is a root for the same reason: a TV reaches it by replacing the address (Protected, api.js), so nothing is
+        // behind it, and without this the remote's Back would step back to nowhere and never leave the app. (A screen on it that has
+        // something to close first, the password form, takes Back through lib/backInterceptor.js before this runs.)
+        if (path !== '/' && path !== '/login' && path !== '/tv' && path !== '/tv/pair') {
           navigate(-1);
         } else {
           App.exitApp?.();

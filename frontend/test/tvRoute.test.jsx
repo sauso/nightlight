@@ -4,7 +4,8 @@
 //   * a signed-in user who lands on `/` in the native app on a TV goes to /tv, ONCE per launch;
 //   * a phone (the shell says "not a TV", or has no such method) never does, and neither does a browser;
 //   * `?tv=1` in the hash route opens /tv in any browser, and survives the sign-in detour;
-//   * /tv is for any signed-in user (a caregiver too), is NOT behind the admin gate, and sends a signed-out visitor to login;
+//   * /tv is for any signed-in user (a caregiver too), is NOT behind the admin gate, and sends a signed-out visitor to login
+//     (or, on a TV, to the pairing screen /tv/pair: #1237 phase 2; pages/TvPair.jsx has its own tests in tvPair.test.jsx);
 //   * /tv does NOT keep LiveMonitor mounted behind it (one set of WebRTC sessions, not two);
 //   * the remote's Back leaves the app from /tv (useHardwareBack), and closes a full-screen tile first.
 import { describe, test, expect, vi, afterEach, beforeEach } from 'vitest';
@@ -15,6 +16,7 @@ import App from '../src/App.jsx';
 import { api, setToken } from '../src/lib/api.js';
 import * as nativeBridge from '../src/lib/nativeBridge.js';
 import * as push from '../src/lib/pushNotifications.js';
+import { resetTvModeForTests } from '../src/lib/tvMode.js';
 
 vi.mock('../src/components/WhepPlayer.jsx', async () => {
   const React = await import('react');
@@ -68,6 +70,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.restoreAllMocks();
+  resetTvModeForTests(); // "this is a TV" is module state (lib/tvMode.js): one test's TV must not be the next one's
   setToken(null);
   window.location.hash = '';
   delete window.Capacitor;
@@ -79,7 +82,8 @@ async function boot(route = '/') {
   await waitFor(() => expect(document.querySelector('.app-shell, .tv-screen, .login-page, form')).toBeTruthy());
   return view;
 }
-const onTv = () => document.querySelector('.tv-screen');
+// The camera screen, not the pairing screen (which shares the .tv-screen frame).
+const onTv = () => document.querySelector('.tv-screen:not(.tv-pair)');
 const onLive = () => document.querySelector('.live-monitor--active');
 
 describe('★ landing on / in the TV app', () => {
@@ -133,19 +137,26 @@ describe('★ landing on / in the TV app', () => {
     expect(await screen.findByText('Nursery')).toBeTruthy();
   });
 
-  test('a signed-out TV is sent to the sign-in form, then to /tv', async () => {
+  test('★ a signed-out TV is sent to the pairing screen (not the password page), and its password form lands on /tv', async () => {
     shell('tv');
     mockApi(null);
+    api.post.mockImplementation(async (path) => (path === '/auth/device/start'
+      ? { device_code: 'd', user_code: 'BCDF-GHJK', expires_in: 600, interval: 3 }
+      : path === '/auth/device/poll' ? { status: 'pending' } : { token: 'tok', user: { ...ADMIN, role: 'caregiver', kind: 'tv' } }));
     await boot('/');
-    expect(await screen.findByLabelText(/username/i)).toBeTruthy();
+    expect(await screen.findByText('BCDF-GHJK')).toBeTruthy();
+    expect(window.location.hash).toBe('#/tv/pair');
+    expect(screen.queryByLabelText(/username/i)).toBeNull();
     expect(onTv()).toBeNull();
-    api.post.mockResolvedValue({ token: 'tok', user: ADMIN });
     const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /Sign in with a password instead/ }));
     await user.type(screen.getByLabelText(/username/i), 'nacho');
     await user.type(screen.getByLabelText(/password/i), 'hunter22');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
     await waitFor(() => expect(onTv()).toBeTruthy());
     expect(window.location.hash).toBe('#/tv');
+    // the form asked for a TV session
+    expect(api.post).toHaveBeenCalledWith('/auth/login', expect.objectContaining({ tv: true }));
   });
 });
 
@@ -225,13 +236,16 @@ describe('★ ?tv=1 opens the TV screen in any browser', () => {
     expect(onTv()).toBeNull();
   });
 
-  test('★ signed out: the sign-in detour (which drops the query) still ends on /tv', async () => {
+  test('★ signed out: ?tv=1 previews the pairing screen of a TV in a desktop browser, and signing in there ends on /tv', async () => {
     shell('browser');
     mockApi(null);
+    api.post.mockImplementation(async (path) => (path === '/auth/device/start'
+      ? { device_code: 'd', user_code: 'BCDF-GHJK', expires_in: 600, interval: 3 }
+      : path === '/auth/device/poll' ? { status: 'pending' } : { token: 'tok', user: { ...ADMIN, role: 'caregiver', kind: 'tv' } }));
     await boot('/?tv=1');
-    await screen.findByLabelText(/username/i);
-    api.post.mockResolvedValue({ token: 'tok', user: ADMIN });
+    await screen.findByText('BCDF-GHJK');
     const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /Sign in with a password instead/ }));
     await user.type(screen.getByLabelText(/username/i), 'nacho');
     await user.type(screen.getByLabelText(/password/i), 'hunter22');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));

@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { api } from './api.js';
+import { useAuth } from './AuthContext.jsx';
 
 // Exported so tests can inject a value directly — chiefly to render a screen as an admin and
 // again as a caregiver, since role gating is real in this UI and is where bugs hide.
@@ -36,11 +37,23 @@ export function CamerasProvider({ children }) {
   // data, so it is never skipped.
   const inFlightRef = useRef(0);
 
+  // A TV session (`kind: 'tv'`, from the signed-in user) may not read the children: the server answers GET /children with a 403
+  // (planning/tv-pairing-design.md §6.4: a TV cannot read a child's name or birthday). The two reads below are in ONE
+  // Promise.all, so that 403 would fail the whole load and the TV would never show a camera: this is not noise, it breaks the
+  // screen. A TV does not use the children (TvMonitor reads only the camera list), so it never asks. `useAuth()` is null where
+  // a test mounts this provider alone, and `kids` simply stays [] for a TV.
+  // Read through a ref: load() is also called from the 15 s timer set up on the first render, which would keep the first
+  // render's value for good.
+  const isTvSession = useAuth()?.user?.kind === 'tv';
+  const isTvSessionRef = useRef(isTvSession);
+  isTvSessionRef.current = isTvSession;
+
   async function load() {
     inFlightRef.current += 1;
     try {
-      const [k, cams] = await Promise.all([api.get('/children'), api.get('/cameras')]);
-      setKids(k);
+      const skipKids = isTvSessionRef.current;
+      const [k, cams] = await Promise.all([skipKids ? null : api.get('/children'), api.get('/cameras')]);
+      if (!skipKids) setKids(k);
 
       const counts = notReadyCountsRef.current;
       const camsWithLevel = cams.map((cam) => {

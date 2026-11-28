@@ -1183,6 +1183,28 @@ nothing else: no `CameraTile`, no nav bar, no header. Everything is under `.tv-*
   Back/Escape closes it. The WebView's tab order is not used.
 - **No motion except the 2% grow**, which `prefers-reduced-motion` turns off.
 
+#### The pairing screen (`pages/TvPair.jsx`, route `/tv/pair`, #1237 phase 2)
+
+The TV's sign-in: a code for a phone to approve, with a password form as the fallback. It reuses the frame, the focus ring and the
+`.tv-btn` of the camera screen, plus these under `.tv-pair*` and `.tv-input`:
+
+- **The code is the largest thing on screen: 12vh, weight 800, letter-spaced** (`BCDF-GHJK`), with the one-line instruction above it (3vh)
+  and the countdown and status line below (2.8vh). Spelled out letter by letter for a screen reader.
+- **The QR is 36vh square on a white ground with black modules whatever the theme.** The other QR codes in the app follow the theme's
+  colours; this one does not, because an inverted code (light on dark) is not read by every phone camera. Its caption is the second
+  small line ("or scan this, then enter the code"). It encodes `<origin>/#/pair` and **no code**.
+- **One focusable control on the code screen**: "Sign in with a password instead", focused on arrival, so OK always does something.
+  The form is a short column (username, password, Sign in, Back to the code) with the same ring; inputs are 3vh text in 7vh-tall boxes.
+  Up and Down move between them, Left and Right stay in a text field. The remote's Back returns from the form to the code, and from the
+  code leaves the app. A second step (two-factor code) replaces the fields when the account has one.
+- **State is words**: "Waiting for approval", "Getting a code…", "Can’t reach Nightlight. Trying again…", "That request was refused. Here is a
+  new code." and "Too many TVs are waiting to connect. Try again in a few minutes, or use a password."
+- Numbers are judgement, looked at in a 1920x1080 desktop window, not measured on a TV or with a real remote.
+
+The page that approves it on a phone (`pages/PairTv.jsx`, `/pair`) uses the ordinary phone styles: a card with a code box, then the TV's
+name in quotes with its device text in a separate element beside it, "Requested N minutes ago", the sentence naming the code, and
+**Approve** and **Deny**. A signed-out visitor sees the app logo and one line of instructions, with no form.
+
 ---
 
 ## 7. Motion

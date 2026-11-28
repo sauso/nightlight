@@ -6,6 +6,7 @@ import { loadState } from '../lib/loadState.js';
 import { nextFocus } from '../lib/tvNav.js';
 import { tvColumns, tvRows } from '../lib/tvLayout.js';
 import { setBackHandler } from '../lib/backInterceptor.js';
+import { markTvMode } from '../lib/tvMode.js';
 import WhepPlayer from '../components/WhepPlayer.jsx';
 import HlsPlayer from '../components/HlsPlayer.jsx';
 
@@ -176,6 +177,9 @@ export default function TvMonitor() {
   const { settings } = useSettings() || {};
   const pageVisible = usePageVisible();
   useScreenWakeLock();
+  // Whoever is looking at this screen is on a TV, so a refusal of their sign-in (the session ran out, it was revoked from a
+  // phone) goes to the pairing screen, not the password page (lib/tvMode.js).
+  useEffect(() => { markTvMode(); }, []);
 
   // Disabled cameras have no stream and are not shown, as on the phone's live grid. The order is the server's.
   const visible = useMemo(() => cameras.filter((cam) => !cam.disabled), [cameras]);

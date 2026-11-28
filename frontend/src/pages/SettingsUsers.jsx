@@ -6,6 +6,10 @@ import { useAuth } from '../lib/AuthContext.jsx';
 import AppHeader from '../components/AppHeader.jsx';
 import Avatar from '../components/Avatar.jsx';
 import { useHomeTime } from '../lib/useHomeTime.js';
+import SessionLines from '../components/SessionLines.jsx';
+import Modal from '../components/Modal.jsx';
+import ModalActions from '../components/ModalActions.jsx';
+import { revokeNote } from '../lib/tvSessions.js';
 
 function timeAgo(iso) {
   const seconds = Math.floor((Date.now() - new Date(iso + 'Z').getTime()) / 1000);
@@ -104,6 +108,14 @@ export default function SettingsUsers() {
     });
   }
 
+  // As on Account: ending a session also disconnects the TVs it connected (design §8). The note applies when the SAME account has a
+  // TV in its list; only then is the extra step asked, so ending an ordinary session stays one tap.
+  const [revoking, setRevoking] = useState(null); // { session, userId }
+  function askToTerminate(s, userId, accountSessions) {
+    if (revokeNote(s, accountSessions)) { setRevoking({ session: s, userId }); return; }
+    terminateSession(s, userId);
+  }
+
   async function terminateSession(s, userId) {
     try {
       await api.del(`/auth/sessions/${s.id}`);
@@ -172,10 +184,9 @@ export default function SettingsUsers() {
                     {sessions.map((s) => (
                       <div className="list-row" key={s.id}>
                         <div className="list-row__main">
-                          <div className="list-row__title">{s.device}{s.is_current ? ' (this device)' : ''}</div>
-                          <div className="camera-tile__sub">Active {timeAgo(s.last_seen_at)}</div>
+                          <SessionLines session={s} activeText={`Active ${timeAgo(s.last_seen_at)}`} />
                         </div>
-                        <button type="button" className="icon-btn" onClick={() => terminateSession(s, u.id)}>Sign out</button>
+                        <button type="button" className="icon-btn" onClick={() => askToTerminate(s, u.id, sessions)}>{s.kind === 'tv' ? 'Disconnect' : 'Sign out'}</button>
                       </div>
                     ))}
                   </div>
@@ -188,6 +199,15 @@ export default function SettingsUsers() {
           </button>
         </div>
       </main>
+      {revoking && (
+        <Modal title="Sign out this device?" onClose={() => setRevoking(null)}>
+          <p>{revoking.session.device} will have to sign in again. {revokeNote(revoking.session, allSessions.filter((x) => x.user_id === revoking.userId))}</p>
+          <ModalActions>
+            <button className="btn btn-secondary" type="button" onClick={() => setRevoking(null)}>Cancel</button>
+            <button className="btn btn-danger" type="button" onClick={() => { const { session, userId } = revoking; setRevoking(null); terminateSession(session, userId); }}>Sign out</button>
+          </ModalActions>
+        </Modal>
+      )}
     </>
   );
 }
