@@ -4158,6 +4158,8 @@ html.setup-wizard body::before { content: ""; position: fixed; top: 0; left: 0; 
   margin-bottom: 2.5vh;
 }
 .tv-bar__title { margin: 0; font-size: 4vh; line-height: 1.1; }
+/* Listen to all and Reconnect side by side at the right of the bar. */
+.tv-bar__actions { display: flex; align-items: center; gap: 2.5vh; }
 
 /* The two buttons (Reconnect, the key hint) and the tile share one focus treatment, set by the page's own focus
    (data-focused), not by :focus-visible: a remote has no pointer, and whether a script-focused element counts as

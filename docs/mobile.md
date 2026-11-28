@@ -159,7 +159,7 @@ What this does not cover:
 
 ### Android TV
 
-Watch your cameras on a TV with a remote: big live tiles, no menus, one button to listen. It is the same Android app as on your phone. It needs a version of the app that adds TV support; the [nightlight-mobile Releases](https://github.com/sauso/nightlight-mobile/releases) and its changelog say which one.
+Watch your cameras on a TV with a remote: big live tiles, no menus, one button to listen to each camera. It is the same Android app as on your phone. It needs a version of the app that adds TV support; the [nightlight-mobile Releases](https://github.com/sauso/nightlight-mobile/releases) and its changelog say which one.
 
 **Installing.** Sideload the Android APK onto the TV the same way as on a phone (for example with `adb install`, or a file-transfer app). The app then appears in the TV's apps row. On first launch enter your server's address. The TV then shows a code and a QR code. See "Signing the TV in" below.
 
@@ -182,10 +182,11 @@ If the TV says "Too many TVs are waiting to connect", wait a few minutes or use 
 | Remote key | What it does |
 |---|---|
 | Arrow keys | Move the highlight to the nearest tile in that direction. They stop at the edges and never wrap around. Up from the top row reaches **Reconnect**. |
-| **OK** (Enter) | Listen to the highlighted camera. It becomes the only camera with sound; press OK again to mute it. Pressing OK on another camera moves the sound to that one. |
+| **OK** (Enter) | Turn the highlighted camera's sound on or off. Only that camera changes: any number of cameras can have sound at the same time. |
 | **Play/Pause** | The same as OK. |
 | **Hold OK** (about 0.6 seconds) or **Menu** | Open the highlighted camera full screen. Do the same again to close it. |
 | **Back** | Closes full screen. From the tiles, Back leaves the app. |
+| **Listen to all** / **Mute all** (top right, left of Reconnect) | **Listen to all** turns the sound on for every camera shown. When every camera shown is on, the button reads **Mute all** and turns them all off. With only some on, it reads **Listen to all**. Up from the top row reaches it; press OK or Enter on it. |
 | **Reconnect** (top right) | Reconnects every camera and reads the camera list again. Use it after the network or a camera comes back. |
 
 A one-line reminder of the keys sits under the tiles on your first launches. Move down to it and press OK to hide it; it stays hidden on that TV.
@@ -197,11 +198,13 @@ A one-line reminder of the keys sits under the tiles on your first launches. Mov
 | | Phone app | TV |
 |---|---|---|
 | At start | Each camera remembers its own sound setting | Always starts muted |
-| How many cameras have sound | Any number | One at a time |
+| How many cameras have sound | Any number | Any number, one camera at a time with OK, or all at once with **Listen to all** |
 | Remembered | Yes, per camera | No: not saved on the TV and never sent to your server |
 | Background listening | Yes (Android) | No. When the app is not on screen the streams are released, as on the phone when it is minimised |
 
-It always starts muted on purpose: a baby monitor that suddenly plays sound when you open it is worse than a quiet one.
+It always starts muted on purpose: a baby monitor that suddenly plays sound when you open it is worse than a quiet one. A camera that disappears from the list (switched off or removed) is forgotten, so if it comes back it is muted again.
+
+**Several rooms at once can be confusing and loud.** With more than one camera on, you hear every room mixed together and cannot tell which one a sound came from; the badges show which tiles are on. The volume is the TV's own, not Nightlight's. Full screen does not change any camera's sound: a camera you were listening to keeps playing behind a tile that is full screen. How many sound-and-video streams a TV can play at once has not been tested on a real TV; if the picture stutters with several cameras on, turn some off.
 
 **What the TV can do.** A paired TV can watch and listen to the live cameras and nothing else: it cannot change anything, and it cannot read your children, sleep reports, recordings, clips, users or settings. It signs in as the person who approved it, but always with the caregiver's limits, even if an admin approved it. Any signed-in user, caregivers too, can connect a TV. Each person can have up to 5 TVs connected (or waiting) at a time.
 

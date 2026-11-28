@@ -22,6 +22,12 @@ import HlsPlayer from '../components/HlsPlayer.jsx';
 // the listening state anywhere but in memory, or use the phone layout's controls. A baby monitor that starts
 // playing sound at launch is worse than a muted one, so the TV ALWAYS starts muted; nothing is saved or sent
 // (tests: tvMonitor.test.jsx "starts muted", "no write request").
+//
+// SEVERAL CAMERAS CAN BE HEARD AT ONCE (owner, 2026-11-29: a household with more than one room to listen to). OK on
+// a tile toggles only that tile; the top bar's "Listen to all" / "Mute all" button sets every shown camera at once.
+// Nothing in the players assumes one audible tile: WhepPlayer owns its own <audio> element per instance, HlsPlayer
+// unmutes its own <video>, and the media-session / background-audio hooks only run for isBackgroundAudio, which this
+// page never passes. NOT tried: how many WebRTC audio+video streams a weak TV can decode at once (docs/mobile.md says so).
 
 // Held at least this long, OK opens the tile full screen instead of toggling sound. Chosen by judgement, not
 // measured: long enough that an ordinary press (well under half a second on a remote) never reaches it, short
@@ -37,7 +43,17 @@ const HINT_STORAGE_KEY = 'nightlight_tv_hint_dismissed';
 
 // Focus target keys that are not cameras. Camera ids are used as their own keys.
 const RECONNECT = 'tv:reconnect';
+const LISTEN_ALL = 'tv:listen-all';
 const HINT = 'tv:hint';
+
+// A new Set with `id` added when it was absent and removed when it was present. Never mutates: React state must be
+// replaced, and the Set is read during render.
+function toggleId(set, id) {
+  const next = new Set(set);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  return next;
+}
 
 function readHintDismissed() {
   try {
@@ -186,18 +202,25 @@ export default function TvMonitor() {
   const listState = loadState({ loaded, error, count: visible.length });
   const showTiles = listState === 'ready' || listState === 'stale';
 
-  // Which camera is listening: ONE id or none, in memory only (see the header comment).
-  const [listeningId, setListeningId] = useState(null);
+  // Which cameras are listening: a Set of ids (empty at launch), in memory only (see the header comment).
+  const [listeningIds, setListeningIds] = useState(() => new Set());
   const [fullId, setFullId] = useState(null);
   const [refreshNonce, setRefreshNonce] = useState(0);
   const [hintDismissed, setHintDismissed] = useState(readHintDismissed);
   const showHint = showTiles && !hintDismissed;
 
-  // Focus is kept as a KEY (a camera id, or one of the two fixed targets), not an index, so a camera appearing,
+  // Focus is kept as a KEY (a camera id, or one of the three fixed targets), not an index, so a camera appearing,
   // disappearing or being disabled in the poll cannot silently move focus to a different camera.
   const [focusKey, setFocusKey] = useState(null);
+  // "Listen to all" exists only while there are tiles: with none shown there is nothing to listen to, and the
+  // loading, failed and empty screens keep Reconnect as the one focusable thing (tests: "still has a focusable Reconnect").
   const targets = useMemo(
-    () => [RECONNECT, ...(showTiles ? visible.map((cam) => cam.id) : []), ...(showHint ? [HINT] : [])],
+    () => [
+      RECONNECT,
+      ...(showTiles ? [LISTEN_ALL] : []),
+      ...(showTiles ? visible.map((cam) => cam.id) : []),
+      ...(showHint ? [HINT] : []),
+    ],
     [visible, showTiles, showHint],
   );
   // Exactly one tile is focused at all times: the first camera until a key moves it; the Reconnect button when
@@ -215,7 +238,7 @@ export default function TvMonitor() {
 
   // The last tile that had focus, so closing the hint bar (a target below the tiles) returns to it.
   const lastTileRef = useRef(null);
-  if (effectiveFocus !== RECONNECT && effectiveFocus !== HINT) lastTileRef.current = effectiveFocus;
+  if (effectiveFocus !== RECONNECT && effectiveFocus !== LISTEN_ALL && effectiveFocus !== HINT) lastTileRef.current = effectiveFocus;
 
   useEffect(() => {
     const el = elements.current.get(effectiveFocus);
@@ -255,8 +278,9 @@ export default function TvMonitor() {
   }, []);
 
   useEffect(() => {
-    const isTile = (key) => key !== RECONNECT && key !== HINT;
-    const toggleListening = (key) => setListeningId((id) => (id === key ? null : key));
+    const isTile = (key) => key !== RECONNECT && key !== LISTEN_ALL && key !== HINT;
+    // Toggles ONLY this camera. It used to mute the others (one listener at a time); several are allowed now.
+    const toggleListening = (key) => setListeningIds((set) => toggleId(set, key));
     const toggleFull = (key) => setFullId((id) => {
       if (id === key) { leftFullAt.current = Date.now(); return null; }
       return key;
@@ -276,7 +300,7 @@ export default function TvMonitor() {
           return;
         }
         case 'Enter': {
-          // The Reconnect button and the hint bar are real buttons: Enter on them is the browser's own click.
+          // The Reconnect button, the Listen to all button and the hint bar are real buttons: Enter on them is the browser's own click.
           if (!isTile(at)) return;
           e.preventDefault();
           if (e.repeat) return; // a held key repeats; only the first keydown starts the timing
@@ -334,17 +358,25 @@ export default function TvMonitor() {
     return Date.now() - leftFullAt.current < BACK_ECHO_MS;
   }), [leaveFull]);
 
-  // A camera that vanished (disabled, removed) cannot stay the one that is listening or full screen.
+  // A camera that vanished (disabled, removed) cannot stay full screen.
   const ids = useMemo(() => new Set(visible.map((cam) => cam.id)), [visible]);
-  const listening = listeningId && ids.has(listeningId) ? listeningId : null;
   const full = fullId && ids.has(fullId) ? fullId : null;
   // ...and it must be FORGOTTEN, not just hidden: if the same camera comes back (a camera switched off and on again,
   // a flaky list read) its fresh tile would otherwise mount unmuted, or full screen, with no key pressed (Codex review of
-  // #1238). The TV always starts muted; a returning camera is a new tile.
+  // #1238). The TV always starts muted; a returning camera is a new tile. This applies to EVERY id in the listening
+  // set now, not one. Returning the same Set when nothing vanished avoids a render on every camera-list poll.
   useEffect(() => {
-    if (listeningId && !ids.has(listeningId)) setListeningId(null);
+    setListeningIds((set) => {
+      const kept = [...set].filter((id) => ids.has(id));
+      return kept.length === set.size ? set : new Set(kept);
+    });
     if (fullId && !ids.has(fullId)) setFullId(null);
-  }, [ids, listeningId, fullId]);
+  }, [ids, fullId]);
+
+  // The button names what pressing it WILL do, so the label follows the state of the cameras that are shown: "Mute all"
+  // only when every one of them is listening (one of three on still says "Listen to all").
+  const allListening = visible.length > 0 && visible.every((cam) => listeningIds.has(cam.id));
+  const toggleAll = () => setListeningIds(allListening ? new Set() : new Set(visible.map((cam) => cam.id)));
 
   const cols = tvColumns(visible.length);
   const rows = tvRows(visible.length);
@@ -353,17 +385,34 @@ export default function TvMonitor() {
     <main className="tv-screen" aria-label="Live cameras">
       <header className="tv-bar">
         <h1 className="tv-bar__title">{settings?.app_name || 'Nightlight'}</h1>
-        <button
-          type="button"
-          ref={registerFor(RECONNECT)}
-          className="tv-btn"
-          tabIndex={effectiveFocus === RECONNECT ? 0 : -1}
-          data-focused={effectiveFocus === RECONNECT ? 'true' : 'false'}
-          onFocus={noteFocus(RECONNECT)}
-          onClick={reconnectAll}
-        >
-          <RefreshCw aria-hidden="true" /> Reconnect
-        </button>
+        <div className="tv-bar__actions">
+          {showTiles && (
+            <button
+              type="button"
+              ref={registerFor(LISTEN_ALL)}
+              className="tv-btn"
+              tabIndex={effectiveFocus === LISTEN_ALL ? 0 : -1}
+              data-focused={effectiveFocus === LISTEN_ALL ? 'true' : 'false'}
+              onFocus={noteFocus(LISTEN_ALL)}
+              onClick={toggleAll}
+            >
+              {/* Words AND an icon, as the badge: the action must not rest on a glyph alone. */}
+              {allListening ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}
+              {allListening ? 'Mute all' : 'Listen to all'}
+            </button>
+          )}
+          <button
+            type="button"
+            ref={registerFor(RECONNECT)}
+            className="tv-btn"
+            tabIndex={effectiveFocus === RECONNECT ? 0 : -1}
+            data-focused={effectiveFocus === RECONNECT ? 'true' : 'false'}
+            onFocus={noteFocus(RECONNECT)}
+            onClick={reconnectAll}
+          >
+            <RefreshCw aria-hidden="true" /> Reconnect
+          </button>
+        </div>
       </header>
 
       {listState === 'loading' && <p className="tv-message">Loading…</p>}
@@ -390,7 +439,7 @@ export default function TvMonitor() {
             <TvTile
               key={cam.id}
               camera={cam}
-              listening={listening === cam.id}
+              listening={listeningIds.has(cam.id)}
               focused={effectiveFocus === cam.id}
               full={full === cam.id}
               hidden={!!full && full !== cam.id}
@@ -398,7 +447,7 @@ export default function TvMonitor() {
               refreshNonce={refreshNonce}
               register={registerFor(cam.id)}
               onFocus={noteFocus(cam.id)}
-              onClick={() => { setFocusKey(cam.id); setListeningId((id) => (id === cam.id ? null : cam.id)); }}
+              onClick={() => { setFocusKey(cam.id); setListeningIds((set) => toggleId(set, cam.id)); }}
             />
           ))}
         </div>
@@ -414,7 +463,7 @@ export default function TvMonitor() {
           onFocus={noteFocus(HINT)}
           onClick={dismissHint}
         >
-          <span>OK: listen</span>
+          <span>OK: sound on/off</span>
           <span>Hold OK: full screen</span>
           <span>Back: exit</span>
           <span className="tv-hint__hide"><X aria-hidden="true" /> Hide</span>
