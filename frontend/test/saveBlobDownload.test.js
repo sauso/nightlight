@@ -39,6 +39,15 @@ describe('in a browser', () => {
     expect([...new Uint8Array(await blob.arrayBuffer())]).toEqual([...PDF_BYTES]);
   });
 
+  test('★ a click that throws still removes the link and still revokes the object URL, and the error reaches the caller', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => { throw new Error('blocked'); });
+    await expect(saveBlobDownload('f.pdf', PDF_BYTES, 'application/pdf')).rejects.toThrow('blocked');
+    expect(document.querySelector('a[download]'), 'the link is removed').toBeNull();
+    vi.advanceTimersByTime(1000);
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:x');
+  });
+
   test('a Blob is passed through as it is', async () => {
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
     const blob = new Blob([PDF_BYTES], { type: 'application/pdf' });
@@ -56,9 +65,10 @@ describe('in the native app', () => {
     const message = await saveBlobDownload('r.pdf', PDF_BYTES, 'application/pdf');
     expect(message).toMatch(/Downloads folder/);
     expect(save).toHaveBeenCalledTimes(1);
-    const [filename, blob, mime] = save.mock.calls[0];
+    const [filename, blob, mime, shareTitle] = save.mock.calls[0];
     expect(filename).toBe('r.pdf');
     expect(mime).toBe('application/pdf');
+    expect(shareTitle).toBe('Save or share report');
     expect([...new Uint8Array(await blob.arrayBuffer())]).toEqual([...PDF_BYTES]);
   });
 
@@ -82,6 +92,30 @@ describe('in the native app', () => {
     URL.createObjectURL = vi.fn();
     await saveBlobDownload('r.pdf', PDF_BYTES, 'application/pdf');
     expect(URL.createObjectURL).not.toHaveBeenCalled();
+  });
+});
+
+// The share sheet is the fallback when the phone has no Download plugin. Driven through the REAL bridge (a fake Capacitor on window),
+// because the title is chosen inside it.
+describe('the share sheet title', () => {
+  const fakeShell = () => {
+    const Share = { share: vi.fn().mockResolvedValue({}) };
+    const Filesystem = { writeFile: vi.fn().mockResolvedValue({}), getUri: vi.fn().mockResolvedValue({ uri: 'file:///x.pdf' }) };
+    window.Capacitor = { isNativePlatform: () => true, Plugins: { Share, Filesystem } };
+    return Share;
+  };
+  afterEach(() => { delete window.Capacitor; });
+
+  test('★ a PDF is offered as "Save or share report", not as a clip', async () => {
+    const Share = fakeShell();
+    expect(await saveBlobDownload('r.pdf', PDF_BYTES, 'application/pdf')).toMatch(/share sheet/);
+    expect(Share.share).toHaveBeenCalledWith(expect.objectContaining({ title: 'r.pdf', dialogTitle: 'Save or share report' }));
+  });
+
+  test('the clip player\'s own call, with no title given, keeps its wording', async () => {
+    const Share = fakeShell();
+    expect(await bridge.saveBlobToDownloads('c.mp4', new Blob(['x']), 'video/mp4')).toBe(true);
+    expect(Share.share).toHaveBeenCalledWith(expect.objectContaining({ dialogTitle: 'Save or share clip' }));
   });
 });
 

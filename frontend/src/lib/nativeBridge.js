@@ -68,7 +68,8 @@ function base64FromBlob(blob) {
 // devices. Same reason as saveTextFile: the Android WebView can't do a browser-style <a download>.
 // Returns true if the native app handled it, false in a browser so the caller can fall back to a
 // normal blob/anchor download (which does work outside the WebView).
-export async function saveBlobToDownloads(filename, blob, mimeType = 'application/octet-stream') {
+// `shareTitle` is the share sheet's heading on the fallback path; the default is the clip player's wording, so that caller is unchanged.
+export async function saveBlobToDownloads(filename, blob, mimeType = 'application/octet-stream', shareTitle = 'Save or share clip') {
   if (!isNativeApp()) return false;
   const data = await base64FromBlob(blob);
   const Download = window.Capacitor?.Plugins?.Download;
@@ -88,7 +89,7 @@ export async function saveBlobToDownloads(filename, blob, mimeType = 'applicatio
       await Filesystem.writeFile({ path: filename, data, directory: 'CACHE' });
       const { uri } = await Filesystem.getUri({ path: filename, directory: 'CACHE' });
       try {
-        await Share.share({ title: filename, files: [uri], dialogTitle: 'Save or share clip' });
+        await Share.share({ title: filename, files: [uri], dialogTitle: shareTitle });
       } catch (shareErr) {
         console.warn('Share dismissed/failed', shareErr);
       }

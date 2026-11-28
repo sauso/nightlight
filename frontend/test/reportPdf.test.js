@@ -6,6 +6,7 @@
 import { describe, test, expect } from 'vitest';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
 import { reportPdfBytes, toWinAnsi, WIN_ANSI } from '../src/lib/reportPdf.js';
+import { buildReportPage } from '../src/lib/reportLayout.js';
 import { monthReport, weekReport, weekWithoutScore } from './helpers/reportFixtures.js';
 
 const NOW = new Date('2026-11-29T10:00:00Z');
@@ -61,6 +62,27 @@ describe('the file', () => {
       expect(doc.getTitle()).toBe(`${toWinAnsi(name)} - Weekly sleep report - ${doc.getTitle().split(' - ').slice(2).join(' - ')}`);
     }
     expect((await PDFDocument.load(await make(weekReport(), { childName: '李小龍' }), { updateMetadata: false })).getTitle()).toMatch(/^\?\?\? - /);
+  });
+});
+
+describe('a very long name, with the real font\'s widths', () => {
+  test('★ a 1,000-character name keeps every op on the page (the header is cut to two lines), and the file still makes', async () => {
+    const doc = await PDFDocument.create();
+    const regular = await doc.embedFont(StandardFonts.Helvetica);
+    const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+    // The same measure reportPdfBytes builds: the sanitised text in the embedded font.
+    const measure = (text, size, isBold) => (isBold ? bold : regular).widthOfTextAtSize(toWinAnsi(text), size);
+    for (const name of ['W'.repeat(1000), 'Alexander '.repeat(100), 'i'.repeat(1000)]) {
+      for (const report of [weekReport(), monthReport()]) {
+        const model = buildReportPage(report, { childName: name, kind: report.period.kind, locale: 'en-US', now: NOW, timeZone: 'UTC', measure });
+        for (const op of model.pages.flatMap((p) => p.ops)) {
+          for (const y of [op.y, op.y1, op.y2].filter((v) => v !== undefined)) { expect(y).toBeGreaterThanOrEqual(0); expect(y).toBeLessThanOrEqual(model.page.height); }
+          if (op.type === 'text') expect(op.x + measure(op.text, op.size, op.bold)).toBeLessThanOrEqual(model.page.width - 44 + 0.001);
+        }
+        expect(model.pages[0].ops.filter((o) => o.type === 'text' && o.size === 20).length).toBeLessThanOrEqual(2);
+      }
+      expect((await PDFDocument.load(await make(weekReport(), { childName: name }))).getPageCount()).toBeGreaterThanOrEqual(1);
+    }
   });
 });
 

@@ -228,6 +228,40 @@ describe('in the phone app', () => {
     expect(await screen.findByText(/Look in your Downloads folder/)).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
   });
+
+  test.each([
+    ['a "Saved" line', (d) => d.resolve('Saved. Look in your Downloads folder, or in the share sheet if one opened.')],
+    ['a save error', (d) => d.reject(new Error('Couldn’t save the file on this device.'))],
+  ])('★ %s that arrives after the person moved to another period is dropped, not shown under that period', async (_what, settle) => {
+    serve();
+    const saving = deferred();
+    vi.mocked(reportPdfBytes).mockResolvedValue(BYTES);
+    vi.mocked(saveBlobDownload).mockReturnValue(saving.promise);
+    const { user } = mount();
+    await ready();
+    await user.click(button());
+    await waitFor(() => expect(saveBlobDownload).toHaveBeenCalledTimes(1));
+    await user.click(screen.getByRole('button', { name: 'Month' }));
+    await screen.findByRole('heading', { name: 'October 2026' });
+    await act(async () => { settle(saving); });
+    // The button is free again, and nothing about the week's save is on the month.
+    await waitFor(() => expect(button()).toHaveTextContent('Download PDF'));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText(/Downloads folder|Couldn’t save/)).toBeNull();
+  });
+
+  test('the same result, with the person still on that period, IS shown (so the test above is not passing on a result that never shows)', async () => {
+    serve();
+    const saving = deferred();
+    vi.mocked(reportPdfBytes).mockResolvedValue(BYTES);
+    vi.mocked(saveBlobDownload).mockReturnValue(saving.promise);
+    const { user } = mount();
+    await ready();
+    await user.click(button());
+    await waitFor(() => expect(saveBlobDownload).toHaveBeenCalledTimes(1));
+    await act(async () => { saving.reject(new Error('Couldn’t save the file on this device.')); });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t save the file on this device.');
+  });
 });
 
 // pdf-lib is about 400 kB. It must not be in the page's own download: it is fetched by the first press of the button and by nothing

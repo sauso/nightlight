@@ -283,17 +283,53 @@ describe('paper', () => {
 });
 
 describe('names that do not fit', () => {
-  test('★ a very long name, even one unbroken word, wraps inside the margins and is never clipped', () => {
-    for (const name of ['A'.repeat(300), 'Alexander '.repeat(30)]) {
-      const model = build(weekReport(), { childName: name });
-      const width = model.page.width - 88;
-      for (const op of opsOf(model).filter((o) => o.type === 'text')) {
-        expect(approxMeasure(op.text, op.size, op.bold), op.text.slice(0, 20)).toBeLessThanOrEqual(width + 0.001);
-        expect(op.x + approxMeasure(op.text, op.size, op.bold)).toBeLessThanOrEqual(model.page.width - 44 + 0.001);
+  // Every op of every page is on the page: inside the side margins, and no text below the foot margin except the footer's own.
+  // `measure` is the one the model was built with, so the right edge of a line is judged by the widths that wrapped it.
+  const expectOnPage = (model, measure) => {
+    const { width, height } = model.page;
+    for (const page of model.pages) {
+      for (const op of page.ops) {
+        const xs = [op.x, op.x1, op.x2].filter((v) => v !== undefined);
+        const ys = [op.y, op.y1, op.y2].filter((v) => v !== undefined);
+        for (const v of [...xs, ...ys]) expect(Number.isFinite(v)).toBe(true);
+        for (const x of xs) { expect(x).toBeGreaterThanOrEqual(0); expect(x).toBeLessThanOrEqual(width); }
+        for (const y of ys) { expect(y, op.text ?? op.type).toBeGreaterThanOrEqual(0); expect(y, op.text ?? op.type).toBeLessThanOrEqual(height); }
+        if (op.type === 'text') {
+          expect(op.x + measure(op.text, op.size, op.bold), op.text.slice(0, 20)).toBeLessThanOrEqual(width - 44 + 0.001);
+          if (!/Nightlight is not a safety device|^Page \d+ of/.test(op.text)) expect(op.y, op.text.slice(0, 20)).toBeLessThanOrEqual(height - 44 - 30 + 0.001);
+        }
       }
-      // Every letter is still printed.
-      expect(textsOf(model).join('').replace(/\s/g, '')).toContain(name.replace(/\s/g, '').slice(0, 200));
     }
+  };
+  // A font about one and a half times as wide as the fallback's (a stand-in for a wide real font): wrapping and cutting must follow
+  // the measure they are given, not a character count.
+  const wide = (text, size, bold) => approxMeasure(text, size, bold) * 1.5;
+
+  test.each([
+    ['300 letters, one word', 'A'.repeat(300)],
+    ['1,000 letters, one word', 'A'.repeat(1000)],
+    ['1,000 characters of words', 'Alexander '.repeat(100)],
+    ['1,000 wide letters', 'W'.repeat(1000)],
+  ])('★ a very long name (%s) never leaves the page: the header is cut to two lines with an ellipsis, for both lengths and both fonts', (_label, name) => {
+    for (const measure of [approxMeasure, wide]) {
+      for (const report of [weekReport(), monthReport()]) {
+        const model = build(report, { childName: name, measure });
+        expectOnPage(model, measure);
+        // The name is at most two lines (20-point bold), the second ending in an ellipsis because it was cut.
+        const nameLines = model.pages[0].ops.filter((o) => o.type === 'text' && o.size === 20);
+        expect(nameLines.length).toBeGreaterThan(0);
+        expect(nameLines.length).toBeLessThanOrEqual(2);
+        expect(nameLines.at(-1).text.endsWith('…'), nameLines.at(-1).text.slice(-5)).toBe(true);
+        // The period under it is still on the first page, below the name.
+        const periodLine = model.pages[0].ops.find((o) => o.type === 'text' && o.size === 14);
+        expect(periodLine.y).toBeLessThan(model.page.height / 2);
+      }
+    }
+  });
+
+  test('a name that fits is printed whole, with no ellipsis', () => {
+    const model = build(weekReport(), { childName: 'Alexander Bartholomew' });
+    expect(model.pages[0].ops.filter((o) => o.type === 'text' && o.size === 20).map((o) => o.text)).toEqual(['Alexander Bartholomew']);
   });
 
   test('a missing or blank name prints no name line and no "undefined"', () => {

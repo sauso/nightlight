@@ -1011,8 +1011,9 @@ while the report loads or if loading failed, and a child with no saved night has
   Nothing is uploaded and the server is not asked for anything more. The PDF library is a small extra download
   (about 180 kB compressed) fetched the first time you press the button; the rest of the page never loads it.
 - **The file name** is `nightlight-<name>-<week or month>-<first day>.pdf`, for example
-  `nightlight-sam-week-2026-11-02.pdf`. The name part is in lower-case letters a to z; accents are dropped
-  ("Zoë" becomes `zoe`), and a name with no such letters becomes `child`. The child's id is never in it.
+  `nightlight-sam-week-2026-11-02.pdf`. The name part keeps only lower-case letters a to z and digits 0 to 9, with a
+  hyphen in place of anything else ("Sam 2" becomes `sam-2`); accents are dropped ("Zoë" becomes `zoe`), and a
+  name with no such letters or digits becomes `child`. The child's id is never in it.
 - **Paper size** follows your browser's language and region: US Letter for the United States, Canada, Mexico and
   the Philippines, A4 everywhere else. Other countries that use Letter get A4, which prints fine on Letter
   paper.

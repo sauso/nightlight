@@ -89,6 +89,9 @@ export default function SleepReport() {
   const [pdf, setPdf] = useState({ busy: false, error: '', note: '' });
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  // The period on screen NOW, for a download that finishes later (see `finish`).
+  const keyRef = useRef(key);
+  useEffect(() => { keyRef.current = key; }, [key]);
   // A message belongs to the period it was about: moving to another period (or a retry) clears it. Not while a PDF is being made.
   useEffect(() => { setPdf((p) => (p.busy || (!p.error && !p.note) ? p : { busy: false, error: '', note: '' })); }, [key]);
 
@@ -97,6 +100,14 @@ export default function SleepReport() {
     const shown = report;
     if (!shown || pdf.busy) return;
     const shownKind = kind;
+    const startedFor = key;
+    // A RESULT BELONGS TO THE PERIOD IT STARTED FOR. A save in the phone app can finish after the person has moved to another period;
+    // its "Saved" line or its error would then sit under a period it is not about. It is dropped quietly instead (the file was still
+    // saved, which is what the person asked for).
+    const finish = (result) => {
+      if (!mounted.current) return;
+      setPdf(keyRef.current === startedFor ? result : { busy: false, error: '', note: '' });
+    };
     setPdf({ busy: true, error: '', note: '' });
     let bytes;
     try {
@@ -106,14 +117,14 @@ export default function SleepReport() {
       const { reportPdfBytes } = await import('../lib/reportPdf.js');
       bytes = await reportPdfBytes(shown, { childName: kid?.name, kind: shownKind, locale: navigator.language, now: new Date(), timeZone: zone });
     } catch {
-      if (mounted.current) setPdf({ busy: false, error: MAKE_FAILED, note: '' });
+      finish({ busy: false, error: MAKE_FAILED, note: '' });
       return;
     }
     try {
       const note = await saveBlobDownload(reportPdfFileName({ childName: kid?.name, kind: shownKind, from: shown.period.from }), bytes, 'application/pdf');
-      if (mounted.current) setPdf({ busy: false, error: '', note });
+      finish({ busy: false, error: '', note });
     } catch (err) {
-      if (mounted.current) setPdf({ busy: false, error: err?.message || 'Couldn’t save the file on this device.', note: '' });
+      finish({ busy: false, error: err?.message || 'Couldn’t save the file on this device.', note: '' });
     }
   }
 

@@ -149,6 +149,17 @@ export function buildReportPage(report, options = {}) {
     return lines;
   };
   const lineHeight = (size) => size * 1.35;
+  // `wrap`, but at most `maxLines` lines: when the text needs more, the last kept line is cut letter by letter until it and an ellipsis
+  // fit the width ('…' is in WinAnsi, so it prints).
+  const clampLines = (text, size, bold, maxWidth, maxLines) => {
+    const lines = wrap(text, size, bold, maxWidth);
+    if (lines.length <= maxLines) return lines;
+    const kept = lines.slice(0, maxLines);
+    const letters = Array.from(kept[maxLines - 1]);
+    while (letters.length && measure(`${letters.join('')}…`, size, bold) > maxWidth) letters.pop();
+    kept[maxLines - 1] = `${letters.join('')}…`;
+    return kept;
+  };
 
   // A paragraph at the cursor; it may break across pages between lines. Returns nothing, moves `y`.
   const paragraph = (text, { size = 10, bold = false, gray = GRAY.text, x = left, maxWidth = width, after = 6 } = {}) => {
@@ -182,15 +193,20 @@ export function buildReportPage(report, options = {}) {
 
   // ---- first page: whose report, which period ----
   newPage();
+  // ⚠️ THE TITLE BLOCK IS BOUNDED, NOT PAGINATED. It is drawn before any page-break check, so unbounded text would run off the foot of
+  // the first page: a 1,000-character name wrapped to about 40 lines of 26 points put the period at y=801 on a 792-point Letter page.
+  // Each of the two is cut to at most two lines of the real width (`measure`, the embedded font's own metrics in the PDF) with an
+  // ellipsis on the last, so the block is never more than about 120 points tall whatever the name or the locale's period text. The
+  // full name is still in the file's title.
   if (name) {
-    for (const line of wrap(name, 20, true, width)) {
+    for (const line of clampLines(name, 20, true, width, 2)) {
       textOp(line, left, y + 20, 20, { bold: true });
       y += 26;
     }
   }
   textOp(kindTitle, left, y + 10, 10, { gray: GRAY.soft });
   y += 15;
-  for (const line of wrap(period, 14, true, width)) {
+  for (const line of clampLines(period, 14, true, width, 2)) {
     textOp(line, left, y + 14, 14, { bold: true });
     y += 19;
   }

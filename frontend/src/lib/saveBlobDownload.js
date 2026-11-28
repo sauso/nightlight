@@ -16,12 +16,16 @@ export const UPDATE_APP_MESSAGE = 'This version of the app can’t export files.
 export function browserDownload(filename, blob) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  try {
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+  } finally {
+    // A click that throws (a locked-down browser) must not leave a hidden link in the page or the whole file held in memory.
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 }
 
 // `data` is a Blob or the bytes of one (a Uint8Array, which is what the PDF writer returns).
@@ -31,7 +35,8 @@ export async function saveBlobDownload(filename, data, mimeType) {
     if (!hasFileExport()) throw new Error(UPDATE_APP_MESSAGE);
     // saveBlobToDownloads tries the Downloads folder first and the share sheet second, and answers only "handled" or not, so the
     // message cannot say which one happened; it names both.
-    if (await saveBlobToDownloads(filename, blob, mimeType)) return 'Saved. Look in your Downloads folder, or in the share sheet if one opened.';
+    // The share-sheet fallback is titled for the file, not for a clip (the bridge's default is the clip player's own wording).
+    if (await saveBlobToDownloads(filename, blob, mimeType, 'Save or share report')) return 'Saved. Look in your Downloads folder, or in the share sheet if one opened.';
     throw new Error("Couldn't save the file on this device.");
   }
   browserDownload(filename, blob);
