@@ -520,7 +520,9 @@ column, the revoke cascade), plus the `#1237` cases in `talk-socket.test.js` and
 The device-code flow of RFC 8628: the TV starts a pairing and shows a short code, a signed-in person types the code and
 approves it, and the TV, polling, collects a TV session. All in `routes/auth.js` (the pairing section at the end: it
 needs the module-private `createSession` and `sign`, as the invite redeem does); the pure parts (codes, the label) are
-`lib/tvPairing.js`. Screens: the next change. User-facing rules: [SECURITY.md](../SECURITY.md#pairing-a-tv).
+`lib/tvPairing.js`. Screens: `pages/TvPair.jsx` (`/tv/pair`, the TV) and `pages/PairTv.jsx` (`/pair`, the approval page); on a TV session the web app
+makes no children, push or remote-access request (`CamerasContext.jsx`, `App.jsx`) and a 401 goes to `/tv/pair`, not `/login`
+(`lib/tvMode.js`, `lib/api.js`, `Protected`). User-facing rules: [SECURITY.md](../SECURITY.md#pairing-a-tv).
 
 **Data.** `tv_pairings`, one row per pairing (`CREATE TABLE IF NOT EXISTS` in `db.js`): `device_hash` (sha256 hex of
 the TV's `device_code`, UNIQUE; the code itself is never stored), `user_code` (upper case, no dash, UNIQUE), `label`,

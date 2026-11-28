@@ -4,7 +4,7 @@ Add a login for someone you trust without giving them control over every setting
 as admin, go to **Settings → Users** to create additional logins (e.g. for a partner or babysitter).
 The **Users** page lists **Accounts**. **Add user** is at the bottom of the Accounts card; the form opens with a **Details** card and a back button labelled **Users**. The role choice still says **Caregiver**.
 
-**Signing a device out.** Each account that is signed in somewhere has a down arrow at the right of its row. Tap it to see that account's active sessions: the device, "(this device)" on the one you are using, and when it was last active. **Sign out** ends that one session, so that phone or browser has to log in again. The sessions are closed until you open them, and an account with no sessions has no arrow. Signing out your own current device logs you out of this one. Tapping the account itself, not the arrow, opens its details.
+**Signing a device out.** Each account that is signed in somewhere has a down arrow at the right of its row. Tap it to see that account's active sessions: the device, "(this device)" on the one you are using, and when it was last active. **Sign out** ends that one session, so that phone or browser has to log in again. The sessions are closed until you open them, and an account with no sessions has no arrow. A TV shows with its name and "TV", where it was connected from and when, and has **Disconnect** instead of **Sign out** (see [Connect a TV](#connect-a-tv)). Signing out your own current device logs you out of this one. Tapping the account itself, not the arrow, opens its details.
 
 To remove another account, open that user's page and choose the red **Remove user** button at the bottom. The confirmation explains that the person will be signed out everywhere. You cannot remove your own account.
 To switch an account off for a while and keep it, see [Disable an account instead of removing it](#disable-an-account-instead-of-removing-it).
@@ -34,6 +34,7 @@ destroy or reconfigure.**
 | Delete a child and everything recorded for them (nights, reviews, bed transitions, recordings, timelapses) | No | Yes |
 | Change global settings (detection, notifications, providers, recording retention) | No | Yes |
 | Manage caregiver/admin accounts and sessions | No | Yes |
+| Connect a TV (sign in the Android TV app by approving its code) and disconnect their own TVs | Yes | Yes |
 
 Deleting by hand is not the same as **retention**: the automatic sweep of old alert clips and wake clips
 (Settings → Camera and recording → Recording, admin only to configure) runs on a timer on every install, whoever is signed in.
@@ -110,6 +111,19 @@ demo refuses both actions.
 
 **Going back to an older version.** A version of Nightlight from before this feature ignores the setting, so a disabled
 account can sign in there. Its devices stay signed out until it does.
+
+## Connect a TV
+
+**Any signed-in user can connect a TV**, caregivers included: it is not an admin job. On your phone or computer, go to **Settings → Connect a TV**, type the code the TV is showing, check the name and device, and choose **Approve**. The step-by-step is in [Android TV](mobile.md#android-tv).
+
+What to know, because it differs from a normal sign-in:
+
+- **The TV can only watch and listen to the cameras.** It signs in as the person who approved it, but with a caregiver's limits at most, even when an admin approved it. It cannot change anything or open children, sleep reports, recordings, clips, users or settings.
+- **It outlives a plain sign-out of the phone that approved it.** Signing out of your phone with the **Sign out** button does not switch off the living-room TV. Ending that phone's sign-in from the list under **Settings → Account → Signed in on** (or an admin ending it under **Settings → Users**) **does** also disconnect the TVs it connected, and the confirmation says so.
+- **A TV lasts as long as any sign-in** (`SESSION_TTL_DAYS`, below), then shows its code screen again.
+- **Each person can have up to 5 TVs connected or waiting.** Past that, approving says so; disconnect one first.
+- **To disconnect a TV:** under **Settings → Account → Signed in on**, find the row with the TV's name and "TV", and choose **Disconnect**. It shows where it was connected from and when. An admin sees every TV under **Settings → Users**. Disabling or removing an account, or changing its password from another device, disconnects its TVs too.
+- **Only approve a code you read on your own TV.** The page shows the TV's name in quotes and its device next to it. A name is whatever the TV chose to call itself, so check the device and the code too.
 
 ## Invite a caregiver with a link
 

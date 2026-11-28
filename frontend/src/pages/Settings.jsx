@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   SlidersHorizontal, Plug, Globe, ScrollText, Users, Video,
-  Info, Server, ListChecks,
+  Info, Server, ListChecks, Tv,
 } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/AuthContext.jsx';
@@ -53,6 +53,10 @@ export default function Settings() {
           <NavRow leading={<Avatar name={displayName(user)} src={user?.photo} size={50} />}
             label={displayName(user)} sub={`${user?.role} · Account`}
             onClick={() => navigate('/account', BACK)} />
+          {/* #1237: for EVERY signed-in user, not an admin item: a caregiver can sign in the living-room TV too (design §12.1). It sits
+              with Account because what it makes (the TV's sign-in) is listed and ended there. */}
+          <NavRow Icon={Tv} label="Connect a TV" sub="Sign in the Nightlight TV app by entering the code on the TV"
+            onClick={() => navigate('/pair', BACK)} />
         </div>
 
         {isAdmin && (

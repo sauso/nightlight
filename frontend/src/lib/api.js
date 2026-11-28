@@ -1,3 +1,5 @@
+import { signedOutPath } from './tvMode.js';
+
 const TOKEN_KEY = 'nightlight_token';
 
 export function getToken() {
@@ -155,7 +157,11 @@ async function exchange(method, url, body, headers, signal, as) {
     const replaced = rejected !== null && getToken() !== rejected;
     if (!replaced) {
       setToken(null);
-      window.location.hash = '#/login';
+      // A TV goes to its pairing screen, not the password form: a TV has only a remote, and its sign-in is the code
+      // (planning/tv-pairing-design.md §8; lib/tvMode.js says how "this is a TV" is known). Only a 401 gets here: a 403
+      // (a TV session asked for something it may not have: code TV_SESSION_RESTRICTED) leaves the sign-in alone, because
+      // that TV is still signed in and a sign-out would throw it back to pairing every time something refuses it.
+      window.location.hash = `#${signedOutPath()}`;
       // After the token is cleared, so a listener sees the signed-out state. Behind the `signal.aborted`
       // check above on purpose: a request that already timed out must not sign anyone out (#562 keeps that).
       // Over a copy, so who is called is fixed when the 401 arrives: a listener registered by another listener
