@@ -17403,8 +17403,8 @@
   {
     "label": "#562 TTL F5: listeners are called BEFORE the token is cleared",
     "file": "frontend/src/lib/api.js",
-    "find": "      setToken(null);\n      window.location.hash = '#/login';",
-    "replace": "      for (const listener of [...unauthorizedListeners]) listener(rejected);\n      setToken(null);\n      window.location.hash = '#/login';",
+    "find": "    if (!replaced) {\n      setToken(null);",
+    "replace": "    if (!replaced) {\n      for (const listener of [...unauthorizedListeners]) listener(rejected);\n      setToken(null);",
     "expect": "killed",
     "tests": ["lib/api.test.js"],
     "namePattern": "onUnauthorized"
@@ -19230,8 +19230,8 @@
   {
     "label": "#697 api.js: a 401 no longer sends the person to the sign-in form (#/login redirect removed)",
     "file": "frontend/src/lib/api.js",
-    "find": "window.location.hash = '#/login';",
-    "replace": "void '#/login';",
+    "find": "window.location.hash = `#${signedOutPath()}`;",
+    "replace": "void signedOutPath;",
     "expect": "killed",
     "tests": ["wrongPassword697.test.jsx"],
     "namePattern": "control: a real 401",
