@@ -67,7 +67,7 @@ Finding [ESPHome devices](esphome.md#finding-devices) also browses mDNS. It need
 - a name made from the start of that id, such as `Nightlight-1a2b3c4d`. The machine's own host name is not announced;
 - the IPv4 address of every network interface the container can see. With host networking that includes Docker's internal addresses; a phone is expected to try each one.
 
-The name a phone will show is your **App name** (Settings → General), which it reads from `/api/health`. Like the sign-in screen, that is visible without signing in, so don't use a child's name or your family name there. `/api/health` answers with the same id, the app name and `"ok": true`, and never the version.
+The name a phone will show is your **App name** (Settings → General), which it reads from `/api/health`. Like the sign-in screen, that is visible without signing in, so don't use a child's name or your family name there. `/api/health` answers with the same id, the app name and `"ok": true`, and never the version. If you have set [`CUSTOM_URL`](remote-access.md#custom_url--your-own-address-for-the-phone-apps) it also answers with that address as `address` (unset by default, and then the key is absent), so the phone app's search can show your domain on the server's card instead of an IP address. It is your public address, so it is visible without signing in too; a Tailscale name is never included.
 
 Known limits:
 

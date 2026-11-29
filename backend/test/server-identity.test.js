@@ -99,6 +99,55 @@ describe('healthBody() and getServerIdentity()', () => {
     assert.deepEqual(serverIdentity.healthBody(), { ok: true, app: 'nightlight', id, name: 'Upstairs monitor' });
   });
 
+  describe('address (the operator\'s CUSTOM_URL, shown on the phone app\'s search card)', () => {
+    // The real customUrl() reads process.env, so these set it and put it back: no injected stand-in, so the test
+    // also covers the wiring from the env var to the reply.
+    const saved = process.env.CUSTOM_URL;
+    const withCustomUrl = (value, fn) => {
+      if (value === undefined) delete process.env.CUSTOM_URL; else process.env.CUSTOM_URL = value;
+      try { return fn(); } finally {
+        if (saved === undefined) delete process.env.CUSTOM_URL; else process.env.CUSTOM_URL = saved;
+      }
+    };
+    const OLD_KEYS = ['app', 'id', 'name', 'ok'];
+
+    test('★ a valid CUSTOM_URL comes back as `address`, as the validated origin', () => {
+      const body = withCustomUrl('https://Home.Example.com:8443/', () => serverIdentity.healthBody());
+      assert.equal(body.address, 'https://home.example.com:8443');
+      assert.deepEqual(Object.keys(body).sort(), [...OLD_KEYS, 'address'].sort());
+    });
+
+    test('★ with none set the body has no `address` key at all (not null): byte-for-byte the old shape', () => {
+      for (const unset of [undefined, '', '   ']) {
+        const body = withCustomUrl(unset, () => serverIdentity.healthBody());
+        assert.deepEqual(Object.keys(body).sort(), OLD_KEYS, `CUSTOM_URL=${JSON.stringify(unset)}`);
+      }
+    });
+
+    test('★ an invalid CUSTOM_URL yields no `address`, and the raw value appears nowhere in the reply', () => {
+      const warn = mock.method(logger, 'warn', () => {});
+      try {
+        const bad = [
+          'http://home.example.com',          // not https
+          'https://home.example.com/path',    // a path
+          'https://user:pw@home.example.com', // credentials
+          'https://192.168.1.50',             // an IP
+          'https://box.tail1234.ts.net',      // a Tailscale name is never put in a public reply
+          'https://nightlight.local',         // not a public name
+          'https://home.example.com?x=1',     // a query
+        ];
+        for (const raw of bad) {
+          const body = withCustomUrl(raw, () => serverIdentity.healthBody());
+          assert.deepEqual(Object.keys(body).sort(), OLD_KEYS, `accepted ${raw}`);
+          assert.ok(!JSON.stringify(body).includes(raw), `the raw value leaked: ${raw}`);
+        }
+      } finally {
+        warn.mock.restore();
+      }
+    });
+
+  });
+
   test('an empty app name reads as "Nightlight"', () => {
     assert.deepEqual(
       serverIdentity.getServerIdentity({ read: () => ({ server_id: 'x', app_name: '' }) }),
