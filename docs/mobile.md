@@ -177,7 +177,7 @@ If you would rather type, choose **Sign in with a password instead** on the TV's
 
 If the TV says "Too many TVs are waiting to connect", wait a few minutes or use the password. This is a limit on how many TVs can be waiting at once on one address (3 per address and 20 in all).
 
-**What you see.** The screen opens by itself when the app starts on a TV. One camera is highlighted at a time with a thick border. Each tile shows the camera name, whether it is Live, Reconnecting or Offline, and a badge that says **Listening** or **Muted**. With one camera you get one big tile, two sit side by side, three or four make a grid of two by two, and from five up the page scrolls a row at a time, three tiles across.
+**What you see.** The screen opens by itself when the app starts on a TV. The top shows the Nightlight logo and your app name, on a dark background: the TV screens are always dark, whatever the device's light or dark setting, because a TV has no way to change it. One camera is highlighted at a time with a thick border. Each tile shows the camera name, whether it is Live, Reconnecting or Offline, and a badge that says **Listening** or **Muted**. With one camera you get one big tile, two sit side by side, three or four make a grid of two by two, and from five up the page scrolls a row at a time, three tiles across.
 
 | Remote key | What it does |
 |---|---|

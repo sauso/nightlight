@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useLayoutEffect, useSyncExternalStore } from 'react';
 
 // "This page is running on a TV": one flag, kept in memory for the life of the page, so the two places that send a
 // signed-out visitor to a sign-in screen can send a TV to the pairing screen (/tv/pair) instead of /login
@@ -44,6 +44,26 @@ export function subscribeTvMode(listener) {
 // React hook: re-renders its component when the flag turns on.
 export function useTvMode() {
   return useSyncExternalStore(subscribeTvMode, isTvMode, () => false);
+}
+
+// The TV screens are ALWAYS drawn in the night palette, whatever this device's theme says (#1237, owner: "needs more branding").
+// WHY: a TV has no theme toggle and a remote cannot reach one; a TV whose device theme is light (not checked what a real
+// TV's WebView reports) would put a lavender-white screen in a dark nursery, which is the opposite of calm. WHY by the attribute and not by
+// redefining the colour tokens on .tv-screen: the tokens live only in the two theme blocks of index.css and a test
+// (paletteTokens.test.jsx) fails on any other place that declares them, so the one source of the night colours stays one.
+// It is set before the first paint (layout effect: no light flash) and the previous value is put back when the screen unmounts,
+// so nothing else in the app is affected. NOT handled: the OS flipping light/dark while a TV screen is open (lib/theme.js would
+// re-stamp the attribute); a TV screen is left on for hours but its system theme does not change under it in practice.
+export function useNightLook() {
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    const before = root.getAttribute('data-theme');
+    root.setAttribute('data-theme', 'dark');
+    return () => {
+      if (before === null) root.removeAttribute('data-theme');
+      else root.setAttribute('data-theme', before);
+    };
+  }, []);
 }
 
 // Tests only: the flag is module state, so one test's TV would be the next test's.

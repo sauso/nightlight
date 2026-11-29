@@ -1165,7 +1165,19 @@ nothing else: no `CameraTile`, no nav bar, no header. Everything is under `.tv-*
 - **Sizes are `vh`/`vw`, never px.** A TV's WebView reports a CSS viewport that depends on the panel and the pixel ratio (a 1080p
   panel at 2x is 960 x 540), so a px size is twice too big or too small on some devices. The numbers are 1080p pixels divided by
   10.8: **camera name 3vh (32px at 1080p; the floor for reading from a sofa is 28px, 2.6vh)**, status line and speaker badge 2.6-2.8vh,
-  buttons 2.8vh, page title 4vh. Chosen by judgement and looked at in a 1920x1080 desktop window; not measured on a TV.
+  buttons 2.8vh, app name in the bar 4.4vh. Chosen by judgement and looked at in a 1920x1080 desktop window; not measured on a TV.
+- **Branding (owner, 2026-11-29: "needs more branding").** The top bar is the logo tile (`components/Logo.jsx`, glow variant, **7.5vh**, just under the
+  bar's 8vh minimum so the bar does not grow and the tile arithmetic in `index.css` still holds) beside the app name (`settings.app_name`, Nunito 800, 4.4vh),
+  with **Listen to all** and **Reconnect** at the right. Loading, failed and empty put a larger logo (**12vh**, glow) above their message, so a screen with no
+  tiles is still Nightlight's; the "couldn't refresh" line does not (the tiles are on screen). Each tile has a thin accent line between the picture and the name:
+  an inset shadow, not a border, because a border would add height to every tile. The line is decoration; the badge and the focus ring carry the meaning.
+- **The background is the night palette, always.** `useNightLook` (`lib/tvMode.js`) sets `data-theme="dark"` on `<html>` while a TV screen is open and puts the
+  previous value back when it closes, so a device whose theme is light still shows a dark TV. WHY: a remote cannot reach a theme toggle, and a bright
+  screen in a dark nursery is not calm. WHY by the attribute and not by redefining the tokens on `.tv-screen`: the tokens live only in the two theme blocks and
+  `paletteTokens.test.jsx` fails on any other place that declares them. The page is a **static vertical gradient**: the child hero card's lightest stop
+  (`#2C2F63`, held as `--tv-sky` on `.tv-screen`) at the top, fading into `--bg` (`#14142A`) by 45% of the height. No image, no animation and no blur, because a weak
+  TV repaints a moving or filtered background on every video frame. `--text-primary` and `--text-secondary` stay at 4.5:1 or more over the whole gradient
+  (`test/tvBranding.test.js` recomputes it at the lightest stop and at `--bg`). No colour here is new: `--tv-sky` is `.night`'s own stop and the test says so.
 - **Safe margin: 5vh / 5vw on every edge** (a TV may crop its picture edge). Full screen is the one exception for the video itself;
   its name and status still sit inside the margin.
 - **Minimum sizes:** nothing a person must read or press is below 2.6vh; the **Listen to all** and Reconnect buttons and the hint bar are at least 7vh tall.
@@ -1194,6 +1206,10 @@ nothing else: no `CameraTile`, no nav bar, no header. Everything is under `.tv-*
 The TV's sign-in: a code for a phone to approve, with a password form as the fallback. It reuses the frame, the focus ring and the
 `.tv-btn` of the camera screen, plus these under `.tv-pair*` and `.tv-input`:
 
+- **The hero is the brand's:** the logo tile (glow) beside the app name (5.5vh, Nunito 800), centred above everything, with one friendly line under the name
+  ("Watch your cameras on the big screen.", 3vh, `--text-secondary`). The logo is **14vh** on the code screen and **9vh** on the password form, where the fields need
+  the height and the friendly line is left out, so the form fits at 1080p without scrolling a remote. It is side by side rather than stacked because a stacked
+  hero would leave no slack inside the 90vh the safe margins allow. The background is the camera screen's (above).
 - **The code is the largest thing on screen: 12vh, weight 800, letter-spaced** (`BCDF-GHJK`), with the one-line instruction above it (3vh)
   and the countdown and status line below (2.8vh). Spelled out letter by letter for a screen reader.
 - **The QR is 36vh square on a white ground with black modules whatever the theme.** The other QR codes in the app follow the theme's
