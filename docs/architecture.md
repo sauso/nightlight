@@ -517,12 +517,23 @@ column, the revoke cascade), plus the `#1237` cases in `talk-socket.test.js` and
 
 ### TV pairing (#1237)
 
-The device-code flow of RFC 8628: the TV starts a pairing and shows a short code, a signed-in person types the code and
-approves it, and the TV, polling, collects a TV session. All in `routes/auth.js` (the pairing section at the end: it
+The device-code flow of RFC 8628: the TV starts a pairing and shows a short code, a signed-in person types the code (or
+scans the TV's QR, which carries it) and approves it, and the TV, polling, collects a TV session. All in `routes/auth.js` (the pairing section at the end: it
 needs the module-private `createSession` and `sign`, as the invite redeem does); the pure parts (codes, the label) are
 `lib/tvPairing.js`. Screens: `pages/TvPair.jsx` (`/tv/pair`, the TV) and `pages/PairTv.jsx` (`/pair`, the approval page); on a TV session the web app
 makes no children, push or remote-access request (`CamerasContext.jsx`, `App.jsx`) and a 401 goes to `/tv/pair`, not `/login`
 (`lib/tvMode.js`, `lib/api.js`, `Protected`). User-facing rules: [SECURITY.md](../SECURITY.md#pairing-a-tv).
+
+**The QR link (owner's decision, 2026-11-29; design §14).** The TV's QR is `<address>/#/pair?code=BCDF-GHJK`, built by
+`lib/pairLink.js` `pairingLink`: `<address>` is the start answer's `connect_url` when it is exactly an https origin
+(`safeConnectUrl`), else the TV's own `window.location.origin`. The approval page reads `code` from the hash's query
+(`useSearchParams`) or, on a cold start, from `captureLinkCodeFromLocation` (called in `main.jsx` before React, because a stale
+sign-in's 401 from AuthProvider's first check would rewrite the address first). Only the TV's shape is accepted (`linkUserCode`: 8
+symbols of the alphabet, an optional dash; the alphabet is a copy of the server's, compared by `pairLink.test.jsx`); the code is
+taken out of the address at once and kept in the page's state, which looks it up with `/device/pending` (the typed path's call) and
+**never** calls `/device/approve` without the button. Signed out, the page renders `Login` with `stayHere` (no `navigate('/')`
+after any sign-in), and `signedOutPath()` keeps a 401 on `#/pair` there (a wrong password is a 401), so the code survives signing
+in; a signed-out TV is sent to `/tv/pair` instead.
 
 **Data.** `tv_pairings`, one row per pairing (`CREATE TABLE IF NOT EXISTS` in `db.js`): `device_hash` (sha256 hex of
 the TV's `device_code`, UNIQUE; the code itself is never stored), `user_code` (upper case, no dash, UNIQUE), `label`,
@@ -542,7 +553,7 @@ left is null.
 
 | Route | Gate | Request | Answer |
 |---|---|---|---|
-| `POST /api/auth/device/start` | public | `{ label? }` | `{ device_code, user_code, expires_in: 600, interval: 3 }`; `400` for a label that is not text; `429 { "error": "pair_busy" }` when nothing can be evicted |
+| `POST /api/auth/device/start` | public | `{ label? }` | `{ device_code, user_code, expires_in: 600, interval: 3, connect_url }`; `connect_url` is `customUrl()` (`CUSTOM_URL` as `lib/customUrl.js` accepts it, an https origin) or `null`, never the raw value and never a Tailscale name (added 2026-11-29 for the TV's QR; an older TV ignores it); `400` for a label that is not text; `429 { "error": "pair_busy" }` when nothing can be evicted |
 | `POST /api/auth/device/poll` | public | `{ device_code }` | always `200`: `{ status: "pending" \| "slow_down" \| "denied" \| "expired" }`, or `{ status: "approved", token, user }` (the `/login` shape, `role: "caregiver"`, `kind: "tv"`); only the limiter answers `429` |
 | `POST /api/auth/device/pending` | signed in | `{ user_code }` | `{ label, device, created_at }` |
 | `POST /api/auth/device/approve` | signed in | `{ user_code }` | `{ ok: true }`; `409 { "error": "tv_limit" }` when the account's live TV sessions plus its other approvals not yet collected reach 5 (the pairing stays pending) |

@@ -114,7 +114,7 @@ account can sign in there. Its devices stay signed out until it does.
 
 ## Connect a TV
 
-**Any signed-in user can connect a TV**, caregivers included: it is not an admin job. On your phone or computer, go to **Settings → Connect a TV**, type the code the TV is showing, check the name and device, and choose **Approve**. The step-by-step is in [Android TV](mobile.md#android-tv).
+**Any signed-in user can connect a TV**, caregivers included: it is not an admin job. Scan the QR code on the TV with your phone, or go to **Settings → Connect a TV** and type the code the TV is showing. Check the name and device, and choose **Approve**. If the phone is not signed in at the address the QR opens, the page shows the normal sign-in form first, then the TV. The step-by-step is in [Android TV](mobile.md#android-tv).
 
 What to know, because it differs from a normal sign-in:
 
@@ -124,6 +124,7 @@ What to know, because it differs from a normal sign-in:
 - **Each person can have up to 5 TVs connected or waiting.** Past that, approving says so; disconnect one first.
 - **To disconnect a TV:** under **Settings → Account → Signed in on**, find the row with the TV's name and "TV", and choose **Disconnect**. It shows where it was connected from and when. An admin sees every TV under **Settings → Users**. Disabling or removing an account, or changing its password from another device, disconnects its TVs too.
 - **Only approve a code you read on your own TV.** The page shows the TV's name in quotes and its device next to it. A name is whatever the TV chose to call itself, so check the device and the code too.
+- **A link can carry a code, and it is not proof.** The QR on the TV is a link with the code in it, so a link someone sends you can carry the code of their device. Opening it never connects anything: you still see the TV and must choose **Approve**, and the page says when you opened it from a link or QR code. Only approve one you scanned from your own TV's screen.
 
 ## Invite a caregiver with a link
 

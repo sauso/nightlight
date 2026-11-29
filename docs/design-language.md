@@ -1214,7 +1214,8 @@ The TV's sign-in: a code for a phone to approve, with a password form as the fal
   and the countdown and status line below (2.8vh). Spelled out letter by letter for a screen reader.
 - **The QR is 36vh square on a white ground with black modules whatever the theme.** The other QR codes in the app follow the theme's
   colours; this one does not, because an inverted code (light on dark) is not read by every phone camera. Its caption is the second
-  small line ("or scan this, then enter the code"). It encodes `<origin>/#/pair` and **no code**.
+  small line ("or scan this with your phone"). It encodes the approval page **with the code on screen**,
+  `<address>/#/pair?code=BCDF-GHJK` (the server's `CUSTOM_URL` or the TV's own address; `lib/pairLink.js`), so it changes with each code.
 - **One focusable control on the code screen**: "Sign in with a password instead", focused on arrival, so OK always does something.
   The form is a short column (username, password, Sign in, Back to the code) with the same ring; inputs are 3vh text in 7vh-tall boxes.
   Up and Down move between them, Left and Right stay in a text field. The remote's Back returns from the form to the code, and from the
@@ -1225,7 +1226,9 @@ The TV's sign-in: a code for a phone to approve, with a password form as the fal
 
 The page that approves it on a phone (`pages/PairTv.jsx`, `/pair`) uses the ordinary phone styles: a card with a code box, then the TV's
 name in quotes with its device text in a separate element beside it, "Requested N minutes ago", the sentence naming the code, and
-**Approve** and **Deny**. A signed-out visitor sees the app logo and one line of instructions, with no form.
+**Approve** and **Deny**. Opened from the TV's QR (a link with the code), it skips the box ("Looking up the TV…" while it asks) and
+the review card has one more sentence: "You opened this from a link or QR code. Only approve if you scanned it from your own TV's
+screen." A signed-out visitor sees the ordinary sign-in screen, then the review card.
 
 ---
 

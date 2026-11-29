@@ -166,12 +166,14 @@ Watch your cameras on a TV with a remote: big live tiles, no menus, one button t
 **Signing the TV in.** Typing a password with a remote is awkward, so the TV signs in with a code that you approve on your phone or computer.
 
 1. The TV shows a code such as `BCDF-GHJK`, a QR code and a countdown. The code lasts 10 minutes; when it runs out the TV shows a new one by itself.
-2. On your phone, open Nightlight at your usual address and go to **Settings, Connect a TV**. Type the code shown on the TV and choose **Continue**.
+2. On your phone, scan the QR code. It opens the **Connect a TV** page with the TV's code already in it. (Or open Nightlight at your usual address, go to **Settings, Connect a TV**, type the code shown on the TV and choose **Continue**.)
 3. Check that the name and device shown are your TV, and that the code in the sentence matches the one on the screen. Choose **Approve**. The TV opens its cameras within a few seconds. Choose **Deny** if you do not recognise it.
 
-Scanning the QR code only opens the **Connect a TV** page; it never fills in the code, so you always type the code from the TV yourself. If your phone is not signed in, that page tells you to open Nightlight at your usual address and sign in first, and has no sign-in form of its own. If your phone cannot reach the address the TV uses (for example it is on mobile data and the TV was set up with a home-network address), use **Settings, Connect a TV** on the address your phone already uses.
+Scanning never approves anything by itself: you always see the TV first and choose **Approve**. If your phone is not signed in at the address the QR opens, the page shows the normal sign-in form first, then the TV. A typo in the password keeps you on that page.
 
-**Only approve a code you read on your own TV.** Someone who gets you to approve their code gives them a view of your cameras (see "What the TV can do" below). Nightlight cannot tell you whether a request came from your home, so it never says "same network" as a reason to trust one.
+Which address the QR opens: your own domain when the server has [`CUSTOM_URL`](remote-access.md#custom_url--your-own-address-for-the-phone-apps) set, so the phone is not sent to a bare IP address; otherwise the address the TV itself uses. If the QR does not open on your phone (for example the phone is on mobile data and the TV uses a home-network address, or your own domain does not open from inside your home), type the code in **Settings, Connect a TV** at the address your phone already uses.
+
+**Only approve a code you read on your own TV.** Because the QR carries the code, a link someone sends you can carry their code too. When the page was opened from a link or QR code it says so: "Only approve if you scanned it from your own TV's screen." Someone who gets you to approve their code gives them a view of your cameras (see "What the TV can do" below). Nightlight cannot tell you whether a request came from your home, so it never says "same network" as a reason to trust one.
 
 If you would rather type, choose **Sign in with a password instead** on the TV's code screen. It also gives a watch-and-listen-only session, the same as approving by code. The password form is only on that screen: signing in through the ordinary sign-in page in a TV's browser gives a normal, full session.
 

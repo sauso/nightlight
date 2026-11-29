@@ -7,6 +7,7 @@ import { useSettings } from '../lib/SettingsContext.jsx';
 import { nextFocus } from '../lib/tvNav.js';
 import { setBackHandler } from '../lib/backInterceptor.js';
 import { markTvMode, useNightLook } from '../lib/tvMode.js';
+import { pairingLink } from '../lib/pairLink.js';
 import Logo from '../components/Logo.jsx';
 import QrCode from '../components/QrCode.jsx';
 
@@ -14,17 +15,23 @@ import QrCode from '../components/QrCode.jsx';
 // fallback. Design: planning/tv-pairing-design.md §2, §6.3, §9. User-facing description: docs/mobile.md "Android TV".
 //
 // THE FLOW. POST /auth/device/start gives a `device_code` (a SECRET this TV keeps) and a `user_code` (what the screen shows).
-// A person signed in on their phone types the user_code and approves; this screen polls /auth/device/poll with the device_code
-// until it answers `approved` with a session, which is stored exactly as the password form stores one (useAuth().login).
+// A person on their phone types the user_code (or scans the QR, which carries it) and approves; this screen polls
+// /auth/device/poll with the device_code until it answers `approved` with a session, which is stored exactly as the password
+// form stores one (useAuth().login).
 //
 // THE device_code NEVER LEAVES THIS FILE'S MEMORY (design §3 row 3): it is a local variable of the effect below. It is not
 // state (so it is never rendered), not in the address, not in sessionStorage, not in the QR, not in a log. A reload simply starts
 // a new pairing (the server drops this address's oldest unapproved one, design §3 row 6), which is why it is not kept across a
 // reload: keeping a secret in storage to save one reload's code was not worth the exposure.
 //
-// THE QR carries NO code at all: it is `<origin>/#/pair`, the page where a person types the code they read from this screen
-// (design §2 and §3 row 1: the approver must type the code, so a relayed QR cannot approve anything by itself). `origin` is the
-// address THIS TV uses for the server, which is the one the phone is most likely to reach.
+// THE QR carries the code: `<address>/#/pair?code=BCDF-GHJK`, the approval page with this screen's code in it (owner's decision,
+// 2026-11-29; design §2, §3 row 1b). Until then it was `<origin>/#/pair` with NO code and the person typed it; that left a phone
+// signed in at a different address than this TV's with nothing to do. The link only OPENS the review: the phone still shows what
+// is asking and the person taps Approve (pages/PairTv.jsx says why that is the line that matters). So the QR changes with every
+// new code. `<address>` is the server's friendly address when it offers one (`connect_url` in the start answer: CUSTOM_URL,
+// so a phone is not sent to a bare IP) and THIS TV's own address otherwise. The TV checks `connect_url` again before using it
+// (lib/pairLink.js safeConnectUrl: an https origin and nothing else), because to the TV it is text from a network answer. The
+// device_code is never in it. The code is still shown in large type, and typing it on the phone still works.
 //
 // THE PASSWORD FORM lives HERE and not on /login, and it ALWAYS sends `tv: true` (design §6.3): a password typed on a TV gets a
 // view-only TV session like a paired one, never an ordinary one. The flag is tied to this form, not to detecting a television,
@@ -157,7 +164,8 @@ function usePairing(onApproved) {
       deviceCode = started.device_code;
       intervalMs = Math.max(1, Number(started.interval) || 3) * 1000;
       const lifetimeMs = Math.max(1, Number(started.expires_in) || 600) * 1000;
-      setPairing({ userCode: started.user_code, expiresAt: Date.now() + lifetimeMs });
+      // connect_url is kept as sent (an older server sends none); it is checked where it is used, in the QR.
+      setPairing({ userCode: started.user_code, connectUrl: started.connect_url, expiresAt: Date.now() + lifetimeMs });
       // The code runs out: ask for a new one by ourselves (design §4.2). The server says `expired` too, at the next poll, but a
       // TV that cannot reach it still must not show a dead code for hours.
       expiryTimer = setTimeout(() => { finish(); setNotice(null); restart(); }, lifetimeMs);
@@ -303,8 +311,13 @@ function Pairing() {
 
   const { pairing, problem, notice } = usePairing(signedIn);
 
-  // The QR: the address of the approval page on the server THIS TV uses. No code, no secret (header comment).
-  const qrValue = useMemo(() => `${window.location.origin}/#/pair`, []);
+  // The code is shown, and put in the QR, only while there is one that can be approved: not while every slot is busy.
+  const showCode = !!pairing && problem !== 'busy';
+  // The QR: the approval page with this code, at the friendly address or this TV's own (header comment). Never the device_code.
+  const qrValue = useMemo(
+    () => pairingLink(pairing?.connectUrl, showCode ? pairing.userCode : null, window.location.origin),
+    [pairing, showCode],
+  );
 
   // ---- Focus ----------------------------------------------------------------------------------------------------------
   // The page's own, as TvMonitor's: arrow keys move it by lib/tvNav.js over the controls' rectangles, and the ring is drawn from
@@ -400,7 +413,7 @@ function Pairing() {
           <div className="tv-pair__body">
             <div className="tv-pair__main">
               <p className="tv-pair__lead">On your phone, open Nightlight and go to Settings, then Connect a TV, and enter this code</p>
-              {pairing && problem !== 'busy' ? (
+              {showCode ? (
                 // Spelled out for a screen reader, which would otherwise read "BCDF-GHJK" as a word.
                 <p className="tv-pair__code" aria-label={pairing.userCode.replace(/[^A-Z]/gi, ' ').trim().split('').join(' ')}>{pairing.userCode}</p>
               ) : (
@@ -415,7 +428,8 @@ function Pairing() {
               <p className="tv-pair__status" role="status">{statusLine}</p>
             </div>
             <div className="tv-pair__qr">
-              <QrCode value={qrValue} label="or scan this, then enter the code" />
+              {/* The code is in the link, so the caption no longer says "then enter the code". */}
+              <QrCode value={qrValue} label="or scan this with your phone" />
             </div>
           </div>
           <button type="button" className="tv-btn tv-pair__alt" onClick={() => setShowForm(true)} {...focusProps('use-password')}>

@@ -6,6 +6,9 @@
 // THE CLAIMS, each with the test below that fails without it (mutants: scripts/mutants.json, "#1237 pairing ..."):
 //   - the device_code is answered once and only its sha256 is stored                     "start ... only the sha256"
 //     (and no GET returns device_hash: secrets-never-returned.test.js plants a marker in it)
+//   - start's connect_url is CUSTOM_URL as customUrl() accepts it, or null; a refused value
+//     never appears; the answer is the four RFC 8628 fields plus connect_url and nothing
+//     else (no Tailscale name). Mutant "#1237 link: ... as typed"                            "connect_url"
 //   - user codes: the alphabet, 8 symbols, any case, dash or spaces; a taken code is
 //     drawn again                                                                          "codes", "collision"
 //   - the label: control and bidi characters gone, one line, at most 40 characters        "sanitiseLabel", "start"
@@ -296,7 +299,9 @@ describe('★ #1237 pairing: POST /device/start', () => {
     const t0 = freezeClock();
     const res = await start({ label: '  Living\nroom\u202E TV\u0000 ' }, { ip: '10.97.1.2' });
     assert.equal(res.status, 200, JSON.stringify(res.body));
-    assert.deepEqual(Object.keys(res.body).sort(), ['device_code', 'expires_in', 'interval', 'user_code']);
+    // The four RFC 8628 fields plus connect_url (null here: this file runs with CUSTOM_URL unset; see "connect_url" below).
+    assert.deepEqual(Object.keys(res.body).sort(), ['connect_url', 'device_code', 'expires_in', 'interval', 'user_code']);
+    assert.equal(res.body.connect_url, null);
     assert.match(res.body.device_code, /^[A-Za-z0-9_-]{43}$/);
     assert.match(res.body.user_code, CODE_SHAPE);
     assert.equal(res.body.expires_in, 600);
@@ -383,6 +388,72 @@ describe('★ #1237 pairing: POST /device/start', () => {
     assert.match(raw, /import \{[^}]*\bpurgeTvPairings\b[^}]*\} from '\.\/routes\/auth\.js';/);
     assert.match(code, /^purgeTvPairings\(\);\r?$/m, 'the pairing purge no longer runs at start');
     assert.match(code, /safeInterval\('', 24 \* 60 \* 60 \* 1000, purgeTvPairings\)/, 'the pairing purge is no longer daily');
+  });
+});
+
+// The friendly address for the TV's QR code (owner's decision, 2026-11-29; design §2): `connect_url` is CUSTOM_URL as
+// lib/customUrl.js accepts it, or null. This route needs no sign-in, so what matters most is what it must NOT say: a
+// refused value as typed, or any other address (no Tailscale name: the key set is pinned exactly).
+describe('★ #1237 link: POST /device/start answers connect_url', () => {
+  async function startWith(customUrl) {
+    const saved = process.env.CUSTOM_URL;
+    if (customUrl === undefined) delete process.env.CUSTOM_URL;
+    else process.env.CUSTOM_URL = customUrl;
+    try {
+      return await start();
+    } finally {
+      if (saved === undefined) delete process.env.CUSTOM_URL;
+      else process.env.CUSTOM_URL = saved;
+    }
+  }
+
+  test('★ is the configured CUSTOM_URL, as its origin (lower-case host, no final slash, a port kept)', async () => {
+    for (const [configured, expected] of [
+      ['https://home.example.com', 'https://home.example.com'],
+      ['  HTTPS://Home.Example.COM/  ', 'https://home.example.com'],
+      ['https://nightlight.example.org:8443', 'https://nightlight.example.org:8443'],
+    ]) {
+      const res = await startWith(configured);
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+      assert.equal(res.body.connect_url, expected, configured);
+    }
+  });
+
+  test('★ is null when CUSTOM_URL is unset or blank', async () => {
+    for (const configured of [undefined, '', '   ']) {
+      const res = await startWith(configured);
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+      assert.ok('connect_url' in res.body, 'the field is always there, null when there is no address');
+      assert.equal(res.body.connect_url, null, JSON.stringify(configured));
+    }
+  });
+
+  test('★ a CUSTOM_URL that customUrl refuses is null, and its text is nowhere in the answer', async () => {
+    // Each one carries a recognisable marker in the part that makes it invalid, so a leak of the raw value is visible.
+    for (const configured of [
+      'http://plainhttp-marker.example.com', // not HTTPS
+      'https://home.example.com/path-marker', // a path
+      'https://cred-marker:secret@home.example.com', // credentials
+      'https://192.168.77.12', // an IP address
+      'https://box-marker.tail1234.ts.net', // a Tailscale name: never in a public answer
+      'https://nas-marker.local', // a .local name
+      'https://home.example.com/?query-marker=1', // a query
+      'javascript:alert("js-marker")',
+    ]) {
+      const res = await startWith(configured);
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+      assert.equal(res.body.connect_url, null, configured);
+      const text = JSON.stringify(res.body);
+      for (const piece of ['marker', '192.168.77.12', 'ts.net', 'secret']) {
+        assert.ok(!text.includes(piece), `${configured}: "${piece}" leaked into ${text}`);
+      }
+    }
+  });
+
+  test('★ with CUSTOM_URL set the answer is exactly the old four fields plus connect_url', async () => {
+    const res = await startWith('https://home.example.com');
+    assert.deepEqual(Object.keys(res.body).sort(), ['connect_url', 'device_code', 'expires_in', 'interval', 'user_code']);
+    assert.match(res.body.user_code, CODE_SHAPE);
   });
 });
 

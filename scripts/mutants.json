@@ -27360,5 +27360,69 @@
     "expect": "killed",
     "tests": ["tv-pairing.test.js"],
     "namePattern": "below 20 live pairings"
+  },
+  {
+    "label": "#1237 link: a link's code approves by itself (the look-up is followed by an automatic approve)",
+    "file": "frontend/src/pages/PairTv.jsx",
+    "find": "      setFromLink(viaLink);\n      setStage('review');",
+    "replace": "      setFromLink(viaLink);\n      setStage('review');\n      if (viaLink) answer('approve');",
+    "expect": "killed",
+    "tests": ["pairTv.test.jsx"],
+    "namePattern": "NEVER approves or denies",
+    "note": "The key claim of the owner's 2026-11-29 decision: a link opens the review, only the Approve button approves."
+  },
+  {
+    "label": "#1237 link: the approval page leaves the code in the address",
+    "file": "frontend/src/pages/PairTv.jsx",
+    "find": "    if (loading || leaving || addressCode === null) return;",
+    "replace": "    return;",
+    "expect": "killed",
+    "tests": ["pairTv.test.jsx"],
+    "namePattern": "leaves the address"
+  },
+  {
+    "label": "#1237 link: the cold-start capture holds the code but leaves it in the address",
+    "file": "frontend/src/lib/pairLink.js",
+    "find": "  win.history.replaceState(win.history.state, '', ",
+    "replace": "  void (win.history.state, '', ",
+    "expect": "killed",
+    "tests": ["pairLink.test.jsx"],
+    "namePattern": "takes a valid code out of the address"
+  },
+  {
+    "label": "#1237 link: the TV's QR accepts a connect_url that is not https",
+    "file": "frontend/src/lib/pairLink.js",
+    "find": "  return url.protocol === 'https:' && raw === url.origin ? url.origin : null;",
+    "replace": "  return raw === url.origin ? url.origin : null;",
+    "expect": "killed",
+    "tests": ["tvPair.test.jsx", "pairLink.test.jsx"],
+    "namePattern": "falls back to this TV|not exactly an https origin"
+  },
+  {
+    "label": "#1237 link: a 401 on /pair (a wrong password) sends the page to /login, losing the code",
+    "file": "frontend/src/lib/tvMode.js",
+    "find": "  return signInStaysOnPairPage() ? '/pair' : '/login';",
+    "replace": "  return '/login';",
+    "expect": "killed",
+    "tests": ["pairTv.test.jsx", "pairLink.test.jsx"],
+    "namePattern": "wrong password keeps the page|keeps its visitor|the code survives the 401"
+  },
+  {
+    "label": "#1237 link: a signed-out TV gets the ordinary sign-in form on /pair (an ordinary session on a TV)",
+    "file": "frontend/src/pages/PairTv.jsx",
+    "find": "  if (!user && tv) return <Navigate to=\"/tv/pair\" replace />;",
+    "replace": "  if (false) return null;",
+    "expect": "killed",
+    "tests": ["pairTv.test.jsx"],
+    "namePattern": "signed-out TV goes to ITS pairing screen"
+  },
+  {
+    "label": "#1237 link: POST /device/start answers CUSTOM_URL as typed, not as customUrl() accepts it",
+    "file": "backend/src/routes/auth.js",
+    "find": "    connect_url: customUrl(),",
+    "replace": "    connect_url: process.env.CUSTOM_URL?.trim() || null,",
+    "expect": "killed",
+    "tests": ["tv-pairing.test.js"],
+    "namePattern": "customUrl refuses is null"
   }
 ]

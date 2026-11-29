@@ -35,7 +35,7 @@ TV (not signed in)                          Server                         Phone
  |                                          |<--- POST /api/auth/device/pending { user_code }
  |                                          |       (shows label and time)          |
  |                                          |<--- POST /api/auth/device/approve { user_code }
- |  POST /api/auth/device/poll ------------>|       (or /deny)  the approver TYPED the code
+ |  POST /api/auth/device/poll ------------>|       (or /deny)  a TAP; the code was typed or came in the QR link
  |   { device_code }   (every `interval`)   | approved? re-check the approver AND     |
  |<----- pending | denied | expired |       | the approving session, create the      |
  |       approved + session token           | session, return it ONCE                |
@@ -43,11 +43,17 @@ TV (not signed in)                          Server                         Phone
 ```
 
 Two ways to give the phone the code:
-- **QR.** `<origin>/#/pair`, where `<origin>` is the address the TV itself uses for the server. **The QR carries no code at all**
-  (nothing reads one: pre-filling is forbidden, §3 row 1). It only **opens the approval page**; the approver must **type the code**
-  shown on the TV. Works when the phone can reach that address (same Wi-Fi, or the same tailnet). A **signed-out** phone does not
-  get a sign-in form on that page (the TV chose the address, and a relayed QR must not teach people to type a password into
-  whatever it opens): it says "Open Nightlight at your usual address, sign in, then Settings, Connect a TV".
+- **QR.** `<address>/#/pair?code=BCDF-GHJK`: the approval page **with the TV's code in the link**. *Changed by the owner on
+  2026-11-29 (§14, "The QR link carries the code"); until then the QR was `<origin>/#/pair` with no code, the approver always typed
+  it, and a signed-out phone got instructions only.* `<address>` is the operator's `CUSTOM_URL` when it is set and valid (the start
+  answer's `connect_url`, an https origin; the TV checks it again), so a phone is not sent to a bare IP; otherwise it is the address
+  the TV itself uses. No Tailscale name is offered (it is not put in an answer nobody signed in for, and it opens only on a phone in
+  the same tailnet). The page reads the code only in the TV's own shape (8 symbols of the alphabet, an optional dash), takes it out
+  of the address at once and keeps it in its state, and runs the same look-up as a typed code, so the review card shows at once,
+  with one more sentence: "You opened this from a link or QR code. Only approve if you scanned it from your own TV's screen." **A
+  link never approves:** Approve is still a tap. A **signed-out** phone gets the ordinary sign-in form on that page and then the
+  review card for the same code (the two-factor step included; a wrong password keeps it there). Works when the phone can reach
+  that address.
 - **Typed.** Settings → **Connect a TV** on the phone's own, already-working Nightlight address, then type the code. This is the
   path for a phone on cellular, for a TV that was set up with a LAN address the phone cannot reach, and for a person who cannot scan.
   The TV screen says so in one line under the QR.
@@ -58,7 +64,7 @@ The TV also offers "Sign in with a password instead", which opens the existing f
 
 | # | Attack | Answer |
 |---|---|---|
-| 1 | **Relay / phishing.** The attacker starts a pairing on their own device and gets a victim (signed in) to approve the attacker's code. The attacker's device is then signed in as the victim. | This is the real risk of every device-code flow, so it gets the most weight: (a) the TV session is **view-only** (§6), so the blast radius is "can watch the cameras", not "can change settings, read history or remove users"; (b) **the approver must always type the full code**, never just tap (a QR or link only opens the page; nothing is pre-filled into the approval), so approving means reading a code from a screen and entering it, which is the deliberate step a relayed link does not give; (c) the approval page shows what is being approved (the label the device sent and when), and says "Only approve if the code matches the one on your TV"; (d) there is **no "same network" signal**: the address bucket (`clientBucketKey`) is not a network (two LAN devices have different buckets; a reverse proxy without `TRUST_PROXY` shares one for everybody; Tailscale peers are bucketed by account slot), so it could say "different" at home and "same" for a remote attacker. Address information is never shown as a safety signal; (e) the session is listed under Sessions as a TV, shows **where it was paired from** and is revocable (§8); (f) no admin notice in v1 (§12.5), but approve and claim each write an **audit log line** (§8); (g) the label is attacker-controlled, so the approval page shows it **in quotes, next to the TV's own browser/device string** (`describeDevice` of the start request's user agent), with control and bidi characters stripped, so a laptop calling itself "Living room TV" is visible as a laptop. Documented as a known limit. |
+| 1 | **Relay / phishing.** The attacker starts a pairing on their own device and gets a victim (signed in) to approve the attacker's code. The attacker's device is then signed in as the victim. | This is the real risk of every device-code flow, so it gets the most weight: (a) the TV session is **view-only** (§6), so the blast radius is "can watch the cameras", not "can change settings, read history or remove users"; (b) ***superseded by the owner on 2026-11-29 (§2, §14):*** the QR, and so any link, now carries the code and opens the review card at once. What stays: **a link never approves**, Approve is an explicit tap on a card that shows the label, the device text and "requested N minutes ago", plus "You opened this from a link or QR code. Only approve if you scanned it from your own TV's screen." The accepted cost: a stranger can start a pairing and send a signed-in person a link with THAT code, and one tap on Approve pairs the stranger's device (view-only) as that person, where before the person had to read a code off a screen and type it. *(Was: "the approver must always type the full code, never just tap (a QR or link only opens the page; nothing is pre-filled into the approval), so approving means reading a code from a screen and entering it, which is the deliberate step a relayed link does not give".)*; (c) the approval page shows what is being approved (the label the device sent and when), and says "Only approve if the code matches the one on your TV"; (d) there is **no "same network" signal**: the address bucket (`clientBucketKey`) is not a network (two LAN devices have different buckets; a reverse proxy without `TRUST_PROXY` shares one for everybody; Tailscale peers are bucketed by account slot), so it could say "different" at home and "same" for a remote attacker. Address information is never shown as a safety signal; (e) the session is listed under Sessions as a TV, shows **where it was paired from** and is revocable (§8); (f) no admin notice in v1 (§12.5), but approve and claim each write an **audit log line** (§8); (g) the label is attacker-controlled, so the approval page shows it **in quotes, next to the TV's own browser/device string** (`describeDevice` of the start request's user agent), with control and bidi characters stripped, so a laptop calling itself "Living room TV" is visible as a laptop. Documented as a known limit. |
 | 2 | **Guess a `user_code`** to approve someone's pending TV into the attacker's own account (a signed-in caregiver). | The code only works for a **signed-in** approver; 20 symbols x 8 characters = about 34 bits; a bounded number of pending pairings (§3 row 6); a failures-only limiter per user (§5; *corrected at build time, PR 1b: this row said "per user and per client", but §5 and the code have the per-user one only, keyed on the verified session's account whatever the source address*). Effect if it ever succeeded: the victim's TV shows the **attacker's** (view-only) session, which the attacker could already watch. Low value, not zero, so it is limited anyway. |
 | 3 | **Steal the `device_code`** to collect the session. | 256-bit random, held only by the TV in memory until claimed, sent only in a POST **body** (never a URL, never a log), stored **hashed** (sha256, as invites). The QR and the screen show only the `user_code`, which is not a credential. |
 | 4 | **Poll with a guessed `device_code`.** | 256 bits: not guessable. Unknown, expired and consumed codes answer the same `expired`. A per-client limiter anyway. |
@@ -67,7 +73,7 @@ The TV also offers "Sign in with a password instead", which opens the existing f
 | 7 | **Approve as a disabled, removed or demoted user**, or **approve and then be logged out, revoked or have the password changed**. | The approve route is `requireAuth`, so a disabled approver is already refused. The pairing stores **`approved_by_session`** (the approving session's id). At **claim** the guarantee is **`isLiveSessionId(approved_by_session)`** (it already requires the session row to exist, the account to exist and `disabled = 0`) plus `password_set = 1`, read inside the claim transaction, so there is no `await` between the check and `createSession` (the same shape as `/login/mfa` after #1233). A logout, a revoke, a disable, a removal, or a password change **made from another session** (which delete sessions today) therefore cancel an approved pairing without a hook in each path. **Exception, stated:** a self-service password change and an admin resetting their own password **keep the requesting session** (`PUT /me/password`, `PUT /users/:id`), so an approval given by that session survives it. The disable transaction also deletes the user's pairings, and `user_id` has `ON DELETE CASCADE`. |
 | 8 | **A stolen TV session** (TV resold, local malware). | View-only allowlist (§6); revocable (§8); it dies with the account (disable and remove already delete sessions); standard lifetime (§7). Restoring a database backup revives its sessions (§13). |
 | 9 | **MFA bypass.** | Pairing mints a session only from an **already signed-in** session. A session created **before** MFA was turned on never passed it (`/me/mfa/enable` signs nobody out), so the claim is only "as strong as the approving session"; stated in §13. No password or code is ever typed on the TV for this path. The password fallback keeps its existing MFA step (§6.3). There is no step-up concept in the app today (§12.2). |
-| 10 | **Cross-site request forgery on approve.** | The API takes the `Authorization: Bearer` header from `localStorage`, not a cookie, so a foreign page cannot ride the session. The approve call needs the typed code in its body. |
+| 10 | **Cross-site request forgery on approve.** | The API takes the `Authorization: Bearer` header from `localStorage`, not a cookie, so a foreign page cannot ride the session. The approve call needs the code in its body, and the approval page sends it only from the Approve button (a link's code reaches `/pending`, never `/approve`: §2, §14). |
 | 11 | **Enumeration.** | `/device/start` reveals nothing about accounts. `/device/pending` and `/approve` answer an unknown or expired `user_code` with one uniform 404 `pair_invalid`. |
 | 12 | **Secrets in logs.** | `device_code` and the session token are never logged. The `user_code` may be (it is not a credential). The QR fragment never reaches the server. |
 | 13 | **The TV session reaching a clip, a snapshot, the talk-back microphone or another admin-only response.** | §6: deny by default for every Express guard, an explicit rejection in the WebSocket handshake, the **effective role is `caregiver`** even for an admin approver, and response projections are tested (§6.4). |
@@ -288,15 +294,16 @@ The token is kept in the WebView's `localStorage`, as on a phone (`SECURITY.md`,
 **TV, not signed in** (new `/tv/pair`; the TV's `Protected` redirect goes here instead of `/login`):
 - the QR (the existing vendored `QrCode.jsx`, rendered in the browser; nothing leaves the page) and the code in very large type;
 - one line: "On your phone, open Nightlight and go to Settings, then Connect a TV, and enter this code" and a second small line
-  "or scan this, then enter the code";
+  under the QR, "or scan this with your phone" (*was "or scan this, then enter the code" until the QR carried the code, §14*);
 - a countdown, a status line ("Waiting for approval"), and a focusable "Sign in with a password instead";
 - on `approved` it stores the token as the login form does, then opens `/tv`; on `denied` it says so and starts again; on `expired` it
   starts a new pairing by itself.
 - It must work with the remote only (focus on the one button), at TV type sizes (the `.tv-*` rules in `design-language.md`).
 
 **Phone or browser, signed in** (new `/pair` route and a Settings card "Connect a TV"):
-- A card with a code box (the typed code is always required; the QR opens the page and fills nothing). A signed-out phone sees
-  the one-line instruction of §2, not a sign-in form.
+- A card with a code box. From the QR (a link with the code, §2) the box is skipped and the review card shows at once, with the
+  arrived-by-link sentence. A signed-out phone gets the ordinary sign-in form on the page, then the review card for the same code.
+  (*Until 2026-11-29: the typed code was always required and a signed-out phone saw a one-line instruction; §14.*)
 - After the code is entered the page shows the TV's label **in quotes with its device string beside it**, "requested N minutes ago"
   and the sentence "Only approve if this is your TV and the code on its screen is BCDF-GHJK". **Approve** and **Deny**.
 - On success: "Your TV is connected. You can disconnect it any time under Sessions."
@@ -325,7 +332,7 @@ Each claim names the test that fails without it; hostile fixtures; one mutant pe
 | A 403 for a TV does not sign the app out | frontend test on `api.js` |
 | Start limiter, per-bucket cap counting only live rows, own-bucket eviction, global cap and eviction, poll `slow_down` kept in the row, approve failure limiter | limiter tests with injected clocks; a TV that reloads three times in ten minutes can still start |
 | Code alphabet, length, normalisation (case, dash, spaces); no two live pairings share a code | unit tests; a collision retry test |
-| The approval page never pre-fills the code and requires typing | frontend test |
+| ~~The approval page never pre-fills the code and requires typing~~ *superseded (§14):* a link's code goes to the review card and never approves; only the TV's code shape is read; the code leaves the address; it survives signing in | `pairTv.test.jsx`, `pairLink.test.jsx` (mutants "#1237 link") |
 | Uniform 404 for unknown / expired / consumed codes | route tests |
 | The QR and the screen never contain the `device_code` | frontend test |
 
@@ -360,7 +367,8 @@ The owner accepted every recommendation below, so these are decided, not open. T
 1. **Who may approve?** *Recommended: any signed-in user, and the TV signs in as that user* (a caregiver can pair the living-room TV).
    The TV session is view-only with the effective role `caregiver` whoever approved it. Alternative: admins only (smaller exposure; a
    caregiver cannot set up a TV).
-2. **Re-authentication on approve?** *Recommended: none.* The approver is already signed in and must type the code; the TV is
+2. **Re-authentication on approve?** *Recommended: none.* The approver is already signed in and must type the code (*since
+   2026-11-29 a QR or link can carry it, and the approver must tap Approve on the review card instead: §14*); the TV is
    watch-and-listen only and revocable. Alternative: ask for the password (or a TOTP) on every approval, which also covers "a signed-in phone left
    unlocked". The app has no step-up today, so this is new code (`throttledPasswordCheck` exists for the password case), and
    `/me/mfa/setup` and `/me/mfa/disable` do ask for the password for exactly the borrowed-device case. **Consequence the second review
@@ -379,7 +387,8 @@ The owner accepted every recommendation below, so these are decided, not open. T
 ## 13. Known limits (to state in `SECURITY.md`)
 
 - The relay attack (§3 row 1) is reduced, not removed: a person who approves a code they did not see on their own TV gives a stranger
-  view-only access to the cameras until it is revoked.
+  view-only access to the cameras until it is revoked. Since the QR carries the code (§14), a stranger only has to get a signed-in
+  person to open a link and tap Approve; nothing approves without the tap.
 - **A signed-in phone left unlocked, or a stolen session, can pair a TV that outlives it.** This is **not** the same as "anything else
   that account can do": everything else a caregiver session can do ends when that session ends, but a TV paired from it lives up to
   30 days. A session on day 29 can pair a TV that lasts to day 59. What ends it: revoking the TV row, **revoking** the session that
@@ -446,3 +455,30 @@ found no route outside the guards; the design had mechanism errors and one unsta
 | Build split | advice | three PRs: 1a restricted session, 1b protocol, 2 screens (§10) |
 
 The design is ready for the owner's go to build.
+
+**The QR link carries the code (owner's decision, 2026-11-29, after trying it on staging).** The owner scanned the TV's QR with a
+phone signed in at a DIFFERENT address than the TV used. Sign-in does not carry across addresses, so the page showed "Open Nightlight
+at your usual address…" and nothing to do. The owner decided, as the owner and not for re-litigation: the QR link carries the code
+like most TV apps; a signed-out phone gets a sign-in form and then the approval; the friendly address (`CUSTOM_URL`) goes in the QR
+rather than a bare IP ("not everyone knows what an IP address is"). This reverses §3 row 1b and the signed-out rule of §2 and §9.
+
+| Was | Now | Where |
+|---|---|---|
+| QR `<origin>/#/pair`, no code; the approver types it | `<address>/#/pair?code=BCDF-GHJK`; the review card shows at once; Approve is still a tap | `TvPair.jsx`, `PairTv.jsx`, `lib/pairLink.js` |
+| Signed out: instructions, no form | the ordinary sign-in form on `/pair` (`Login` with `stayHere`), then the review card for the same code; the two-factor step too; a wrong password keeps the page (a 401 on `/pair` stays on `/pair`: `signedOutPath`) | `PairTv.jsx`, `Login.jsx`, `lib/tvMode.js` |
+| QR address = the TV's own | `connect_url` from `/device/start` (`customUrl()`, or `null`), checked again on the TV (an https origin and nothing else), else the TV's own | `routes/auth.js`, `lib/pairLink.js` |
+| — | the code is read only in the TV's shape, taken out of the address at once (and, on a cold start, before React: a stale sign-in's 401 would otherwise rewrite the address to `/login`) | `lib/pairLink.js`, `main.jsx` |
+| — | a signed-out TV on `/pair` goes to `/tv/pair` (a password on `/pair` makes an ordinary session, §6.3) | `PairTv.jsx` |
+
+**The accepted cost:** a stranger can start a pairing and send a signed-in person a link carrying THAT code; one tap on Approve then
+pairs the stranger's device (view-only, as that person). **The mitigations are the design now:** a link never approves by itself
+(the look-up is `/pending` only; mutant "#1237 link: a link's code approves by itself"); the review card shows the TV's label in quotes,
+its device text and "requested N minutes ago"; a link adds "You opened this from a link or QR code. Only approve if you scanned it
+from your own TV's screen."; 10-minute codes; the view-only role; 5 TVs per account; the audit log line; Disconnect in the session
+lists. The friendly address is now in an answer nobody signs in for (`/device/start`): it is the operator's public address, already
+in every alert link. No Tailscale name is offered there: it would say which tailnet this is, and a phone outside that tailnet could
+not open it anyway (without a `CUSTOM_URL`, a TV that is itself on a Tailscale address puts that address in its QR, as its origin).
+
+**Not tested here (stated):** a phone's camera app opening the real QR, a phone at another address than the TV (two origins: the
+owner tries it on staging), and a custom domain that does not open from inside the home (no hairpin NAT or split DNS): the QR then
+does not open on the home Wi-Fi, and typing the code at the usual address is the answer (`docs/remote-access.md` says so).
