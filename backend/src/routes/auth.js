@@ -21,6 +21,7 @@ import { asyncHandler } from '../lib/asyncHandler.js';
 import { createAccountThrottle } from '../lib/accountThrottle.js';
 import { isLoopbackAddress, isLoopbackExposed } from '../lib/loopbackExposure.js';
 import { clientBucketKey } from '../lib/clientBucket.js';
+import { customUrl } from '../lib/customUrl.js';
 import { logger } from '../lib/logger.js';
 import {
   newDeviceCode, deviceCodeHash, newUserCode, normaliseUserCode, displayUserCode, sanitiseLabel, DEVICE_CODE_PATTERN,
@@ -1939,8 +1940,9 @@ router.post('/invite/redeem', inviteLimiter, asyncHandler(async (req, res) => {
 //   3. the TV polls POST /device/poll (public) with its device_code until the answer is there; on `approved` it gets a
 //      session token, once.
 // The session is a TV's (sessions.kind = 'tv'): watch and listen only, and a caregiver whatever the approver's role
-// (middleware/auth.js, tvAllowed and sessionWithUser). The QR code on the TV carries no code at all (it only opens the
-// approval page, design §2); it and every other screen are the next change.
+// (middleware/auth.js, tvAllowed and sessionWithUser). The QR code on the TV carries the user_code in its link
+// (`<address>/#/pair?code=BCDF-GHJK`: the owner's decision of 2026-11-29, design §3 row 1b), so a scan opens the
+// approval page on that code; it never approves by itself, the person still taps Approve (pages/PairTv.jsx).
 //
 // THE STATE MACHINE (design §4.4). One row per pairing in tv_pairings. pending -> approved (approved_at) or denied
 // (denied_at); either way it expires at expires_at, PAIRING_TTL_MS after the start. "Claimed" is not a state: the claim
@@ -2267,6 +2269,17 @@ const claimPairing = db.transaction((deviceHash, userAgent) => {
 // string (describeDevice of its user agent: the approval page shows it beside the label, design §3 row 1 g) and its
 // client bucket (clientBucketKey, the same identity sign-in uses, so the tunnel's loopback case is handled as login
 // handles it; for the per-bucket cap only, never shown).
+//
+// `connect_url` (added 2026-11-29, owner's decision; design §2): the address the TV puts in its QR code instead of its
+// own, so a phone that knows the server by its friendly name (a custom domain) is not sent to a bare IP. It is
+// customUrl(): the operator's CUSTOM_URL, ONLY as lib/customUrl.js accepts it (one HTTPS origin on a DNS name; never an
+// IP, `localhost`, a `.local` or a `.ts.net` name, a path or credentials), or null when it is unset or refused, so a
+// malformed value never reaches this answer as typed. It is asked here, at start, because the TV is signed OUT while it
+// shows the QR and has no other way to learn it. Giving it to anyone who can call this public route is the accepted
+// cost: it is the operator's public address (it is already in every alert link), not a secret. NOTHING ELSE goes in
+// this answer: in particular no Tailscale name or address (GET /api/remote-access/address serves that only to a
+// signed-in phone): a `.ts.net` name says which tailnet this is, so it is never put in an answer nobody signed in for.
+// Additive: an older TV screen ignores the field and keeps using its own address.
 router.post('/device/start', pairStartLimiter, (req, res) => {
   const label = labelFromBody(req.body, res);
   if (label === undefined) return;
@@ -2278,6 +2291,7 @@ router.post('/device/start', pairStartLimiter, (req, res) => {
     user_code: displayUserCode(started.userCode),
     expires_in: PAIRING_TTL_MS / 1000,
     interval: PAIRING_INTERVAL_SECONDS,
+    connect_url: customUrl(),
   });
 });
 

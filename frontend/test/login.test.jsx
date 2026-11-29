@@ -375,6 +375,61 @@ describe('signing in', () => {
   });
 });
 
+// #1237 link: the TV approval page (pages/PairTv.jsx) shows this form with `stayHere`, and holds the TV's code in its own state;
+// the default (every test above: "lands inside the app", "waits ... BEFORE navigating") is that a sign-in goes to `/`.
+describe('★ stayHere: sign in and stay on the page that showed the form', () => {
+  const mountStaying = () => renderAs(
+    null,
+    <>
+      <Probe />
+      <Routes>
+        <Route path="/pair" element={<Login stayHere />} />
+        <Route path="*" element={<div>somewhere else</div>} />
+      </Routes>
+    </>,
+    { route: '/pair' }
+  );
+  // login() resolving is not the end: the navigate (when there is one) comes after it, through the router. Let it land.
+  const settle = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
+
+  test('★ a password sign-in publishes the session and does not navigate', async () => {
+    mockStatus(false);
+    postSpy = vi.spyOn(api, 'post').mockResolvedValue(SESSION);
+    const { user, auth } = mountStaying();
+    await user.type(await screen.findByLabelText('Username'), 'nacho');
+    await user.type(screen.getByLabelText('Password'), 'hunter22');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    await waitFor(() => expect(auth.login).toHaveBeenCalledWith('tok-123', ADMIN));
+    await settle();
+    expect(screen.getByText('at /pair')).toBeTruthy();
+    expect(screen.queryByText('somewhere else')).toBeNull();
+  });
+
+  test('★ so does the two-factor step', async () => {
+    mockStatus(false);
+    postSpy = vi.spyOn(api, 'post').mockResolvedValueOnce({ mfaRequired: true, mfaToken: 'short-lived' }).mockResolvedValue(SESSION);
+    const { user, auth } = mountStaying();
+    await user.type(await screen.findByLabelText('Username'), 'nacho');
+    await user.type(screen.getByLabelText('Password'), 'hunter22');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    await user.type(await screen.findByLabelText('Verification code'), '123456');
+    await user.click(screen.getByRole('button', { name: 'Verify' }));
+    await waitFor(() => expect(auth.login).toHaveBeenCalledWith('tok-123', ADMIN));
+    await settle();
+    expect(screen.getByText('at /pair')).toBeTruthy();
+  });
+
+  test('and the demo\'s guest sign-in', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({ demo: true });
+    postSpy = vi.spyOn(api, 'post').mockResolvedValue(SESSION);
+    const { auth } = mountStaying();
+    await waitFor(() => expect(auth.login).toHaveBeenCalledWith('tok-123', ADMIN));
+    await settle();
+    expect(postSpy).toHaveBeenCalledWith('/auth/guest');
+    expect(screen.getByText('at /pair')).toBeTruthy();
+  });
+});
+
 describe('first-run setup', () => {
   beforeEach(() => {
     mockStatus(true);

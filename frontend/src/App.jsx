@@ -321,9 +321,10 @@ function Shell() {
         {/* The TV's sign-in screen (#1237, phase 2): a code and a QR for a phone to approve, and a password form as the fallback.
             PUBLIC and outside the shell for the same reasons as /tv, and because the person looking at it is signed out. */}
         <Route path="/tv/pair" element={<TvPair />} />
-        {/* The page a phone or computer opens to approve a TV (the QR on the TV opens it; Settings → Connect a TV is the other way
-            in). PUBLIC on purpose, outside the shell: a signed-out visitor gets instructions here, never a sign-in form (design §2),
-            and the shell's Protected would send them to one. It decides for itself what each visitor sees. */}
+        {/* The page a phone or computer opens to approve a TV (the QR on the TV opens it with the TV's code; Settings → Connect a
+            TV is the other way in). PUBLIC on purpose, outside the shell: a signed-out visitor gets the sign-in form ON this page,
+            which keeps the TV's code through signing in (owner, 2026-11-29; the shell's Protected would send them to /login and
+            the code would be lost). It decides for itself what each visitor sees (pages/PairTv.jsx). */}
         <Route path="/pair" element={<PairTv />} />
         <Route
           path="/*"

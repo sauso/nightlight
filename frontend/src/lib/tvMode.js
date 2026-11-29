@@ -1,4 +1,5 @@
 import { useLayoutEffect, useSyncExternalStore } from 'react';
+import { signInStaysOnPairPage } from './pairLink.js';
 
 // "This page is running on a TV": one flag, kept in memory for the life of the page, so the two places that send a
 // signed-out visitor to a sign-in screen can send a TV to the pairing screen (/tv/pair) instead of /login
@@ -72,6 +73,10 @@ export function resetTvModeForTests() {
 }
 
 // Where a signed-out visitor goes, as a router path (Protected) and as a hash (api.js on a 401).
+// A TV first, always (its only sign-in is the pairing screen, design §6.3). Then the approval page (#1237 link, owner
+// 2026-11-29): a signed-out visitor whose address is /pair STAYS there, because that page has its own sign-in form and
+// holds the TV's code; /login would lose both (lib/pairLink.js signInStaysOnPairPage says why).
 export function signedOutPath() {
-  return tv ? '/tv/pair' : '/login';
+  if (tv) return '/tv/pair';
+  return signInStaysOnPairPage() ? '/pair' : '/login';
 }

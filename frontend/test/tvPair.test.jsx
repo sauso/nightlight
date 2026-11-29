@@ -80,14 +80,15 @@ describe('the code and the QR', () => {
     expect(screen.getByText(/Code runs out in 10:00/)).toBeTruthy();
   });
 
-  test('★ the QR encodes only <origin>/#/pair: NO code of either kind, and the device_code is nowhere in the page or its storage', async () => {
+  // #1237 link (owner, 2026-11-29): the QR carries the code the screen shows, and the friendly address when the server offers one.
+  test('★ the QR is the approval page WITH the code on screen, at this TV\'s own address when the server names none; never the device_code', async () => {
     mockApi();
     mount();
     await advance(0);
-    const value = screen.getByTestId('qr').getAttribute('data-value');
-    expect(value).toBe(`${window.location.origin}/#/pair`);
-    expect(value).not.toContain('BCDF');
-    expect(value).not.toContain('GHJK');
+    const qr = screen.getByTestId('qr');
+    const value = qr.getAttribute('data-value');
+    expect(value).toBe(`${window.location.origin}/#/pair?code=BCDF-GHJK`);
+    expect(qr.textContent, 'the caption no longer says to enter the code').toBe('or scan this with your phone');
     expect(value).not.toContain(DEVICE_CODE);
     // The secret is held in the loop's memory only: not rendered, not in storage (a reload must not be able to find it).
     expect(document.documentElement.outerHTML).not.toContain(DEVICE_CODE);
@@ -96,6 +97,56 @@ describe('the code and the QR', () => {
     // ...but it IS what the poll sends, in the body.
     await advance(3000);
     expect(calls.find(([p]) => p === '/auth/device/poll')[1]).toEqual({ device_code: DEVICE_CODE });
+  });
+
+  test('★ the QR uses the server\'s friendly address (connect_url) when it is an https origin', async () => {
+    for (const connectUrl of ['https://home.example.com', 'https://nightlight.example.org:8443']) {
+      mockApi({ starts: [started({ connect_url: connectUrl })] });
+      const view = mount();
+      await advance(0);
+      expect(screen.getByTestId('qr').getAttribute('data-value')).toBe(`${connectUrl}/#/pair?code=BCDF-GHJK`);
+      view.unmount();
+      vi.restoreAllMocks();
+    }
+  });
+
+  // To the TV, connect_url is text from a network answer: only an https origin with nothing else in it is used. Everything else
+  // falls back to the address this TV uses (so the QR still works), and none of it leaks into the QR.
+  test.each([
+    ['plain http', 'http://home.example.com'],
+    ['a path', 'https://home.example.com/nightlight'],
+    ['a final slash', 'https://home.example.com/'],
+    ['sign-in details', 'https://user:secret@home.example.com'],
+    ['a query', 'https://home.example.com?x=1'],
+    ['a fragment', 'https://home.example.com#x'],
+    ['another scheme', 'javascript:alert(1)'],
+    ['not a URL', 'home.example.com'],
+    ['empty', ''],
+    ['a number', 42],
+    ['null', null],
+  ])('★ a connect_url with %s falls back to this TV\'s own address', async (_why, connectUrl) => {
+    mockApi({ starts: [started({ connect_url: connectUrl })] });
+    mount();
+    await advance(0);
+    const value = screen.getByTestId('qr').getAttribute('data-value');
+    expect(value).toBe(`${window.location.origin}/#/pair?code=BCDF-GHJK`);
+    if (typeof connectUrl === 'string' && connectUrl) expect(value).not.toContain(connectUrl);
+  });
+
+  test('★ the QR follows the code: a new pairing puts the new code in it', async () => {
+    mockApi({ pollAnswers: [{ status: 'expired' }], starts: [started(), started({ user_code: 'WXYZ-MNPQ' })] });
+    mount();
+    await advance(0);
+    expect(screen.getByTestId('qr').getAttribute('data-value')).toContain('code=BCDF-GHJK');
+    await advance(3000);
+    expect(screen.getByTestId('qr').getAttribute('data-value')).toBe(`${window.location.origin}/#/pair?code=WXYZ-MNPQ`);
+  });
+
+  test('while no code is shown (every slot busy), the QR carries none', async () => {
+    mockApi({ starts: [httpError(429, { error: 'pair_busy' })] });
+    mount();
+    await advance(0);
+    expect(screen.getByTestId('qr').getAttribute('data-value')).toBe(`${window.location.origin}/#/pair`);
   });
 
   test('marks the page as a TV, so a later 401 comes back here', async () => {

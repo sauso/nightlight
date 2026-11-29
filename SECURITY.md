@@ -169,9 +169,10 @@ or cancelled link work again until its 7 days are up, so cancel unexpected invit
 ## Pairing a TV
 
 A TV (the Nightlight Android app on a television) can be signed in without typing a password on it (#1237). The TV
-shows a code; someone already signed in on their phone or computer types that code and approves it; the TV is then
-signed in **as that person**, with a **view-only** sign-in. The TV's pairing screen is `/tv/pair` and the approval page is
-**Settings → Connect a TV** (`/pair`); [Android TV](docs/mobile.md#android-tv) walks through it.
+shows a code and a QR code; someone signed in on their phone or computer types that code, or scans the QR (which carries
+it), and approves it; the TV is then signed in **as that person**, with a **view-only** sign-in. The TV's pairing screen
+is `/tv/pair` and the approval page is **Settings → Connect a TV** (`/pair`); [Android TV](docs/mobile.md#android-tv)
+walks through it.
 
 **What a TV sign-in can do:** watch and listen to the live cameras, and nothing else. No settings, children, sleep,
 recordings, clips, snapshots, accounts, sign-ins or alerts, and no talking back. It is a caregiver whichever account
@@ -188,8 +189,11 @@ or computer that approved it **from the session list** also ends the TV; signing
 signing out your phone does not switch off the living-room TV. Disabling or removing the account ends it, and so does
 changing the password from another device.
 
-**What protects it:** the code on the TV is not a password. It only lets a person who is **already signed in** choose to
-connect that TV, and they must type it (a QR code only opens the page; nothing fills the code in). The TV's own half of
+**What protects it:** the code on the TV is not a password. It only lets a person who is **signed in** choose to connect
+that TV. **A link never approves anything by itself:** the QR (or any link carrying a code) opens the approval page,
+which shows the TV's name in quotes, its device and how long ago it asked, and the person must tap **Approve**. The page
+reads only a code of the TV's own shape, takes it out of the address at once, and when it came from a link adds "You
+opened this from a link or QR code. Only approve if you scanned it from your own TV's screen." The TV's own half of
 the pairing is 256 random bits that only the TV holds and the server stores only as a hash; it is in no log, list or
 link. When the TV collects its sign-in, the approval is checked again: if the sign-in that approved it has ended since,
 or the account was disabled, the TV is refused. An account can have at most 5 TVs, counting the ones it has approved
@@ -199,8 +203,18 @@ the TV's name and device, and the approving device.
 **Known limits:**
 
 - **Only approve a code you can see on your own TV.** Approving a code someone sent you gives them view-only access to
-  your cameras until it is signed out. The approval page shows the TV's name in quotes beside its device; the name is
-  whatever the TV chose to call itself, so a laptop can call itself "Living room TV".
+  your cameras until it is signed out. **Because the QR carries the code, so can a link anyone sends you** (a message, an
+  email, a QR code on paper): a stranger can start a pairing on their own device and send you a link with that code, and
+  **one tap on Approve** connects their device. Earlier builds made you type the code; carrying it in the link is a
+  deliberate trade-off, the way most TV apps work. Nothing approves without the tap, the code lasts 10 minutes, the device can only watch and
+  listen, and it is in the log and the session lists. The approval page shows the TV's name in quotes beside its device;
+  the name is whatever the TV chose to call itself, so a laptop can call itself "Living room TV".
+- **A phone that is not signed in gets the ordinary sign-in form on the approval page**, then the TV it is asked about.
+  The QR's address is this server's: the TV's own address, or `CUSTOM_URL` (HTTPS only, checked by the server and again
+  by the TV). A link someone else sends can point anywhere, as any link can, so sign in only at an address you know.
+- `CUSTOM_URL` is in the answer to the pairing start (`POST /api/auth/device/start`), which needs no sign-in, so anyone
+  who can reach the server can read it. It is your public address, already in every alert link; no Tailscale name or
+  other address is put there.
 - **The device strings are not proof of anything.** The TV's device on the approval page, and the approving device on
   the TV's row and in the log, are each read from what that device's own browser reports about itself (its User-Agent),
   so they can be made up, and different devices can look the same: a phone and an Android TV can both read "Chrome on
@@ -234,7 +248,8 @@ the TV's name and device, and the approving device.
   characters that draw nothing (zero-width spaces, Hangul fillers and the like) taken out; a name with nothing visible
   left is no name. Nothing shows it as markup. Names in other alphabets are shown as typed.
 - Not tried yet: a real TV remote with the pairing screen, a phone on mobile data scanning a QR code for a home-network
-  address (it will not open; typing the code in Nightlight at your usual address works), a TV behind a reverse proxy.
+  address (without `CUSTOM_URL` it will not open; typing the code in Nightlight at your usual address works), a TV behind
+  a reverse proxy, and a phone's camera app opening the QR's link.
 
 ## If you suspect a credential was exposed
 
