@@ -27372,6 +27372,43 @@
     "note": "The key claim of the owner's 2026-11-29 decision: a link opens the review, only the Approve button approves."
   },
   {
+    "label": "#1237 link: a link's code approves by itself a second later (a delayed automatic approve)",
+    "file": "frontend/src/pages/PairTv.jsx",
+    "find": "      setFromLink(viaLink);\n      setStage('review');",
+    "replace": "      setFromLink(viaLink);\n      setStage('review');\n      if (viaLink) setTimeout(() => answer('approve'), 1000);",
+    "expect": "killed",
+    "tests": ["pairTv.test.jsx"],
+    "namePattern": "NEVER approves or denies",
+    "note": "Survived the first version of the test, which waited 50 ms (review of c7e95c20; 300 ms and 1000 ms both survived). The test now moves a fake clock on by minutes; 300 ms, 1000 ms and 3 minutes were each checked killed by that test alone."
+  },
+  {
+    "label": "#1237 link: the code leaves the address by a NEW history entry (Back returns to the address with the code)",
+    "file": "frontend/src/pages/PairTv.jsx",
+    "find": "    }, { replace: true });",
+    "replace": "    }, { replace: false });",
+    "expect": "killed",
+    "tests": ["pairTv.test.jsx"],
+    "namePattern": "Back after a link"
+  },
+  {
+    "label": "#1237 link: a new link opened on the open page is used without the shape check",
+    "file": "frontend/src/pages/PairTv.jsx",
+    "find": "      : { code: linkUserCode(addressCode), from: addressCode, round: link.round + 1 });",
+    "replace": "      : { code: addressCode, from: addressCode, round: link.round + 1 });",
+    "expect": "killed",
+    "tests": ["pairTv.test.jsx"],
+    "namePattern": "wrong shape opened while the page is open"
+  },
+  {
+    "label": "#1237 link: a link's code is not forgotten after its look-up (a later sign-in looks it up again)",
+    "file": "frontend/src/pages/PairTv.jsx",
+    "find": "  const linkUsed = useCallback(() => setLink((current) => ({ ...current, code: null })), []);",
+    "replace": "  const linkUsed = useCallback(() => {}, []);",
+    "expect": "killed",
+    "tests": ["pairTv.test.jsx"],
+    "namePattern": "looked up once|no second look-up"
+  },
+  {
     "label": "#1237 link: the approval page leaves the code in the address",
     "file": "frontend/src/pages/PairTv.jsx",
     "find": "    if (loading || leaving || addressCode === null) return;",

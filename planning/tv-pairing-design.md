@@ -482,3 +482,11 @@ not open it anyway (without a `CUSTOM_URL`, a TV that is itself on a Tailscale a
 **Not tested here (stated):** a phone's camera app opening the real QR, a phone at another address than the TV (two origins: the
 owner tries it on staging), and a custom domain that does not open from inside the home (no hairpin NAT or split DNS): the QR then
 does not open on the home Wi-Fi, and typing the code at the usual address is the answer (`docs/remote-access.md` says so).
+
+Review of that change (commit c7e95c20; Codex and an Opus mutation reviewer, 2026-11-29): no defect lets a link approve. Fixed in
+the next commit: the "never approves" test waited 50 ms, so a DELAYED automatic approve (300 ms, 1 s) survived; it now runs on a fake
+clock moved on by minutes and after the page closes (mutant "#1237 link: ... a second later"). Tests added for the address being
+REPLACED (Back does not return to the code) and for a junk link opened on the open page. Behaviour: a link's code is now forgotten once
+the server has answered its look-up, so a 401 and a new sign-in on the same page open the empty box instead of a second look-up of a
+code already approved or not waiting. Stated, not changed: the reload hold on a signed-out `/pair` with a code has no expiry (as
+Approve's own hold); a reload by hand always works.

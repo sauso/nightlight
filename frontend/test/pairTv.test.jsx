@@ -3,10 +3,12 @@
 // THE LINK (owner's decision, 2026-11-29; design §3 row 1b superseded): the TV's QR opens `#/pair?code=BCDF-GHJK`. The claims, each
 // with the test below that fails without it (mutants: scripts/mutants.json, "#1237 link ..."):
 //   - a link with a valid code goes straight to the review card, by the typed path's own look-up      "goes straight to the review"
-//   - A LINK ALONE NEVER APPROVES (or denies): only the Approve button posts /approve                  "never approves"
-//   - only that shape is read; anything else (or another name or place) is ignored: empty box, no
-//     request, no error                                                                               "not a code", "other names"
-//   - the code leaves the address at once, and the page keeps it                                       "leaves the address"
+//   - A LINK ALONE NEVER APPROVES (or denies), on a fake clock moved on by minutes and after the page
+//     closes: only the Approve button posts /approve                                                   "never approves"
+//   - only that shape is read; anything else (or another name or place, or a new junk link while the
+//     page is open) is ignored: empty box, no request, no error                                       "not a code", "other names", "wrong shape opened"
+//   - the code leaves the address at once (REPLACED: Back does not return to it), and the page keeps it "leaves the address", "Back after a link"
+//   - the code is looked up once: after the server answered, a new sign-in opens on the empty box     "looked up once", "no second look-up"
 //   - the arrived-by-link sentence is on the review card only when it came from a link               "only when it came from a link"
 //   - signed out: the ordinary sign-in form, and after signing in (two-factor too) the review card
 //     for the same code; a wrong password keeps the page and the code                                 "signed out"
@@ -156,16 +158,34 @@ describe('★ a link from the TV\'s QR code (#1237 link)', () => {
     });
   });
 
-  test('★ a link alone NEVER approves or denies: only a tap on Approve does', async () => {
+  // On a FAKE clock moved on by minutes, so an approve that follows the look-up later (a timer of 300 ms, a second, a minute:
+  // the shapes the review of c7e95c20 found surviving a 50 ms wait) has every chance to happen, and again after the page is gone.
+  test('★ a link alone NEVER approves or denies, however long the page stays open, and after it closes', async () => {
+    vi.useFakeTimers();
+    try {
+      mockApi();
+      const view = mount(CAREGIVER, '/pair?code=BCDFGHJK');
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      expect(screen.getByTestId('pair-review')).toBeTruthy();
+      expect(posts).toEqual([['/auth/device/pending', { user_code: 'BCDF-GHJK' }]]);
+      for (let minute = 0; minute < 5; minute += 1) {
+        await act(async () => { await vi.advanceTimersByTimeAsync(60 * 1000); });
+      }
+      expect(posts.map(([p]) => p), 'something but the look-up was sent while the page stood open').toEqual(['/auth/device/pending']);
+      expect(screen.queryByText(/Your TV is connected/)).toBeNull();
+      expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
+      view.unmount();
+      await act(async () => { await vi.advanceTimersByTimeAsync(10 * 60 * 1000); });
+      expect(posts.map(([p]) => p), 'something was sent after the page closed').toEqual(['/auth/device/pending']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('★ the tap on Approve is what approves, with the link\'s code', async () => {
     mockApi();
     const view = mount(CAREGIVER, '/pair?code=BCDFGHJK');
     await screen.findByTestId('pair-review');
-    // Every chance for anything that would follow the look-up by itself (an automatic approve) to run.
-    await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 50); }); });
-    expect(posts.map(([p]) => p)).toEqual(['/auth/device/pending']);
-    expect(screen.queryByText(/Your TV is connected/)).toBeNull();
-    expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
-    // The tap is what approves, with the link's code.
     await view.user.click(screen.getByRole('button', { name: 'Approve' }));
     expect((await screen.findByText(/Your TV is connected\./))).toBeTruthy();
     expect(posts).toEqual([
@@ -250,6 +270,57 @@ describe('★ a link from the TV\'s QR code (#1237 link)', () => {
     expect((await screen.findByTestId('pair-review')).textContent).toContain('the code on its screen is WXYZ-MNPQ');
     await waitFor(() => expect(where()).toBe('/pair'));
     expect(posts.filter(([p]) => p === '/auth/device/approve')).toEqual([]);
+  });
+
+  test('★ a new link of the wrong shape opened while the page is open is ignored: the empty box, no request', async () => {
+    mockApi();
+    mount(ADMIN, '/pair?code=BCDF-GHJK');
+    await screen.findByTestId('pair-review');
+    act(() => { goTo('/pair?code=JUNK-CODE'); });
+    expect((await screen.findByLabelText('Code on the TV')).value).toBe('');
+    await waitFor(() => expect(where()).toBe('/pair'));
+    expect(posts).toEqual([['/auth/device/pending', { user_code: 'BCDF-GHJK' }]]);
+  });
+
+  // The address the link opened is REPLACED, not followed by a new entry: Back must not return to an address that carries the
+  // code (where the page would also look it up again).
+  test('★ Back after a link goes to where the person was, not to the address with the code', async () => {
+    mockApi();
+    mount(ADMIN, '/somewhere');
+    act(() => { goTo('/pair?code=BCDF-GHJK'); }); // the link opened in this tab
+    await screen.findByTestId('pair-review');
+    await waitFor(() => expect(where()).toBe('/pair'));
+    act(() => { goTo(-1); });
+    await waitFor(() => expect(where()).toBe('/somewhere'));
+    expect(posts).toEqual([['/auth/device/pending', { user_code: 'BCDF-GHJK' }]]);
+  });
+
+  // Once the server has answered the link's look-up, the code is spent. A 401 later (the session revoked while the page is
+  // open) brings the sign-in form; signing in again must open on the empty box, not look the same code up a second time.
+  test('★ a link\'s code is looked up once: after approving, a sign-out and a new sign-in open on the empty box', async () => {
+    mockApi();
+    const view = mount(ADMIN, '/pair?code=BCDF-GHJK');
+    await view.user.click(await screen.findByRole('button', { name: 'Approve' }));
+    await screen.findByText(/Your TV is connected\./);
+    view.rerenderWith({ user: null }); // what a 401 does to the signed-in user
+    await signIn(view);
+    await waitFor(() => expect(posts.map(([p]) => p)).toContain('/auth/login'));
+    view.rerenderWith({ user: ADMIN }); // the sign-in is published
+    expect((await screen.findByLabelText('Code on the TV')).value).toBe('');
+    expect(posts.map(([p]) => p)).toEqual(['/auth/device/pending', '/auth/device/approve', '/auth/login']);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  test('★ the same for a link\'s code that was not waiting: no second look-up after signing in again', async () => {
+    mockApi({ pending: httpError(404, { error: 'pair_invalid' }) });
+    const view = mount(ADMIN, '/pair?code=BCDF-GHJK');
+    await screen.findByRole('alert');
+    view.rerenderWith({ user: null });
+    await signIn(view);
+    await waitFor(() => expect(posts.map(([p]) => p)).toContain('/auth/login'));
+    view.rerenderWith({ user: ADMIN });
+    expect((await screen.findByLabelText('Code on the TV')).value).toBe('');
+    expect(posts.map(([p]) => p)).toEqual(['/auth/device/pending', '/auth/login']);
   });
 });
 

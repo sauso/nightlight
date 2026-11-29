@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/AuthContext.jsx';
@@ -23,7 +23,8 @@ import Login from './Login.jsx';
 //   * Only a code of the TV's own shape is read (lib/pairLink.js linkUserCode: 8 letters of the code alphabet, an optional
 //     dash), from the hash's query (`useSearchParams`) or, on a cold start, from main.jsx before React (the same function's
 //     captureLinkCodeFromLocation). Anything else is ignored: the box stays empty and nothing is said or sent.
-//   * The code leaves the address at once (replace, so history and a screenshot do not keep it); it lives in this page's state.
+//   * The code leaves the address at once (replace, so history and a screenshot do not keep it); it lives in this page's state
+//     until the server has answered its look-up, and is then forgotten (a later sign-in on this page opens the empty box).
 //   * The review card says, when it came from a link: "You opened this from a link or QR code. Only approve if you scanned it
 //     from your own TV's screen."
 // THE RESIDUAL RISK, accepted by the owner: a stranger can start a pairing on their own device and send a signed-in person a
@@ -82,7 +83,8 @@ export function requestedAgo(createdAt, now = Date.now()) {
 export const FROM_LINK = 'You opened this from a link or QR code. Only approve if you scanned it from your own TV’s screen.';
 
 // `linkCode`: the code a link brought (`BCDF-GHJK`), or null. With one, the page skips the box and looks the TV up at once.
-function Approve({ linkCode }) {
+// `onLinkUsed`: called once the server has answered that look-up (the TV, or "not waiting"), so the page forgets the code.
+function Approve({ linkCode, onLinkUsed }) {
   // A typed code or a TV waiting for an answer is state a reload would lose (the app reloads itself after a spell in the
   // background, and the person is looking at the TV, not this page): hold it off while the page is open (lib/reloadGuard.js).
   useEffect(() => holdReload(), []);
@@ -113,12 +115,19 @@ function Approve({ linkCode }) {
     setBusy(true);
     try {
       const found = await api.post('/auth/device/pending', { user_code: text });
+      // A link's code is USED once the server has answered it (here, or "not waiting" below). The page then forgets it, so a
+      // later fresh start of this card (a 401 mid-way, then signing in again) opens on the empty box instead of looking the
+      // same code up again: by then it was approved, denied or never waiting, so a second look-up could only cost one of the
+      // account's wrong-code attempts and say "That code isn't waiting" about a TV that may be connected (review of c7e95c20).
+      // A network error or a limiter's 429 is no answer about the code, so it is kept for a later try.
+      if (viaLink) onLinkUsed();
       setPending(found);
       setAsked(text);
       setShownCode(displayCode(text));
       setFromLink(viaLink);
       setStage('review');
     } catch (err) {
+      if (viaLink && err.status === 404) onLinkUsed();
       setError(err.status === 404 ? NOT_WAITING : err.message);
       // A link's code that is not waiting ends on the empty box (the typed path keeps what was typed, to correct it).
       if (viaLink) setStage('enter');
@@ -269,9 +278,15 @@ export default function PairTv() {
   }
   // Forgotten from an effect, not in the initialiser above: React runs an initialiser twice in development.
   useEffect(() => { forgetWaitingLinkCode(); }, []);
+  // Approve says when the server has answered the link's look-up; from then on the code is spent (see lookUp in Approve).
+  // `round` is kept, so the card on screen is not restarted by this.
+  const linkUsed = useCallback(() => setLink((current) => ({ ...current, code: null })), []);
   // Signed out with a link's code: the code is in memory only, and fetching a password from a password manager app is a spell
   // in the background, after which the app reloads itself (App.jsx) and would lose it. Hold that off while the sign-in form
-  // holds a code (lib/reloadGuard.js). Signed in, Approve holds it, as before.
+  // holds a code (lib/reloadGuard.js). Signed in, Approve holds it, as before. The hold has no expiry, on purpose: it lasts
+  // as long as the form is open with a code, even past the code's 10 minutes, which is the same kind of hold Approve keeps for
+  // as long as it is open. Acceptable because it only stops the AUTOMATIC reload after a spell in the background (there are
+  // no streams on this page for it to repair), and a reload by hand always works.
   const signedOut = !loading && !user;
   useEffect(() => (signedOut && link.code ? holdReload() : undefined), [signedOut, link.code]);
 
@@ -295,5 +310,5 @@ export default function PairTv() {
   if (user?.kind === 'tv') return <Navigate to="/tv" replace />;
   if (!user && tv) return <Navigate to="/tv/pair" replace />;
   if (!user) return <Login stayHere />;
-  return <Approve key={link.round} linkCode={link.code} />;
+  return <Approve key={link.round} linkCode={link.code} onLinkUsed={linkUsed} />;
 }
