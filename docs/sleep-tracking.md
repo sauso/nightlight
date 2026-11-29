@@ -1007,6 +1007,16 @@ while the report loads or if loading failed, and a child with no saved night has
   never a bar. A month of 31 nights runs onto a second page. With the child's
   [Show sleep score](#turning-the-score-off) switch off there is no score anywhere in it. Every page says
   when the file was made (in your home timezone, Settings → General) and that Nightlight is not a safety device.
+- **Branded with the Nightlight logo.** The first page opens with a dark band in the app's header colour: the
+  Nightlight logo, the word Nightlight, the kind of report ("Weekly sleep report"), the child's name and the period
+  in light text, and a thin periwinkle line under it. Every page's footer has a small logo and the word Nightlight
+  before the date and the "not a safety device" line. Only this band and the line use colour. Everything below
+  it is grey, as before, so a black-and-white print loses the colour and nothing else: each night still says its
+  score band in words. The pages after the first have no band, only their short "continued" line. The logo is the
+  app's own icon, loaded from the app's own address (`/icons/icon-512.png`, about 37 kB) when you press the button,
+  and kept for the rest of the session. If it cannot be loaded (you are offline, the picture is missing or
+  damaged), the PDF is still made, without the logo and without an error message: the words move to the left
+  margin and nothing else changes.
 - **Made on your device.** The PDF is built in your browser or the app from the report already on screen.
   Nothing is uploaded and the server is not asked for anything more. The PDF library is a small extra download
   (about 180 kB compressed) fetched the first time you press the button; the rest of the page never loads it.

@@ -9,7 +9,7 @@
 // only what print needs and a screen does not: pagination, a grey-scale picture, and a bar that is legible with no colour at all.
 //
 // RULES THIS FILE KEEPS, each a decision and not an accident:
-//   1. NO COLOUR CARRIES MEANING. A report is printed on a black-and-white printer and read as a photocopy. Bars are print-safe greys
+//   1. NO COLOUR CARRIES MEANING. (The one coloured thing, the first page's brand band, is branding and says nothing a word does not.) A report is printed on a black-and-white printer and read as a photocopy. Bars are print-safe greys
 //      AND every night says its band in words beside its bar; a change is "up 8 points", never an arrow alone.
 //   2. A GAP IS NOT A ZERO. A night that did not count is a dashed mark and its reason in words, never a bar of any length.
 //   3. THE SCORE SWITCH IS HONOURED EXACTLY AS THE SCREEN DOES. With the child's Show sleep score switch off the server sends no `score`
@@ -22,10 +22,12 @@
 //
 // COORDINATES. Points (1/72 inch), ORIGIN AT THE TOP LEFT, y growing DOWN, as on a screen: layout is written top-down and a page break
 // is one comparison. `text` ops carry the BASELINE y; `rect` ops the TOP y. reportPdf.js flips them for PDF's bottom-left origin.
-// Greys are 0 (black) to 1 (white).
+// Greys are 0 (black) to 1 (white). A `gray`, `fill` or `stroke` may instead be a '#rrggbb' string: only the first page's header band
+// (BRAND below) uses one; the body is grey so it survives a black-and-white print.
 //
 // Op shapes:
 //   { type: 'text',   x, y, text, size, bold, gray }
+//   { type: 'image',  name: 'logo', x, y, size, radius }              a square, y is the TOP; drawn only if the logo loaded (options.logo)
 //   { type: 'line',   x1, y1, x2, y2, width, gray, dash? }            dash: [on, off] or absent for solid
 //   { type: 'rect',   x, y, width, height, fill?, stroke?, strokeWidth?, dash? }
 //   { type: 'circle', x, y, r, fill?, stroke?, strokeWidth? }         (x, y is the centre)
@@ -80,6 +82,20 @@ const GRAY = { text: 0.05, soft: 0.38, rule: 0.78, hair: 0.88, band: 0.9, box: 0
 const BAND_GRAY = { great: 0.22, good: 0.42, fair: 0.62, low: 0.8 };
 const TIME_GRAY = 0.5;
 
+// THE BRAND COLOURS OF THE HEADER BAND, the only coloured ops in the file. Each is a value the app already uses (frontend/src/index.css),
+// not a new one, and test/reportLayout.test.js reads index.css and fails if one drifts from it:
+//   bar        --bar (#14142a), the app header and the logo tile's own ground, so the bar and the tile are one dark block.
+//   rule       --accent-line by day (#5663d6), the periwinkle of the logo's crescent family.
+//   title      --text-primary at night (#e8e2f7): the name and period, light on the dark bar.
+//   sub        --text-secondary at night (#bcb3d5): the "Weekly sleep report" line.
+//   wordmark   --accent-text at night (#a7b1ff): "Nightlight".
+// Light on #14142a: the three text colours clear WCAG AA's 4.5:1 for small text (test/reportLayout.test.js computes each ratio).
+// A colour here is a '#rrggbb' string; a number anywhere else in an op is a grey (see the op shapes above).
+export const BRAND = Object.freeze({ bar: '#14142a', rule: '#5663d6', title: '#e8e2f7', sub: '#bcb3d5', wordmark: '#a7b1ff' });
+// The header's logo tile, in points: the owner's size for the PDF (about the app header's 44 px tile at 1 pt = 1 px), and the footer's.
+const LOGO_TILE = 44;
+const LOGO_FOOT = 12;
+
 // reportLayout(report, options) -> { title, page: { paper, width, height }, pages: [{ ops }] }.
 //   childName   the name to print (not the id; never anything else about the household). Missing or blank prints "Sleep report" alone.
 //   kind        'week' | 'month', the length shown. Falls back to the report's own `period.kind`.
@@ -89,6 +105,9 @@ const TIME_GRAY = 0.5;
 //   measure     (text, size, bold) -> width in points; reportPdf.js passes the real font's. See approxMeasure.
 export function buildReportPage(report, options = {}) {
   const { childName, locale, now = new Date(), timeZone, measure = approxMeasure } = options;
+  // Whether the logo image could be loaded. reportPdf.js decides (it fetches the file); the model only lays out where it goes, and with
+  // no logo every place it would have been is simply empty and the words move to the margin, so the PDF is complete without it.
+  const logo = options.logo === true;
   const kind = (options.kind ?? report.period.kind) === 'month' ? 'month' : 'week';
   const paper = PAPERS[paperForLocale(locale)];
   const W = paper.width;
@@ -191,8 +210,20 @@ export function buildReportPage(report, options = {}) {
     y += 20;
   };
 
-  // ---- first page: whose report, which period ----
+  // ---- first page: the branded header, whose report, which period ----
   newPage();
+  // THE HEADER BAND (the one branded part of the page; the body below it is the same as it was before the logo). A full-width block in
+  // the app's own header colour (`--bar`), the logo tile and the word "Nightlight" at its top, then the child's name and the period in
+  // light text, closed by a thin accent rule. WHY ITS OWN COLOURS WHEN THE BODY IS GREY: the body is printed on a black-and-white
+  // printer and read as a photocopy, so nothing there may depend on colour; the header carries only branding and every word in it is
+  // also a word (name, kind, period), so a grey print loses the brand colour and nothing else. It is on page 1 ONLY: a continuation
+  // page keeps its one-line running head, so a long month is not three posters.
+  const bandTop = 22;
+  const textX = logo ? left + LOGO_TILE + 12 : left; // no logo (it could not be loaded): the words simply start at the margin
+  if (logo) ops.push({ type: 'image', name: 'logo', x: left, y: bandTop, size: LOGO_TILE, radius: LOGO_TILE * 0.25 });
+  textOp('Nightlight', textX, bandTop + 19, 15, { bold: true, gray: BRAND.wordmark });
+  textOp(kindTitle, textX, bandTop + 36, 10, { gray: BRAND.sub });
+  y = bandTop + LOGO_TILE + 14;
   // ⚠️ THE TITLE BLOCK IS BOUNDED, NOT PAGINATED. It is drawn before any page-break check, so unbounded text would run off the foot of
   // the first page: a 1,000-character name wrapped to about 40 lines of 26 points put the period at y=801 on a 792-point Letter page.
   // Each of the two is cut to at most two lines of the real width (`measure`, the embedded font's own metrics in the PDF) with an
@@ -200,18 +231,19 @@ export function buildReportPage(report, options = {}) {
   // full name is still in the file's title.
   if (name) {
     for (const line of clampLines(name, 20, true, width, 2)) {
-      textOp(line, left, y + 20, 20, { bold: true });
+      textOp(line, left, y + 20, 20, { bold: true, gray: BRAND.title });
       y += 26;
     }
   }
-  textOp(kindTitle, left, y + 10, 10, { gray: GRAY.soft });
-  y += 15;
   for (const line of clampLines(period, 14, true, width, 2)) {
-    textOp(line, left, y + 14, 14, { bold: true });
+    textOp(line, left, y + 14, 14, { bold: true, gray: BRAND.title });
     y += 19;
   }
-  ops.push({ type: 'line', x1: left, y1: y + 2, x2: right, y2: y + 2, width: 0.75, gray: GRAY.rule });
-  y += 14;
+  y += 12;
+  // The band is drawn first in the page's op list (unshift) because its height is only known now, and a later op would paint over it.
+  ops.unshift({ type: 'rect', x: 0, y: 0, width: W, height: y, fill: BRAND.bar });
+  ops.push({ type: 'rect', x: 0, y, width: W, height: 3, fill: BRAND.rule });
+  y += 3 + 14;
 
   // ---- notices ----
   const figures = reportFigures(report);
@@ -384,7 +416,13 @@ export function buildReportPage(report, options = {}) {
   pages.forEach((page, i) => {
     const base = H - MARGIN;
     page.ops.push({ type: 'line', x1: left, y1: base - 14, x2: right, y2: base - 14, width: 0.5, gray: GRAY.rule });
-    page.ops.push({ type: 'text', x: left, y: base - 3, text: `Generated ${generated}. Nightlight is not a safety device.`, size: 8, bold: false, gray: GRAY.soft });
+    // The small logo and the word "Nightlight" at the left of every page, then the existing sentence (the date and "not a safety
+    // device" are unchanged). The logo is 12 points, bottom edge on the footer's own foot, so it clears the rule above it.
+    let footX = left;
+    if (logo) { page.ops.push({ type: 'image', name: 'logo', x: left, y: base - LOGO_FOOT, size: LOGO_FOOT, radius: LOGO_FOOT * 0.25 }); footX += LOGO_FOOT + 5; }
+    page.ops.push({ type: 'text', x: footX, y: base - 3, text: 'Nightlight', size: 8, bold: true, gray: GRAY.text });
+    footX += measure('Nightlight', 8, true) + 8;
+    page.ops.push({ type: 'text', x: footX, y: base - 3, text: `Generated ${generated}. Nightlight is not a safety device.`, size: 8, bold: false, gray: GRAY.soft });
     const pageText = `Page ${i + 1} of ${pages.length}`;
     page.ops.push({ type: 'text', x: right - measure(pageText, 8), y: base - 3, text: pageText, size: 8, bold: false, gray: GRAY.soft });
   });
