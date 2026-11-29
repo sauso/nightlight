@@ -729,3 +729,66 @@ describe('★ read-only: no write request is ever issued', () => {
     expect(document.querySelector('a')).toBeNull(); // nothing to navigate to
   });
 });
+
+// BRANDING (owner, 2026-11-29: "needs more branding"). What is checked: that the logo and the app name are THERE in every state, and
+// that the screen takes the night palette. NOT checked: how it looks (sizes, glow, gradient): jsdom draws nothing; test/tvBranding.test.js
+// checks the text contrast from the stylesheet's colours, and the look was reviewed in a 1920x1080 desktop browser.
+describe('branding: the logo and the app name on every screen', () => {
+  // The Logo component's image is decorative (alt=""), so it is found by its source, not by role.
+  const logos = () => [...document.querySelectorAll('img[src$="nightlight-logo.svg"]')];
+
+  test.each([
+    ['tiles', {}],
+    ['loading', { cameras: [], camerasLoaded: false }],
+    ['failed', { cameras: [], camerasLoaded: false, error: 'Network down' }],
+    ['empty', { cameras: [], camerasLoaded: true }],
+  ])('%s: the bar has the logo (empty alt) and the app name', (_state, opts) => {
+    mount(opts);
+    const bar = document.querySelector('.tv-bar');
+    const barLogo = bar.querySelector('img[src$="nightlight-logo.svg"]');
+    expect(barLogo, 'a logo in the bar').toBeTruthy();
+    expect(barLogo.getAttribute('alt')).toBe('');
+    expect(within(bar).getByRole('heading', { level: 1 }).textContent).toBe('Nightlight');
+  });
+
+  test('★ the three screens without tiles show a second, larger logo above their message; the tile screen has only the bar\'s', () => {
+    const counts = {};
+    for (const [state, opts] of Object.entries({
+      loading: { cameras: [], camerasLoaded: false },
+      failed: { cameras: [], camerasLoaded: false, error: 'Network down' },
+      empty: { cameras: [], camerasLoaded: true },
+      tiles: {},
+    })) {
+      const { unmount } = mount(opts);
+      counts[state] = logos().length;
+      if (state !== 'tiles') {
+        const stateBox = document.querySelector('.tv-state');
+        expect(stateBox.querySelector('img[src$="nightlight-logo.svg"]'), `${state}: logo inside the message block`).toBeTruthy();
+        expect(stateBox.querySelector('p'), `${state}: and the message beside it`).toBeTruthy();
+      } else {
+        expect(document.querySelector('.tv-state'), 'no state block while tiles show').toBeNull();
+      }
+      unmount();
+    }
+    expect(counts).toEqual({ loading: 2, failed: 2, empty: 2, tiles: 1 });
+  });
+
+  test('the bar shows the configured app name, not a fixed word', () => {
+    mount({ settings: { app_name: 'Baby Watch' } });
+    expect(within(document.querySelector('.tv-bar')).getByRole('heading', { level: 1 }).textContent).toBe('Baby Watch');
+  });
+
+  test('★ the screen uses the night palette whatever the device theme is, and puts the theme back when it goes', () => {
+    document.documentElement.setAttribute('data-theme', 'light');
+    const { unmount } = mount();
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    unmount();
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+    // And with no theme stamped at all, it leaves none behind.
+    document.documentElement.removeAttribute('data-theme');
+    const second = mount();
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    second.unmount();
+    expect(document.documentElement.hasAttribute('data-theme')).toBe(false);
+  });
+});

@@ -6,7 +6,8 @@ import { useAuth } from '../lib/AuthContext.jsx';
 import { useSettings } from '../lib/SettingsContext.jsx';
 import { nextFocus } from '../lib/tvNav.js';
 import { setBackHandler } from '../lib/backInterceptor.js';
-import { markTvMode } from '../lib/tvMode.js';
+import { markTvMode, useNightLook } from '../lib/tvMode.js';
+import Logo from '../components/Logo.jsx';
 import QrCode from '../components/QrCode.jsx';
 
 // The TV's sign-in screen (route /tv/pair, #1237 phase 2): a code and a QR for a phone to approve, and a password form as the
@@ -291,6 +292,7 @@ function Pairing() {
 
   // Whoever looks at this screen is on a TV (lib/tvMode.js): a 401 later goes back here, not to /login.
   useEffect(() => { markTvMode(); }, []);
+  useNightLook(); // always the night palette on a TV (lib/tvMode.js says why)
 
   // Stores the token EXACTLY as the sign-in form does (AuthContext.login: sets it, keeps it in the app, fetches the media token,
   // then sets the user), and only then opens the screen, so /tv never sees a missing user and bounces back.
@@ -375,8 +377,16 @@ function Pairing() {
 
   return (
     <main className="tv-screen tv-pair" aria-label="Connect this TV">
-      <header className="tv-bar">
-        <h1 className="tv-bar__title">{appName}</h1>
+      {/* The hero: the first thing a person sees on a new TV, so it is the brand's. The logo is 14vh on the code screen (the owner's
+          brief was 14 to 18vh) and 9vh on the form, where the fields below need the height: this screen scrolls, but a sign-in
+          form that has to be scrolled on a remote is worse than a smaller logo. The line under the name is code-screen only for the
+          same reason. vh, not px (see index.css). Decorative image: the name beside it is the label. */}
+      <header className="tv-pair__hero">
+        <Logo size={showForm ? '9vh' : '14vh'} glow className="tv-logo" />
+        <div>
+          <h1 className="tv-pair__name">{appName}</h1>
+          {!showForm && <p className="tv-pair__tagline">Watch your cameras on the big screen.</p>}
+        </div>
       </header>
 
       {showForm ? (

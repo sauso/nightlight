@@ -6,7 +6,8 @@ import { loadState } from '../lib/loadState.js';
 import { nextFocus } from '../lib/tvNav.js';
 import { tvColumns, tvRows } from '../lib/tvLayout.js';
 import { setBackHandler } from '../lib/backInterceptor.js';
-import { markTvMode } from '../lib/tvMode.js';
+import { markTvMode, useNightLook } from '../lib/tvMode.js';
+import Logo from '../components/Logo.jsx';
 import WhepPlayer from '../components/WhepPlayer.jsx';
 import HlsPlayer from '../components/HlsPlayer.jsx';
 
@@ -193,6 +194,7 @@ export default function TvMonitor() {
   const { settings } = useSettings() || {};
   const pageVisible = usePageVisible();
   useScreenWakeLock();
+  useNightLook(); // always the night palette on a TV (lib/tvMode.js says why)
   // Whoever is looking at this screen is on a TV, so a refusal of their sign-in (the session ran out, it was revoked from a
   // phone) goes to the pairing screen, not the password page (lib/tvMode.js).
   useEffect(() => { markTvMode(); }, []);
@@ -384,7 +386,13 @@ export default function TvMonitor() {
   return (
     <main className="tv-screen" aria-label="Live cameras">
       <header className="tv-bar">
-        <h1 className="tv-bar__title">{settings?.app_name || 'Nightlight'}</h1>
+        {/* The logo tile in vh, not px (the page's rule: a TV's CSS viewport depends on its panel). 7.5vh is just under the bar's
+            8vh minimum height, so the bar, and with it the tile arithmetic in index.css (.tv-grid --tv-avail), does not grow.
+            The glow variant is the one the sign-in screen uses. Decorative: the name beside it is the label. */}
+        <div className="tv-bar__brand">
+          <Logo size="7.5vh" glow className="tv-logo" />
+          <h1 className="tv-bar__title">{settings?.app_name || 'Nightlight'}</h1>
+        </div>
         <div className="tv-bar__actions">
           {showTiles && (
             <button
@@ -415,22 +423,29 @@ export default function TvMonitor() {
         </div>
       </header>
 
-      {listState === 'loading' && <p className="tv-message">Loading…</p>}
+      {/* The three screens with no tiles carry a larger logo above the message, so even an empty or failed screen is Nightlight's
+          (owner, 2026-11-29). The "couldn't refresh" line (stale) is not one of them: the tiles are still on screen there. */}
+      {(listState === 'loading' || listState === 'error' || listState === 'empty') && (
+        <div className="tv-state">
+          <Logo size="12vh" glow className="tv-logo" />
+          {listState === 'loading' && <p className="tv-message">Loading…</p>}
 
-      {listState === 'error' && (
-        <p className="tv-message tv-message--error" role="alert">
-          <strong>Couldn’t load the cameras.</strong> {error} Check the connection, then choose Reconnect.
-        </p>
+          {listState === 'error' && (
+            <p className="tv-message tv-message--error" role="alert">
+              <strong>Couldn’t load the cameras.</strong> {error} Check the connection, then choose Reconnect.
+            </p>
+          )}
+
+          {listState === 'empty' && (
+            <p className="tv-message">No cameras yet. Add one in the Nightlight app or website.</p>
+          )}
+        </div>
       )}
 
       {listState === 'stale' && (
         <p className="tv-message tv-message--stale" role="alert">
           Couldn’t refresh the camera list. Showing what we had.
         </p>
-      )}
-
-      {listState === 'empty' && (
-        <p className="tv-message">No cameras yet. Add one in the Nightlight app or website.</p>
       )}
 
       {showTiles && (

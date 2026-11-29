@@ -4145,7 +4145,14 @@ html.setup-wizard body::before { content: ""; position: fixed; top: 0; left: 0; 
   overflow-y: auto;
   box-sizing: border-box;
   padding: 5vh 5vw;
-  background: var(--bg);
+  /* THE NIGHT BACKGROUND (owner, 2026-11-29: "needs more branding"). The same indigo-to-navy the child hero card (.night) uses, run
+     top to bottom: --tv-sky is that card's lightest stop (#2c2f63), fading into the page colour by 45% of the height and staying
+     there, so the cameras sit on the plain navy and the glow only lives behind the title bar. STATIC CSS and one layer: no image,
+     no animation, no blur, because a weak TV repaints a moving or filtered background on every video frame. The text on it is
+     checked in test/tvBranding.test.js against the LIGHTEST stop (where contrast is lowest). The palette itself is always the
+     night one here (useNightLook in lib/tvMode.js), so --bg is #14142a whatever the device theme. */
+  --tv-sky: #2c2f63;
+  background: linear-gradient(180deg, var(--tv-sky) 0%, var(--bg) 45%);
   color: var(--text-primary);
   scrollbar-width: none;
 }
@@ -4159,7 +4166,16 @@ html.setup-wizard body::before { content: ""; position: fixed; top: 0; left: 0; 
   min-height: 8vh;
   margin-bottom: 2.5vh;
 }
-.tv-bar__title { margin: 0; font-size: 4vh; line-height: 1.1; }
+.tv-bar__brand { display: flex; align-items: center; gap: 2vh; min-width: 0; }
+/* The name in the brand's display face (Nunito, from h1) at weight 800, the weight the app uses for its own names. */
+.tv-bar__title { margin: 0; font-size: 4.4vh; font-weight: 800; line-height: 1.1; }
+/* The logo tile's glow in vh. The shared .logo-tile--glow is in px (8px 30px), which is a different size on every TV panel (see the
+   note above); the same two-rule shape (a plain fallback, then the accent at 18% where color-mix exists) so an old WebView still
+   gets a glow. Higher specificity than the shared rule on purpose, so it wins whatever order the file is read in. */
+.tv-screen .tv-logo.logo-tile--glow { box-shadow: 0 0.8vh 3vh var(--accent-soft); }
+@supports (background: color-mix(in srgb, red 12%, transparent)) {
+  .tv-screen .tv-logo.logo-tile--glow { box-shadow: 0 0.8vh 3vh color-mix(in srgb, var(--accent) 18%, transparent); }
+}
 /* Listen to all and Reconnect side by side at the right of the bar. */
 .tv-bar__actions { display: flex; align-items: center; gap: 2.5vh; }
 
@@ -4207,6 +4223,9 @@ html.setup-wizard body::before { content: ""; position: fixed; top: 0; left: 0; 
   border: 0.4vh solid var(--offline);
   border-radius: 1.6vh;
 }
+/* Loading, failed and empty: the logo above the message, the pair centred in the space under the bar. */
+.tv-state { display: flex; flex-direction: column; align-items: center; gap: 3vh; margin: 6vh auto 0; }
+.tv-state .tv-message { margin: 0; }
 /* A refresh failed but the last list is on screen below: a quiet line, not the blocking failure above. */
 .tv-message--stale { margin: 0 auto 2.5vh; font-size: 2.6vh; }
 
@@ -4275,6 +4294,13 @@ html.setup-wizard body::before { content: ""; position: fixed; top: 0; left: 0; 
   justify-content: space-between;
   gap: 2vh;
   padding: 1.6vh 2.4vh;
+  /* A thin brand line between the picture and the name. An INSET shadow, not a border: a border would add height to every tile and
+     the grid's size arithmetic above (--tv-info) has only 0.4vh of room. The plain --border first, then the accent at 55% where
+     color-mix exists, so an old WebView still gets a quiet line. It is decoration only: the focus ring and the badge carry meaning. */
+  box-shadow: inset 0 0.3vh 0 var(--border);
+}
+@supports (background: color-mix(in srgb, red 12%, transparent)) {
+  .tv-tile__info { box-shadow: inset 0 0.3vh 0 color-mix(in srgb, var(--accent) 55%, transparent); }
 }
 .tv-tile__name {
   font-size: 3vh;
@@ -4324,6 +4350,7 @@ html.setup-wizard body::before { content: ""; position: fixed; top: 0; left: 0; 
   border-radius: 1.6vh;
   background: var(--bar);
   color: var(--bar-text);
+  box-shadow: none; /* the brand line is for the grid tile; this strip floats over the video */
 }
 .tv-tile--full .tv-tile__name { color: var(--bar-text); }
 
@@ -4351,6 +4378,13 @@ html.setup-wizard body::before { content: ""; position: fixed; top: 0; left: 0; 
 /* ---- The TV's sign-in screen (/tv/pair, pages/TvPair.jsx) -----------------------------------------------------------
    Same rules as above (vh/vw, 5% margin, nothing under 2.6vh, focus drawn from data-focused). Numbers are 1080p pixels
    divided by 10.8; judgement, looked at in a 1920x1080 desktop window, not measured on a TV. */
+/* The hero: logo tile and name side by side, centred. Side by side rather than stacked to save height (a stacked 14vh logo, name and
+   line is about 26vh and, with the 36vh QR and the button below, leaves no slack inside the 90vh the safe margins allow). Size
+   numbers: name 5.5vh (bigger than the bar's 4.4vh: this is the one place the brand is the headline), the line 3vh in
+   --text-secondary like the lead below it. */
+.tv-pair__hero { display: flex; align-items: center; justify-content: center; gap: 3vh; margin-bottom: 2.5vh; }
+.tv-pair__name { margin: 0; font-size: 5.5vh; font-weight: 800; line-height: 1.1; }
+.tv-pair__tagline { margin: 0.8vh 0 0; font-size: 3vh; line-height: 1.3; color: var(--text-secondary); }
 .tv-pair__body {
   display: flex;
   align-items: center;

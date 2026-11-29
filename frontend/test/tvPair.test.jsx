@@ -320,3 +320,46 @@ describe('the password form (a TV only ever gets a view-only session from it)', 
     expect(document.activeElement).toBe(document.getElementById(order[1]));
   });
 });
+
+// BRANDING (owner, 2026-11-29): the logo and the app name are on the code screen AND the password form, and the screen takes the night
+// palette. NOT checked here: how it looks (test/tvBranding.test.js checks contrast from the stylesheet; the look was reviewed in a desktop browser).
+describe('branding: the logo and the app name', () => {
+  const heroLogo = () => document.querySelector('.tv-pair__hero img[src$="nightlight-logo.svg"]');
+
+  test('★ the code screen has the logo (empty alt), the app name and the friendly line', async () => {
+    mockApi();
+    mount();
+    await advance(0);
+    expect(heroLogo()).toBeTruthy();
+    expect(heroLogo().getAttribute('alt')).toBe('');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Nightlight');
+    expect(screen.getByText('Watch your cameras on the big screen.')).toBeTruthy();
+  });
+
+  test('★ the password form keeps the logo and the name, and drops only the friendly line', async () => {
+    mockApi();
+    mount();
+    await advance(0);
+    fireEvent.click(screen.getByRole('button', { name: /Sign in with a password instead/ }));
+    expect(heroLogo()).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Nightlight');
+    expect(screen.queryByText('Watch your cameras on the big screen.')).toBeNull();
+  });
+
+  test('the logo shows before a code has arrived (the screen is branded while it waits)', () => {
+    mockApi({ starts: [new Error('down')] });
+    mount();
+    expect(heroLogo()).toBeTruthy();
+  });
+
+  test('★ the screen uses the night palette whatever the device theme is, and puts the theme back when it goes', async () => {
+    mockApi();
+    document.documentElement.setAttribute('data-theme', 'light');
+    const { unmount } = mount();
+    await advance(0);
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    unmount();
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+    document.documentElement.removeAttribute('data-theme');
+  });
+});
