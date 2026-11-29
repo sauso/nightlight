@@ -460,7 +460,8 @@ After upgrading:
 1. Check `docker logs nightlight` for a clean startup with no error lines.
 2. `curl http://<host>:4000/api/health` should return `{"ok":true,"app":"nightlight","id":"…","name":"…"}`:
    the server's random id and your app name ([why](networking.md#finding-your-server-automatically)). Older
-   versions return `{"ok":true}` alone, which is also healthy.
+   versions return `{"ok":true}` alone, which is also healthy. With [`CUSTOM_URL`](remote-access.md#custom_url--your-own-address-for-the-phone-apps)
+   set, an `"address"` key follows `name`.
 3. Open the app and confirm at least one camera is streaming.
 
 ## 6. Rolling back

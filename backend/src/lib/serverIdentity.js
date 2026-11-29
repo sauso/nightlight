@@ -1,5 +1,6 @@
 import db from '../db.js';
 import { logger } from './logger.js';
+import { customUrl } from './customUrl.js';
 
 // #937: who this server is, for a phone that has found it on the network.
 //
@@ -40,11 +41,23 @@ let warnedReadFailure = false;
  * outdated install to attack.
  * If the identity cannot be read it answers `{ ok: true }` alone: this is a liveness probe, and the server being
  * up must never be reported as down because of the identity.
+ *
+ * `address` (#1237 follow-up) is present ONLY when the operator set a valid CUSTOM_URL, and is exactly that
+ * validated origin (customUrl() already refuses http, paths, credentials, IPs and `.ts.net`/`.local` names, so the raw
+ * env value can never reach this reply). With none set the body is byte-for-byte what it was. Why it is here: the
+ * phone app's "Look for my Nightlight" card showed `http://<ip>:<port>`, and the owner asked for the friendly name
+ * because not everyone knows what an IP address is. The app only DISPLAYS it; it still connects to the home address
+ * it discovered. It is the operator's public address (the same one every alert link carries), so it is no secret.
+ * Deliberately no Tailscale name or any other address: this reply is unauthenticated, and a `.ts.net` name is not put
+ * in a public answer (it is also a dead link for a phone that is not on the tailnet). Older apps ignore the key.
  */
-export function healthBody({ read = readIdentityRow } = {}) {
+export function healthBody({ read = readIdentityRow, address = customUrl } = {}) {
   try {
     const { id, name } = getServerIdentity({ read });
-    return { ok: true, app: 'nightlight', id, name };
+    const body = { ok: true, app: 'nightlight', id, name };
+    const shown = address();
+    if (shown) body.address = shown;
+    return body;
   } catch (err) {
     if (!warnedReadFailure) {
       warnedReadFailure = true;

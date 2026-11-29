@@ -33,6 +33,23 @@ test('★ unauthenticated 200 with ok, app, this server\'s id and its name', asy
   assert.deepEqual(r.body, { ok: true, app: 'nightlight', id, name });
 });
 
+test('★ the route carries `address` when CUSTOM_URL is set, and has no such key when it is not', async () => {
+  const saved = process.env.CUSTOM_URL;
+  try {
+    delete process.env.CUSTOM_URL;
+    const unset = await call(`${server.url}/api/health`);
+    assert.ok(!('address' in unset.body), 'the old shape changed when nothing is configured');
+
+    process.env.CUSTOM_URL = 'https://home.example.com';
+    const set = await call(`${server.url}/api/health`);
+    assert.equal(set.status, 200);
+    assert.equal(set.body.address, 'https://home.example.com');
+    assert.deepEqual(Object.keys(set.body).sort(), ['address', 'app', 'id', 'name', 'ok']);
+  } finally {
+    if (saved === undefined) delete process.env.CUSTOM_URL; else process.env.CUSTOM_URL = saved;
+  }
+});
+
 test('an old client that only looks for "ok" still passes (the phone apps check the body contains "ok")', async () => {
   const res = await fetch(`${server.url}/api/health`);
   assert.equal(res.status, 200);
