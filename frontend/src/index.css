@@ -4026,3 +4026,417 @@ html.setup-wizard body::before { content: ""; position: fixed; top: 0; left: 0; 
 .nlcam-readings__row:first-child { border-top: 0; }
 .nlcam-readings dt { color: var(--text-secondary); }
 .nlcam-readings dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* ---- The weekly and monthly sleep report page (#1236). Every rule here is `.report-*`; the page's rules are in
+   docs/design-language.md, "Weekly and monthly report page". Only existing tokens: the --band-* tokens paint bars as a
+   `background` (never as text colour or SVG fill: test/paletteTokens.test.jsx forbids both), the timeline's --sleep-asleep paints
+   the time-asleep bars and the drift dots, everything else is the card, border, text and accent tokens. ---- */
+
+/* The controls: a Week | Month switch (the shared .seg-track), the Download PDF button on the right of it, and the previous / title /
+   next row. `.btn` is full width by default; here it sits beside the switch at its own width, and `nowrap` keeps "Download PDF" on
+   one line when a 360px phone squeezes the switch instead. */
+.report-controls { display: flex; flex-direction: column; gap: 12px; margin: 4px 0 14px; }
+.report-controls__row { display: flex; align-items: center; gap: 10px; }
+.report-seg { flex: 1 1 auto; max-width: 280px; min-width: 0; }
+.report-controls__actions { margin-left: auto; display: flex; align-items: center; flex: none; }
+.report-controls__actions .btn { width: auto; white-space: nowrap; }
+.report-controls .report-note { margin: 0; }
+.report-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.report-nav__btn { flex: none; width: var(--tap); height: var(--tap); display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-elevated); color: var(--accent-text); font: inherit; cursor: pointer; }
+.report-nav__btn:disabled { opacity: 0.4; cursor: default; }
+.report-nav__btn:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
+.report-nav__btn:active:not(:disabled) { background: var(--child-action-active); }
+@media (hover: hover) { .report-nav__btn:hover:not(:disabled) { background: var(--child-action-hover); } }
+/* The title wraps and is balanced: "28 Dec 2026 – 3 Jan 2027" is long at 360px, and text that carries meaning wraps (design-language, "Phone rules"). */
+.report-nav__title { flex: 1 1 auto; min-width: 0; margin: 0; text-align: center; font-size: 18px; font-weight: 700; line-height: 1.25; color: var(--text-primary); text-wrap: balance; }
+
+/* A calm line above the figures: "So far: 4 of 7 nights", and the camera / sleep window note. */
+.report-note { margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-elevated); color: var(--text-secondary); font-size: 13px; line-height: 1.45; }
+.report-hint { margin: 0 0 12px; color: var(--text-secondary); font-size: 12px; line-height: 1.45; }
+.report-hint--after { margin: 10px 0 0; }
+.report-card { margin-bottom: 14px; }
+
+/* The tiles: one figure each, two to a row on a phone. Tabular numbers (design-language, Typography). The change line is words
+   beside an arrow in the text colour: a change is never judged by colour, so up and down look alike apart from the arrow. */
+.report-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 0 0 8px; }
+.report-tile { min-width: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-elevated); }
+.report-tile dd { margin: 0; }
+.report-tile__label { font-size: 12px; color: var(--text-secondary); }
+.report-tile__value { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; margin-top: 2px; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.report-tile__value--none { font-size: 14px; font-weight: 600; color: var(--text-secondary); }
+.report-tile__num { font-size: 22px; font-weight: 700; line-height: 1.2; }
+.report-tile__unit { font-size: 13px; color: var(--text-secondary); }
+.report-tile__sub { margin-top: 2px; font-size: 12px; line-height: 1.35; color: var(--text-secondary); }
+.report-tile__change { display: flex; align-items: flex-start; gap: 4px; margin-top: 6px; font-size: 13px; line-height: 1.35; color: var(--text-primary); }
+.report-tile__change svg { flex: none; margin-top: 2px; }
+.report-tile__change--none { color: var(--text-secondary); }
+/* A short band mark beside the score (a mark, never text: the number and its word are printed). */
+.report-tile__mark { align-self: center; width: 4px; height: 20px; border-radius: 2px; background: var(--border); }
+.report-tile__mark--great { background: var(--band-great); }
+.report-tile__mark--good { background: var(--band-good); }
+.report-tile__mark--fair { background: var(--band-fair); }
+.report-tile__mark--low { background: var(--band-low); }
+.report-tile__mark--early { background: var(--band-early); }
+
+/* The two ends of the period: NavRow rows in a card with no padding of its own. */
+.report-links { padding: 0; overflow: hidden; }
+.report-insufficient p { margin: 0; color: var(--text-secondary); font-size: 14px; line-height: 1.5; }
+.report-est { display: flex; align-items: flex-start; gap: 8px; margin-top: 8px; padding: 12px 8px 20px; font-size: 12px; line-height: 1.45; color: var(--text-secondary); }
+.report-est svg { flex: none; margin-top: 2px; }
+
+/* Night by night: one slot per calendar date, oldest first. A slot is a track (the inset colour) holding a bar from the bottom, or a
+   dashed mark for a night that did not count: NEVER a zero-height bar. The track is 120px tall; a week's slot is about 44px wide, a
+   month's about 10px (a known limit, design-language). The label under a bar is 11px; a month prints a number on every fifth day
+   only, centred on its slot and allowed to overflow it. */
+.report-bars { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.report-bars--month { gap: 2px; }
+.report-slot { flex: 1 1 0; min-width: 0; }
+.report-slot__link, .report-slot__plain { display: flex; flex-direction: column; color: inherit; text-decoration: none; border-radius: 8px; }
+.report-slot__link:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
+.report-slot__track { display: flex; align-items: flex-end; height: 120px; border-radius: 6px; background: var(--bg-elevated-2); overflow: hidden; }
+.report-bar { width: 100%; border-radius: 4px 4px 0 0; background: var(--border); }
+.report-bar--great { background: var(--band-great); }
+.report-bar--good { background: var(--band-good); }
+.report-bar--fair { background: var(--band-fair); }
+.report-bar--low { background: var(--band-low); }
+.report-bar--early { background: var(--band-early); }
+.report-bar--time { background: var(--sleep-asleep); }
+/* A night that counted but has no figure for the chart: a hollow stub, a link like any counted night. */
+.report-bar--stub { height: 10px; background: transparent; border: 2px solid var(--text-secondary); border-bottom: 0; }
+/* A night that did not count: a short dashed line near the foot of an empty track. Its reason is the slot's accessible name and the line under the chart. */
+.report-gap { display: block; width: 60%; height: 0; margin: 0 auto 8px; border-top: 2px dashed var(--text-secondary); }
+.report-slot__label { display: flex; flex-direction: column; align-items: center; min-height: 32px; margin-top: 4px; font-size: 11px; line-height: 1.3; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.report-slot__label span { flex: none; white-space: nowrap; }
+
+/* Fell asleep and got up: one small SVG each (the page's own viewBox, scaled to the card). The axis is text in the secondary colour,
+   the band a light wash of the accent line, the typical time a dashed line, a night a ringed dot. */
+.report-drift { margin: 0 0 14px; }
+.report-drift__title { margin-bottom: 2px; font-size: 13px; font-weight: 700; color: var(--text-primary); }
+/* Capped so the 11px axis text is not blown up to 20px on a wide screen (checked at 1280px, where the unscaled chart read as a poster). */
+.report-drift__svg { display: block; width: 100%; max-width: 420px; height: auto; }
+.report-axis__line { stroke: var(--border); stroke-width: 1; }
+.report-axis__text { fill: var(--text-secondary); font-size: 11px; font-variant-numeric: tabular-nums; }
+.report-drift__band { fill: var(--accent-line); fill-opacity: 0.16; }
+.report-drift__typical { stroke: var(--accent-line); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.report-drift__dot { fill: var(--sleep-asleep); stroke: var(--bg-elevated); stroke-width: 1.5; }
+
+/* The same numbers for a screen reader: visible to assistive technology, not drawn. */
+.report-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* The quiet link in: a 44px line of accent text with an icon and a chevron, on the child's page and the sleep page. No fill on hover (a
+   phone leaves a tapped link in :hover); an underline only where a pointer can hover. */
+.report-link { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 6px; border-radius: 8px; color: var(--accent-text); font-size: 14px; font-weight: 600; text-decoration: none; }
+.report-link:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
+.report-link:active { background: var(--child-action-active); }
+@media (hover: hover) { .report-link:hover { text-decoration: underline; } }
+.report-link--child { margin: 0 0 8px -6px; }
+.report-link--sleep { margin: -6px 0 6px -6px; }
+/* ---- The TV screen (/tv, pages/TvMonitor.jsx) ----------------------------------------------------------------
+   Everything here is under .tv-* and applies to nothing else. docs/design-language.md "TV screen" has the rules.
+   SIZES ARE vh/vw, NEVER px: a TV's WebView reports a CSS viewport that depends on the panel and the device pixel
+   ratio (a 1080p panel at 2x is 960 x 540 CSS px), so a px size is double or half the intended size depending on the
+   device. The numbers below were written as 1080p pixels and divided by 10.8: 3vh = 32px at 1080p, which is the
+   camera-name size (the brief's minimum for reading from a sofa is 28px, 2.6vh). Judgement, not measured on a TV.
+   The 5% safe margin on every edge is for overscan (a TV may crop its picture edge). */
+.tv-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 5vh 5vw;
+  /* THE NIGHT BACKGROUND (owner, 2026-11-29: "needs more branding"). The same indigo-to-navy the child hero card (.night) uses, run
+     top to bottom: --tv-sky is that card's lightest stop (#2c2f63), fading into the page colour by 45% of the height and staying
+     there, so the cameras sit on the plain navy and the glow only lives behind the title bar. STATIC CSS and one layer: no image,
+     no animation, no blur, because a weak TV repaints a moving or filtered background on every video frame. The text on it is
+     checked in test/tvBranding.test.js against the LIGHTEST stop (where contrast is lowest). The palette itself is always the
+     night one here (useNightLook in lib/tvMode.js), so --bg is #14142a whatever the device theme. */
+  --tv-sky: #2c2f63;
+  background: linear-gradient(180deg, var(--tv-sky) 0%, var(--bg) 45%);
+  color: var(--text-primary);
+  scrollbar-width: none;
+}
+.tv-screen::-webkit-scrollbar { display: none; }
+
+.tv-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3vw;
+  min-height: 8vh;
+  margin-bottom: 2.5vh;
+}
+.tv-bar__brand { display: flex; align-items: center; gap: 2vh; min-width: 0; }
+/* The name in the brand's display face (Nunito, from h1) at weight 800, the weight the app uses for its own names. */
+.tv-bar__title { margin: 0; font-size: 4.4vh; font-weight: 800; line-height: 1.1; }
+/* The logo tile's glow in vh. The shared .logo-tile--glow is in px (8px 30px), which is a different size on every TV panel (see the
+   note above); the same two-rule shape (a plain fallback, then the accent at 18% where color-mix exists) so an old WebView still
+   gets a glow. Higher specificity than the shared rule on purpose, so it wins whatever order the file is read in. */
+.tv-screen .tv-logo.logo-tile--glow { box-shadow: 0 0.8vh 3vh var(--accent-soft); }
+@supports (background: color-mix(in srgb, red 12%, transparent)) {
+  .tv-screen .tv-logo.logo-tile--glow { box-shadow: 0 0.8vh 3vh color-mix(in srgb, var(--accent) 18%, transparent); }
+}
+/* Listen to all and Reconnect side by side at the right of the bar. */
+.tv-bar__actions { display: flex; align-items: center; gap: 2.5vh; }
+
+/* The two buttons (Reconnect, the key hint) and the tile share one focus treatment, set by the page's own focus
+   (data-focused), not by :focus-visible: a remote has no pointer, and whether a script-focused element counts as
+   "focus-visible" differs between WebViews. The ring is TWO rings, a gap in the page colour and a thick line in
+   --accent-line (never the plain --accent: paletteTokens.test.jsx), so it reads on any frame of video; and the tile also grows a
+   little, so the focus is not carried by a colour alone. */
+.tv-btn,
+.tv-hint {
+  font: inherit;
+  cursor: default;
+  color: var(--text-primary);
+  background: var(--bg-elevated);
+  border: 0.3vh solid var(--border);
+  border-radius: 1.4vh;
+}
+.tv-btn[data-focused='true'],
+.tv-hint[data-focused='true'],
+.tv-tile--focused {
+  box-shadow: 0 0 0 0.4vh var(--bg), 0 0 0 1.4vh var(--accent-line);
+}
+.tv-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.2vh;
+  min-height: 7vh;
+  padding: 1.2vh 3vh;
+  font-size: 2.8vh;
+  font-weight: 700;
+}
+.tv-btn svg { width: 3.4vh; height: 3.4vh; }
+
+.tv-message {
+  max-width: 70vw;
+  margin: 12vh auto;
+  font-size: 3.4vh;
+  line-height: 1.4;
+  text-align: center;
+  color: var(--text-secondary);
+}
+.tv-message--error {
+  padding: 3vh 4vh;
+  color: var(--text-primary);
+  border: 0.4vh solid var(--offline);
+  border-radius: 1.6vh;
+}
+/* Loading, failed and empty: the logo above the message, the pair centred in the space under the bar. */
+.tv-state { display: flex; flex-direction: column; align-items: center; gap: 3vh; margin: 6vh auto 0; }
+.tv-state .tv-message { margin: 0; }
+/* A refresh failed but the last list is on screen below: a quiet line, not the blocking failure above. */
+.tv-message--stale { margin: 0 auto 2.5vh; font-size: 2.6vh; }
+
+/* Tile grid. The columns come from lib/tvLayout.js (--tv-cols) and the rows it fills (--tv-rows, at most 2: a longer
+   list scrolls by row). max-width keeps the rows that SHOULD fit on one screen (1 camera, 2, a 2 x 2) inside it: 16:9
+   tiles filling the width would be taller than the screen. It is the width at which that many rows (a 16:9 video plus
+   the name strip, --tv-info, per tile) and the gaps between them fit in --tv-avail: the screen less the margins and the
+   bar (100 - 10 - 10.5 = 79.5vh), less 2vh for the focus ring = 77vh; and 10vh less again while the hint bar is
+   showing (.tv-grid--hint), so the first-launch screen does not scroll either. The numbers are arithmetic checked in a
+   1920x1080 desktop window (the name strip measured 6.8vh, allowed 7.2vh), not measured on a TV. */
+.tv-grid {
+  --tv-gap: 3vh;
+  --tv-info: 7.2vh;
+  --tv-avail: 77vh;
+  display: grid;
+  grid-template-columns: repeat(var(--tv-cols, 1), minmax(0, 1fr));
+  gap: var(--tv-gap);
+  margin: 0 auto;
+  max-width: min(100%, calc(var(--tv-cols, 1) * ((var(--tv-avail) - (var(--tv-rows, 1) - 1) * var(--tv-gap)) / var(--tv-rows, 1) - var(--tv-info)) * 16 / 9 + (var(--tv-cols, 1) - 1) * var(--tv-gap)));
+}
+.tv-grid--hint { --tv-avail: 67vh; }
+
+.tv-tile {
+  position: relative;
+  border-radius: 1.6vh;
+  background: var(--bg-elevated);
+  transition: transform 0.15s ease;
+}
+.tv-tile--focused { transform: scale(1.02); }
+.tv-tile__video {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 1.6vh 1.6vh 0 0;
+  background: #0a0d1c; /* the player's own blank colour (whep-player, BLANK_POSTER) */
+}
+/* The player overlay ("Connecting…", "No signal") and the streaming-service notice, in TV type. Their Retry buttons
+   are hidden: a remote cannot reach a button inside a tile, and Reconnect (top right) does the same job. */
+.tv-tile .whep-overlay { font-size: 3vh; text-align: center; padding: 0 3vh; }
+.tv-tile .whep-overlay button { display: none; }
+.tv-tile .stream-unavailable { font-size: 2.6vh; }
+
+.tv-badge {
+  position: absolute;
+  top: 1.6vh;
+  left: 1.6vh;
+  display: inline-flex;
+  align-items: center;
+  gap: 1vh;
+  padding: 1vh 2vh;
+  font-size: 2.8vh;
+  font-weight: 800;
+  line-height: 1;
+  border-radius: 99px;
+  border: 0.3vh solid var(--bar-text);
+}
+.tv-badge svg { width: 3.6vh; height: 3.6vh; }
+/* Listening = the accent fill (text --on-accent, the pair the design language fixes); Muted = the header navy with its
+   text. Different words, icons AND fills. */
+.tv-badge--on { background: var(--accent); color: var(--on-accent); }
+.tv-badge--off { background: var(--bar); color: var(--bar-text); }
+
+.tv-tile__info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2vh;
+  padding: 1.6vh 2.4vh;
+  /* A thin brand line between the picture and the name. An INSET shadow, not a border: a border would add height to every tile and
+     the grid's size arithmetic above (--tv-info) has only 0.4vh of room. The plain --border first, then the accent at 55% where
+     color-mix exists, so an old WebView still gets a quiet line. It is decoration only: the focus ring and the badge carry meaning. */
+  box-shadow: inset 0 0.3vh 0 var(--border);
+}
+@supports (background: color-mix(in srgb, red 12%, transparent)) {
+  .tv-tile__info { box-shadow: inset 0 0.3vh 0 color-mix(in srgb, var(--accent) 55%, transparent); }
+}
+.tv-tile__name {
+  font-size: 3vh;
+  font-weight: 700;
+  line-height: 1.15;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tv-tile__status {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 1vh;
+  font-size: 2.6vh;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+.tv-tile__dot { width: 1.6vh; height: 1.6vh; border-radius: 50%; background: var(--text-secondary); }
+.tv-tile__status--live { color: var(--live); }
+.tv-tile__status--live .tv-tile__dot { background: var(--live); }
+.tv-tile__status--offline { color: var(--offline); }
+.tv-tile__status--offline .tv-tile__dot { background: var(--offline); }
+.tv-tile__status--connecting .tv-tile__dot { background: var(--accent-line); }
+
+/* Full screen: the tile covers the whole screen (no safe-margin padding: the video is the point), the name and status
+   sit over a scrim at the bottom, inside the safe margin. Not the browser's Fullscreen API: that needs a gesture and
+   behaves differently between WebViews, and a plain fixed layer needs neither. */
+.tv-tile--full {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  transform: none;
+  box-shadow: none;
+  border-radius: 0;
+  background: var(--bar);
+}
+.tv-tile--full .tv-tile__video { position: absolute; inset: 0; aspect-ratio: auto; border-radius: 0; }
+.tv-tile--full .whep-video { object-fit: contain; }
+.tv-tile--full .tv-badge { top: 5vh; left: 5vw; }
+.tv-tile--full .tv-tile__info {
+  position: absolute;
+  left: 5vw;
+  right: 5vw;
+  bottom: 5vh;
+  padding: 1.6vh 2.4vh;
+  border-radius: 1.6vh;
+  background: var(--bar);
+  color: var(--bar-text);
+  box-shadow: none; /* the brand line is for the grid tile; this strip floats over the video */
+}
+.tv-tile--full .tv-tile__name { color: var(--bar-text); }
+
+.tv-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1vh 4vh;
+  width: 100%;
+  margin-top: 3vh;
+  min-height: 7vh;
+  padding: 1.6vh 3vh;
+  font-size: 2.6vh;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.tv-hint__hide { display: inline-flex; align-items: center; gap: 0.8vh; margin-left: auto; font-weight: 700; color: var(--text-primary); }
+.tv-hint__hide svg { width: 3vh; height: 3vh; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tv-tile { transition: none; }
+}
+
+/* ---- The TV's sign-in screen (/tv/pair, pages/TvPair.jsx) -----------------------------------------------------------
+   Same rules as above (vh/vw, 5% margin, nothing under 2.6vh, focus drawn from data-focused). Numbers are 1080p pixels
+   divided by 10.8; judgement, looked at in a 1920x1080 desktop window, not measured on a TV. */
+/* The hero: logo tile and name side by side, centred. Side by side rather than stacked to save height (a stacked 14vh logo, name and
+   line is about 26vh and, with the 36vh QR and the button below, leaves no slack inside the 90vh the safe margins allow). Size
+   numbers: name 5.5vh (bigger than the bar's 4.4vh: this is the one place the brand is the headline), the line 3vh in
+   --text-secondary like the lead below it. */
+.tv-pair__hero { display: flex; align-items: center; justify-content: center; gap: 3vh; margin-bottom: 2.5vh; }
+.tv-pair__name { margin: 0; font-size: 5.5vh; font-weight: 800; line-height: 1.1; }
+.tv-pair__tagline { margin: 0.8vh 0 0; font-size: 3vh; line-height: 1.3; color: var(--text-secondary); }
+.tv-pair__body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6vw;
+  margin: 4vh 0 5vh;
+}
+.tv-pair__main { flex: 1 1 auto; min-width: 0; max-width: 60vw; }
+.tv-pair__lead { margin: 0 0 2.5vh; font-size: 3vh; line-height: 1.4; color: var(--text-secondary); }
+/* The code is the thing a person reads across a room and types on a phone: very large, spaced, bold. */
+.tv-pair__code {
+  margin: 0 0 2.5vh;
+  font-size: 12vh;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+.tv-pair__code--empty { color: var(--text-secondary); }
+.tv-pair__expires, .tv-pair__status, .tv-pair__notice { margin: 0 0 1.5vh; font-size: 2.8vh; color: var(--text-secondary); }
+.tv-pair__status { color: var(--text-primary); font-weight: 600; }
+.tv-pair__notice { color: var(--text-primary); }
+/* A QR must be dark modules on a light ground to scan reliably: forced here instead of the theme's colours, which invert it in the
+   night theme (many phone cameras do not read an inverted code). */
+.tv-pair__qr { flex: 0 0 auto; }
+.tv-pair__qr .tailscale-qr { width: 36vh; margin: 0; }
+.tv-pair__qr .tailscale-qr__background { fill: #fff; }
+.tv-pair__qr .tailscale-qr__modules { fill: #000; }
+.tv-pair__qr .tailscale-qr figcaption { margin-top: 1.5vh; font-size: 2.6vh; }
+.tv-pair__alt { margin: 0 auto; display: flex; }
+
+.tv-pair__form { display: flex; flex-direction: column; gap: 2vh; max-width: 60vw; margin: 4vh auto; }
+.tv-pair__label { font-size: 2.8vh; font-weight: 700; }
+.tv-pair__error { margin: 0; padding: 2vh 3vh; font-size: 2.8vh; }
+.tv-input {
+  font: inherit;
+  font-size: 3vh;
+  min-height: 7vh;
+  padding: 1.2vh 2vh;
+  color: var(--text-primary);
+  background: var(--bg-elevated);
+  border: 0.3vh solid var(--border);
+  border-radius: 1.4vh;
+}
+.tv-input[data-focused='true'],
+.tv-pair__form .tv-btn[data-focused='true'] {
+  box-shadow: 0 0 0 0.4vh var(--bg), 0 0 0 1.4vh var(--accent-line);
+}
+.tv-pair__form .tv-btn { justify-content: center; }
+
+/* The approval page on a phone (pages/PairTv.jsx): the TV's label and its device text sit side by side, two separate elements. */
+.pair-review__who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 4px; }
+.pair-review__label { font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
+.pair-review__device { font-size: 14px; color: var(--text-secondary); overflow-wrap: anywhere; }

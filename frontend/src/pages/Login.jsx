@@ -9,7 +9,13 @@ import ChangeServerLink from '../components/ChangeServerLink.jsx';
 import Logo from '../components/Logo.jsx';
 import FirstRun from '../components/FirstRun.jsx';
 
-export default function Login() {
+// `stayHere` (#1237 link, 2026-11-29): sign in and STAY on the page that rendered this form, instead of going to `/`. For
+// the TV approval page (pages/PairTv.jsx), which shows this form to a signed-out visitor and holds the TV's code in its
+// own state: once `login()` has published the user, that page re-renders signed in and shows the TV. It covers every way
+// this form signs someone in (password, the two-factor step, the demo's guest sign-in), so none of them drops the
+// visitor somewhere else. Off by default: the shared /login page is unchanged. First-run setup (FirstRun) is not affected:
+// creating the first admin goes on to /setup as before.
+export default function Login({ stayHere = false }) {
   const [needsSetup, setNeedsSetup] = useState(null);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -96,7 +102,7 @@ export default function Login() {
       // As with normal/MFA login, publish the session only after its media token is ready; otherwise
       // the protected route can observe a transient signed-out state and bounce back here.
       await login(result.token, result.user);
-      navigate('/');
+      if (!stayHere) navigate('/');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -119,7 +125,7 @@ export default function Login() {
       // Must await: login() fetches the media token before setting the user, and navigating
       // first would let Protected see a null user and bounce straight back to /login.
       await login(result.token, result.user);
-      navigate('/');
+      if (!stayHere) navigate('/');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -136,7 +142,7 @@ export default function Login() {
       // Must await: login() fetches the media token before setting the user, and navigating
       // first would let Protected see a null user and bounce straight back to /login.
       await login(result.token, result.user);
-      navigate('/');
+      if (!stayHere) navigate('/');
     } catch (err) {
       setError(err.message);
     } finally {

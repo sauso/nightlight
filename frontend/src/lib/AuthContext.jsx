@@ -5,6 +5,7 @@ import { unregisterPushNotifications, resetPushRegistration } from './pushNotifi
 import { useAutoRetry } from './useAutoRetry.js';
 import { clearAllDrafts } from './formDraft.js';
 import { getIceServers } from './iceServers.js';
+import { markTvMode } from './tvMode.js';
 
 function warmIceServersForSignedInUser() {
   // #739: /api/about requires a session. Start this before showing the first tile, so its 1s ICE
@@ -72,6 +73,9 @@ export function AuthProvider({ children }) {
       // Fetch the media token before rendering the authed app, so the first <img>/HLS load already
       // has one (never blocks sign-in on failure — getMediaToken() retries lazily).
       await refreshMediaToken().catch(() => {});
+      // A TV session says so itself (`kind: 'tv'`, from /auth/me): remember it, so the next 401 sends this page to the pairing
+      // screen even where the shell never said "television" (an older shell, or isTelevision's 1.5 s deadline passing).
+      if (me?.kind === 'tv') markTvMode();
       setUser(me);
       setUnreachable(false);
       setFailures(0);
@@ -174,6 +178,7 @@ export function AuthProvider({ children }) {
     void saveNativeSession(token);
     warmIceServersForSignedInUser();
     await refreshMediaToken().catch(() => {});
+    if (userObj?.kind === 'tv') markTvMode(); // as in refresh(): a sign-in that came back as a TV's
     setUser(userObj);
   }
 

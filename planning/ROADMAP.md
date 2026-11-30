@@ -217,10 +217,17 @@ the design rules and the phase table are in [`ROADMAP-archive.md`](ROADMAP-archi
 
 | # | Phase | Review tier | Status |
 |---|---|---|---|
-| 5 | Trends over 7/14/30 days (replaces idea A1) | T1 or T2 | `HELD` |
+| 5 | Trends over 7/14/30 days (replaces idea A1) | T1 or T2 | week and month reports `SHIPPED` (0.52.0, archive §1.9); a 14 or 30 day view and a Sunday-night push are not built |
 | 6 | Tappable timeline (independent of the score) | T1 | `HELD` |
 | 7 | Optional LLM rewording through a user-supplied endpoint | separate plan | `IDEA` |
 | later | "Disruptions" and self-settling rate; needs cry classification (§2.2) and a reliable caregiver signal | separate plans | `IDEA` |
+
+### 1.9 Shipped in 0.52.0 — moved to the archive
+
+Weekly and monthly sleep reports with a PDF (#1236), the Android TV screen and pairing (#1237), disable and re-enable an account
+(#1233) and React 19 (#634) shipped in 0.52.0. The text is in [`ROADMAP-archive.md`](ROADMAP-archive.md) §1.9. Still open from it:
+a 14 or 30 day report view and a Sunday-night push (§1.8 phase 5); Chromecast and passkeys are in §4; the Home Assistant
+integration is scoped in §3 C1.
 
 ## 2. Specced, not built
 
@@ -272,7 +279,7 @@ pins thresholds over an explicit include list, CI runs it on every push and PR
 *regresses* on a module already in the list. **That include list IS the definition of "core logic" —
 extend it as each module reaches the bar, and never shrink it to make the check go green.**
 
-**In the gate today: 41 modules** (count the `--test-coverage-include` flags in `backend/package.json`'s
+**In the gate today: 46 modules** (count the `--test-coverage-include` flags in `backend/package.json`'s
 `test:core` script; that list is the source of truth, not this line). Thresholds: 95% lines, 90%
 functions, 80% branches. For today's measured figures read the CI `unit` check, which runs it.
 
@@ -293,7 +300,7 @@ daylight-saving date bug (found and fixed 2026-08-29).
 - `lib/motionDetector.js` — zone-mask maths
 
 **★ COVERAGE MEASURES EXECUTION; MUTATION TESTING MEASURES DISCRIMINATION.** `node scripts/mutate.mjs`
-breaks the source one way at a time from a catalogue (`scripts/mutants.json`, **2,766 entries** on
+breaks the source one way at a time from a catalogue (`scripts/mutants.json`, **2,941 entries** on 2026-11-29 (2,766 on
 2026-11-11) and reports any the tests fail to kill. The whole catalogue runs weekly in CI, sharded, and
 by label on demand (`.github/workflows/mutation.yml`, since 0.40.0); never on a pull request. Locally,
 always restrict it with `--only=<label substring>`. The catalogue is a tool for finding missing tests,
@@ -405,19 +412,26 @@ and unblocked, and are the right thing to reach for in a gap.
   config + state topics outbound lets nursery automations react to Nightlight state: online/offline,
   last motion/sound, sleep status, room temp/humidity. Reuses the existing MQTT client.
   **Open:** one device per camera vs per child; whether to expose *controls* (arm/disarm) or sensors only.
+  **Scoped 2026-11-28, not built, waiting for the owner's go:** publish over MQTT discovery, **read-only** (sensors, no
+  controls), every item opt-in, camera snapshots a separate opt-in, a per-instance topic prefix so two installs on one
+  broker do not collide, and names for Home Assistant set by an admin. This is separate from `docs/home-assistant.md`, which
+  is the experimental Home Assistant OS app (it runs Nightlight inside HA; it does not publish entities).
 - **C2. Remote lullaby / white-noise** — `IDEA` · *medium*. Two-way *talk* works; playing soothing audio
   out the camera speaker is the natural extension, over the same `OnvifBackchannelTalk` sink,
   transcoded to the camera's G711 backchannel codec. Only works on cameras with a working backchannel
   (Thingino ✓). **Open:** built-in sounds vs user-uploaded; loop/duration; scheduling.
 - **C3. Nursery kiosk / wall-tablet mode** — `IDEA` · *small–medium, frontend only*. A dimmed,
   red-shifted, always-on route: one camera + clock + room temp, tap to wake to full brightness,
-  auto-dim after inactivity, screen wake-lock.
+  auto-dim after inactivity, screen wake-lock. **Related, shipped in 0.52.0 (archive §1.9):** the `/tv` screen is the big-screen,
+  remote-driven cousin (always dark, several cameras); the wall-tablet clock, red shift and auto-dim are still not built.
 
 ### D. Access / sharing
 - **D1. Time-limited babysitter link** — `IDEA` · *medium*. A scoped, expiring, read-only token granting
   live view of one camera/child until expiry, revocable anytime. Reuses the JWT + `sessions` row model
   with a new narrow scope; a `guest_grants` row checked in auth middleware. No settings, no history —
-  just live. **Open:** almost certainly view-only (no talk).
+  just live. **Open:** almost certainly view-only (no talk). **Related, shipped in 0.52.0 (archive §1.9):** TV pairing already
+  added a view-only kind of session (`kind='tv'`: live cameras only, revocable, capped per person), which is the narrow-scope
+  model this idea wanted; a babysitter link would reuse it. Still unbuilt: an expiry per link and a one-camera or one-child scope.
 
 ### E. Maintenance and housekeeping
 Not features — small, agreed, unblocked work with no dependency on the holdout. **This is the list to
@@ -478,8 +492,27 @@ Recorded so they don't get re-litigated. Each was considered and consciously par
 - **Chromecast** — `HELD`. Requires `window.isSecureContext`, so it works only over the HTTPS domain,
   not LAN http; HLS-mode only. The web Cast SDK is **Chrome-browser-only** — it does not work in the
   app's WebView. Undecided: target the browser, or adopt the native Android Cast SDK. Ask before building.
+  **Looked at again 2026-11-29 (a Nest Hub Max, discussion only, nothing built):**
+  - A custom Cast receiver is registered against ONE fixed URL, so it cannot point at each household's own server. Two ways
+    that work for a public image: **(A)** one generic receiver page hosted and registered by the project (a $5 one-time Cast
+    developer fee; a static page on the existing website Worker; no per-use cost; the sender hands it the household's address
+    and a view-only token, and the display pulls the streams straight from the household's server); or **(B)** Google's
+    Default Media Receiver casting one camera's HLS stream (no registration or hosting; no screen of ours; one camera at a
+    time; the server must allow it through CORS; a Nest Hub plays H.264 at 720p or lower).
+  - Both need an **https address the display can reach** (a receiver page cannot fetch plain `http://`), so a LAN-only
+    install cannot use it. **Tailscale does not help**: a Nest Hub cannot join a tailnet. Video is HLS, so a few seconds behind.
+  - **Unverified:** custom receivers on a Nest Hub Max; the Default Media Receiver with a token in the URL; WebRTC on Cast;
+    Shaka (the Cast receiver's default HLS player from April 2026) against our MediaMTX output; whether streaming video
+    through a Cloudflare-proxied address is allowed by Cloudflare's terms (check before building A). Upkeep and a single
+    point of failure: if the hosted page or the registration lapses, Cast stops for every household.
+  - The phone app needs the native Android Cast SDK (the web sender is Chrome-only). Until then: cast a Chrome tab.
 - **Passkeys / WebAuthn** — `HELD`. Deferred behind the shipped TOTP 2FA. Browser-only: can't run over
   LAN-IP http or in the WebView, which is where this app is mostly used.
+  **Looked at again 2026-11-29 (discussion only):** a household with an https address is no longer blocked on that. Still true:
+  a passkey belongs to one domain, so a LAN IP, a custom domain and a `.ts.net` name would each need their own (WebAuthn
+  "related origins" might join them: unverified). The browser-only version, shown only over https, is small. In the phone app
+  it needs native Android sign-in plus a Digital Asset Links file on each household's domain (the server could serve it
+  itself: untested). It stays an extra factor next to the password, never passwordless, so a WebView problem cannot lock anyone out.
 - **LL-HLS** — `SHELVED`. WebRTC is already sub-second, so the win is small; the cost (fMP4 + HTTP/2 +
   HTTPS-only + proxy work) isn't worth it. Compatibility-mode lag was instead cut by shortening
   MediaMTX segments and addressing camera GOP.

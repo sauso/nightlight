@@ -6,6 +6,10 @@ import { useAuth } from '../lib/AuthContext.jsx';
 import AppHeader from '../components/AppHeader.jsx';
 import Avatar from '../components/Avatar.jsx';
 import { useHomeTime } from '../lib/useHomeTime.js';
+import SessionLines from '../components/SessionLines.jsx';
+import Modal from '../components/Modal.jsx';
+import ModalActions from '../components/ModalActions.jsx';
+import { revokeNote } from '../lib/tvSessions.js';
 
 function timeAgo(iso) {
   const seconds = Math.floor((Date.now() - new Date(iso + 'Z').getTime()) / 1000);
@@ -17,7 +21,8 @@ function timeAgo(iso) {
   return `${Math.floor(hours / 24)}d ago`;
 }
 
-// The small status pill on a row for the caregiver invite feature (#1094), or null for an ordinary account. Three states, from the
+// The small status pill on a row: a disabled account (#1233, below) or the caregiver invite feature (#1094), or null for an
+// ordinary account. The invite's three states, from the
 // fields GET /auth/users adds (all additive: a server older than this sends none of them and no pill shows):
 //  - password_set === false with a live invite: "Invite pending" (they have a link and have not used it);
 //  - password_set === false with invite_expires_at null: "No active invite". NOT "expired": null also means revoked or never made,
@@ -25,7 +30,14 @@ function timeAgo(iso) {
 //  - invite_accepted_at set (the server sends it for 7 days after the invite was used): "Joined <date>".
 // `=== false`, not falsy, so an account with no `password_set` key is not mistaken for a pending one.
 // Colours are the existing status-badge modifiers (gold highlight, grey, green), which already have both themes.
-function invitePill(u, formatDay) {
+//
+// #1233: a disabled account shows "Disabled" INSTEAD of any invite pill. It is the thing an admin needs to know first, and the
+// invite pill would mislead: a disabled account's invite does not work (the server sends invite_expires_at null), so a pending
+// one would read "No active invite" although the invite is kept and works again once the account is enabled. Grey (`--off`), the
+// neutral colour a disabled camera also gets: a choice an admin made, not a fault. `=== true`, so a server older than this
+// feature (no `disabled` key) shows no pill for it.
+function statusPill(u, formatDay) {
+  if (u.disabled === true) return { text: 'Disabled', cls: 'status-badge--off' };
   if (u.password_set === false) {
     return u.invite_expires_at
       ? { text: 'Invite pending', cls: 'status-badge--highlight' }
@@ -96,6 +108,14 @@ export default function SettingsUsers() {
     });
   }
 
+  // As on Account: ending a session also disconnects the TVs it connected (design §8). The note applies when the SAME account has a
+  // TV in its list; only then is the extra step asked, so ending an ordinary session stays one tap.
+  const [revoking, setRevoking] = useState(null); // { session, userId }
+  function askToTerminate(s, userId, accountSessions) {
+    if (revokeNote(s, accountSessions)) { setRevoking({ session: s, userId }); return; }
+    terminateSession(s, userId);
+  }
+
   async function terminateSession(s, userId) {
     try {
       await api.del(`/auth/sessions/${s.id}`);
@@ -120,7 +140,7 @@ export default function SettingsUsers() {
             const sessions = allSessions.filter((s) => s.user_id === u.id);
             const isOpen = expanded.has(u.id);
             const panelId = `user-sessions-${u.id}`;
-            const pill = invitePill(u, (d) => day(d, { month: 'short', day: 'numeric' }));
+            const pill = statusPill(u, (d) => day(d, { month: 'short', day: 'numeric' }));
             return (
               <div className="user-row" key={u.id}>
                 {/* The row is two SIBLING controls, not one button holding another: a button inside a role=button
@@ -164,10 +184,9 @@ export default function SettingsUsers() {
                     {sessions.map((s) => (
                       <div className="list-row" key={s.id}>
                         <div className="list-row__main">
-                          <div className="list-row__title">{s.device}{s.is_current ? ' (this device)' : ''}</div>
-                          <div className="camera-tile__sub">Active {timeAgo(s.last_seen_at)}</div>
+                          <SessionLines session={s} activeText={`Active ${timeAgo(s.last_seen_at)}`} />
                         </div>
-                        <button type="button" className="icon-btn" onClick={() => terminateSession(s, u.id)}>Sign out</button>
+                        <button type="button" className="icon-btn" onClick={() => askToTerminate(s, u.id, sessions)}>{s.kind === 'tv' ? 'Disconnect' : 'Sign out'}</button>
                       </div>
                     ))}
                   </div>
@@ -180,6 +199,15 @@ export default function SettingsUsers() {
           </button>
         </div>
       </main>
+      {revoking && (
+        <Modal title="Sign out this device?" onClose={() => setRevoking(null)}>
+          <p>{revoking.session.device} will have to sign in again. {revokeNote(revoking.session, allSessions.filter((x) => x.user_id === revoking.userId))}</p>
+          <ModalActions>
+            <button className="btn btn-secondary" type="button" onClick={() => setRevoking(null)}>Cancel</button>
+            <button className="btn btn-danger" type="button" onClick={() => { const { session, userId } = revoking; setRevoking(null); terminateSession(session, userId); }}>Sign out</button>
+          </ModalActions>
+        </Modal>
+      )}
     </>
   );
 }

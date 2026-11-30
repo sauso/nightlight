@@ -61,7 +61,7 @@ The project maintainers watch Tailscale security bulletins. Updating the bundled
 
 ### `CUSTOM_URL` — your own address for the phone apps
 
-If you have your own HTTPS domain for Nightlight, set `CUSTOM_URL` to tell the phone apps which address to use away from home. It also makes alert links and notification snapshots use that address. The default is blank (off). This setting only tells the apps and alert links the address: you must set up DNS and an HTTPS reverse proxy yourself. The server cannot check whether the address works or points back to this Nightlight server. A wrong or unreachable address breaks every alert link.
+If you have your own HTTPS domain for Nightlight, set `CUSTOM_URL` to tell the phone apps which address to use away from home. It also makes alert links and notification snapshots use that address, and it is the address in a TV's pairing QR code ([Android TV](mobile.md#android-tv)); unset, that QR uses the address the TV itself uses. It is also shown on the phone app's **Look for my Nightlight** search card in place of the IP address (the app still connects to the home address it found; the name is only what it displays); unset, the card shows the home address as before. The default is blank (off). The pairing start, which needs no sign-in, includes the address, so anyone who can reach the server can read it (it is your public address, as in every alert link). If your domain does not open from inside your home (some routers cannot loop back to their own public address without split DNS), the TV's QR will not open on your home Wi-Fi: type the code in **Settings → Connect a TV** at your usual address instead. This setting only tells the apps and alert links the address: you must set up DNS and an HTTPS reverse proxy yourself. The server cannot check whether the address works or points back to this Nightlight server. A wrong or unreachable address breaks every alert link.
 
 Use one HTTPS origin such as `https://nightlight.example.com` or `https://nightlight.example.com:8443`. The scheme and DNS name can use upper case; a final `/` is fine. The whole value must be at most 255 characters. The host needs at least two DNS labels, each 1–63 letters, digits or hyphens, with no hyphen at either end; the host must be at most 253 characters. Ports must be 1–65535. Use `xn--` form for internationalised names. Paths other than `/`, query strings, fragments, sign-in details, spaces inside the address, comma lists, IP addresses (including numeric host names such as `127.1`), `localhost`, `.local` and `.ts.net` names are refused. Invalid values are ignored with a warning in the log.
 
@@ -179,6 +179,19 @@ is used instead — a typo here will never stop the app starting.
 **You do not have to set it.** Login attempts are limited per account *and* per source, so even with
 every remote user sharing the proxy's address, one person mistyping their password cannot lock anyone
 else out. Setting `TRUST_PROXY` makes the per-source half meaningful as well.
+
+**Pairing a TV with a code is different.** It is limited per source address only (the TV has no account yet),
+and both settings leave something open ([the limits](mfa.md#signing-in-a-tv-1237)):
+
+- **Without `TRUST_PROXY`**, everything that reaches Nightlight through your proxy has the proxy's address: every
+  internet client, and a TV at home too if it uses the proxy's hostname. They all share one budget and one set of
+  waiting slots, so one internet client can keep pairing busy for all of them. A TV at home that uses Nightlight's
+  own home-network address is kept apart from them.
+- **With `TRUST_PROXY` set**, each internet address is counted on its own. But someone with about 20 addresses
+  (easy with IPv6: Nightlight groups IPv6 addresses by /56, so a single /48 gives 256 of them) can fill the 20
+  waiting slots and push out any pairing that is still waiting, a TV at home included, and can keep doing it.
+
+Either way, the TV's own password sign-in still works.
 
 ### While a tunnel daemon is attached
 

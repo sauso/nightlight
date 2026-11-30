@@ -237,8 +237,8 @@ without detected sleep. The child's sleep camera can detect sleep from two conse
 ## Auth (`backend/src/middleware/auth.js`, `backend/src/routes/auth.js`)
 
 JWT-based, but a valid JWT alone isn't sufficient — every request also checks a `sessions` row
-in SQLite still exists (`backend/src/db.js`). This is what makes "sign out this device" and
-"delete this caregiver" take effect immediately rather than waiting for token expiry. The same lookup
+in SQLite still exists (`backend/src/db.js`). This is what makes "sign out this device",
+"delete this caregiver" and "disable this account" take effect immediately rather than waiting for token expiry. The same lookup
 checks the session's age: a session lasts `SESSION_TTL_DAYS` (default 30, range 7-30) from sign-in,
 judged by `sessions.created_at`, not by the token's `exp`, so lowering the setting ends older sessions at
 their next request even though their tokens say 30 days (#562). One helper, `sessionAgeCondition` in
@@ -248,6 +248,9 @@ tokens and the talk socket's `verifyToken`), push recipients (`lib/push.js`), th
 middlewares exist: `requireAuth` (Bearer header) and `requireAuthQueryOrHeader` (also accepts
 `?token=`, needed because Safari's native `<video>` fetches HLS segments itself with no way to
 attach headers). Roles are `admin` / `caregiver`; `requireAdmin` gates account/settings management.
+A session also has a **kind** (`sessions.kind`, #1237): `user` for every ordinary sign-in, or `tv` for a TV's
+view-only session, whose effective role is always `caregiver` and which may reach only a short allowlist (see
+"TV sessions" below).
 `cameras.js` and `children.js` gate the whole router with `router.use(requireAuth)`, which covers only
 the routes registered *after* it: cameras.js's four media routes sit above that line on purpose, so
 moving a route across it changes who can reach it.
@@ -292,7 +295,8 @@ guesses. User-facing rules: [mfa.md](mfa.md#confirming-a-set-up-has-limits-of-it
 **Every route's gate is pinned** by `backend/test/route-permissions.test.js` (issue #563). It enumerates
 the real route table (index.js's registrations read from its source, and every mounted router's actual
 `router.stack`), classifies each route as public / optional / media / signed-in / signed-in+admin, and
-compares that with a hand-written table in both directions. It then checks over real HTTP that anonymous
+compares that with a hand-written table (`backend/test/helpers/routeGates.js`, shared with the TV session's route
+walk since #1237) in both directions. It then checks over real HTTP that anonymous
 callers get 401, an admin's media-scoped token gets 401 on every session route, and a caregiver gets 403
 on every admin route. Adding a route, or adding, removing or reordering a `requireAuth`/`requireAdmin`,
 fails that test until the table is edited on purpose, which puts every permission change in a diff a
@@ -402,8 +406,9 @@ the account's password throttle and two-factor confirmation budget are emptied, 
 throttle count), `/login/mfa` refuses it, and the session check every request passes through joins on
 `users.password_set = 1`, so a session or token from before cannot be used either. `PUT /users/:id` refuses
 `role: 'admin'` for it unless the same request sets a password; an admin setting its password sets `password_set = 1`
-and deletes its unused invites. `keepingAnAdmin` counts only admins with `password_set = 1`, and
-`scripts/promote-admin.js` refuses a pending account.
+and deletes its unused invites. `keepingAnAdmin` counts only admins with `password_set = 1` (and, since #1233, not
+disabled), and `scripts/promote-admin.js` refuses a pending account. Nor does a disabled account ever authenticate: see
+"Disabled accounts" below; a disabled account's invite gets the same 404 as any unusable link.
 
 **Limits on the public routes.** One `express-rate-limit` instance shared by check and redeem, its own (not the
 per-client budget `/login` shares), counting failures only (`skipSuccessfulRequests`): 100 per 15 minutes per source
@@ -411,6 +416,189 @@ address. Junk tokens cost one sha256 and one indexed lookup each and never reach
 address (or Tailscale), 100 bad tokens, which anyone can send without holding a link, make the two invite routes
 answer 429 to everyone behind it for the rest of the 15-minute window (sign-in is not affected); a caregiver who sees
 "too many attempts" waits 15 minutes ([caregivers.md](caregivers.md#invite-a-caregiver-with-a-link) says so). Demo mode blocks all five routes (they are unlisted mutations). Tests: `auth-invite.test.js`.
+
+### Disabled accounts (#1233)
+
+An admin can switch an account off without removing it, and back on. User-facing rules:
+[caregivers.md](caregivers.md#disable-an-account-instead-of-removing-it).
+
+**Data.** `users.disabled` (INTEGER NOT NULL, default 0; added by a guarded `ALTER` beside `password_set`, so every
+existing account is enabled and an upgrade changes nothing). 1 = disabled. Nothing else is stored: no "disabled by" or
+"since", and the camera history is not extended. An older build ignores the column, so going back to one lets a disabled
+account sign in again.
+
+| Route | Gate | Request | Answer |
+|---|---|---|---|
+| `PUT /api/auth/users/:id/disabled` | admin | `{ disabled: true \| false }` (the boolean only, else `400`) | `200`, the usual user object plus `disabled`; `400` for your own account (disabling only), `404` unknown id, `409` for the last enabled admin |
+
+Disabling sets the flag and, in the same transaction, deletes the account's `push_tokens` (by session and by `user_id`)
+and then its `sessions`, inside `keepingAnAdmin`. The `409` cannot be reached today (the caller is an enabled admin and
+not the target), the same defence in depth as `DELETE /users/:id`. Enabling clears the flag only: no session comes back.
+Idempotent both ways. `GET /api/auth/users` adds `disabled` (boolean) to each account; `toPublicUser` is unchanged, so
+`/me`, `/login` and every other user object keep their shape, and a screen reads a missing key as enabled.
+
+**A disabled account never authenticates.** The session check every request, media token, talk socket and Tailscale
+route passes through (`sessionWithUser`) joins on `users.disabled = 0`, and so does `isLiveSessionId` (the 15 s WebRTC
+sweep, and `signInEnded`), so a session that outlived the delete is still refused and its live views are closed.
+`/login` compares the password exactly as for any account (same `DUMMY_HASH` cost, same throttle count); only after it
+verifies, and reading the row again after the compare's await, a disabled account gets `403 { error: "This account is
+disabled. Ask an admin.", code: "ACCOUNT_DISABLED" }`. A wrong password gets the generic `401`, like an unknown name. 403,
+not 401, because the web app and the Android app treat any 401 as "signed out". `/login/mfa` answers a disabled account
+with the same `401 Invalid verification token` as a missing one, both before the code check and again straight before
+the session is created (the backup-code compare yields). The invite rule `USABLE_INVITE` (shared by `/invite/check`,
+`/invite/redeem` and the Users list) and the redeem's account compare-and-swap both require `disabled = 0`. Push:
+`activePushTokens` and the admin-device fallback of `getPublicBaseUrl` take enabled accounts only. Household-wide
+providers (Pushover, ntfy, Gotify) have no per-account recipient and are not affected.
+
+**Known limits** (as for revoking a session or removing an account): the WebRTC owner map is in memory, so a live view
+that MediaMTX kept across a backend restart has no recorded owner and is not closed by the sweep; and work admitted
+before the disable (a request already past its auth check) can still finish. Demo mode blocks the route (an unlisted
+mutation). Tests: `account-disable.test.js`, plus the `#1233` cases in `auth-middleware.test.js`, `talk-socket.test.js`,
+`push.test.js` and `push-public-url.test.js`.
+
+### TV sessions (#1237)
+
+A TV (the Android TV screen, `/tv`) signs in with a **view-only** session: it can watch and listen to the cameras and
+do nothing else. Two routes create one: the pairing by code ("TV pairing" below) and a password sign-in that asks for
+it (`tv: true` on `/login`). Design: `planning/tv-pairing-design.md`. User-facing rules:
+[SECURITY.md, "Pairing a TV"](../SECURITY.md#pairing-a-tv).
+
+**Data.** `sessions` gains four columns in one guarded `ALTER` group (`db.js`): `kind` (TEXT NOT NULL, default
+`'user'`, so every existing session is an ordinary one), `label` (what the TV called itself), `paired_by_session` (the
+id of the session that approved it; no foreign key, see "Revoking" below) and `paired_from` (the approving device, as
+`describeDevice` text). `createSession(userId, userAgent, { kind, label, pairedBySession, pairedFrom })` refuses any
+kind but `user` and `tv`; every existing caller passes two arguments and gets an ordinary session.
+
+**Effective role.** `sessionWithUser` reads the kind and `CASE WHEN s.kind = 'tv' THEN 'caregiver' ELSE u.role END`, so
+a TV is a caregiver everywhere a session is read (`requireAuth`, `requireAuthQueryOrHeader`, `verifyToken` and with it
+`optionalAuth` and the Tailscale re-checks), whatever its account's role. `req.user.kind` carries the kind.
+`GET /api/auth/me` answers with the session's effective role (the same as before for an ordinary session) and adds
+`kind: 'tv'` for a TV; an ordinary session's answer keeps its exact shape.
+
+**The allowlist** (`tvAllowed`, `middleware/auth.js`). Once the session is found, `requireAuth` and
+`requireAuthQueryOrHeader` answer a TV `403 { "error": "...", "code": "TV_SESSION_RESTRICTED" }` for everything except:
+
+| Method and path | What the TV screen uses it for |
+|---|---|
+| `GET /api/auth/me`, `POST /api/auth/media-token`, `POST /api/auth/logout` | its sign-in, the media token, signing out |
+| `GET /api/about`, `GET /api/settings` | the STUN servers, the app name |
+| `GET /api/cameras` | the tiles and their status |
+| `POST /live/<camera path>/whep`, `DELETE /live/<camera path>/whep/<id>` | WebRTC viewing |
+| `GET /hls/<camera path>-hls/<one file>` (and `HEAD`) | the HLS fallback, with the media token |
+
+The method and the path are compared exactly. The path is the part of `req.originalUrl` before `?`, not
+`req.baseUrl + req.path`, which gives `/api/cameras/` on a router-root route. A path that is not plain is refused before
+any compare: an empty segment (a doubled or trailing slash), a `.` or `..` segment, or any character outside letters,
+digits, `_`, `.` and `-` (so any percent-encoding and any backslash). Express would route `/API/cameras` or
+`/api/cameras/` to the list, and the TV is refused those too. 403, not 401, because the web app treats any 401 as
+"signed out". `optionalAuth` has no allowlist (a TV is a signed-in caregiver there), and public routes read no session.
+
+**Talk-back.** `verifyToken(token, { purpose: 'media' })` returns null for a TV session, so the `/api/talk` handshake
+and its 15-second re-check both refuse a TV's media token. A TV's media token reaches HLS and nothing else: the
+snapshot, clip, timelapse and recording routes sit behind `requireAuthQueryOrHeader` and are not on the list.
+
+**Smaller answers.** For a TV, `GET /api/cameras` returns only `id`, `name`, `mediamtx_path`, `disabled` and `status`
+(`ready`, plus `unknown: true` when MediaMTX did not answer in time), built field by field: the caregiver shape also
+carries the camera's LAN address, bed zone, assigned child, MQTT readings and who muted it. `GET /api/about` returns
+only `stunServers`. `GET /api/settings` returns the caregiver's seven public fields.
+
+**Revoking.** `DELETE /api/auth/sessions/:id` also deletes, in the same transaction, the sessions of the same account
+whose `paired_by_session` is that id (and their push registrations). A plain `POST /logout` does not: signing a phone
+out must not switch the TV off, which is why `paired_by_session` has no `ON DELETE CASCADE`. The other paths that end
+sessions (a password change or reset, disabling or removing the account, redeeming an invite) already end TV sessions
+with the rest and are unchanged. Both session lists add `kind`, `label` and `paired_from` to every row (null for an
+ordinary session); `paired_by_session` is not sent.
+
+**Known limit.** An older version ignores `kind`, so going back to one would turn a TV session into an ordinary
+session with its account's real role (SECURITY.md says to sign every TV out first). Tests:
+`tv-session.test.js` (every pinned route walked as a TV over the real routers, a hand-made TV and one minted by a real
+pairing, `tvAllowed` table-driven, the `/live` and `/hls` shapes, the projections against hostile values in every other
+column, the revoke cascade), plus the `#1237` cases in `talk-socket.test.js` and `alert-hold-migration.test.js`.
+
+### TV pairing (#1237)
+
+The device-code flow of RFC 8628: the TV starts a pairing and shows a short code, a signed-in person types the code (or
+scans the TV's QR, which carries it) and approves it, and the TV, polling, collects a TV session. All in `routes/auth.js` (the pairing section at the end: it
+needs the module-private `createSession` and `sign`, as the invite redeem does); the pure parts (codes, the label) are
+`lib/tvPairing.js`. Screens: `pages/TvPair.jsx` (`/tv/pair`, the TV) and `pages/PairTv.jsx` (`/pair`, the approval page); on a TV session the web app
+makes no children, push or remote-access request (`CamerasContext.jsx`, `App.jsx`) and a 401 goes to `/tv/pair`, not `/login`
+(`lib/tvMode.js`, `lib/api.js`, `Protected`). User-facing rules: [SECURITY.md](../SECURITY.md#pairing-a-tv).
+
+**The QR link (owner's decision, 2026-11-29; design §14).** The TV's QR is `<address>/#/pair?code=BCDF-GHJK`, built by
+`lib/pairLink.js` `pairingLink`: `<address>` is the start answer's `connect_url` when it is exactly an https origin
+(`safeConnectUrl`), else the TV's own `window.location.origin`. The approval page reads `code` from the hash's query
+(`useSearchParams`) or, on a cold start, from `captureLinkCodeFromLocation` (called in `main.jsx` before React, because a stale
+sign-in's 401 from AuthProvider's first check would rewrite the address first). Only the TV's shape is accepted (`linkUserCode`: 8
+symbols of the alphabet, an optional dash; the alphabet is a copy of the server's, compared by `pairLink.test.jsx`); the code is
+taken out of the address at once and kept in the page's state, which looks it up with `/device/pending` (the typed path's call) and
+**never** calls `/device/approve` without the button. Signed out, the page renders `Login` with `stayHere` (no `navigate('/')`
+after any sign-in), and `signedOutPath()` keeps a 401 on `#/pair` there (a wrong password is a 401), so the code survives signing
+in; a signed-out TV is sent to `/tv/pair` instead.
+
+**Data.** `tv_pairings`, one row per pairing (`CREATE TABLE IF NOT EXISTS` in `db.js`): `device_hash` (sha256 hex of
+the TV's `device_code`, UNIQUE; the code itself is never stored), `user_code` (upper case, no dash, UNIQUE), `label`,
+`client_bucket`, `device` (`describeDevice` of the TV's user agent), `last_poll_at` (epoch ms), `created_at` /
+`expires_at` / `approved_at` / `denied_at` (UTC text from the JavaScript clock), `user_id` (the approver, `ON DELETE
+CASCADE`), `approved_by_session` (no foreign key) and `approved_from`. No `claimed_at`: the claim deletes the row.
+
+**Codes.** `device_code`: 32 random bytes, base64url (43 characters), the TV's secret, sent only in POST bodies.
+`user_code`: 8 symbols of `BCDFGHJKMNPQRSTVWXYZ` (no vowels, digits or `L`) from `crypto.randomInt`, shown `BCDF-GHJK`,
+accepted in any case with or without spaces (`\s`) and dash punctuation (`\p{Pd}`), and only when what is left is 8 ASCII
+letters before it is upper-cased (so the long s and the `st`/`ff` ligatures, which upper-case into ASCII letters, are
+refused); a code another row holds is drawn again. A pairing lives 10 minutes. The label is plain text: whitespace
+becomes a space; control characters (`\p{Cc}`), lone surrogates, every format character (`\p{Cf}`: the bidirectional
+controls, zero-width spaces, the word joiner, tag characters) except the zero-width joiner U+200D, and the Hangul
+fillers U+115F, U+1160, U+3164 and U+FFA0 are removed; it is clamped to 40 code points, and a label with nothing visible
+left is null.
+
+| Route | Gate | Request | Answer |
+|---|---|---|---|
+| `POST /api/auth/device/start` | public | `{ label? }` | `{ device_code, user_code, expires_in: 600, interval: 3, connect_url }`; `connect_url` is `customUrl()` (`CUSTOM_URL` as `lib/customUrl.js` accepts it, an https origin) or `null`, never the raw value and never a Tailscale name (added 2026-11-29 for the TV's QR; an older TV ignores it); `400` for a label that is not text; `429 { "error": "pair_busy" }` when nothing can be evicted |
+| `POST /api/auth/device/poll` | public | `{ device_code }` | always `200`: `{ status: "pending" \| "slow_down" \| "denied" \| "expired" }`, or `{ status: "approved", token, user }` (the `/login` shape, `role: "caregiver"`, `kind: "tv"`); only the limiter answers `429` |
+| `POST /api/auth/device/pending` | signed in | `{ user_code }` | `{ label, device, created_at }` |
+| `POST /api/auth/device/approve` | signed in | `{ user_code }` | `{ ok: true }`; `409 { "error": "tv_limit" }` when the account's live TV sessions plus its other approvals not yet collected reach 5 (the pairing stays pending) |
+| `POST /api/auth/device/deny` | signed in | `{ user_code }` | `{ ok: true }` |
+
+The three signed-in routes answer every code that names nothing they can act on (unknown, malformed, expired, approved,
+denied, collected) with one `404 { "error": "pair_invalid" }`. A TV session is refused all three by the allowlist.
+
+**The state machine.** Each transition is one guarded statement whose row count is the verdict: approve and deny
+`UPDATE ... WHERE user_code = ? AND approved_at IS NULL AND denied_at IS NULL AND expires_at > now`, the claim `DELETE
+... WHERE device_hash = ? AND approved_at IS NOT NULL AND denied_at IS NULL AND expires_at > now`. "Now" is
+`utcText(Date.now())`, read inside each transaction, never SQLite's `datetime('now')`. The poll tries the claim first,
+so the DELETE is the only check of whether a pairing can be collected; then, inside the same synchronous transaction:
+`isLiveSessionId(approved_by_session)` (the session exists, is within its lifetime, its account is not disabled) and the
+approver's `password_set = 1`, the cap of 5 live TV sessions, and `createSession(..., { kind: 'tv', label,
+pairedBySession, pairedFrom })`. A refusal there rolls everything back and then, in a separate committed write, marks
+the row `denied_at`, so the TV is told `denied` at once. Because the claim re-checks the approving session, anything
+that ends it first (its sign-out, a revoke, disabling or removing the account, a password change or reset from another
+session) cancels the approval with no hook in those paths; a password change made from the approving session keeps it,
+so its approval survives. Disabling also deletes the account's pairings, in its transaction. `slow_down` answers a poll of
+a pending pairing under 2 s after its previous one (`last_poll_at`, in the row; a clock moved back does not count as too
+fast); an approved pairing is collected at the first poll.
+
+**Caps** (live = not expired, not denied). Every start first deletes the expired and denied rows (a daily
+`purgeTvPairings` in `index.js` is the backstop), then: a bucket (`clientBucketKey`) at 3 live rows evicts its own oldest
+unapproved row; otherwise a table at 20 live rows evicts the oldest unapproved row of the bucket with the most live rows;
+with nothing unapproved to evict, `429 pair_busy`. An approved row that is not yet collected is never evicted, and the
+approve's cap of 5 counts such rows, so one account cannot approve its way into every slot. Known limit: when every
+bucket holds one row, "the fullest bucket" is all of them, so the oldest row goes, which can be the owner's pending TV;
+someone with about 20 buckets (addresses with `TRUST_PROXY` set, IPv6 grouped by /56, LAN devices, tailnet account
+slots) can keep doing that. The TV's password sign-in is the fallback.
+
+**Limits.** Their own `express-rate-limit` instances and `MemoryStore`s, none shared with `/login`: start 30 per 15
+minutes per socket address (`clientKey`, as `inviteLimiter`); poll 600 per 10 minutes per socket address; pending,
+approve and deny one budget of 20 wrong codes (`404`s) per 15 minutes per user, after `requireAuth`. In memory, and
+shared by everyone behind a reverse proxy without `TRUST_PROXY` ([mfa.md](mfa.md#signing-in-a-tv-1237)).
+
+**A TV's password sign-in.** `POST /login` with `{ tv: true, label? }` (the boolean only; anything else is a `400`
+before the password compare) makes the session `kind: 'tv'` and answers like the poll. With two-factor on, the flag and
+the label ride in the signed MFA token, and `/login/mfa` reads them from there, never from its own body. It counts
+toward the cap of 5 a pairing meets, but is never refused by it (the cap bounds what a borrowed session can leave
+behind; a password holder could sign in an ordinary session instead). Demo mode blocks all five pairing routes (unlisted mutations; `/login` stays allowed). Audit log lines
+(`[tv-pair]`): at approve, at a claim, at a refused claim and at a deny; never the `device_code` or a token. Tests:
+`tv-pairing.test.js`, plus the `#1237` cases in `tv-session.test.js`, `secrets-never-returned.test.js` (a marker in
+`device_hash`) and `demoMode.test.js`.
 
 ## Data layer (`backend/src/db.js`)
 
@@ -618,6 +806,26 @@ a plain median, so a window that ends near noon can read wrong; the continuity c
 12 months, or with no birthday, are relative to the child's usual and were not tuned on any infant.
 `scripts/sleep-score-evidence.mjs` scores every stored night of a snapshot copy (tests in
 `backend/test/sleep-score-evidence.test.js`).
+
+**The weekly and monthly report** (#1236; tests in `backend/test/sleep-report.test.js`; user docs and the full answer
+shape in `docs/sleep-tracking.md`, "Weekly and monthly reports"). `lib/sleepReport.js` (`buildSleepReport(child, { kind,
+date, weekStart, nowMs })`) is a pure read with no schema of its own: one `night_date BETWEEN` query over `sleep_nights`
+covering the previous period's first date to the current period's last, `applyCorrections` over the rows, then
+`toScoringInput` per night and `attachScore` for each counted night's score, all on one `nowMs`. A night counts by
+`nightQualifies` (exported from `lib/sleepBaseline.js`: the baseline's per-night rules, `ok`, over, not promoted from
+`empty`, at least `min_coverage` watched), WITHOUT the baseline's same-camera-and-window clause; instead the answer's
+`notes` gets `context_changed` when the counted nights of both periods come from more than one (camera, window). Every
+figure is a `median` (also from the baseline) and is `ready` at `REPORT_CONFIG.min_values` (3) usable values; the
+`steady` floors in `REPORT_CONFIG` are judgement, not measurement. Period bounds are date-part arithmetic in UTC
+(`shiftDate`); the default date is `localDateStr` in `settings.timezone`; `complete` and `nights_in_period` read `lastCompletedNightDate`
+(today's window), and a date whose saved night counts is finished too (it counted by its OWN saved window), so a window
+end moved later cannot leave `nights_in_period` below `nights_counted`. The
+child's `show_sleep_score` is read inside the module: while it is 0, `attachScore` is not called and no `score` key
+appears anywhere in the answer.
+
+| Route | Gate | Request | Answer |
+|---|---|---|---|
+| `GET /api/children/:id/sleep/report` | signed in (admin or caregiver) | `period=week\|month`, optional `date=YYYY-MM-DD` (a real date from 2000 to 2100; default today in the app timezone), optional `week_start=1..7` (ISO, default 1) | `200 { period, earliest_night_date, nights, summary, previous, comparison, notes }`; `404` unknown child; `400` bad `period`, `date` or `week_start` |
 
 **The admin Recompute is one caller** (#361 step 3; tests in `backend/test/recompute-stored-context.test.js`, the
 dialog in `frontend/src/components/RecomputeNight.jsx`). `GET /api/children/:id/sleep/:date?context=stored` reads the
@@ -952,6 +1160,7 @@ screen plus hls.js (about 560 kB of its 1,098 kB). Screens are now split by rout
 |---|---|---|
 | Screens | Sign-in, the live monitor, the nav bar, the Children, Cameras, Settings hub and Account roots, "Page not found" | Child detail, sleep detail, night review, child settings, camera settings, detection settings, every Settings sub-page, clips, About |
 | hls.js | Never | Only by a camera in **Compatibility (HLS)** mode on a browser without native HLS. The default WebRTC view and Safari/iOS (native HLS) never download it |
+| pdf-lib | Never | Only by the first press of **Download PDF** on the weekly and monthly report page (`lib/reportPdf.js`, a dynamic `import()`). It writes the PDF in the browser; nothing is sent to the server (the one request is a same-origin `fetch` of `/icons/icon-512.png` for the logo, allowed by `default-src 'self'`; if it fails the PDF is made without it), and it needs no `unsafe-eval`, so the CSP is unchanged |
 
 While a screen's chunk loads, its slot shows "Loading…" with the nav bar and live monitor still on screen. If the
 fetch fails (the phone is offline), the slot shows "Couldn't load this screen" with a **Reload** button that

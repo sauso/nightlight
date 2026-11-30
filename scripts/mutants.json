@@ -2606,8 +2606,8 @@
   {
     "label": "push public URL: the newest-device fallback includes non-admin devices",
     "file": "backend/src/lib/push.js",
-    "find": "AND pt.user_id IN (SELECT id FROM users WHERE role = 'admin')",
-    "replace": "AND pt.user_id IN (SELECT id FROM users)",
+    "find": "AND pt.user_id IN (SELECT id FROM users WHERE role = 'admin' AND disabled = 0)",
+    "replace": "AND pt.user_id IN (SELECT id FROM users WHERE disabled = 0)",
     "expect": "killed",
     "tests": [
       "push-public-url.test.js"
@@ -2848,8 +2848,8 @@
   {
     "label": "push public URL: the fallback excludes caregivers instead of requiring an admin",
     "file": "backend/src/lib/push.js",
-    "find": "AND pt.user_id IN (SELECT id FROM users WHERE role = 'admin')",
-    "replace": "AND pt.user_id NOT IN (SELECT id FROM users WHERE role = 'caregiver')",
+    "find": "AND pt.user_id IN (SELECT id FROM users WHERE role = 'admin' AND disabled = 0)",
+    "replace": "AND pt.user_id NOT IN (SELECT id FROM users WHERE role = 'caregiver' OR disabled != 0)",
     "expect": "killed",
     "tests": [
       "push-public-url.test.js"
@@ -3189,8 +3189,8 @@
   {
     "label": "#441: onlyAdmin (frontend) checks for TWO admins instead of one",
     "file": "frontend/src/pages/UserSettings.jsx",
-    "find": "users.filter((x) => x.role === 'admin').length === 1",
-    "replace": "users.filter((x) => x.role === 'admin').length === 2",
+    "find": "users.filter((x) => x.role === 'admin' && isEnabled(x)).length === 1",
+    "replace": "users.filter((x) => x.role === 'admin' && isEnabled(x)).length === 2",
     "expect": "killed",
     "tests": ["users.test.jsx"],
     "namePattern": "T6|T7"
@@ -3995,8 +3995,8 @@
   {
     "label": "#E2 M11: createSession stores a placeholder string instead of NULL for a missing User-Agent",
     "file": "backend/src/routes/auth.js",
-    "find": "  db.prepare('INSERT INTO sessions (id, user_id, user_agent) VALUES (?, ?, ?)').run(id, userId, userAgent || null);",
-    "replace": "  db.prepare('INSERT INTO sessions (id, user_id, user_agent) VALUES (?, ?, ?)').run(id, userId, userAgent || 'unknown-ua-placeholder');",
+    "find": "  ).run(id, userId, userAgent || null, kind, label, pairedBySession, pairedFrom);",
+    "replace": "  ).run(id, userId, userAgent || 'unknown-ua-placeholder', kind, label, pairedBySession, pairedFrom);",
     "expect": "killed",
     "tests": [
       "auth-routes-branches.test.js"
@@ -17177,8 +17177,8 @@
   {
     "label": "#562 TTL M7: isLiveSessionId drops the age condition",
     "file": "backend/src/middleware/auth.js",
-    "find": "const sessionAlive = db.prepare(`SELECT 1 FROM sessions WHERE id = ? AND ${sweepAge.sql}`);",
-    "replace": "const sessionAlive = db.prepare(`SELECT 1 FROM sessions WHERE id = ? AND (${sweepAge.sql} OR 1)`);",
+    "find": "WHERE s.id = ? AND ${sweepAge.sql}`",
+    "replace": "WHERE s.id = ? AND (${sweepAge.sql} OR 1)`",
     "expect": "killed",
     "tests": ["session-lifetime.test.js"],
     "namePattern": "live-view sweep"
@@ -17403,8 +17403,8 @@
   {
     "label": "#562 TTL F5: listeners are called BEFORE the token is cleared",
     "file": "frontend/src/lib/api.js",
-    "find": "      setToken(null);\n      window.location.hash = '#/login';",
-    "replace": "      for (const listener of [...unauthorizedListeners]) listener(rejected);\n      setToken(null);\n      window.location.hash = '#/login';",
+    "find": "    if (!replaced) {\n      setToken(null);",
+    "replace": "    if (!replaced) {\n      for (const listener of [...unauthorizedListeners]) listener(rejected);\n      setToken(null);",
     "expect": "killed",
     "tests": ["lib/api.test.js"],
     "namePattern": "onUnauthorized"
@@ -19230,8 +19230,8 @@
   {
     "label": "#697 api.js: a 401 no longer sends the person to the sign-in form (#/login redirect removed)",
     "file": "frontend/src/lib/api.js",
-    "find": "window.location.hash = '#/login';",
-    "replace": "void '#/login';",
+    "find": "window.location.hash = `#${signedOutPath()}`;",
+    "replace": "void signedOutPath;",
     "expect": "killed",
     "tests": ["wrongPassword697.test.jsx"],
     "namePattern": "control: a real 401",
@@ -19590,8 +19590,8 @@
   {
     "label": "#558 STUN about: /api/about reports the default list whatever STUN_SERVERS says",
     "file": "backend/src/routes/about.js",
-    "find": "stunServers: parseStunServers(process.env.STUN_SERVERS).urls",
-    "replace": "stunServers: ['stun:stun.l.google.com:19302']",
+    "find": "  const stunServers = parseStunServers(process.env.STUN_SERVERS).urls;",
+    "replace": "  const stunServers = ['stun:stun.l.google.com:19302'];",
     "expect": "killed",
     "tests": [
       "stun-servers.test.js"
@@ -26077,8 +26077,8 @@
   {
     "label": "#1094 invite redeem: the clock is read BEFORE the hash await, not after",
     "file": "backend/src/routes/auth.js",
-    "find": "const now = utcText(Date.now());",
-    "replace": "const now = checkedAt;",
+    "find": "    const now = utcText(Date.now());\r\n    let user;",
+    "replace": "    const now = checkedAt;\r\n    let user;",
     "expect": "killed",
     "tests": ["auth-invite.test.js"],
     "namePattern": "runs out WHILE its password is hashing",
@@ -26151,8 +26151,8 @@
   {
     "label": "#1094 invite redeem: the account compare-and-swap drops the placeholder match",
     "file": "backend/src/routes/auth.js",
-    "find": "AND role = 'caregiver' AND password_hash = ?\"",
-    "replace": "AND role = 'caregiver' AND ? IS NOT NULL\"",
+    "find": "AND role = 'caregiver' AND password_hash = ? AND disabled = 0\"",
+    "replace": "AND role = 'caregiver' AND ? IS NOT NULL AND disabled = 0\"",
     "expect": "killed",
     "tests": ["auth-invite.test.js"],
     "namePattern": "a password hash replaced meanwhile",
@@ -26190,8 +26190,8 @@
   {
     "label": "#1094 invite: requireAuth accepts a session of a pending account",
     "file": "backend/src/middleware/auth.js",
-    "find": "JOIN users u ON u.id = s.user_id AND u.password_set = 1 WHERE",
-    "replace": "JOIN users u ON u.id = s.user_id WHERE",
+    "find": "JOIN users u ON u.id = s.user_id AND u.password_set = 1 AND u.disabled = 0 WHERE",
+    "replace": "JOIN users u ON u.id = s.user_id AND u.disabled = 0 WHERE",
     "expect": "killed",
     "tests": ["auth-invite.test.js"],
     "namePattern": "a session that already exists stops working",
@@ -26259,8 +26259,8 @@
   {
     "label": "#1094 invite: adminCount counts an admin who cannot sign in",
     "file": "backend/src/routes/auth.js",
-    "find": "WHERE role = 'admin' AND password_set = 1\"",
-    "replace": "WHERE role = 'admin'\"",
+    "find": "WHERE role = 'admin' AND password_set = 1 AND disabled = 0\"",
+    "replace": "WHERE role = 'admin' AND disabled = 0\"",
     "expect": "killed",
     "tests": ["auth-invite.test.js"],
     "namePattern": "a pending admin does not count as an admin",
@@ -26830,5 +26830,636 @@
     "expect": "killed",
     "tests": ["sleepAnalysis.test.js"],
     "namePattern": "#1159: sustained sound at bedtime"
+  },
+  {
+    "label": "#1233 disable: the session check accepts a session of a disabled account",
+    "file": "backend/src/middleware/auth.js",
+    "find": "AND u.password_set = 1 AND u.disabled = 0 WHERE s.id = ?",
+    "replace": "AND u.password_set = 1 WHERE s.id = ?",
+    "expect": "killed",
+    "tests": ["auth-middleware.test.js"],
+    "namePattern": "#1233 requireAuth refuses a session of a disabled account",
+    "note": "The fixture keeps the session row and flips only users.disabled, so the route's session delete cannot kill it."
+  },
+  {
+    "label": "#1233 disable: the live-view sweep keeps a disabled account's view open (isLiveSessionId join)",
+    "file": "backend/src/middleware/auth.js",
+    "find": "FROM sessions s JOIN users u ON u.id = s.user_id AND u.disabled = 0 WHERE",
+    "replace": "FROM sessions s JOIN users u ON u.id = s.user_id WHERE",
+    "expect": "killed",
+    "tests": ["auth-middleware.test.js"],
+    "namePattern": "#1233 the live-view sweep"
+  },
+  {
+    "label": "#1233 disable: /login signs a disabled account in with its right password",
+    "file": "backend/src/routes/auth.js",
+    "find": "  if (current.disabled !== 0) {",
+    "replace": "  if (false) {",
+    "expect": "killed",
+    "tests": ["account-disable.test.js"],
+    "namePattern": "#1233 the right password gets 403 ACCOUNT_DISABLED"
+  },
+  {
+    "label": "#1233 disable: adminCount counts a disabled admin",
+    "file": "backend/src/routes/auth.js",
+    "find": "AND password_set = 1 AND disabled = 0\"",
+    "replace": "AND password_set = 1\"",
+    "expect": "killed",
+    "tests": ["account-disable.test.js"],
+    "namePattern": "#1233 a disabled admin does not count"
+  },
+  {
+    "label": "#1233 disable: activePushTokens delivers to a disabled account's device",
+    "file": "backend/src/lib/push.js",
+    "find": "WHERE pt.user_id IN (SELECT id FROM users WHERE disabled = 0)",
+    "replace": "WHERE pt.user_id IN (SELECT id FROM users)",
+    "expect": "killed",
+    "tests": ["push.test.js"],
+    "namePattern": "#1233 a disabled account.+token is excluded"
+  },
+  {
+    "label": "#1233 disable: a disabled account's invite is still usable (the shared usable-invite rule)",
+    "file": "backend/src/routes/auth.js",
+    "find": "AND u.password_hash = i.placeholder_hash AND u.disabled = 0",
+    "replace": "AND u.password_hash = i.placeholder_hash",
+    "expect": "killed",
+    "tests": ["account-disable.test.js"],
+    "namePattern": "#1233 /invite/check and /invite/redeem refuse",
+    "note": "Codex plan review: /invite/check must not show a disabled account's name. The redeem's own compare-and-swap (disabled = 0) still refuses the redeem without this, so it is the check that tells."
+  },
+  {
+    "label": "#1236 report: summarises the detector's raw rows instead of the corrected nights",
+    "file": "backend/src/lib/sleepReport.js",
+    "find": "  for (const row of applyCorrections(child.id, rangeStmt.all(child.id, prev.from, current.to))) {",
+    "replace": "  for (const row of rangeStmt.all(child.id, prev.from, current.to)) {",
+    "expect": "killed",
+    "tests": ["sleep-report.test.js"],
+    "namePattern": "a corrected night"
+  },
+  {
+    "label": "#1236 report: the night in progress counts (the in-progress clause of nightQualifies dropped)",
+    "file": "backend/src/lib/sleepBaseline.js",
+    "find": "    && !input.in_progress\r\n    && !input.promoted_from_empty\r\n    && input.coverage_frac != null && input.coverage_frac >= SCORE_CONFIG.baseline.min_coverage;",
+    "replace": "    && !input.promoted_from_empty\r\n    && input.coverage_frac != null && input.coverage_frac >= SCORE_CONFIG.baseline.min_coverage;",
+    "expect": "killed",
+    "tests": ["sleep-report.test.js"],
+    "namePattern": "the night in progress is a gap",
+    "note": "The fixture's night in progress is fully watched, so this clause alone keeps it out. sleep-baseline.test.js would kill it too; the report's own test is the one named here."
+  },
+  {
+    "label": "#1236 report: a figure is ready with 2 nights instead of 3",
+    "file": "backend/src/lib/sleepReport.js",
+    "find": "  const ready = n >= REPORT_CONFIG.min_values;",
+    "replace": "  const ready = n >= REPORT_CONFIG.min_values - 1;",
+    "expect": "killed",
+    "tests": ["sleep-report.test.js"],
+    "namePattern": "the 3-night minimum"
+  },
+  {
+    "label": "#1236 report: every month ends on the 30th",
+    "file": "backend/src/lib/sleepReport.js",
+    "find": "    const last = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);",
+    "replace": "    const last = new Date(Date.UTC(y, m - 1, 30)).toISOString().slice(0, 10);",
+    "expect": "killed",
+    "tests": ["sleep-report.test.js"],
+    "namePattern": "period bounds, month"
+  },
+  {
+    "label": "#1236 report: week_start ignored (every week starts on Monday)",
+    "file": "backend/src/lib/sleepReport.js",
+    "find": "  const from = shiftDate(date, -((isoWeekday(date) - weekStart + 7) % 7));",
+    "replace": "  const from = shiftDate(date, -((isoWeekday(date) - 1 + 7) % 7));",
+    "expect": "killed",
+    "tests": ["sleep-report.test.js"],
+    "namePattern": "period bounds, week"
+  },
+  {
+    "label": "#1236 report: a change exactly at the steady floor reads as steady",
+    "file": "backend/src/lib/sleepReport.js",
+    "find": "  if (Math.abs(delta) < floor) return { direction: 'steady', delta };",
+    "replace": "  if (Math.abs(delta) <= floor) return { direction: 'steady', delta };",
+    "expect": "killed",
+    "tests": ["sleep-report.test.js"],
+    "namePattern": "steady, up and down at each floor"
+  },
+  {
+    "label": "#1237 TV: the effective role is the account's (an admin's TV is an admin everywhere)",
+    "file": "backend/src/middleware/auth.js",
+    "find": "CASE WHEN s.kind = 'tv' THEN 'caregiver' ELSE u.role END AS role",
+    "replace": "u.role AS role",
+    "expect": "killed",
+    "tests": ["tv-session.test.js"],
+    "namePattern": "EFFECTIVE role caregiver|public seven|as a caregiver of kind tv",
+    "note": "The role is forced in sessionWithUser, so /me, /settings (optionalAuth) and verifyToken all see it; the projection fixture's account is an admin."
+  },
+  {
+    "label": "#1237 TV: requireAuth skips the TV allowlist",
+    "file": "backend/src/middleware/auth.js",
+    "find": "    // #1237: after the session is found, so a dead TV token is the usual 401 and only a live one is told \"not here\".\r\n    if (sess.kind === 'tv' && !tvAllowed(req)) return refuseTv(res);",
+    "replace": "    // #1237: after the session is found, so a dead TV token is the usual 401 and only a live one is told \"not here\".\r\n    if (false) return refuseTv(res);",
+    "expect": "killed",
+    "tests": ["tv-session.test.js"],
+    "namePattern": "everywhere but the allowlist"
+  },
+  {
+    "label": "#1237 TV: requireAuthQueryOrHeader skips the TV allowlist (a TV media token reaches snapshots, clips, recordings)",
+    "file": "backend/src/middleware/auth.js",
+    "find": "    // snapshot, clip, timelapse and recording routes behind this guard are not on the list.\r\n    if (sess.kind === 'tv' && !tvAllowed(req)) return refuseTv(res);",
+    "replace": "    // snapshot, clip, timelapse and recording routes behind this guard are not on the list.\r\n    if (false) return refuseTv(res);",
+    "expect": "killed",
+    "tests": ["tv-session.test.js"],
+    "namePattern": "everywhere but the allowlist",
+    "note": "Killed by the walk's ?token= request on every MEDIA route."
+  },
+  {
+    "label": "#1237 TV: tvAllowed compares baseUrl + path instead of the path part of originalUrl",
+    "file": "backend/src/middleware/auth.js",
+    "find": "  const url = typeof req?.originalUrl === 'string' ? req.originalUrl : '';",
+    "replace": "  const url = `${req?.baseUrl ?? ''}${req?.path ?? ''}`;",
+    "expect": "killed",
+    "tests": ["tv-session.test.js"],
+    "namePattern": "everywhere but the allowlist|accepts each allowlist entry",
+    "note": "On a router-root route Express 5.3 gives baseUrl /api/cameras and path /, so the pair rebuilds /api/cameras/ and the TV loses its camera list (second design review, Opus M3)."
+  },
+  {
+    "label": "#1237 TV: the allowlist's default is allow",
+    "file": "backend/src/middleware/auth.js",
+    "find": "  return TV_PATTERNS.some(([m, pattern]) => m === method && pattern.test(path));",
+    "replace": "  return true;",
+    "expect": "killed",
+    "tests": ["tv-session.test.js"],
+    "namePattern": "everywhere but the allowlist|refuses wrong methods"
+  },
+  {
+    "label": "#1237 TV: a dot segment passes the plain-path check",
+    "file": "backend/src/middleware/auth.js",
+    "find": "  if (path.split('/').some((segment) => segment === '.' || segment === '..')) return false;",
+    "replace": "  if (false) return false;",
+    "expect": "killed",
+    "tests": ["tv-session.test.js"],
+    "namePattern": "refuses wrong methods|every other shape is refused",
+    "note": "The WHEP session id and the HLS file segment both match `..`: DELETE /live/<path>/whep/.. and GET /hls/<path>-hls/.. would be proxied."
+  },
+  {
+    "label": "#1237 TV: verifyToken lets a TV media token open the talk-back socket",
+    "file": "backend/src/middleware/auth.js",
+    "find": "    if (purpose === 'media' && sess.kind === 'tv') return null;",
+    "replace": "    if (false) return null;",
+    "expect": "killed",
+    "tests": ["tv-session.test.js", "talk-socket.test.js"],
+    "namePattern": "for the media purpose|media token never talks"
+  },
+  {
+    "label": "#1237 TV: revoking a session leaves the TV sessions it paired",
+    "file": "backend/src/routes/auth.js",
+    "find": "  db.prepare(\"DELETE FROM sessions WHERE paired_by_session = ? AND user_id = ? AND kind = 'tv'\").run(sessionId, userId);",
+    "replace": "  void db;",
+    "expect": "killed",
+    "tests": ["tv-session.test.js"],
+    "namePattern": "ends the TV sessions it paired"
+  },
+  {
+    "label": "#1237 TV: the camera list answers a TV with the caregiver shape",
+    "file": "backend/src/routes/cameras.js",
+    "find": "  if (isTvRequest(req)) return res.json(await Promise.all(cameras.map(tvCamera)));",
+    "replace": "  if (false) return res.json(await Promise.all(cameras.map(tvCamera)));",
+    "expect": "killed",
+    "tests": ["tv-session.test.js"],
+    "namePattern": "only id, name, mediamtx_path",
+    "note": "The caregiver shape carries the camera's LAN address, bed zone, assigned child, MQTT readings and who muted it (the design's §6.4)."
+  },
+  {
+    "label": "#1237 pairing: the claim's DELETE row-count guard is gone (single use, and pending pairings reach the claim)",
+    "file": "backend/src/routes/auth.js",
+    "find": "  if (claimPairingRow.run(deviceHash, now).changes !== 1) return null;",
+    "replace": "  claimPairingRow.run(deviceHash, now);",
+    "expect": "killed",
+    "tests": ["tv-pairing.test.js"],
+    "namePattern": "single use|slow_down: a poll",
+    "note": "A replayed device code then reaches the claim with no row (a 500, not expired), and a pending one is refused and marked denied."
+  },
+  {
+    "label": "#1237 pairing: the claim collects a pending pairing (its DELETE drops approved_at IS NOT NULL)",
+    "file": "backend/src/routes/auth.js",
+    "find": "'DELETE FROM tv_pairings WHERE device_hash = ? AND approved_at IS NOT NULL AND denied_at IS NULL AND expires_at > ?'",
+    "replace": "'DELETE FROM tv_pairings WHERE device_hash = ? AND (approved_at IS NOT NULL OR 1) AND denied_at IS NULL AND expires_at > ?'",
+    "expect": "killed",
+    "tests": ["tv-pairing.test.js"],
+    "namePattern": "slow_down: a poll"
+  },
+  {
+    "label": "#1237 pairing: the claim collects a denied pairing (its DELETE drops denied_at IS NULL)",
+    "file": "backend/src/routes/auth.js",
+    "find": "'DELETE FROM tv_pairings WHERE device_hash = ? AND approved_at IS NOT NULL AND denied_at IS NULL AND expires_at > ?'",
+    "replace": "'DELETE FROM tv_pairings WHERE device_hash = ? AND approved_at IS NOT NULL AND expires_at > ?'",
+    "expect": "killed",
+    "tests": ["tv-pairing.test.js"],
+    "namePattern": "exclude each other",
+    "note": "Killed by the hostile row both approved and denied, approved by a session that is still live."
+  },
+  {
+    "label": "#1237 pairing: the claim collects an expired pairing (its DELETE ignores expires_at)",
+    "file": "backend/src/routes/auth.js",
+    "find": "'DELETE FROM tv_pairings WHERE device_hash = ? AND approved_at IS NOT NULL AND denied_at IS NULL AND expires_at > ?'",
+    "replace": "'DELETE FROM tv_pairings WHERE device_hash = ? AND approved_at IS NOT NULL AND denied_at IS NULL AND (expires_at > ? OR 1)'",
+    "expect": "killed",
+    "tests": ["tv-pairing.test.js"],
+    "namePattern": "expiry is the JavaScript clock"
+  },
+  {
+    "label": "#1237 pairing: approve accepts an approved pairing again (drops approved_at IS NULL)",
+    "file": "backend/src/routes/auth.js",
+    "find": "approved_at = ?\r\n   WHERE user_code = ? AND approved_at IS NULL AND denied_at IS NULL AND expires_at > ?",
+    "replace": "approved_at = ?\r\n   WHERE user_code = ? AND (approved_at IS NULL OR 1) AND denied_at IS NULL AND expires_at > ?",
+    "expect": "killed",
+    "tests": ["tv-pairing.test.js"],
+    "namePattern": "one 404 pair_invalid"
+  },
+  {
+    "label": "#1237 pairing: approve accepts a denied pairing (drops denied_at IS NULL)",
+    "file": "backend/src/routes/auth.js",
+    "find": "approved_at = ?\r\n   WHERE user_code = ? AND approved_at IS NULL AND denied_at IS NULL AND expires_at > ?",
+    "replace": "approved_at = ?\r\n   WHERE user_code = ? AND approved_at IS NULL AND (denied_at IS NULL OR 1) AND expires_at > ?",
+    "expect": "killed",
+    "tests": ["tv-pairing.test.js"],
+    "namePattern": "exclude each other"
+  },
+  {
+    "label": "#1237 pairing: approve accepts an expired pairing (ignores expires_at)",
+    "file": "backend/src/routes/auth.js",
+    "find": "approved_at = ?\r\n   WHERE user_code = ? AND approved_at IS NULL AND denied_at IS NULL AND expires_at > ?",
+    "replace": "approved_at = ?\r\n   WHERE user_code = ? AND approved_at IS NULL AND denied_at IS NULL AND (expires_at > ? OR 1)",
+    "expect": "killed",
+    "tests": ["tv-pairing.test.js"],
+    "namePattern": "expiry is the JavaScript clock"
+  },
+  {
+    "label": "#1237 pairing: approve reads SQLite's clock instead of the JavaScript one",
+    "file": "backend/src/routes/auth.js",
+    "find": "  const now = utcText(Date.now());\r\n  if (approvePairingRow.run(",
+    "replace": "  const now = db.prepare(\"SELECT datetime('now') AS t\").get().t;\r\n  if (approvePairingRow.run(",
+    "expect": "killed",
+    "tests": ["tv-pairing.test.js"],
+    "namePattern": "expiry is the JavaScript clock",
+    "note": "Mock timers move Date and not SQLite, so the approve at the expiry succeeds on SQLite's (unmoved) clock."
+  },
+  {
+    "label": "#1237 pairing: deny accepts an approved pairing (drops approved_at IS NULL: approve and deny no longer exclude each other)",
+    "file": "backend/src/routes/auth.js",
+    "find": "SET denied_at = ?\r\n   WHERE user_code = ? AND approved_at IS NULL",
+    "replace": "SET denied_at = ?\r\n   WHERE user_code = ? AND (approved_at IS NULL OR 1)",
+    "expect": "killed",
+    "tests": ["tv-pairing.test.js"],
+    "namePattern": "exclude each other"
+  },
+  {
+    "label": "#1237 pairing: the claim skips isLiveSessionId (an ended or disabled approver's pairing is collected)",
+    "file": "backend/src/routes/auth.js",
+    "find": "  if (!isLiveSessionId(row.approved_by_session)) {",
+    "replace": "  if (false) {",
+    "expect": "killed",
+    "tests": ["tv-pairing.test.js"],
+    "namePattern": "gets the TV nothing|cancel an approval"
+  },
+  {
+    "label": "#1237 pairing: the claim skips the approver's password_set check",
+    "file": "backend/src/routes/auth.js",
+    "find": "  if (!user || user.password_set !== 1) throw new ClaimRefused(",
+    "replace": "  if (!user) throw new ClaimRefused(",
+    "expect": "killed",
+    "tests": ["tv-pairing.test.js"],
+    "namePattern": "password_set = 0",
+    "note": "isLiveSessionId does not read password_set, so this check is the only one for an account that cannot sign in."
+  },
+  {
+    "label": "#1237 pairing: the claim skips the cap of 5 TV sessions",
+    "file": "backend/src/routes/auth.js",
+    "find": "  if (liveTvSessionCount(user.id) >= TV_SESSIONS_PER_USER) {",
+    "replace": "  if (false) {",
+    "expect": "killed",
+    "tests": ["tv-pairing.test.js"],
+    "namePattern": "the claim checks it again"
+  },
+  {
+    "label": "#1237 pairing: approve allows a 6th TV session (the cap's boundary)",
+    "file": "backend/src/routes/auth.js",
+    "find": "  if (held >= TV_SESSIONS_PER_USER) throw new TvLimitError();",
+    "replace": "  if (held > TV_SESSIONS_PER_USER) throw new TvLimitError();",
+    "expect": "killed",
+    "tests": ["tv-pairing.test.js"],
+    "namePattern": "at 5, approve answers 409|approvals not yet collected count too"
+  },
+  {
+    "label": "#1237 pairing: approve counts TV sessions only (approvals not yet collected are free, so one account can fill every slot)",
+    "file": "backend/src/routes/auth.js",
+    "find": "  const held = liveTvSessionCount(userId) + approvedNotCollected.get(userId, row.id, now).n;",
+    "replace": "  const held = liveTvSessionCount(userId);",
+    "expect": "killed",
+    "tests": ["tv-pairing.test.js"],
+    "namePattern": "approvals not yet collected count too",
+    "note": "Review of PR 1b, Opus probe P2."
+  },
+  {
+    "label": "#1237 pairing: approve counts the pairing being approved against its own cap (the 5th approval is refused)",
+    "file": "backend/src/routes/auth.js",
+    "find": "approved_at IS NOT NULL AND id != ? AND ${LIVE_PAIRING}",
+    "replace": "approved_at IS NOT NULL AND (id != ? OR 1) AND ${LIVE_PAIRING}",
+    "expect": "killed",
+    "tests": ["tv-pairing.test.js"],
+    "namePattern": "approvals not yet collected count too"
+  },
+  {
+    "label": "#1237 pairing: the claim makes an ORDINARY session (kind user)",
+    "file": "backend/src/routes/auth.js",
+    "find": "    kind: 'tv', label: row.label, pairedBySession: row.approved_by_session, pairedFrom: row.approved_from,",
+    "replace": "    kind: 'user', label: row.label, pairedBySession: row.approved_by_session, pairedFrom: row.approved_from,",
+    "expect": "killed",
+    "tests": ["tv-pairing.test.js"],
+    "namePattern": "EFFECTIVE role caregiver and kind tv",
+    "note": "An admin's paired TV would then be a full admin session."
+  },
+  {
+    "label": "#1237 pairing: the claimed TV session forgets the session that paired it (the revoke cascade cannot reach it)",
+    "file": "backend/src/routes/auth.js",
+    "find": "    kind: 'tv', label: row.label, pairedBySession: row.approved_by_session, pairedFrom: row.approved_from,",
+    "replace": "    kind: 'tv', label: row.label, pairedBySession: null, pairedFrom: row.approved_from,",
+    "expect": "killed",
+    "tests": ["tv-pairing.test.js"],
+    "namePattern": "a real pairing made"
+  },
+  {
+    "label": "#1237 pairing: the poll answers TV the admin's real role (the answer's effective role is gone)",
+    "file": "backend/src/routes/auth.js",
+    "find": "    user: { ...toPublicUser(user), role: TV_EFFECTIVE_ROLE, kind: 'tv' },",
+    "replace": "    user: { ...toPublicUser(user), kind: 'tv' },",
+    "expect": "killed",
+    "tests": ["tv-pairing.test.js"],
+    "namePattern": "EFFECTIVE role caregiver and kind tv"
+  },
+  {
+    "label": "#1237 pairing: a refused claim is not marked denied",
+    "file": "backend/src/routes/auth.js",
+    "find": "    markClaimRefused.run(utcText(Date.now()), hash);",
+    "replace": "    void markClaimRefused;",
+    "expect": "killed",
+    "tests": ["tv-pairing.test.js"],
+    "namePattern": "gets the TV nothing",
+    "note": "Unmarked, a pairing refused for the cap would be collected the moment a TV slot frees up."
+  },
+  {
+    "label": "#1237 pairing: an unknown code answers something other than the uniform expired",
+    "file": "backend/src/routes/auth.js",
+    "find": "  if (!row || !(row.expires_at > utcText(nowMs))) return res.json(POLL_EXPIRED);",
+    "replace": "  if (!row) return res.json({ status: 'unknown' });\r\n  if (!(row.expires_at > utcText(nowMs))) return res.json(POLL_EXPIRED);",
+    "expect": "killed",
+    "tests": ["tv-pairing.test.js"],
+    "namePattern": "always HTTP 200"
+  },
+  {
+    "label": "#1237 pairing: slow_down loses its state (the poll is not recorded in the row)",
+    "file": "backend/src/routes/auth.js",
+    "find": "  recordPoll.run(nowMs, row.id);",
+    "replace": "  void recordPoll;",
+    "expect": "killed",
+    "tests": ["tv-pairing.test.js"],
+    "namePattern": "slow_down: a poll"
+  },
+  {
+    "label": "#1237 pairing: a start no longer deletes the expired and denied pairings first",
+    "file": "backend/src/routes/auth.js",
+    "find": "  purgeDeadPairings.run(utcText(Date.now()));\r\n  const started = startPairing(",
+    "replace": "  const started = startPairing(",
+    "expect": "killed",
+    "tests": ["tv-pairing.test.js"],
+    "namePattern": "every start first deletes"
+  },
+  {
+    "label": "#1237 pairing: the per-bucket cap is gone",
+    "file": "backend/src/routes/auth.js",
+    "find": "  if (liveInBucket.get(bucket, now).n >= PAIRINGS_PER_BUCKET) {",
+    "replace": "  if (false) {",
+    "expect": "killed",
+    "tests": ["tv-pairing.test.js"],
+    "namePattern": "fourth start from one bucket|reloads three times"
+  },
+  {
+    "label": "#1237 pairing: the per-bucket eviction takes an APPROVED pairing",
+    "file": "backend/src/routes/auth.js",
+    "find": "WHERE client_bucket = ? AND approved_at IS NULL AND ${LIVE_PAIRING}",
+    "replace": "WHERE client_bucket = ? AND ${LIVE_PAIRING}",
+    "expect": "killed",
+    "tests": ["tv-pairing.test.js"],
+    "namePattern": "fourth start from one bucket"
+  },
+  {
+    "label": "#1237 pairing: the global cap is gone",
+    "file": "backend/src/routes/auth.js",
+    "find": "  } else if (liveInAll.get(now).n >= PAIRINGS_IN_ALL) {",
+    "replace": "  } else if (false) {",
+    "expect": "killed",
+    "tests": ["tv-pairing.test.js"],
+    "namePattern": "FULLEST bucket"
+  },
+  {
+    "label": "#1237 pairing: the global eviction takes the oldest pairing anywhere, not the fullest bucket's",
+    "file": "backend/src/routes/auth.js",
+    "find": "   ORDER BY b.n DESC, p.created_at, p.rowid LIMIT 1`",
+    "replace": "   ORDER BY p.created_at, p.rowid LIMIT 1`",
+    "expect": "killed",
+    "tests": ["tv-pairing.test.js"],
+    "namePattern": "FULLEST bucket"
+  },
+  {
+    "label": "#1237 pairing: the wrong-code limit is keyed by source address instead of the user",
+    "file": "backend/src/routes/auth.js",
+    "find": "  keyGenerator: (req) => `tv-pair-user:${req.user.id}`,",
+    "replace": "  keyGenerator: clientKey,",
+    "expect": "killed",
+    "tests": ["tv-pairing.test.js"],
+    "namePattern": "20 wrong codes per 15 minutes"
+  },
+  {
+    "label": "#1237 pairing: disabling an account leaves the pairings it approved",
+    "file": "backend/src/routes/auth.js",
+    "find": "        db.prepare('DELETE FROM tv_pairings WHERE user_id = ?').run(req.params.id);",
+    "replace": "        void db;",
+    "expect": "killed",
+    "tests": ["tv-pairing.test.js"],
+    "namePattern": "disabling an account deletes"
+  },
+  {
+    "label": "#1237 pairing: the TV login flag is ignored (tv: true on /login makes an ordinary session)",
+    "file": "backend/src/routes/auth.js",
+    "find": "  if (!ask.tv) {",
+    "replace": "  if (true) {",
+    "expect": "killed",
+    "tests": ["tv-pairing.test.js"],
+    "namePattern": "with tv: true makes a TV session|rides in the MFA token"
+  },
+  {
+    "label": "#1237 pairing: the MFA step reads the TV flag from its own body, not the signed token",
+    "file": "backend/src/routes/auth.js",
+    "find": "  const tvAsk = payload.tv === true",
+    "replace": "  const tvAsk = req.body?.tv === true",
+    "expect": "killed",
+    "tests": ["tv-pairing.test.js"],
+    "namePattern": "rides in the MFA token"
+  },
+  {
+    "label": "#1237 pairing: a label keeps its format characters (bidi controls, zero-width spaces, tag characters)",
+    "file": "backend/src/lib/tvPairing.js",
+    "find": "\\p{Cc}\\p{Cf}\\p{Cs}",
+    "replace": "\\p{Cc}\\p{Cs}",
+    "expect": "killed",
+    "tests": ["tv-pairing.test.js"],
+    "namePattern": "sanitiseLabel"
+  },
+  {
+    "label": "#1237 pairing: a label of nothing but joiners is kept (it shows blank)",
+    "file": "backend/src/lib/tvPairing.js",
+    "find": "  return SOMETHING_VISIBLE.test(clamped) ? clamped : null;",
+    "replace": "  return clamped || null;",
+    "expect": "killed",
+    "tests": ["tv-pairing.test.js"],
+    "namePattern": "a label of nothing visible is null"
+  },
+  {
+    "label": "#1237 pairing: a typed code is upper-cased before the ASCII check (the long s and the ligatures pass)",
+    "file": "backend/src/lib/tvPairing.js",
+    "find": "  if (!TYPED_CODE_SHAPE.test(stripped)) return null;",
+    "replace": "  void TYPED_CODE_SHAPE;",
+    "expect": "killed",
+    "tests": ["tv-pairing.test.js"],
+    "namePattern": "upper-case INTO the alphabet",
+    "note": "Review of PR 1b, Codex and Opus."
+  },
+  {
+    "label": "#1237 pairing: the per-bucket eviction takes another bucket's pairing",
+    "file": "backend/src/routes/auth.js",
+    "find": "WHERE client_bucket = ? AND approved_at IS NULL AND ${LIVE_PAIRING}",
+    "replace": "WHERE (client_bucket = ? OR 1) AND approved_at IS NULL AND ${LIVE_PAIRING}",
+    "expect": "killed",
+    "tests": ["tv-pairing.test.js"],
+    "namePattern": "fourth start from one bucket",
+    "note": "Survived review of PR 1b until the other bucket's pairing was made the oldest of all."
+  },
+  {
+    "label": "#1237 pairing: a refused claim marks every pairing denied, not only its own",
+    "file": "backend/src/routes/auth.js",
+    "find": "'UPDATE tv_pairings SET denied_at = ? WHERE device_hash = ? AND denied_at IS NULL'",
+    "replace": "'UPDATE tv_pairings SET denied_at = ? WHERE (device_hash = ? OR 1) AND denied_at IS NULL'",
+    "expect": "killed",
+    "tests": ["tv-pairing.test.js"],
+    "namePattern": "refused claim answers"
+  },
+  {
+    "label": "#1237 pairing: the global cap is 5, not 20",
+    "file": "backend/src/routes/auth.js",
+    "find": "const PAIRINGS_IN_ALL = 20;",
+    "replace": "const PAIRINGS_IN_ALL = 5;",
+    "expect": "killed",
+    "tests": ["tv-pairing.test.js"],
+    "namePattern": "below 20 live pairings"
+  },
+  {
+    "label": "#1237 link: a link's code approves by itself (the look-up is followed by an automatic approve)",
+    "file": "frontend/src/pages/PairTv.jsx",
+    "find": "      setFromLink(viaLink);\n      setStage('review');",
+    "replace": "      setFromLink(viaLink);\n      setStage('review');\n      if (viaLink) answer('approve');",
+    "expect": "killed",
+    "tests": ["pairTv.test.jsx"],
+    "namePattern": "NEVER approves or denies",
+    "note": "The key claim of the owner's 2026-11-29 decision: a link opens the review, only the Approve button approves."
+  },
+  {
+    "label": "#1237 link: a link's code approves by itself a second later (a delayed automatic approve)",
+    "file": "frontend/src/pages/PairTv.jsx",
+    "find": "      setFromLink(viaLink);\n      setStage('review');",
+    "replace": "      setFromLink(viaLink);\n      setStage('review');\n      if (viaLink) setTimeout(() => answer('approve'), 1000);",
+    "expect": "killed",
+    "tests": ["pairTv.test.jsx"],
+    "namePattern": "NEVER approves or denies",
+    "note": "Survived the first version of the test, which waited 50 ms (review of c7e95c20; 300 ms and 1000 ms both survived). The test now moves a fake clock on by minutes; 300 ms, 1000 ms and 3 minutes were each checked killed by that test alone."
+  },
+  {
+    "label": "#1237 link: the code leaves the address by a NEW history entry (Back returns to the address with the code)",
+    "file": "frontend/src/pages/PairTv.jsx",
+    "find": "    }, { replace: true });",
+    "replace": "    }, { replace: false });",
+    "expect": "killed",
+    "tests": ["pairTv.test.jsx"],
+    "namePattern": "Back after a link"
+  },
+  {
+    "label": "#1237 link: a new link opened on the open page is used without the shape check",
+    "file": "frontend/src/pages/PairTv.jsx",
+    "find": "      : { code: linkUserCode(addressCode), from: addressCode, round: link.round + 1 });",
+    "replace": "      : { code: addressCode, from: addressCode, round: link.round + 1 });",
+    "expect": "killed",
+    "tests": ["pairTv.test.jsx"],
+    "namePattern": "wrong shape opened while the page is open"
+  },
+  {
+    "label": "#1237 link: a link's code is not forgotten after its look-up (a later sign-in looks it up again)",
+    "file": "frontend/src/pages/PairTv.jsx",
+    "find": "  const linkUsed = useCallback(() => setLink((current) => ({ ...current, code: null })), []);",
+    "replace": "  const linkUsed = useCallback(() => {}, []);",
+    "expect": "killed",
+    "tests": ["pairTv.test.jsx"],
+    "namePattern": "looked up once|no second look-up"
+  },
+  {
+    "label": "#1237 link: the approval page leaves the code in the address",
+    "file": "frontend/src/pages/PairTv.jsx",
+    "find": "    if (loading || leaving || addressCode === null) return;",
+    "replace": "    return;",
+    "expect": "killed",
+    "tests": ["pairTv.test.jsx"],
+    "namePattern": "leaves the address"
+  },
+  {
+    "label": "#1237 link: the cold-start capture holds the code but leaves it in the address",
+    "file": "frontend/src/lib/pairLink.js",
+    "find": "  win.history.replaceState(win.history.state, '', ",
+    "replace": "  void (win.history.state, '', ",
+    "expect": "killed",
+    "tests": ["pairLink.test.jsx"],
+    "namePattern": "takes a valid code out of the address"
+  },
+  {
+    "label": "#1237 link: the TV's QR accepts a connect_url that is not https",
+    "file": "frontend/src/lib/pairLink.js",
+    "find": "  return url.protocol === 'https:' && raw === url.origin ? url.origin : null;",
+    "replace": "  return raw === url.origin ? url.origin : null;",
+    "expect": "killed",
+    "tests": ["tvPair.test.jsx", "pairLink.test.jsx"],
+    "namePattern": "falls back to this TV|not exactly an https origin"
+  },
+  {
+    "label": "#1237 link: a 401 on /pair (a wrong password) sends the page to /login, losing the code",
+    "file": "frontend/src/lib/tvMode.js",
+    "find": "  return signInStaysOnPairPage() ? '/pair' : '/login';",
+    "replace": "  return '/login';",
+    "expect": "killed",
+    "tests": ["pairTv.test.jsx", "pairLink.test.jsx"],
+    "namePattern": "wrong password keeps the page|keeps its visitor|the code survives the 401"
+  },
+  {
+    "label": "#1237 link: a signed-out TV gets the ordinary sign-in form on /pair (an ordinary session on a TV)",
+    "file": "frontend/src/pages/PairTv.jsx",
+    "find": "  if (!user && tv) return <Navigate to=\"/tv/pair\" replace />;",
+    "replace": "  if (false) return null;",
+    "expect": "killed",
+    "tests": ["pairTv.test.jsx"],
+    "namePattern": "signed-out TV goes to ITS pairing screen"
+  },
+  {
+    "label": "#1237 link: POST /device/start answers CUSTOM_URL as typed, not as customUrl() accepts it",
+    "file": "backend/src/routes/auth.js",
+    "find": "    connect_url: customUrl(),",
+    "replace": "    connect_url: process.env.CUSTOM_URL?.trim() || null,",
+    "expect": "killed",
+    "tests": ["tv-pairing.test.js"],
+    "namePattern": "customUrl refuses is null"
   }
 ]

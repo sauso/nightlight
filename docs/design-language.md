@@ -700,7 +700,8 @@ avatar (`:focus-visible` only); a click or tap draws nothing, since a second box
 
 - **The choice** on a new account (Users → Add user, and the setup guide's caregiver step) is a `.seg-track` with `aria-pressed`: **Set a password** (the default) and **Send an invite**. Invite mode hides the password field and disables the role select (value Caregiver, with the note "Invites are for caregivers."); the submit button reads **Create and show invite**.
 - **The panel** is a `.card` with an `h2.card-heading`, the shared `QrCode` (the `.tailscale-qr` figure; its label is a fixed phrase, never the link), the link as wrapping selectable text (`.invite-panel__link`), a **Copy link** button with an always-present `role="status"` region that says "Copied", the expiry in home time, and two plain sentences. **Done** (primary) and **Revoke invite** (secondary) sit in `.form-actions`; the guide shows no Revoke. The link is a secret: it appears only as that text and the QR, never in an accessible name, storage or the console.
-- **List pills** reuse `.status-badge status-badge--sm`: **Invite pending** is `--highlight`, **No active invite** is `--off`, **Joined** and a date is `--ok`. "No active invite" never says "expired": a missing invite can also be revoked.
+- **List pills** reuse `.status-badge status-badge--sm`: **Invite pending** is `--highlight`, **No active invite** is `--off`, **Joined** and a date is `--ok`. "No active invite" never says "expired": a missing invite can also be revoked. A disabled account (#1233) shows **Disabled** (`--off`, neutral like a disabled camera) in place of any invite pill.
+- **Account access** (#1233) is a `.card` on the account's page, after the Two-factor card and before Save, never on your own account: one line of status and **Disable account** (`.btn-danger`) or **Enable account** (`.btn-secondary`), each confirmed in a `Modal` whose refusal shows inside it (#378). It is not the bottom red button: that place is for the permanent Remove user.
 - **The public page** uses `.auth-screen` / `.auth-card` like the sign-in page (logo, app name, tagline, fields). Inline validation messages are `role="alert"` text in `--offline`; refusals use `.error-banner`.
 
 ### Badges, chips, status
@@ -1109,6 +1110,125 @@ alerts), so Tab leaves the night card for the camera tile in the right column be
 
 Known limits: the layout has been checked in a desktop browser at 375 and 1280 wide, light and dark; it has not been seen on a
 real phone or tablet, and a screen reader has not been run over it.
+
+### Weekly and monthly report page (`pages/SleepReport.jsx`, `lib/reportFormat.js`, `components/ReportCharts.jsx`, #1236)
+A read-only page at `/children/:id/reports`, open to every signed-in user (admin and caregiver alike), linked by one quiet
+`.report-link` ("Weekly and monthly reports": a 44px line of `--accent-text` with a calendar icon and a chevron,
+`components/ReportLink.jsx`) under the child page's night card and under the sleep page's night strip. All its styles are `.report-*`.
+- **Frame.** Header "Reports" with the child's name as the back label. Then a **Week | Month** switch (the shared `.seg-track`,
+  `aria-pressed`), a previous / title / next row (44px buttons; the title is 18px, wraps and balances) and, to the right of the switch, the
+  **Download PDF** button (`.btn .btn-secondary` at its own width, a download icon and the words; "Preparing…" and disabled while the file is
+  made, disabled while loading or failed, absent for the empty screen). It saves the period on screen as a PDF made on the device. The PDF is branded and nothing else is restyled: page 1 opens with a full-width band in `--bar` (`#14142A`) holding the logo tile (the app icon, 44pt, corner radius 25% of its size, the same rule as `Logo.jsx`), "Nightlight" in the night `--accent-text`, the kind line in the night `--text-secondary` and the name and period in the night `--text-primary` (all three clear 4.5:1 on `--bar`, computed in `test/reportBranding.test.js`), closed by a 3pt `--accent-line` rule; a footer on every page carries a 12pt logo and "Nightlight". The body stays grey so a black-and-white print is right, with the band words beside the bars. If the logo cannot be fetched the PDF is made without it, silently. Success is
+  quiet in a browser (the browser's own download bar is the feedback); the phone app, which has none, shows a one-line `.report-note` status
+  saying where the file went. A failure is an inline `.report-note` with `role="alert"`, never a browser popup. `?period=week|month&date=YYYY-MM-DD` in the address is the whole state; no `date`
+  means today, worked out by the SERVER in the app's timezone, so the page never guesses it. The period title is built from the
+  answer's calendar dates with `Intl` and printed as dates (no zone), the range by `formatRange` so the locale orders it. Previous is
+  disabled before the first saved night, next is disabled for the period still running, and both wait while a period loads.
+- **Loading, failed and empty are three screens** (as above): "Loading report…" in a card; `LoadFailed` with **Retry** (an answer the page cannot
+  read is a failure too); and, when the child has no saved night at all, "No nights yet" with no controls. A fourth case lives
+  inside the page: with no figure ready, a card says "Not enough nights yet" and the chart and its gaps are still drawn.
+- **Tiles** (`<dl>`, two to a row on a phone, `minmax(150px, 1fr)`): the typical value in 22px tabular numbers, then the change against the period
+  before as an arrow icon AND words ("up 8 points", "15 minutes later", "steady", "not enough nights to compare"), in the text colour: a
+  change is never coloured good or bad. The words come from the server's `direction`; only the size is rounded here. A figure that is
+  not ready reads "Not measured on enough of these nights" when nights counted but this figure was usable on fewer of them (older nights have no timezone, so no clock times), and "Not enough nights yet" when every counted night was measured and there are still too few; never a dash or a zero. The clock tiles add how much the times varied, rounded ("half of nights
+  within about 20 minutes"). The score tile has a 4px band mark beside the number and the band word after it; with the score switch
+  off there is no score tile, no band colour and the word "score" is on no screen and in no accessible name. The labels are "Fell asleep" and
+  "Got up", not "bedtime": the figures are the detected sleep and wake times, not the put-down.
+- **Best and lowest night** are two `NavRow` links to those nights ("Highest score" / "Lowest score", or "Most sleep" / "Least sleep" when
+  there is no score: the API's `best_night` and `worst_night` would otherwise judge a night). Hidden when the server sends none.
+- **Night by night** is HTML, like the seven-night strip: one `<li>` per calendar date in a 120px track (`--bg-elevated-2`), a bar growing from the
+  bottom as a `background`, because a `--band-*` token may only paint that way (never `color`, never SVG `fill`;
+  `paletteTokens.test.jsx`). With scores the height is the score and the colour its band (`bandOfValue`); with none the height is the time asleep
+  on a 12-hour-or-longer axis, in `--sleep-asleep`. **A night that did not count is never a bar, of any height:** it is an empty track with a
+  short dashed mark, a labelled image whose name gives the reason ("No data", "Not enough of this night was watched", "No one was in the bed",
+  "Tonight, still in progress", or "Not recorded yet" for a date that has not finished), and one line under the chart counts the reasons
+  in print, for a phone with no hover. A counted night that lacks the figure the chart measures is a hollow stub that still links. Each bar's
+  name starts with what it prints ("Mon 2, 2 Nov, score 82, Good, asleep 10h 5m, 1 wake-up") and is its text alternative; a month prints a
+  number on the 1st and every fifth day only.
+- **Fell asleep and got up** are two small SVGs (a dot a night, a dashed line for the typical time inside a light band of the accent line,
+  later times higher, axis in the viewer's 12 or 24 hour form, capped at 420px wide so the 11px axis text is not scaled up) with a `<title>`,
+  a `<desc>` and a visually hidden table (`.report-sr`) of the same numbers. They use `--sleep-asleep`, `--accent-line`, `--border` and
+  `--text-secondary` only.
+- Notes: "So far: N of M nights" for a period still running, and one line when the camera or sleep window changed, which names this and the previous
+  week or month. A note code the page does not know is ignored.
+Known limits: a month has up to 31 bars, about 10px wide on a phone, under the 44px target (each slot is as tall as the chart, and the highest
+and lowest nights are one wide tap each). The drift band is the typical time plus and minus half the spread, because the server sends the spread
+and not the quartiles, so it can sit off-centre for lopsided nights. A report night carries a score number and no early-estimate flag, so an early
+estimate is drawn in its band like any number (its figure is in the bar's name). Checked at 390px and 1280px in a desktop browser against canned
+data, in the day theme; not on a phone, not in the night theme by eye, and not with a screen reader.
+
+### TV screen (`pages/TvMonitor.jsx`, route `/tv`, #1237)
+
+A separate screen for a remote control, read from across a room. It shares the tokens and the players with the rest of the app and
+nothing else: no `CameraTile`, no nav bar, no header. Everything is under `.tv-*` in `index.css`.
+
+- **Sizes are `vh`/`vw`, never px.** A TV's WebView reports a CSS viewport that depends on the panel and the pixel ratio (a 1080p
+  panel at 2x is 960 x 540), so a px size is twice too big or too small on some devices. The numbers are 1080p pixels divided by
+  10.8: **camera name 3vh (32px at 1080p; the floor for reading from a sofa is 28px, 2.6vh)**, status line and speaker badge 2.6-2.8vh,
+  buttons 2.8vh, app name in the bar 4.4vh. Chosen by judgement and looked at in a 1920x1080 desktop window; not measured on a TV.
+- **Branding (owner, 2026-11-29: "needs more branding").** The top bar is the logo tile (`components/Logo.jsx`, glow variant, **7.5vh**, just under the
+  bar's 8vh minimum so the bar does not grow and the tile arithmetic in `index.css` still holds) beside the app name (`settings.app_name`, Nunito 800, 4.4vh),
+  with **Listen to all** and **Reconnect** at the right. Loading, failed and empty put a larger logo (**12vh**, glow) above their message, so a screen with no
+  tiles is still Nightlight's; the "couldn't refresh" line does not (the tiles are on screen). Each tile has a thin accent line between the picture and the name:
+  an inset shadow, not a border, because a border would add height to every tile. The line is decoration; the badge and the focus ring carry the meaning.
+- **The background is the night palette, always.** `useNightLook` (`lib/tvMode.js`) sets `data-theme="dark"` on `<html>` while a TV screen is open and puts the
+  previous value back when it closes, so a device whose theme is light still shows a dark TV. WHY: a remote cannot reach a theme toggle, and a bright
+  screen in a dark nursery is not calm. WHY by the attribute and not by redefining the tokens on `.tv-screen`: the tokens live only in the two theme blocks and
+  `paletteTokens.test.jsx` fails on any other place that declares them. The page is a **static vertical gradient**: the child hero card's lightest stop
+  (`#2C2F63`, held as `--tv-sky` on `.tv-screen`) at the top, fading into `--bg` (`#14142A`) by 45% of the height. No image, no animation and no blur, because a weak
+  TV repaints a moving or filtered background on every video frame. `--text-primary` and `--text-secondary` stay at 4.5:1 or more over the whole gradient
+  (`test/tvBranding.test.js` recomputes it at the lightest stop and at `--bg`). No colour here is new: `--tv-sky` is `.night`'s own stop and the test says so.
+- **Safe margin: 5vh / 5vw on every edge** (a TV may crop its picture edge). Full screen is the one exception for the video itself;
+  its name and status still sit inside the margin.
+- **Minimum sizes:** nothing a person must read or press is below 2.6vh; the **Listen to all** and Reconnect buttons and the hint bar are at least 7vh tall.
+  There are no 44px touch targets here, because nothing is touched.
+- **Focus is the page's own, not the browser's.** Exactly one target is highlighted: the camera tile (first on load), the **Listen to all** or **Reconnect**
+  button, or the hint bar. The ring is **two rings**, a gap in the page colour (`--bg`, 0.4vh) and a line in `--accent-line` (1.4vh), so it
+  reads over any frame of video, and the tile also grows 2%, so the focus does not rest on colour alone. It is drawn from
+  `data-focused`, not `:focus-visible`, because whether a script-focused element counts as "focus-visible" differs between WebViews.
+  Never the plain `--accent` (`paletteTokens.test.jsx`).
+- **State is words and an icon, never colour alone:** the speaker badge says **Listening** (`--accent` fill, `--on-accent` text) or **Muted**
+  (`--bar` fill, `--bar-text`). **Listening is a multi-select**: any number of tiles can be Listening at once, and OK on a tile changes only that tile.
+  The top bar's button (`Listen to all`, a speaker icon; `Mute all`, a muted-speaker icon) names the action it will do, so its words follow the state:
+  "Mute all" only when every shown tile is Listening, "Listen to all" otherwise (one of three on still reads "Listen to all"). It is left of Reconnect, shares
+  the `.tv-btn` look and focus ring, is only there while tiles are, and the arrows reach it as the nearest button above the tiles. The status line says **Live**, **Reconnecting**, **Offline** or **Status unknown** (a timed-out status
+  check, drawn like Reconnecting, never red).
+- **Loading, failed and empty are three different screens**, as everywhere (see above), each in TV type: "Loading…", a bordered alert
+  naming the cause and saying to choose **Reconnect**, and "No cameras yet. Add one in the Nightlight app or website." A failed refresh
+  after a good load keeps the tiles and adds a quiet line. **Reconnect** is on all of them and is the focused thing when there are no tiles.
+- **Keys** (docs/mobile.md has the table): arrows move by `lib/tvNav.js` (nearest target in that direction, never wrapping; Left/Right stay
+  on their row, Up/Down may reach a lone tile in a ragged last row), OK toggles that tile's listening (without touching the others), a hold of 600 ms or Menu opens full screen,
+  Back/Escape closes it. The WebView's tab order is not used.
+- **No motion except the 2% grow**, which `prefers-reduced-motion` turns off.
+
+#### The pairing screen (`pages/TvPair.jsx`, route `/tv/pair`, #1237 phase 2)
+
+The TV's sign-in: a code for a phone to approve, with a password form as the fallback. It reuses the frame, the focus ring and the
+`.tv-btn` of the camera screen, plus these under `.tv-pair*` and `.tv-input`:
+
+- **The hero is the brand's:** the logo tile (glow) beside the app name (5.5vh, Nunito 800), centred above everything, with one friendly line under the name
+  ("Watch your cameras on the big screen.", 3vh, `--text-secondary`). The logo is **14vh** on the code screen and **9vh** on the password form, where the fields need
+  the height and the friendly line is left out, so the form fits at 1080p without scrolling a remote. It is side by side rather than stacked because a stacked
+  hero would leave no slack inside the 90vh the safe margins allow. The background is the camera screen's (above).
+- **The code is the largest thing on screen: 12vh, weight 800, letter-spaced** (`BCDF-GHJK`), with the one-line instruction above it (3vh)
+  and the countdown and status line below (2.8vh). Spelled out letter by letter for a screen reader.
+- **The QR is 36vh square on a white ground with black modules whatever the theme.** The other QR codes in the app follow the theme's
+  colours; this one does not, because an inverted code (light on dark) is not read by every phone camera. Its caption is the second
+  small line ("or scan this with your phone"). It encodes the approval page **with the code on screen**,
+  `<address>/#/pair?code=BCDF-GHJK` (the server's `CUSTOM_URL` or the TV's own address; `lib/pairLink.js`), so it changes with each code.
+- **One focusable control on the code screen**: "Sign in with a password instead", focused on arrival, so OK always does something.
+  The form is a short column (username, password, Sign in, Back to the code) with the same ring; inputs are 3vh text in 7vh-tall boxes.
+  Up and Down move between them, Left and Right stay in a text field. The remote's Back returns from the form to the code, and from the
+  code leaves the app. A second step (two-factor code) replaces the fields when the account has one.
+- **State is words**: "Waiting for approval", "Getting a code…", "Can’t reach Nightlight. Trying again…", "That request was refused. Here is a
+  new code." and "Too many TVs are waiting to connect. Try again in a few minutes, or use a password."
+- Numbers are judgement, looked at in a 1920x1080 desktop window, not measured on a TV or with a real remote.
+
+The page that approves it on a phone (`pages/PairTv.jsx`, `/pair`) uses the ordinary phone styles: a card with a code box, then the TV's
+name in quotes with its device text in a separate element beside it, "Requested N minutes ago", the sentence naming the code, and
+**Approve** and **Deny**. Opened from the TV's QR (a link with the code), it skips the box ("Looking up the TV…" while it asks) and
+the review card has one more sentence: "You opened this from a link or QR code. Only approve if you scanned it from your own TV's
+screen." A signed-out visitor sees the ordinary sign-in screen, then the review card.
 
 ---
 
