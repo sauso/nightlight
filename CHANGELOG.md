@@ -9,6 +9,8 @@ features, patch bumps for fixes. History before 0.1.0 exists only as git history
 
 ## [Unreleased]
 
+## [0.52.0] - 2026-12-01
+
 ### Added
 
 - **`/api/health` now includes your own address when you have set `CUSTOM_URL` (#1237).** The phone app's "Look for my Nightlight" search can then show `home.example.com` on its card instead of an IP address, which not everyone recognises. The new `address` key is there only when `CUSTOM_URL` is set to a valid address (default unset, so nothing changes); with none, or an invalid one, the reply is exactly as before. It is your public address, the same one every alert link carries, and it is visible without signing in like the app name. A Tailscale name is never put in it. The app only shows the name: it still connects to the home address it found, and older apps ignore the key. See [remote-access.md](docs/remote-access.md#custom_url--your-own-address-for-the-phone-apps).
