@@ -44,6 +44,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import express from 'express';
+import rateLimit from 'express-rate-limit';
 import { useTempDataDir, cleanupTempDataDirs, makeUser, makeSession, signToken, call } from './helpers/harness.js';
 import { scanAppRegistrations, instantiate, firstMatchingRoute } from './helpers/routeTable.js';
 import { PUBLIC, MEDIA, ROUTE_GATES } from './helpers/routeGates.js';
@@ -369,8 +370,13 @@ describe('★ #1237 the media proxies: /live and /hls, guarded as index.js guard
     // index.js's two mounts with the real guards in their real order (route-permissions.test.js pins that order in
     // APP_REGISTRATIONS); a sentinel stands where the proxy to MediaMTX would be, so "reached" means "would be proxied".
     const app = express();
-    app.use('/live', requireAuth, whepOnlyGuard, (req, res) => res.json({ reached: 'live', url: req.originalUrl }));
-    app.use('/hls', requireAuthQueryOrHeader, (req, res) => res.json({ reached: 'hls', url: req.originalUrl }));
+    // A limiter far above anything the test sends, first in each chain. It changes nothing the test asserts; it is here
+    // because CodeQL's js/missing-rate-limiting flagged these two sentinel routes (they authorise, but nothing limits
+    // them) on the 0.52.0 dev -> main PR, where CodeQL runs and it does not on PRs into dev. The real mounts in index.js
+    // are guarded as the test says; only this stand-in app lacked the limiter the checker looks for.
+    const limiter = rateLimit({ limit: 1_000_000, validate: false });
+    app.use('/live', limiter, requireAuth, whepOnlyGuard, (req, res) => res.json({ reached: 'live', url: req.originalUrl }));
+    app.use('/hls', limiter, requireAuthQueryOrHeader, (req, res) => res.json({ reached: 'hls', url: req.originalUrl }));
     proxyBase = await listen(app);
   });
 
