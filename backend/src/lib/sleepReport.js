@@ -128,7 +128,10 @@ export function periodBounds(kind, date, weekStart = 1) {
     const [y, m] = date.split('-').map(Number);
     // Day 0 of the next month is the last day of this one: 28, 29, 30 or 31, leap years included, with no table.
     const last = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
-    return { kind, from: `${date.slice(0, 7)}-01`, to: last };
+    // Built from the numbers just read, not `date.slice(0, 7)`: CodeQL's js/type-confusion-through-parameter-tampering
+    // flagged that slice on the dev -> main PR of 0.52.0 (an array also has .slice, and the checker cannot see that
+    // parseReportQuery has already refused a non-string date). The text is the same: y is 2000..2100 (four digits), m is 1..12.
+    return { kind, from: `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-01`, to: last };
   }
   const from = shiftDate(date, -((isoWeekday(date) - weekStart + 7) % 7));
   return { kind, from, to: shiftDate(from, 6) };
