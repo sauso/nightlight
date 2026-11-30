@@ -63,7 +63,7 @@ The Live tab shows every enabled camera, with its status, name, assigned child a
 
 ### 3. A child's overview
 
-Each child has a page showing last night's sleep with its score and a one-line summary, a prompt to check the wake time, the camera, recent alerts and recordings (the newest three of each, with a button for the rest). Each night's own page also has that night's timelapse under its timeline. See [Sleep tracking](sleep-tracking.md) for how nights are estimated and what the limits are.
+Each child has a page showing last night's sleep with its score and a one-line summary, a prompt to check the wake time, the camera, recent alerts and recordings (the newest three of each, with a button for the rest), and a link to the weekly and monthly reports. Each night's own page also has that night's timelapse under its timeline. See [Sleep tracking](sleep-tracking.md) for how nights are estimated and what the limits are.
 
 ![A child's overview on a phone](screenshots/child-mobile.png)
 
@@ -115,7 +115,7 @@ Settings → Integrations → Push notifications lists the providers. An alert g
 
 ### 9. What a caregiver sees
 
-A caregiver can watch and check on the children, but the camera, user and notification settings are for admins. A caregiver's Settings page shows only their own account and About. See [Adding caregivers](caregivers.md) for the full list.
+A caregiver can watch and check on the children, but the camera, user and notification settings are for admins. A caregiver's Settings page shows only their own account, Connect a TV and About. See [Adding caregivers](caregivers.md) for the full list.
 
 ![A caregiver's Settings page on a phone](screenshots/caregiver-settings-mobile.png)
 
