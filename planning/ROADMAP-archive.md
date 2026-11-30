@@ -935,6 +935,29 @@ claim. Every weight and curve is a starting value tuned on two cameras in one ho
 
 Phases 0 to 4 shipped in 0.48.0. Phases 5 to 7 and "later" stay open in ROADMAP.md §1.8.
 
+### 1.9 Shipped in 0.52.0 (was "On `dev`, not yet released", written 2026-11-29)
+
+Written while these were on `dev` and running on staging; they shipped together in 0.52.0 (the app side in the mobile release that followed). The behaviour is in `CHANGELOG.md` `[0.52.0]`.
+
+- **Weekly and monthly sleep reports, with a PDF (#1236) — `SHIPPED` (0.52.0).** A report page (Week | Month), a read-only
+  `GET /api/children/:id/sleep/report`, and a branded PDF made in the browser. It covers sleep-score phase 5 for a week and a
+  month and idea A1's page. **Not built:** a 14 or 30 day view, the Sunday-night push, saving a report. **Known limit:** a short
+  "night" left by a camera move still counts and can distort a week's typical figures; the report only notes when a camera or
+  sleep-window change may affect the comparison.
+  The "change smaller than X reads as about the same" amounts are judgements, not measurements.
+- **Android TV, web half and pairing (#1237) — `SHIPPED` (0.52.0).** The `/tv` screen (big tiles, remote control, listen to
+  several cameras, always dark), pairing with a code or QR from a phone (view-only TV sessions, up to 5 per person), the QR that
+  carries its code and a sign-in form on the approval page, `connect_url` (the operator's `CUSTOM_URL`) in the pairing start
+  answer, and an optional `address` in `/api/health` so the phone app's "Look for my Nightlight" card can show a web address
+  instead of an IP. Design and review log: [`tv-pairing-design.md`](tv-pairing-design.md). The parts that live in the app (reporting "this is a TV", the server-search card) went out in the mobile release. The owner
+  tried a real TV, a phone scanning the real QR and setting up a new server from the phone on 2026-11-30. Open leftovers are in the design doc §14 and `SECURITY.md`
+  ("Pairing a TV"); a Tailscale address is deliberately not shown on the QR or the card (a phone must be on the tailnet).
+- **Disable and re-enable an account (#1233) — `SHIPPED` (0.52.0).** Settings → Users → Account access. The owner
+  checked it by hand on staging on 2026-11-30 (disable with a live view open, the 403 message, re-enable): it worked.
+- **The web app on React 19 (#634) — `SHIPPED` (0.52.0).** No screen changes. The by-hand checks the tests cannot do were run on 2026-11-30: live
+  video over WebRTC and HLS, picture-in-picture, drag reorder, the crash screen and the stale-page retry in a desktop browser on
+  the dev image, and the apps on the owner's own devices.
+
 ## 2. Specced, not built
 
 ### 2.3 Testing — `IN PROGRESS`

@@ -217,35 +217,17 @@ the design rules and the phase table are in [`ROADMAP-archive.md`](ROADMAP-archi
 
 | # | Phase | Review tier | Status |
 |---|---|---|---|
-| 5 | Trends over 7/14/30 days (replaces idea A1) | T1 or T2 | week and month reports `SHIPPED` on `dev`, unreleased (§1.9); a 14 or 30 day view and a Sunday-night push are not built |
+| 5 | Trends over 7/14/30 days (replaces idea A1) | T1 or T2 | week and month reports `SHIPPED` (0.52.0, archive §1.9); a 14 or 30 day view and a Sunday-night push are not built |
 | 6 | Tappable timeline (independent of the score) | T1 | `HELD` |
 | 7 | Optional LLM rewording through a user-supplied endpoint | separate plan | `IDEA` |
 | later | "Disruptions" and self-settling rate; needs cry classification (§2.2) and a reliable caregiver signal | separate plans | `IDEA` |
 
-### 1.9 On `dev`, not yet released (checked against `dev` on 2026-11-29)
+### 1.9 Shipped in 0.52.0 — moved to the archive
 
-Shipped to `dev` and running on staging, but in no release yet. The release is the checkpoint where each moves to
-[`ROADMAP-archive.md`](ROADMAP-archive.md) and leaves a stub here; the behaviour is in `CHANGELOG.md` `[Unreleased]`.
-
-- **Weekly and monthly sleep reports, with a PDF (#1236) — `SHIPPED` on `dev`.** A report page (Week | Month), a read-only
-  `GET /api/children/:id/sleep/report`, and a branded PDF made in the browser. It covers sleep-score phase 5 for a week and a
-  month and idea A1's page. **Not built:** a 14 or 30 day view, the Sunday-night push, saving a report. **Known limit:** a short
-  "night" left by a camera move still counts and can distort a week's typical figures; the report only notes when a camera or
-  sleep-window change may affect the comparison.
-  The "change smaller than X reads as about the same" amounts are judgements, not measurements.
-- **Android TV, web half and pairing (#1237) — `SHIPPED` on `dev`.** The `/tv` screen (big tiles, remote control, listen to
-  several cameras, always dark), pairing with a code or QR from a phone (view-only TV sessions, up to 5 per person), the QR that
-  carries its code and a sign-in form on the approval page, `connect_url` (the operator's `CUSTOM_URL`) in the pairing start
-  answer, and an optional `address` in `/api/health` so the phone app's "Look for my Nightlight" card can show a web address
-  instead of an IP. Design and review log: [`tv-pairing-design.md`](tv-pairing-design.md). **Needs a mobile release** for the
-  parts that live in the app (reporting "this is a TV", the server-search card). **Not tried** on a real TV remote, with a
-  phone camera scanning the real QR, or a real TV's look. Open leftovers are in the design doc §14 and `SECURITY.md`
-  ("Pairing a TV"); a Tailscale address is deliberately not shown on the QR or the card (a phone must be on the tailnet).
-- **Disable and re-enable an account (#1233) — `SHIPPED` on `dev`.** Settings → Users → Account access. The staging
-  check by hand (disable with a live view open, the 403 message, re-enable) is not recorded as done.
-- **The web app on React 19 (#634) — `SHIPPED` on `dev`.** No screen changes; the by-hand checks the tests cannot do (live
-  video over WebRTC and HLS, picture-in-picture, Android background audio, drag reorder, the crash screen, the stale-page retry)
-  are listed in the changelog entry and are not recorded as done.
+Weekly and monthly sleep reports with a PDF (#1236), the Android TV screen and pairing (#1237), disable and re-enable an account
+(#1233) and React 19 (#634) shipped in 0.52.0. The text is in [`ROADMAP-archive.md`](ROADMAP-archive.md) §1.9. Still open from it:
+a 14 or 30 day report view and a Sunday-night push (§1.8 phase 5); Chromecast and passkeys are in §4; the Home Assistant
+integration is scoped in §3 C1.
 
 ## 2. Specced, not built
 
@@ -440,14 +422,14 @@ and unblocked, and are the right thing to reach for in a gap.
   (Thingino ✓). **Open:** built-in sounds vs user-uploaded; loop/duration; scheduling.
 - **C3. Nursery kiosk / wall-tablet mode** — `IDEA` · *small–medium, frontend only*. A dimmed,
   red-shifted, always-on route: one camera + clock + room temp, tap to wake to full brightness,
-  auto-dim after inactivity, screen wake-lock. **Related, shipped on `dev` (§1.9):** the `/tv` screen is the big-screen,
+  auto-dim after inactivity, screen wake-lock. **Related, shipped in 0.52.0 (archive §1.9):** the `/tv` screen is the big-screen,
   remote-driven cousin (always dark, several cameras); the wall-tablet clock, red shift and auto-dim are still not built.
 
 ### D. Access / sharing
 - **D1. Time-limited babysitter link** — `IDEA` · *medium*. A scoped, expiring, read-only token granting
   live view of one camera/child until expiry, revocable anytime. Reuses the JWT + `sessions` row model
   with a new narrow scope; a `guest_grants` row checked in auth middleware. No settings, no history —
-  just live. **Open:** almost certainly view-only (no talk). **Related, shipped on `dev` (§1.9):** TV pairing already
+  just live. **Open:** almost certainly view-only (no talk). **Related, shipped in 0.52.0 (archive §1.9):** TV pairing already
   added a view-only kind of session (`kind='tv'`: live cameras only, revocable, capped per person), which is the narrow-scope
   model this idea wanted; a babysitter link would reuse it. Still unbuilt: an expiry per link and a one-camera or one-child scope.
 
