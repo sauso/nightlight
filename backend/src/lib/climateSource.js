@@ -1,7 +1,7 @@
 // A camera's room temperature and humidity can come from an ESPHome sensor instead of an MQTT topic.
 //
 // WHY (owner, 2026-12-02): an MQTT temperature sensor was unreliable and an ESPHome one in the same room was not. Until
-// now ESPHome readings were only stored (esphome_readings) and nothing used them as room climate, so there was no way
+// now ESPHome readings were only stored (as history) and nothing used them as room climate, so there was no way
 // to use the better sensor on the night card, the chart or the warm/cool insight.
 //
 // HOW: this changes WHERE the numbers come from, not where they are kept. The sampler (lib/sensorSampler.js) writes the
@@ -21,7 +21,7 @@ import { RANGES } from './nightlightCamera.js';
 // How old an ESPHome value may be and still count as current. The same 15 minutes the MQTT sampler uses (sensorSampler.js
 // FRESH_MS): an ESPHome sensor pushes on change and some report only every few minutes, so a tighter bound would turn a
 // slow, healthy sensor into a gap. Chosen to match the MQTT rule so the two sources behave alike, not measured.
-export const ESPHOME_CLIMATE_FRESH_MS = 15 * 60 * 1000;
+export const CLIMATE_ESPHOME_FRESH_MS = 15 * 60 * 1000;
 
 // The device_class an ESPHome entity must carry to be offered. esphomeRoles.js guesses these two classes from the device
 // class alone (never from the name), so this is the same recognition, and a sensor with no class set is not offered.
@@ -71,7 +71,7 @@ function one(kind, entityId, now, live) {
   if (!Number.isInteger(entityId)) return null;
   const l = live(entityId);
   // A value stamped in the future (a clock that stepped back) is not "fresh": it fails the same bound.
-  if (!l || !(now - l.updatedAt >= 0 && now - l.updatedAt <= ESPHOME_CLIMATE_FRESH_MS)) return null;
+  if (!l || !(now - l.updatedAt >= 0 && now - l.updatedAt <= CLIMATE_ESPHOME_FRESH_MS)) return null;
   if (l.device_class !== CLIMATE_CLASS[kind]) return null;
   return normalise(kind, l.value, l.unit);
 }

@@ -65,12 +65,12 @@ export function readingParts(mqtt, tempUnit) {
 // presence, heart rate and breathing rate are deliberately NOT on the tile (owner, 2026-11-20: five chips made it a tall
 // stack, and a heart-rate number on a glance-at-it tile is an unvalidated estimate): they are on the camera's Sensors
 // screen and, for a night, on the sleep card and timeline. Any other camera: exactly readingParts(mqtt).
-// A camera whose room climate is set to an ESPHome sensor shows THAT sensor's reading (`esphome_climate`, in °C and %,
+// A camera whose room climate is set to an ESPHome sensor shows THAT sensor's reading (`climate_esphome`, in °C and %,
 // null for a part that is not reporting right now) and never its MQTT topic's: the server reads one source per camera,
 // so showing MQTT's chips here would put a number on the tile that is not the one the night uses. The server leaves the key
 // off whenever a Nightlight Camera's own climate wins, so it needs no second check here.
 export function cameraReadingParts(camera, tempUnit) {
-  const room = camera?.esphome_climate ?? camera?.mqtt;
+  const room = camera?.climate_esphome ?? camera?.mqtt;
   const live = camera?.nightlight_sensors;
   if (!live || camera?.sensor_source !== 'nightlight-api') return readingParts(room, tempUnit);
   const m = live.metrics || {};

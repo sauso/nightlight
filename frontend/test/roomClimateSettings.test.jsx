@@ -131,10 +131,10 @@ test('a refused save is shown, not swallowed', async () => {
 test('an ESPHome camera shows ITS reading on the tile and never the MQTT topics, even for a part that is not reporting', () => {
   const mqtt = { temperature: 30, humidity: 70 };
   const parts = (cam, unit = 'C') => cameraReadingParts(cam, unit).map((p) => p.text);
-  expect(parts({ mqtt, esphome_climate: { temperature: 21.11, humidity: 48 } })).toEqual(['21.1°C', '48%']);
-  expect(parts({ mqtt, esphome_climate: { temperature: 21.11, humidity: 48 } }, 'F')).toEqual(['70.0°F', '48%']);
-  expect(parts({ mqtt, esphome_climate: { temperature: null, humidity: 48 } })).toEqual(['48%']);
-  expect(parts({ mqtt, esphome_climate: { temperature: null, humidity: null } })).toEqual([]);
+  expect(parts({ mqtt, climate_esphome: { temperature: 21.11, humidity: 48 } })).toEqual(['21.1°C', '48%']);
+  expect(parts({ mqtt, climate_esphome: { temperature: 21.11, humidity: 48 } }, 'F')).toEqual(['70.0°F', '48%']);
+  expect(parts({ mqtt, climate_esphome: { temperature: null, humidity: 48 } })).toEqual(['48%']);
+  expect(parts({ mqtt, climate_esphome: { temperature: null, humidity: null } })).toEqual([]);
   expect(parts({ mqtt })).toEqual(['30.0°C', '70%']); // no ESPHome sensor: exactly as before
 });
 

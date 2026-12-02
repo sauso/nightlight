@@ -21,7 +21,7 @@ mock.module('../src/lib/mqttClient.js', { exports: { getReading: (topic) => mqtt
 const { default: db } = await import('../src/db.js');
 const manager = await import('../src/lib/esphomeManager.js');
 const { sampleSensorReadings } = await import('../src/lib/sensorSampler.js');
-const { esphomeClimateReading, ESPHOME_CLIMATE_FRESH_MS, usesEsphomeClimate } = await import('../src/lib/climateSource.js');
+const { esphomeClimateReading, CLIMATE_ESPHOME_FRESH_MS, usesEsphomeClimate } = await import('../src/lib/climateSource.js');
 
 after(() => { manager.stopEsphomeSampler(); manager.stopEsphome(); cleanupTempDataDirs(); });
 
@@ -119,8 +119,8 @@ test('a value is current for exactly 15 minutes, no longer; a value stamped in t
   const dev = await bringUp([sensor('temp', 'temperature', '°C')]);
   dev.send('temp', 21);
   const cam = { climate_esphome_temp: dev.entityId('temp') };
-  assert.equal(esphomeClimateReading(cam, T0 + ESPHOME_CLIMATE_FRESH_MS).temperature, 21);
-  assert.equal(esphomeClimateReading(cam, T0 + ESPHOME_CLIMATE_FRESH_MS + 1).temperature, null);
+  assert.equal(esphomeClimateReading(cam, T0 + CLIMATE_ESPHOME_FRESH_MS).temperature, 21);
+  assert.equal(esphomeClimateReading(cam, T0 + CLIMATE_ESPHOME_FRESH_MS + 1).temperature, null);
   assert.equal(esphomeClimateReading(cam, T0 - 1).temperature, null, 'a clock that stepped back');
 });
 

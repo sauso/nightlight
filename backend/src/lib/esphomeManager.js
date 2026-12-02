@@ -353,6 +353,25 @@ export function getEsphomeLive(entityId) {
   return { value: item.value, updatedAt: item.updatedAt, device_class: row.device_class, unit: row.unit };
 }
 
+// The room-climate screen's queries live here, with the other SQL on the ESPHome tables, so the camera route and
+// lib/climateSource.js never name one (the boundary pinned by esphome-boundaries.test.js, #506). Both read entity
+// METADATA only (what a sensor is called and measures), never the stored per-minute history.
+// One active numeric sensor (null when it is retired, deleted or not a numeric sensor).
+export function getClimateEntity(entityId) {
+  return db.prepare("SELECT device_class, unit FROM esphome_entities WHERE id = ? AND active = 1 AND kind = 'sensor'").get(entityId) ?? null;
+}
+
+// Every active numeric sensor that claims a temperature or humidity device class, oldest device first. The caller
+// decides which of them it can read (the unit).
+export function listClimateEntities() {
+  return db.prepare(
+    `SELECT e.id, e.name, e.device_class, e.unit, d.name AS device_name
+       FROM esphome_entities e JOIN esphome_devices d ON d.id = e.device_id
+      WHERE e.active = 1 AND e.kind = 'sensor' AND e.device_class IN ('temperature', 'humidity')
+      ORDER BY d.id, e.id`
+  ).all();
+}
+
 export async function testEsphomeDevice(config, { signal, open = openDevice } = {}) {
   if (testBusy) return { busy: true };
   testBusy = true;

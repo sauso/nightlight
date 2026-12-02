@@ -27474,8 +27474,8 @@
   {
     "label": "esphome climate: a 15-minute-old value stops counting one tick early",
     "file": "backend/src/lib/climateSource.js",
-    "find": "now - l.updatedAt <= ESPHOME_CLIMATE_FRESH_MS",
-    "replace": "now - l.updatedAt < ESPHOME_CLIMATE_FRESH_MS",
+    "find": "now - l.updatedAt <= CLIMATE_ESPHOME_FRESH_MS",
+    "replace": "now - l.updatedAt < CLIMATE_ESPHOME_FRESH_MS",
     "expect": "killed",
     "tests": ["esphome-climate-source.test.js"],
     "namePattern": "a value is current for exactly 15 minutes"

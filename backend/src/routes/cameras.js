@@ -49,7 +49,7 @@ import { createScanManager } from '../lib/cameraDiscovery.js';
 import { NLCAM_SOURCE, NLCAM_PORT, GROUPS, isNightlightHost, cameraHost, cameraLogin, readHealth, readCapabilities, parseGroups, usesApiClimate } from '../lib/nightlightCamera.js';
 import { liveSensors, retryCameraSensors } from '../lib/cameraSensors.js';
 import { usesEsphomeClimate, esphomeClimateReading, climateEntityUsable, CLIMATE_CLASS } from '../lib/climateSource.js';
-import { getEsphomeLive } from '../lib/esphomeManager.js';
+import { getEsphomeLive, getClimateEntity, listClimateEntities } from '../lib/esphomeManager.js';
 
 const router = Router();
 
@@ -710,7 +710,7 @@ router.get('/', asyncHandler(async (req, res) => {
       ...(cam.sensor_source === NLCAM_SOURCE ? { nightlight_sensors: liveSensors(cam.id) } : {}),
       // Only on a camera whose room climate is set to an ESPHome sensor: its current temperature (°C) and humidity (%) from
       // memory, null for a part that is not reporting. The tile shows these in place of the MQTT reading. Additive.
-      ...(usesEsphomeClimate(cam) && !usesApiClimate(cam) ? { esphome_climate: esphomeClimateReading(cam) } : {}),
+      ...(usesEsphomeClimate(cam) && !usesApiClimate(cam) ? { climate_esphome: esphomeClimateReading(cam) } : {}),
     }))
   );
   res.json(withStatus);
@@ -857,12 +857,7 @@ router.put('/:id/nightlight', requireAdmin, asyncHandler(async (req, res) => {
 // Nightlight can read (°C or °F; %), from any device: ESPHome devices are assigned to a child, a camera is not tied to the
 // device's child, and nothing here checks that the sensor is in the camera's room (the same trust as an MQTT topic).
 function climateCandidates() {
-  const rows = db.prepare(
-    `SELECT e.id, e.name, e.device_class, e.unit, d.name AS device_name
-       FROM esphome_entities e JOIN esphome_devices d ON d.id = e.device_id
-      WHERE e.active = 1 AND e.kind = 'sensor' AND e.device_class IN ('temperature', 'humidity')
-      ORDER BY d.id, e.id`
-  ).all().filter((e) => climateEntityUsable(e.device_class, e.device_class, e.unit));
+  const rows = listClimateEntities().filter((e) => climateEntityUsable(e.device_class, e.device_class, e.unit));
   const out = { temperature: [], humidity: [] };
   for (const e of rows) {
     out[e.device_class].push({ id: e.id, name: e.name, device: e.device_name, unit: e.unit, value: getEsphomeLive(e.id)?.value ?? null });
@@ -891,7 +886,7 @@ router.get('/:id/climate', requireAdmin, (req, res) => {
   });
 });
 
-// `temperature_entity` / `humidity_entity`: an esphome_entities id to use, null to stop using ESPHome for that reading,
+// `temperature_entity` / `humidity_entity`: an ESPHome sensor id to use, null to stop using ESPHome for that reading,
 // absent to leave it alone. Both null puts the camera back on its MQTT topic (kept stored all along). A refusal is a 4xx
 // with its message (a proxy hides a 5xx body).
 router.put('/:id/climate', requireAdmin, (req, res) => {
@@ -904,7 +899,7 @@ router.put('/:id/climate', requireAdmin, (req, res) => {
     if (v === undefined) continue;
     if (v === null) { next[kind] = null; continue; }
     if (!Number.isInteger(v)) return res.status(400).json({ error: `${key} must be a sensor id or null` });
-    const row = db.prepare("SELECT device_class, unit FROM esphome_entities WHERE id = ? AND active = 1 AND kind = 'sensor'").get(v);
+    const row = getClimateEntity(v);
     if (!row) return res.status(400).json({ error: 'That sensor is not reported by any ESPHome device.' });
     if (row.device_class !== CLIMATE_CLASS[kind]) return res.status(400).json({ error: `That sensor is not a ${kind} sensor.` });
     if (!climateEntityUsable(kind, row.device_class, row.unit)) {

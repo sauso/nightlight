@@ -1,7 +1,7 @@
 // GET / PUT /api/cameras/:id/climate (which ESPHome sensors a camera's room climate is read from) and the one additive key
-// `esphome_climate` on the camera list. What must hold: only an admin can read or change it; only a sensor that Nightlight
+// `climate_esphome` on the camera list. What must hold: only an admin can read or change it; only a sensor that Nightlight
 // can really read is accepted (active, numeric, the right device class, a unit it understands); a refused request changes
-// NOTHING (even its valid half); null clears and an absent key leaves a part alone; the list carries `esphome_climate` for
+// NOTHING (even its valid half); null clears and an absent key leaves a part alone; the list carries `climate_esphome` for
 // an ESPHome camera and for no other.
 import { test, after, before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -135,7 +135,7 @@ test('PUT refuses what Nightlight could not read, with a 4xx and its message, an
   db.prepare('UPDATE esphome_entities SET active = 1 WHERE id = ?').run(retired);
 });
 
-test('the camera list carries esphome_climate for an ESPHome camera only, in Celsius and percent', async () => {
+test('the camera list carries climate_esphome for an ESPHome camera only, in Celsius and percent', async () => {
   makeCamera(db, { id: 'cam-plain', name: 'Plain' });
   makeCamera(db, { id: 'cam-api', name: 'Api', extra: { sensor_source: 'nightlight-api' } });
   await put('cam-a', { temperature_entity: eid('temp_f'), humidity_entity: eid('hum') });
@@ -143,11 +143,11 @@ test('the camera list carries esphome_climate for an ESPHome camera only, in Cel
   dev.hooks.onState({ objectId: 'temp_f', kind: 'sensor', value: 70, missing: false });
   const list = (await call(url(''), { token: admin })).body;
   const by = (id) => list.find((c) => c.id === id);
-  assert.deepEqual(by('cam-a').esphome_climate, { temperature: 21.11, humidity: 48 });
-  assert.equal('esphome_climate' in by('cam-plain'), false);
-  assert.equal('esphome_climate' in by('cam-api'), false, 'a Nightlight Camera with climate on shows its own, not ESPHome');
+  assert.deepEqual(by('cam-a').climate_esphome, { temperature: 21.11, humidity: 48 });
+  assert.equal('climate_esphome' in by('cam-plain'), false);
+  assert.equal('climate_esphome' in by('cam-api'), false, 'a Nightlight Camera with climate on shows its own, not ESPHome');
   const asCaregiver = (await call(url(''), { token: caregiver })).body;
-  assert.deepEqual(asCaregiver.find((c) => c.id === 'cam-a').esphome_climate, { temperature: 21.11, humidity: 48 });
+  assert.deepEqual(asCaregiver.find((c) => c.id === 'cam-a').climate_esphome, { temperature: 21.11, humidity: 48 });
 });
 
 test('GET says when a Nightlight Camera climate switch overrides the choice, and whether an MQTT topic is kept', async () => {
