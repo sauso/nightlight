@@ -126,7 +126,8 @@ test('switching back to MQTT clears both ESPHome sensors in one request, and doe
   state = answer({ temperature_entity: 7, humidity_entity: 9 });
   const { user } = open();
   await user.selectOptions(await screen.findByLabelText('Source'), 'mqtt');
-  await waitFor(() => expect(api.put).toHaveBeenCalledWith('/cameras/cam-1/climate', { temperature_entity: null, humidity_entity: null }));
+  // `off: false` rides along: choosing MQTT also ends Off, in the same one request.
+  await waitFor(() => expect(api.put).toHaveBeenCalledWith('/cameras/cam-1/climate', { off: false, temperature_entity: null, humidity_entity: null }));
   expect(screen.queryByLabelText('Temperature sensor')).toBeNull();
 });
 
