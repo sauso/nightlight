@@ -1,5 +1,8 @@
 import { Router } from 'express';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import db from '../db.js';
+import { createScanManager } from '../lib/cameraDiscovery.js';
+import { discoverMqttBrokers } from '../lib/mqttDiscovery.js';
 import { requireAuth, requireAdmin, optionalAuth, isAdminRequest } from '../middleware/auth.js';
 import { refreshMqttConnection, mqttStatus, mqttBrokerUrl, parseMqttCa } from '../lib/mqttClient.js';
 import { applyRecordingSettingsChange } from '../lib/clipCapture.js';
@@ -114,6 +117,43 @@ router.get('/mqtt', requireAuth, requireAdmin, (req, res) => {
 router.get('/mqtt/status', requireAuth, requireAdmin, (req, res) => {
   res.json(mqttStatus());
 });
+
+// Find my MQTT broker (lib/mqttDiscovery.js). Two admin-pressed searches: Home Assistant first (an mDNS announcement, then the
+// MQTT ports on that machine) and, as its own button, this server's own subnet. Each shares one scan server-wide (a second
+// press while one runs gets the same scan), is limited per admin like the ESPHome search, and answers `no-store`: a result is
+// a list of private LAN addresses. The targets are never taken from the request; the body is ignored.
+// The first search ends by itself (a few seconds), so the scan manager's 30 s cap is only the upper bound.
+const mqttDiscoveryLimiter = rateLimit({
+  windowMs: 60_000, limit: 5, standardHeaders: true, legacyHeaders: false,
+  keyGenerator: (req) => `${ipKeyGenerator(req.ip)}|${req.user.id}`,
+  message: { error: 'Too many broker searches. Try again in a minute.' },
+});
+// The broker already saved, as `host:port`, so the screen can mark it instead of offering it as new.
+export function existingMqttHostsForDiscovery() {
+  const s = db.prepare('SELECT mqtt_host, mqtt_port, mqtt_tls FROM settings WHERE id = ?').get('app');
+  if (!s?.mqtt_host) return new Set();
+  return new Set([`${s.mqtt_host}:${s.mqtt_port || (s.mqtt_tls ? 8883 : 1883)}`]);
+}
+const mqttScanFor = (mode) => createScanManager({
+  discover: (options) => discoverMqttBrokers({ ...options, mode }), existingHosts: existingMqttHostsForDiscovery,
+});
+let mqttDiscoveryScans = { 'home-assistant': mqttScanFor('home-assistant'), network: mqttScanFor('network') };
+export function setMqttDiscoveryScansForTest(scans) { mqttDiscoveryScans = scans; }
+for (const [mode, path] of [['home-assistant', '/mqtt/discover'], ['network', '/mqtt/discover-network']]) {
+  router.post(path, requireAuth, requireAdmin, mqttDiscoveryLimiter, (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    res.json(mqttDiscoveryScans[mode].start());
+  });
+  router.get(`${path}/:scanId`, requireAuth, requireAdmin, (req, res) => {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.params.scanId)) {
+      return res.status(404).json({ error: 'Broker search not found.' });
+    }
+    const scan = mqttDiscoveryScans[mode].get(req.params.scanId);
+    if (!scan) return res.status(404).json({ error: 'Broker search not found.' });
+    res.set('Cache-Control', 'private, no-store');
+    return res.json({ done: scan.done, candidates: scan.candidates, sourceErrors: scan.sourceErrors, endsAt: scan.endsAt });
+  });
+}
 
 // Admin-only: recording storage usage + where clips live, for the Settings → Recording display.
 router.get('/clip-storage', requireAuth, requireAdmin, (req, res) => {

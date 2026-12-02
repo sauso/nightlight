@@ -30,6 +30,25 @@ unencrypted on your LAN. That is how every install worked before TLS was added, 
 changes nothing**: TLS stays off until you turn it on. Plain `mqtt://` is fine for a broker on the
 same machine or a network you trust, and it is not something to expose across the internet.
 
+### Finding your broker
+
+If you do not know where your broker is, two buttons above the **Broker** card look for it. Admins only, and neither starts by itself. A hit only **fills in** the host, port and TLS box; nothing is saved until you press Save, and Nightlight never tries a username or password: you type those.
+
+| | **Find my broker** | **Search my network** |
+|---|---|---|
+| What it does | Listens for Home Assistant announcing itself on your network (about 5 seconds), then checks ports **1883** (plain) and **8883** (TLS) on the machine that answered. Most Home Assistant users run the Mosquitto add-on on that same machine. | Checks ports **1883** and **8883** on every address of this server's own network. |
+| Reaches | Home Assistant on the same network segment as Nightlight, at most 5 machines. | This server's own network only, at most a /24 (254 addresses) around its address, and at most two networks. A wider network (such as a /16) is cut to the /24 around this server's address. |
+| Takes | Seconds. | A few seconds. |
+| Why separate | Quiet: it asks one thing and checks one machine. | A port scan. It can look odd to a network monitor, so it is a second button you press knowingly. |
+
+- **How a broker is recognised.** Nightlight opens a connection to the port and sends one MQTT "connect" with **no username, no password and no will**. A real broker answers with its own reply, which says whether it needs a login. Anything else (a web server, silence, a refused connection) is not listed. The result says **Needs a login**, or **No login required** (anyone on your network can publish to that broker: worth fixing on the broker).
+- **TLS ports** are checked without verifying the certificate, because nothing secret is sent. The saved connection still verifies it by your settings above, so a self-signed broker needs its certificate added below, as before.
+- **Only private addresses.** The addresses searched come from Home Assistant's announcement or from this server's own network interfaces, never from anything you type, and are always private home-network addresses (never a public, loopback or link-local one). Text in an announcement is never shown.
+- **Known limits.** The search sees only the network the server is on. In Docker's default bridge mode that is the container's own network, so nothing is found (the same limit as the ESPHome and camera searches); give the container its own LAN address or type the broker in. A broker on another network (VLAN) is not reached. The Home Assistant search needs Home Assistant's mDNS announcement and finds nothing for a broker that lives on another machine than Home Assistant; **Search my network** covers that case.
+- **Limits per admin:** 5 searches a minute. The saved broker is shown as **Added**.
+- **Demo mode** refuses both searches.
+- Through the API (admin only): `POST /api/settings/mqtt/discover` and `.../discover-network` start a search; `GET` the same address plus `/<scanId>` reads its results.
+
 ### Using TLS
 
 1. On the broker, enable a TLS listener (Mosquitto: a `listener 8883` with `certfile`, `keyfile`
