@@ -167,12 +167,15 @@ export const MIN_COVERAGE_FRAC = 0.5; // need WATCHED minutes (see motionSeen) f
 export const EMPTY_MIN_COVERAGE_FRAC = 0.9;
 // EMPTY BED, part three: NOT ON A NIGHT THAT IS STILL EARLY (owner, 2026-12-02). The empty-bed test (no in-bed peak at
 // EMPTY_BED_MAX_PEAK, no wake, no awake minute) was measured on whole nights: "even the quietest occupied night on record
-// stirred". Asked an hour into an open night it is a different question, and a child who has simply not stirred YET
-// answers it exactly like an empty bed. Staging, 2026-12-02 20:37: a child in bed since 19:18 and asleep by 19:34 had an
-// in-bed peak of at most 0.0017 for the 63 minutes since, so the live "Tonight" card said "No one in the bed". An open
-// night is therefore not called `empty` until this fraction of its FULL window has elapsed (0.5: about 01:15 on a
-// 19:30-07:00 window), and shows as the `ok` it would be with a single early stir. The night is decided in full when its
-// window closes; a closed window is untouched by this.
+// stirred". Asked an hour into an open night it can pass for the WRONG reason. Staging, 2026-12-02 20:37: a child in bed since
+// 19:18 had every minute from his onset (19:34) read as ACTIVE although his in-bed peak was at most 0.0017, so the night's end
+// was a wake run that began AT the onset: the asleep span [onset, sleepEnd) was empty, `awake` and `wakeCount` were 0 over
+// nothing, and the three tests passed vacuously. The live "Tonight" card said "No one in the bed". (Why those minutes read as
+// active was not established: the activity-only analysis cannot tell a child lying awake from a noisy room.) An open night is
+// therefore not called `empty` until this fraction of its FULL window has elapsed (0.5: about 01:15 on a 19:30-07:00 window),
+// and shows as the `ok` it would otherwise be (here: awake since 19:34). The night is decided in full when its window closes;
+// a closed window is untouched by this. A closed night of the same shape, awake in the bed from onset to the window end, would
+// still read `empty`: not changed here, and none of the 120 recent stored nights replayed below was one.
 // ⚠️ 0.5 IS A JUDGMENT, not a measurement of how long children stay still: it is the owner's choice, then checked against the
 // stored nights (2026-12-02 snapshots, the 60 most recent `ok` nights each on prod and on staging, two children, one house):
 // the first minute after onset with an in-bed peak at EMPTY_BED_MAX_PEAK came a MEDIAN 103-105 minutes after the window opened,
@@ -183,7 +186,7 @@ export const EMPTY_MIN_COVERAGE_FRAC = 0.9;
 // A constant, not a setting. The cost, stated: a REALLY empty bed (the child is away) reads as asleep on the live card for
 // the first half of the window, then `empty`. That is the reversible direction: little acts on an open night's `empty`
 // (the nightly job, the "no one was in the bed" report and the frame sweep only see closed windows; the one live reader is the
-// wake watcher, which uses an open night's ONSET to start watching for wakes, and now gets it for a still child in the first
+// wake watcher, which uses an open night's ONSET to start watching for wakes, and now gets it for such a child in the first
 // half of the window as it already did on every night not read as `empty`; code review of #1262), while a wrong `empty` tells a
 // parent the camera lost their child. Any value in (0, 1] is coherent; 0 would restore the old behaviour.
 export const EMPTY_IN_PROGRESS_MIN_FRAC = 0.5;

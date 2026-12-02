@@ -140,10 +140,12 @@ ever reported as **"no one was in the bed"** when at least **90%** of it was wat
 first estimate, not a setting; on a night still in progress, 90% of the part so far), because
 that answer also discards the night's timelapse. On a night **still in progress** it is
 also never given **before half of the window has gone** (about 01:15 on a 19:30 to 07:00 window; a
-fixed fraction, not a setting, 0.5): a child who has not stirred yet an hour after bedtime looks the
-same as an empty bed, and the live "Tonight" card used to say "No one in the bed" for a child who was
-in it. Until then the night reads as asleep from when the child settled. The cost: a bed that really is
-empty shows as asleep on the live card for the first half of the window, then as empty; the night is
+fixed fraction, not a setting, 0.5): an hour after bedtime the test can pass for the wrong reason: when
+the room reads as active from the moment the child settled, with no movement in the bed, the asleep
+stretch is empty and there is nothing for the test to find, and the live "Tonight" card used to say
+"No one in the bed" for a child who was in it. Until then the night reads as it otherwise would (awake
+from when the child settled, in that case). The cost: a bed that really is empty shows as awake or
+asleep on the live card for the first half of the window, then as empty; the night is
 decided in full when its window closes, and the nightly job, its report and the frame sweep only ever see closed nights. (The live wake watcher does read an open night's onset, to start watching for wakes; for a still child that onset is now there in the first half of the window, as it already was for every other night.)
 A closed night is judged exactly as before. The 0.5 is a judgment, checked against one house's
 stored nights: on 60 nights on each of two databases (two children) the child first stirred a median of
