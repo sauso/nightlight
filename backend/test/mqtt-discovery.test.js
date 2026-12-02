@@ -22,12 +22,15 @@ function serve(reply, { secure = false } = {}) {
   const state = { received: [], closed: 0, connections: 0 };
   const onConnection = (socket) => {
     state.connections++;
+    // unref: a test that fails halfway never reaches its `await server.close()`, and a server that keeps the process alive turned a
+    // plain failed assertion into a HANG (killed by the clock) in the mutation run: a weaker kill than the assertion deserves.
+    socket.unref?.();
     socket.on('data', (chunk) => { state.received.push(Buffer.from(chunk)); reply?.(socket, state); });
     socket.on('error', () => {});
     socket.on('close', () => { state.closed++; });
   };
   const server = secure ? tls.createServer({ key: SERVER_KEY_PEM, cert: SERVER_CERT_PEM }, onConnection) : net.createServer(onConnection);
-  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => server.unref() && resolve({
     port: server.address().port, state, close: () => new Promise((done) => server.close(done)),
   })));
 }
