@@ -138,10 +138,8 @@ export const ROUTE_GATES = {
   'GET /api/settings': OPTIONAL, //          the public half feeds the login screen; admins get the rest
   'GET /api/settings/mqtt': ADMIN,
   'GET /api/settings/mqtt/status': ADMIN,
-  'POST /api/settings/mqtt/discover': ADMIN, // Find my MQTT broker: Home Assistant announcement, then the MQTT ports on that machine
+  'POST /api/settings/mqtt/discover': ADMIN, // Find my MQTT broker: Home Assistant first, then this server's own subnet if no broker was found
   'GET /api/settings/mqtt/discover/:scanId': ADMIN, // results are private LAN addresses
-  'POST /api/settings/mqtt/discover-network': ADMIN, // the explicit subnet search: checks ports 1883 and 8883 on this server's own /24
-  'GET /api/settings/mqtt/discover-network/:scanId': ADMIN,
   'GET /api/settings/clip-storage': ADMIN,
   'GET /api/settings/clip-retention-preview': ADMIN,
   'GET /api/settings/sleep-rewrite': ADMIN,

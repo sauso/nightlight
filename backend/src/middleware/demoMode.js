@@ -64,7 +64,7 @@ const GET_BLOCKLIST = new Set([
 // Scan ids are dynamic, but each response exposes private LAN addresses (#945).
 // The Find-my-MQTT-broker results (both searches) are the same kind of answer. Their POSTs are refused by the mutation
 // allowlist below; the GETs need this entry because a GET is allowed unless listed.
-const DISCOVERY_GET_BLOCKLIST = /^\/api\/(?:cameras\/discover|settings\/mqtt\/discover(?:-network)?)\/[^/]+$/;
+const DISCOVERY_GET_BLOCKLIST = /^\/api\/(?:cameras\/discover|settings\/mqtt\/discover)\/[^/]+$/;
 
 // The one GET that mutates, found in design review: GET /children/:id/sleep/:date?store=1 (admin
 // only) calls computeAndStoreNight() — the server side of the real "Recompute this night -> Save

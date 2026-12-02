@@ -27555,6 +27555,15 @@
     "namePattern": "what is not a broker"
   },
   {
+    "label": "mqtt discovery: the subnet is scanned even when Home Assistant's machine had a broker",
+    "file": "backend/src/lib/mqttDiscovery.js",
+    "find": "(mode === 'auto' && candidates.size === 0)",
+    "replace": "(mode === 'auto')",
+    "expect": "killed",
+    "tests": ["mqtt-discovery.test.js"],
+    "namePattern": "when Home Assistant is found WITH a broker"
+  },
+  {
     "label": "sleep empty in progress: the early guard is dropped",
     "file": "backend/src/lib/sleepAnalysis.js",
     "find": "if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !tooEarlyForEmpty) {",

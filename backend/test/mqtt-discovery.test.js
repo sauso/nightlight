@@ -204,11 +204,11 @@ test('Home Assistant search: browses _home-assistant._tcp, probes ONLY private a
 test('Home Assistant search: at most five machines, and a broken mDNS socket is a quiet source error', async () => {
   const { bonjour, state } = fakeBonjour();
   const { fn, calls } = recordingProbe();
-  const run = discoverMqttBrokers({ createBonjour: () => bonjour, probe: fn, browseMs: 20 });
+  const run = discoverMqttBrokers({ mode: 'home-assistant', createBonjour: () => bonjour, probe: fn, browseMs: 20 });
   state.emit({ addresses: Array.from({ length: 9 }, (_, i) => `192.168.1.${10 + i}`) });
   await run;
   assert.equal(new Set(calls.map((c) => c.host)).size, 5);
-  const failed = await discoverMqttBrokers({ createBonjour: () => { throw new Error('no multicast'); }, probe: fn, browseMs: 20 });
+  const failed = await discoverMqttBrokers({ mode: 'home-assistant', createBonjour: () => { throw new Error('no multicast'); }, probe: fn, browseMs: 20 });
   assert.deepEqual(failed.sourceErrors, [{ source: 'mdns', code: 'DISCOVERY_FAILED' }]);
   assert.deepEqual(failed.candidates, []);
 });
@@ -224,6 +224,52 @@ test('network search: probes the interface /24 on both ports, never itself or an
   const limited = await discoverMqttBrokers({ mode: 'network', probe: fn,
     interfaces: nics({ a: [iface('192.168.1.20')], b: [iface('192.168.2.20')], c: [iface('192.168.3.20')] }) });
   assert.deepEqual(limited.sourceErrors, [{ source: 'scan', code: 'RANGE_LIMITED' }]);
+});
+
+// --- the one button: Home Assistant first, the subnet only as the fallback (owner, 2026-12-03) ------------------------------
+
+const LAN = nics({ eth0: [iface('192.168.1.20')] });
+
+test('★ one search: when Home Assistant is found WITH a broker, the subnet is never scanned', async () => {
+  const { bonjour, state } = fakeBonjour();
+  const { fn, calls } = recordingProbe({ '192.168.1.10:1883': { broker: true, needsLogin: true, open: false } });
+  const run = discoverMqttBrokers({ createBonjour: () => bonjour, probe: fn, browseMs: 20, interfaces: LAN });
+  state.emit({ addresses: ['192.168.1.10'] });
+  const result = await run;
+  assert.deepEqual(result.candidates.map((c) => [c.ip, c.via]), [['192.168.1.10', 'home-assistant']]);
+  assert.deepEqual(calls.map((c) => c.host), ['192.168.1.10', '192.168.1.10'], 'only the Home Assistant machine was probed (two ports)');
+});
+
+test('★ one search: Home Assistant found but no broker on its machine, so the subnet is scanned, without re-checking that machine', async () => {
+  const { bonjour, state } = fakeBonjour();
+  const { fn, calls } = recordingProbe({ '192.168.1.40:8883': { broker: true, needsLogin: false, open: true } });
+  const run = discoverMqttBrokers({ createBonjour: () => bonjour, probe: fn, browseMs: 20, interfaces: LAN });
+  state.emit({ addresses: ['192.168.1.10'] });
+  const result = await run;
+  assert.deepEqual(result.candidates.map((c) => [c.ip, c.port, c.via]), [['192.168.1.40', 8883, 'network']]);
+  assert.equal(calls.filter((c) => c.host === '192.168.1.10').length, 2, 'the Home Assistant machine was checked once, on both ports, not again by the scan');
+  assert.equal(calls.length, 2 + 252 * 2, 'then the other 252 neighbours of 192.168.1.20 (not itself, not .10)');
+});
+
+test('★ one search: no Home Assistant at all falls straight through to the subnet, and a broken mDNS socket still does', async () => {
+  const { bonjour } = fakeBonjour();
+  const { fn, calls } = recordingProbe({ '192.168.1.40:1883': { broker: true, needsLogin: true, open: false } });
+  const none = await discoverMqttBrokers({ createBonjour: () => bonjour, probe: fn, browseMs: 20, interfaces: LAN });
+  assert.deepEqual(none.candidates.map((c) => [c.ip, c.via]), [['192.168.1.40', 'network']]);
+  assert.equal(calls.length, 253 * 2);
+  const broken = await discoverMqttBrokers({ createBonjour: () => { throw new Error('no multicast'); }, probe: fn, browseMs: 20, interfaces: LAN });
+  assert.deepEqual(broken.sourceErrors, [{ source: 'mdns', code: 'DISCOVERY_FAILED' }]);
+  assert.deepEqual(broken.candidates.map((c) => c.ip), ['192.168.1.40']);
+});
+
+test('one search: an abort during the Home Assistant step never starts the subnet scan', async () => {
+  const controller = new AbortController();
+  const { bonjour } = fakeBonjour();
+  const { fn, calls } = recordingProbe();
+  const run = discoverMqttBrokers({ createBonjour: () => bonjour, probe: fn, browseMs: 60_000, interfaces: LAN, signal: controller.signal });
+  controller.abort();
+  await run;
+  assert.equal(calls.length, 0);
 });
 
 test('★ never more than 48 checks at once', async () => {
@@ -247,7 +293,7 @@ test('an abort stops further probing', async () => {
 test('candidates are listed by address then port; at most 20 are reported', async () => {
   const { bonjour, state } = fakeBonjour();
   const hit = { broker: true, needsLogin: true, open: false };
-  const run = discoverMqttBrokers({ createBonjour: () => bonjour, browseMs: 20, probe: async ({ host, port }) => (port === 1883 ? hit : { broker: false }) });
+  const run = discoverMqttBrokers({ mode: 'home-assistant', createBonjour: () => bonjour, browseMs: 20, probe: async ({ host, port }) => (port === 1883 ? hit : { broker: false }) });
   state.emit({ addresses: ['192.168.1.30', '192.168.1.5'] });
   const result = await run;
   assert.deepEqual(result.candidates.map((c) => c.ip), ['192.168.1.5', '192.168.1.30']);

@@ -124,14 +124,16 @@ a blank password means "keep the existing one." Keep that invariant.
 - **`lib/rtspProbe.js`** — `validateRtspStream()` (ffprobe over TCP) runs on add/edit so a
   camera that can't be reached (bad creds/path/IP) isn't silently saved; the UI can override
   with `force` for a camera that's just momentarily offline.
-- **MQTT broker finder** (`lib/mqttDiscovery.js`, routes in `routes/settings.js`) — two admin-pressed searches on the same
-  `createScanManager` / `useDiscoveryScan` / `DiscoveryCard` machinery as the two above, one manager per search because
-  `start()` takes no argument: `/api/settings/mqtt/discover` (browse `_home-assistant._tcp` for 5 s, probe 1883 and 8883 on
-  the machines that answered) and `/api/settings/mqtt/discover-network` (probe 1883 and 8883 across this server's own /24, at
-  most two networks, 48 checks at once). A probe is one connection and one MQTT CONNECT with no user name, password or will;
+- **MQTT broker finder** (`lib/mqttDiscovery.js`, routes in `routes/settings.js`) — ONE admin-pressed search on the same
+  `createScanManager` / `useDiscoveryScan` / `DiscoveryCard` machinery as the two above: `POST /api/settings/mqtt/discover`
+  (results at `GET .../discover/:scanId`) runs `discoverMqttBrokers({ mode: 'auto' })`, which browses `_home-assistant._tcp`
+  for 5 s and probes 1883 and 8883 on the machines that answered, and ONLY IF that finds no broker probes 1883 and 8883
+  across this server's own /24 (at most two networks, 48 checks at once, skipping machines already checked). It was two
+  buttons and two routes in #1261; the owner found that unclear (2026-12-03). Worst case about 16 s, under the scan
+  manager's 30 s cap. A probe is one connection and one MQTT CONNECT with no user name, password or will;
   only a CONNACK counts as a broker. Targets are literal private IPv4 addresses from an mDNS record or the server's own
   interfaces, never from a request, never public / loopback / 169.254. A hit only fills the settings form. The results are LAN
-  addresses, so the GETs are on the demo guard's `DISCOVERY_GET_BLOCKLIST` and the POSTs are refused by its mutation allowlist.
+  addresses, so the GET is on the demo guard's `DISCOVERY_GET_BLOCKLIST` and the POST is refused by its mutation allowlist.
 - **ESPHome device discovery** (`lib/esphomeDiscovery.js`, #1071) — browses `_esphomelib._tcp` over mDNS for up to
   30 seconds and only suggests private IPv4 addresses to admins; it never connects to or adds a device. It reuses
   `createScanManager` from `cameraDiscovery.js` through its own instance, so a camera search and a device search can

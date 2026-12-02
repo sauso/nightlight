@@ -1,6 +1,6 @@
 // Find my MQTT broker on Settings → Integrations → MQTT (components/MqttDiscovery.jsx). The server half (what is probed, which
 // addresses, never a credential) is tested in backend/test/mqtt-discovery.test.js; here the server's answers are fixtures.
-// What must hold: two separate searches (the second is a port scan of the server's own network and is pressed knowingly);
+// What must hold: one search button (it falls back to a port scan of the server's own network, and the card says so before it is pressed);
 // a pick only FILLS the form (host, port, TLS) and saves nothing; the hint says whether a login is needed or the broker is
 // open; the saved broker is not offered as new; the hint goes when the host box no longer holds what was picked.
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -40,23 +40,24 @@ const hostBox = () => screen.getByLabelText('Broker host');
 const portBox = () => screen.getByLabelText('Broker port');
 const tlsSwitch = () => screen.getByRole('switch', { name: /Use TLS/ });
 
-describe('two separate searches', () => {
-  test('each button starts its own search on its own path, and nothing starts by itself', async () => {
+describe('one search', () => {
+  test('★ there is ONE button, it starts the one search on the one path, and nothing starts by itself', async () => {
     const { user } = renderAsAdmin(<SettingsMqtt />);
     await screen.findByRole('button', { name: 'Find my broker' });
     expect(postSpy).not.toHaveBeenCalled();
+    // The owner found two buttons unclear (2026-12-03): a second search button must not come back.
+    expect(screen.queryByRole('button', { name: 'Search my network' })).toBeNull();
+    expect(screen.getAllByRole('button', { name: /Find my broker|Search my network/ })).toHaveLength(1);
     await user.click(screen.getByRole('button', { name: 'Find my broker' }));
     await waitFor(() => expect(postSpy).toHaveBeenCalledWith('/settings/mqtt/discover', {}, expect.anything()));
-    await user.click(screen.getByRole('button', { name: 'Search my network' }));
-    await waitFor(() => expect(postSpy).toHaveBeenCalledWith('/settings/mqtt/discover-network', {}, expect.anything()));
-    expect(postSpy).toHaveBeenCalledTimes(2);
+    expect(postSpy).toHaveBeenCalledTimes(1);
   });
 
-  test('the network search says what it does, and an empty answer explains the limits', async () => {
+  test('the card says BEFORE it is pressed that it falls back to checking the network, and an empty answer explains the limits', async () => {
     results = [];
     const { user } = renderAsAdmin(<SettingsMqtt />);
-    expect(await screen.findByText(/ports 1883 and 8883 on every address of this server's own network, and nothing else/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Search my network' }));
+    expect(await screen.findByText(/Looks for Home Assistant first\. If that finds no broker, it checks ports 1883 and 8883 on every address of this server's own network, and nothing else/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Find my broker' }));
     expect(await screen.findByText(/only reaches the network this server is on/)).toBeInTheDocument();
   });
 });
@@ -92,7 +93,7 @@ describe('picking a result', () => {
   test('a broker with no login warns that anyone on the network can publish', async () => {
     results = [open];
     const { user } = renderAsAdmin(<SettingsMqtt />);
-    await user.click(await screen.findByRole('button', { name: 'Search my network' }));
+    await user.click(await screen.findByRole('button', { name: 'Find my broker' }));
     await user.click(await screen.findByRole('button', { name: /MQTT broker at 192.168.1.40/ }));
     const hint = (await screen.findByText(/Filled in from your search/)).closest('[role="status"]');
     expect(hint).toHaveTextContent('no login at all, so anyone on your network can publish');
