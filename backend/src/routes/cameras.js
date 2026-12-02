@@ -48,7 +48,7 @@ import { recordingReadiness } from '../lib/recordingReadiness.js';
 import { createScanManager } from '../lib/cameraDiscovery.js';
 import { NLCAM_SOURCE, NLCAM_PORT, GROUPS, isNightlightHost, cameraHost, cameraLogin, readHealth, readCapabilities, parseGroups, usesApiClimate } from '../lib/nightlightCamera.js';
 import { liveSensors, retryCameraSensors } from '../lib/cameraSensors.js';
-import { usesEsphomeClimate, esphomeClimateReading, climateEntityUsable, CLIMATE_CLASS } from '../lib/climateSource.js';
+import { usesEsphomeClimate, esphomeClimateReading, climateEntityUsable, climateOff, CLIMATE_CLASS } from '../lib/climateSource.js';
 import { getEsphomeLive, getClimateEntity, listClimateEntities } from '../lib/esphomeManager.js';
 
 const router = Router();
@@ -705,12 +705,12 @@ router.get('/', asyncHandler(async (req, res) => {
       // MediaMTX for its status would 404 and spam its log with "ERR [API] path not found" on every
       // poll of this list. It's off by design — report not-ready without querying.
       status: cam.disabled ? { ready: false, tracks: [] } : await getPathStatus(cam.mediamtx_path),
-      mqtt: cam.mqtt_topic ? getReading(cam.mqtt_topic) : null,
+      mqtt: cam.mqtt_topic && !climateOff(cam) ? getReading(cam.mqtt_topic) : null,
       // Only on a camera whose owner switched its own sensors on; from memory, no request to the camera. Additive.
       ...(cam.sensor_source === NLCAM_SOURCE ? { nightlight_sensors: liveSensors(cam.id) } : {}),
       // Only on a camera whose room climate is set to an ESPHome sensor: its current temperature (°C) and humidity (%) from
       // memory, null for a part that is not reporting. The tile shows these in place of the MQTT reading. Additive.
-      ...(usesEsphomeClimate(cam) && !usesApiClimate(cam) ? { climate_esphome: esphomeClimateReading(cam) } : {}),
+      ...(usesEsphomeClimate(cam) && !usesApiClimate(cam) && !climateOff(cam) ? { climate_esphome: esphomeClimateReading(cam) } : {}),
     }))
   );
   res.json(withStatus);
@@ -883,16 +883,40 @@ router.get('/:id/climate', requireAdmin, (req, res) => {
     // A Nightlight Camera with its own climate switch on wins over both (lib/nightlightCamera.js usesApiClimate).
     overridden_by_nightlight_camera: !!usesApiClimate(cam),
     has_mqtt_topic: !!cam.mqtt_topic,
+    // The topic itself, for the same screen's MQTT field (it is already in every camera answer, so nothing new is exposed).
+    mqtt_topic: cam.mqtt_topic || '',
+    // Room climate switched off for this camera (MQTT and ESPHome both); the topic and sensors above are kept.
+    off: cam.climate_off === 1,
   });
 });
 
 // `temperature_entity` / `humidity_entity`: an ESPHome sensor id to use, null to stop using ESPHome for that reading,
 // absent to leave it alone. Both null puts the camera back on its MQTT topic (kept stored all along). A refusal is a 4xx
 // with its message (a proxy hides a 5xx body).
+// `mqtt_topic` (a string, or null/"" to clear) is the same field the camera form's PUT /:id saves, offered here so the
+// MQTT topic sits beside the choice it belongs to. It changes ONLY the topic and re-subscribes; the camera form's save
+// also restarts the camera's detectors and clip ring, which editing a topic has no reason to do. Absent = leave alone.
+// The cap is only a sanity bound (the form's own save has none); a real topic is far shorter.
+const MQTT_TOPIC_MAX = 512;
 router.put('/:id/climate', requireAdmin, (req, res) => {
   const cam = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);
   if (!cam) return res.status(404).json({ error: 'Camera not found' });
   const body = req.body || {};
+  let topic = cam.mqtt_topic ?? null;
+  if (body.mqtt_topic !== undefined && body.mqtt_topic !== null) {
+    if (typeof body.mqtt_topic !== 'string') return res.status(400).json({ error: 'mqtt_topic must be text or null' });
+    if (body.mqtt_topic.trim().length > MQTT_TOPIC_MAX) return res.status(400).json({ error: `The MQTT topic is too long (at most ${MQTT_TOPIC_MAX} characters).` });
+    topic = body.mqtt_topic.trim() || null;
+  } else if (body.mqtt_topic === null) {
+    topic = null;
+  }
+  // `off` (true/false): switch this camera's room climate off or on again. Absent leaves it alone, EXCEPT that choosing an
+  // ESPHome sensor in the same request turns it back on, because picking a sensor is asking for climate: the screen cannot
+  // leave a camera Off behind a sensor that was just chosen. An explicit `off` in the same body wins over that.
+  if (body.off !== undefined && typeof body.off !== 'boolean') return res.status(400).json({ error: 'off must be true or false' });
+  let off = cam.climate_off === 1;
+  if (typeof body.off === 'boolean') off = body.off;
+  else if (Number.isInteger(body.temperature_entity) || Number.isInteger(body.humidity_entity)) off = false;
   const next = { temperature: cam.climate_esphome_temp ?? null, humidity: cam.climate_esphome_humidity ?? null };
   for (const [kind, key] of [['temperature', 'temperature_entity'], ['humidity', 'humidity_entity']]) {
     const v = body[key];
@@ -907,8 +931,11 @@ router.put('/:id/climate', requireAdmin, (req, res) => {
     }
     next[kind] = v;
   }
-  db.prepare('UPDATE cameras SET climate_esphome_temp = ?, climate_esphome_humidity = ? WHERE id = ?').run(next.temperature, next.humidity, cam.id);
-  res.json({ temperature_entity: next.temperature, humidity_entity: next.humidity });
+  db.prepare('UPDATE cameras SET climate_esphome_temp = ?, climate_esphome_humidity = ?, mqtt_topic = ?, climate_off = ? WHERE id = ?')
+    .run(next.temperature, next.humidity, topic, off ? 1 : 0, cam.id);
+  // A topic that changed is subscribed now, as the camera form's save does (mqttClient.js subscribeAllCameraTopics).
+  if (topic !== (cam.mqtt_topic ?? null)) subscribeAllCameraTopics();
+  res.json({ temperature_entity: next.temperature, humidity_entity: next.humidity, mqtt_topic: topic || '', off });
 });
 
 // Per-minute motion/sound activity timeline for one camera (the raw signal sleep tracking is built

@@ -16,7 +16,7 @@
 // A KNOWN LIMIT, not a measurement: only temperature in °C or °F and humidity in % are read. ESPHome lets a sensor
 // report another unit (K, for one); that is refused when the sensor is chosen rather than guessed at here.
 import { getEsphomeLive } from './esphomeManager.js';
-import { RANGES } from './nightlightCamera.js';
+import { RANGES, usesApiClimate } from './nightlightCamera.js';
 
 // How old an ESPHome value may be and still count as current. The same 15 minutes the MQTT sampler uses (sensorSampler.js
 // FRESH_MS): an ESPHome sensor pushes on change and some report only every few minutes, so a tighter bound would turn a
@@ -26,6 +26,13 @@ export const CLIMATE_ESPHOME_FRESH_MS = 15 * 60 * 1000;
 // The device_class an ESPHome entity must carry to be offered. esphomeRoles.js guesses these two classes from the device
 // class alone (never from the name), so this is the same recognition, and a sensor with no class set is not offered.
 export const CLIMATE_CLASS = { temperature: 'temperature', humidity: 'humidity' };
+
+// OFF: the owner can switch a camera's room climate off entirely, MQTT and ESPHome both (cameras.climate_off, db.js). The
+// topic and the chosen sensors are kept, so switching back restores them. Not a source: it is the absence of one, and it
+// does not apply to a Nightlight Camera whose own climate switch is on (that has its own screen and wins, as it always did).
+export function climateOff(cam) {
+  return cam?.climate_off === 1 && !usesApiClimate(cam);
+}
 
 // Both ids are plain integers or NULL (see the cameras.climate_esphome_* migration in db.js).
 export function usesEsphomeClimate(cam) {

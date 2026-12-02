@@ -36,6 +36,8 @@ export default function RoomClimateSettings() {
   const [save, setSave] = useState({ state: 'idle' });
   // 'mqtt' or 'esphome'. Starts from what is stored; choosing ESPHome shows the pickers and stores nothing until a sensor is chosen.
   const [mode, setMode] = useState(null);
+  // What is typed in the MQTT topic box; null = untouched, so the box shows the stored topic. Cleared once a save is accepted.
+  const [topic, setTopic] = useState(null);
   const chain = useRef(Promise.resolve());
   const alive = useRef(true);
 
@@ -47,8 +49,13 @@ export default function RoomClimateSettings() {
       setLoadError(null);
       // The server is the truth: a sensor still chosen means ESPHome, whatever the select was last set to. Without this a
       // refused switch back to MQTT left the select on "MQTT topic" while the camera was still reading ESPHome (code
-      // review of #1259). With nothing chosen the person's own pick stands (ESPHome shown with its pickers still empty).
-      setMode((m) => (next.temperature_entity != null || next.humidity_entity != null ? 'esphome' : (m ?? 'mqtt')));
+      // review of #1259). With nothing chosen the person's own pick stands (ESPHome shown with its pickers still empty),
+      // except "Off": that is stored, so a refused switch to Off falls back to MQTT instead of showing Off while it is on.
+      setMode((m) => {
+        if (next.off) return 'off';
+        if (next.temperature_entity != null || next.humidity_entity != null) return 'esphome';
+        return m === 'off' ? 'mqtt' : (m ?? 'mqtt');
+      });
     } catch (err) {
       if (alive.current) setLoadError(err);
     }
@@ -60,18 +67,22 @@ export default function RoomClimateSettings() {
     return () => { alive.current = false; };
   }, [load]);
 
-  // One request per change, in the order made.
-  function send(body) {
+  // One request per change, in the order made. `onSaved` runs only when the server accepted it, AFTER the screen has
+  // reloaded, so a typed value is not swapped for the old stored one for a moment in between.
+  function send(body, onSaved) {
     setSave({ state: 'saving' });
     chain.current = chain.current.then(async () => {
+      let accepted = false;
       try {
         await api.put(`/cameras/${id}/climate`, body);
+        accepted = true;
         if (alive.current) setSave({ state: 'saved' });
         refresh();
       } catch (err) {
         if (alive.current) setSave({ state: 'failed', message: err.message });
       } finally {
         if (alive.current) await load();
+        if (accepted && alive.current) onSaved?.();
       }
     });
   }
@@ -90,6 +101,8 @@ export default function RoomClimateSettings() {
   }
 
   const tempUnit = settings?.temp_unit || 'C';
+  const shownTopic = topic ?? info.mqtt_topic ?? '';
+  const topicDirty = topic !== null && topic.trim() !== (info.mqtt_topic ?? '');
   const picker = (kind, label, chosen, optional) => {
     const list = info.candidates[kind] || [];
     const gone = chosen != null && !list.some((e) => e.id === chosen);
@@ -103,10 +116,10 @@ export default function RoomClimateSettings() {
           {gone && <option value={String(chosen)}>Sensor no longer reported</option>}
           {list.map((e) => <option key={e.id} value={String(e.id)}>{optionText(e)}</option>)}
         </select>
-        {status === 'ok' && <p className="camera-tile__sub" role="status">Reporting now: {reading(kind, info.now?.[kind], tempUnit)}</p>}
-        {(status === 'waiting' || status === 'missing') && <p className="camera-tile__sub" role="status">{STATUS_WORDS[status]}</p>}
+        {status === 'ok' && <p className="camera-tile__sub room-climate__note" role="status">Reporting now: {reading(kind, info.now?.[kind], tempUnit)}</p>}
+        {(status === 'waiting' || status === 'missing') && <p className="camera-tile__sub room-climate__note" role="status">{STATUS_WORDS[status]}</p>}
         {list.length === 0 && !gone && (
-          <p className="camera-tile__sub">
+          <p className="camera-tile__sub room-climate__note">
             No ESPHome {kind} sensors found. Add the device in Settings, Integrations, ESPHome. The sensor needs its
             device class set to {kind} in the device&rsquo;s own configuration, and a unit of {kind === 'temperature' ? '°C or °F' : '%'}.
           </p>
@@ -142,15 +155,39 @@ export default function RoomClimateSettings() {
           <div className="field">
             <label htmlFor="rc-source">Source</label>
             <select id="rc-source" value={mode} onChange={(e) => {
-              setMode(e.target.value);
-              if (e.target.value === 'mqtt' && (info.temperature_entity != null || info.humidity_entity != null)) {
-                send({ temperature_entity: null, humidity_entity: null });
-              }
+              const next = e.target.value;
+              const hasSensors = info.temperature_entity != null || info.humidity_entity != null;
+              setMode(next);
+              // Off keeps the topic and the sensors; MQTT clears the sensors (and ends Off); ESPHome ends Off only when sensors are
+              // already chosen. With none chosen it waits: picking one turns Off off on the server.
+              if (next === 'off') { if (!info.off) send({ off: true }); }
+              else if (next === 'mqtt') { if (info.off || hasSensors) send({ off: false, temperature_entity: null, humidity_entity: null }); }
+              else if (info.off && hasSensors) send({ off: false });
             }}>
               <option value="mqtt">MQTT topic{info.has_mqtt_topic ? '' : ' (none set)'}</option>
               <option value="esphome">ESPHome sensors</option>
+              <option value="off">Off</option>
             </select>
+            {mode === 'off' && (
+              <p className="camera-tile__sub room-climate__note">
+                Nothing is read or stored for this camera&rsquo;s room climate, and no temperature or humidity is shown for it.
+                Your MQTT topic and ESPHome sensors are kept for when you switch it back on.
+              </p>
+            )}
           </div>
+          {mode === 'mqtt' && (
+            // Saved with its own button, not on every keystroke: a half-typed topic must never be subscribed to.
+            <form className="field room-climate__topic" onSubmit={(e) => { e.preventDefault(); if (topicDirty) send({ mqtt_topic: shownTopic.trim() }, () => setTopic(null)); }}>
+              <label htmlFor="rc-topic">MQTT topic for temperature and humidity</label>
+              <input id="rc-topic" value={shownTopic} onChange={(e) => setTopic(e.target.value)}
+                placeholder="e.g. zigbee2mqtt/nursery-sensor" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
+              <p className="camera-tile__sub room-climate__note">
+                A JSON payload with numeric <code>temperature</code> and/or <code>humidity</code>. Leave it empty if this camera
+                has no sensor. See Settings, Integrations, MQTT for the broker.
+              </p>
+              <button className="btn btn-sm" type="submit" disabled={!topicDirty}>Save topic</button>
+            </form>
+          )}
           {mode === 'esphome' && (
             <>
               {picker('temperature', 'Temperature sensor', info.temperature_entity, false)}

@@ -82,7 +82,7 @@ whether any camera's topic is actually being published to. See "Troubleshooting"
 >
 > A camera whose **Room climate** is set to an [ESPHome sensor](esphome.md#using-an-esphome-sensor-as-a-cameras-room-climate) works the same way: its MQTT topic is kept but not read, and it is not used as a fallback when the ESPHome sensor is silent. Set the camera's Room climate back to **MQTT topic** to read it again.
 
-On each camera's edit page, set **MQTT topic** to whatever topic your sensor publishes to (e.g.
+On the camera's **Room climate** screen (camera settings, then Room climate, with **MQTT topic** chosen as the source), enter the topic and press **Save topic**. Set it to whatever topic your sensor publishes to (e.g.
 `zigbee2mqtt/nursery-sensor`). Nightlight subscribes to it and accepts a **JSON payload with
 numeric `temperature` and/or `humidity` fields** — nothing else is read from this payload
 shape:

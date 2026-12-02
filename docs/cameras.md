@@ -47,7 +47,7 @@ A Nightlight Camera has its own room sensors (temperature and humidity, a radar 
 
 ### Room climate for any camera
 
-Every camera's settings page has a **Room climate** row (admins only). It says where that camera's temperature and humidity come from: its **MQTT topic** (the default) or **ESPHome sensors** you pick from your ESPHome devices. A camera uses one source, with no fallback if it goes quiet. See [ESPHome: room climate](esphome.md#using-an-esphome-sensor-as-a-cameras-room-climate).
+Every camera's settings page has a **Room climate** row (admins only). It says where that camera's temperature and humidity come from: its **MQTT topic** (the default) or **ESPHome sensors** you pick from your ESPHome devices. With MQTT chosen, the topic is entered there too (**Save topic**); it used to be under Advanced in the camera form. A camera uses one source, with no fallback if it goes quiet. See [ESPHome: room climate](esphome.md#using-an-esphome-sensor-as-a-cameras-room-climate).
 - **Simulated sensors.** A camera running invented bench data says so; Nightlight labels those readings **Simulated** and keeps them out of every night's figures (the chart still shows them). A camera that does not clearly say its readings are real is treated as simulated.
 - **Estimates.** Heart rate and breathing rate are sensor estimates, not for medical use, and Nightlight is not a safety device.
 - **If the camera's login stops working,** Nightlight stops asking (it would otherwise lock itself out: the camera blocks an address for 5 minutes after 10 wrong logins in a minute) and the settings page says **Sensor login failed**. Fix the password in the camera's settings and it resumes by itself, or press **Retry**.

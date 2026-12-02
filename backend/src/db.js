@@ -1329,6 +1329,10 @@ if (!sensorReadingsColumns.includes('simulated')) db.exec('ALTER TABLE sensor_re
 const camerasColumnsClimate = db.prepare('PRAGMA table_info(cameras)').all().map((c) => c.name);
 if (!camerasColumnsClimate.includes('climate_esphome_temp')) db.exec('ALTER TABLE cameras ADD COLUMN climate_esphome_temp INTEGER');
 if (!camerasColumnsClimate.includes('climate_esphome_humidity')) db.exec('ALTER TABLE cameras ADD COLUMN climate_esphome_humidity INTEGER');
+// cameras.climate_off: 1 = this camera has NO room climate from MQTT or ESPHome (owner, 2026-12-02: "an off on it"). It is a
+// flag of its own, not a cleared topic and cleared sensors, so switching back restores what was set. DEFAULT 0, so every
+// existing camera is exactly as before. A Nightlight Camera's own climate switch (sensor_source) is separate and still wins.
+if (!camerasColumnsClimate.includes('climate_off')) db.exec('ALTER TABLE cameras ADD COLUMN climate_off INTEGER NOT NULL DEFAULT 0');
 db.exec(`
   CREATE TABLE IF NOT EXISTS nlcam_readings (
     camera_id TEXT NOT NULL REFERENCES cameras(id) ON DELETE CASCADE,

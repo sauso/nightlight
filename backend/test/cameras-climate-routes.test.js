@@ -101,13 +101,40 @@ test('GET status: ok when reporting, waiting when chosen but silent, missing whe
 
 test('PUT stores the choice, null clears one part, an absent key leaves it alone', async () => {
   const t = eid('temp'); const h = eid('hum');
-  assert.deepEqual((await put('cam-a', { temperature_entity: t, humidity_entity: h })).body, { temperature_entity: t, humidity_entity: h });
+  assert.deepEqual((await put('cam-a', { temperature_entity: t, humidity_entity: h })).body, { temperature_entity: t, humidity_entity: h, mqtt_topic: '', off: false });
   assert.deepEqual(stored('cam-a'), { t, h });
-  assert.deepEqual((await put('cam-a', { humidity_entity: null })).body, { temperature_entity: t, humidity_entity: null });
+  assert.deepEqual((await put('cam-a', { humidity_entity: null })).body, { temperature_entity: t, humidity_entity: null, mqtt_topic: '', off: false });
   assert.deepEqual(stored('cam-a'), { t, h: null }, 'temperature untouched');
-  assert.deepEqual((await put('cam-a', {})).body, { temperature_entity: t, humidity_entity: null });
-  assert.deepEqual((await put('cam-a', { temperature_entity: null })).body, { temperature_entity: null, humidity_entity: null });
+  assert.deepEqual((await put('cam-a', {})).body, { temperature_entity: t, humidity_entity: null, mqtt_topic: '', off: false });
+  assert.deepEqual((await put('cam-a', { temperature_entity: null })).body, { temperature_entity: null, humidity_entity: null, mqtt_topic: '', off: false });
   assert.deepEqual(stored('cam-a'), { t: null, h: null });
+});
+
+const topicOf = (id) => db.prepare('SELECT mqtt_topic FROM cameras WHERE id = ?').get(id).mqtt_topic;
+
+test('PUT saves the MQTT topic on its own: trimmed, cleared by null or blank, left alone when absent, and GET returns it', async () => {
+  db.prepare("UPDATE cameras SET mqtt_topic = 'zigbee/old' WHERE id = 'cam-a'").run();
+  assert.equal((await call(url('/cam-a/climate'), { token: admin })).body.mqtt_topic, 'zigbee/old');
+  assert.equal((await put('cam-a', { humidity_entity: null })).body.mqtt_topic, 'zigbee/old', 'absent: untouched');
+  assert.equal(topicOf('cam-a'), 'zigbee/old');
+  assert.deepEqual((await put('cam-a', { mqtt_topic: '  zigbee/new-room  ' })).body.mqtt_topic, 'zigbee/new-room');
+  assert.equal(topicOf('cam-a'), 'zigbee/new-room');
+  assert.equal((await put('cam-a', { mqtt_topic: '   ' })).body.mqtt_topic, '');
+  assert.equal(topicOf('cam-a'), null, 'blank clears');
+  await put('cam-a', { mqtt_topic: 'zigbee/again' });
+  assert.equal((await put('cam-a', { mqtt_topic: null })).status, 200);
+  assert.equal(topicOf('cam-a'), null, 'null clears');
+});
+
+test('a refused MQTT topic changes nothing, not even a valid sensor choice sent with it', async () => {
+  db.prepare("UPDATE cameras SET mqtt_topic = 'zigbee/keep' WHERE id = 'cam-a'").run();
+  for (const bad of [5, true, ['a/b'], { a: 1 }, 'x'.repeat(513)]) {
+    const r = await put('cam-a', { mqtt_topic: bad, temperature_entity: eid('temp') });
+    assert.equal(r.status, 400, JSON.stringify(bad).slice(0, 40));
+    assert.deepEqual(stored('cam-a'), { t: null, h: null });
+    assert.equal(topicOf('cam-a'), 'zigbee/keep');
+  }
+  assert.equal((await put('cam-a', { mqtt_topic: 'x'.repeat(512) })).status, 200, 'the bound is inclusive');
 });
 
 test('PUT refuses what Nightlight could not read, with a 4xx and its message, and changes nothing, not even the valid half', async () => {
@@ -158,4 +185,49 @@ test('GET says when a Nightlight Camera climate switch overrides the choice, and
   db.prepare("UPDATE cameras SET sensor_groups = '{\"climate\":false}' WHERE id = 'cam-a'").run();
   r = await call(url('/cam-a/climate'), { token: admin });
   assert.equal(r.body.overridden_by_nightlight_camera, false);
+});
+
+const offOf = (id) => db.prepare('SELECT climate_off FROM cameras WHERE id = ?').get(id).climate_off;
+
+test('Off is its own switch: PUT sets and clears it, GET reports it, and the topic and sensors are kept', async () => {
+  db.prepare("UPDATE cameras SET mqtt_topic = 'zigbee/keep' WHERE id = 'cam-a'").run();
+  await put('cam-a', { temperature_entity: eid('temp') });
+  assert.equal((await call(url('/cam-a/climate'), { token: admin })).body.off, false, 'off by default means ON');
+  const r = await put('cam-a', { off: true });
+  assert.equal(r.body.off, true);
+  assert.equal(offOf('cam-a'), 1);
+  assert.deepEqual(stored('cam-a'), { t: eid('temp'), h: null }, 'the sensor choice survives Off');
+  assert.equal(topicOf('cam-a'), 'zigbee/keep', 'so does the topic');
+  assert.equal((await call(url('/cam-a/climate'), { token: admin })).body.off, true);
+  assert.equal((await put('cam-a', { humidity_entity: null })).body.off, true, 'an absent off leaves it alone');
+  assert.equal((await put('cam-a', { off: false })).body.off, false);
+  assert.equal(offOf('cam-a'), 0);
+});
+
+test('choosing a sensor turns Off off, unless the same request says off; a non-boolean off is refused and changes nothing', async () => {
+  await put('cam-a', { off: true });
+  assert.equal((await put('cam-a', { temperature_entity: eid('temp') })).body.off, false, 'picking a sensor is asking for climate');
+  await put('cam-a', { off: true });
+  assert.equal((await put('cam-a', { temperature_entity: eid('temp'), off: true })).body.off, true, 'an explicit off wins');
+  for (const bad of ['true', 1, 0, null, [true]]) {
+    const r = await put('cam-a', { off: bad, mqtt_topic: 'zigbee/never' });
+    assert.equal(r.status, 400, JSON.stringify(bad));
+    assert.match(r.body.error, /off must be true or false/);
+    assert.equal(offOf('cam-a'), 1);
+    assert.notEqual(topicOf('cam-a'), 'zigbee/never', 'a refused request changes nothing');
+  }
+  // A refused sensor does not clear Off either.
+  assert.equal((await put('cam-a', { temperature_entity: eid('hum') })).status, 400);
+  assert.equal(offOf('cam-a'), 1);
+});
+
+test('an Off ESPHome camera carries no climate_esphome in the list; a Nightlight Camera whose climate is on ignores Off', async () => {
+  await put('cam-a', { temperature_entity: eid('temp') });
+  const read = async () => (await call(url(''), { token: admin })).body.find((c) => c.id === 'cam-a');
+  assert.ok((await read()).climate_esphome, 'on: the tile has its reading');
+  await put('cam-a', { off: true });
+  assert.equal('climate_esphome' in await read(), false, 'off: nothing for the tile');
+  assert.equal((await read()).climate_off, 1, 'the flag itself is in the camera answer, for the screens');
+  db.prepare("UPDATE cameras SET sensor_source = 'nightlight-api' WHERE id = 'cam-a'").run();
+  assert.equal('climate_esphome' in await read(), false, 'API climate on: still not ESPHome (it has its own source)');
 });
