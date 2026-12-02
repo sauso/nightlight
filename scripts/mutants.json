@@ -27517,6 +27517,44 @@
     "namePattern": "OFF: neither the MQTT topic nor an ESPHome sensor is read"
   },
   {
+    "label": "mqtt discovery: a link-local address is probed",
+    "file": "backend/src/lib/mqttDiscovery.js",
+    "find": "const targetable = (ip) => isPrivateLanIPv4(ip) && !ip.startsWith('169.254.');",
+    "replace": "const targetable = (ip) => isPrivateLanIPv4(ip);",
+    "expect": "killed",
+    "tests": ["mqtt-discovery.test.js"],
+    "namePattern": "Home Assistant search: browses"
+  },
+  {
+    "label": "mqtt discovery: a CONNACK with a return code above 5 is a broker",
+    "file": "backend/src/lib/mqttDiscovery.js",
+    "find": "        if (code > 5) return finish(NOT_A_BROKER);",
+    "replace": "        if (false) return finish(NOT_A_BROKER);",
+    "expect": "killed",
+    "tests": ["mqtt-discovery.test.js"],
+    "namePattern": "what is not a broker"
+  },
+  {
+    "label": "mqtt discovery: a /16 is searched whole",
+    "file": "backend/src/lib/mqttDiscovery.js",
+    "find": "      const prefix = Math.max(ones, 24);",
+    "replace": "      const prefix = ones;",
+    "expect": "killed",
+    "tests": ["mqtt-discovery.test.js"],
+    "namePattern": "a /24 searches its own 253 neighbours"
+  },
+  {
+    "label": "mqtt discovery: a CONNACK followed by more bytes is a broker",
+    "file": "backend/src/lib/mqttDiscovery.js",
+    "find": "      if (seen.length > 4) return finish(NOT_A_BROKER);\n      if (seen.length === 4) {",
+    "replace": "      if (seen.length >= 4) {",
+    "expect": "killed",
+    "tests": [
+      "mqtt-discovery.test.js"
+    ],
+    "namePattern": "what is not a broker"
+  },
+  {
     "label": "sleep empty in progress: the early guard is dropped",
     "file": "backend/src/lib/sleepAnalysis.js",
     "find": "if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !tooEarlyForEmpty) {",

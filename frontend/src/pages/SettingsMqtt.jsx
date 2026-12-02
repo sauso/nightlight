@@ -3,6 +3,7 @@ import { api } from '../lib/api.js';
 import { useLater } from '../lib/useLater.js';
 import AppHeader from '../components/AppHeader.jsx';
 import SwitchRow from '../components/SwitchRow.jsx';
+import MqttDiscovery from '../components/MqttDiscovery.jsx';
 import UnsavedNotice from '../components/UnsavedNotice.jsx';
 import { loadDraft } from '../lib/formDraft.js';
 import { useDraftKey, useFormDraft } from '../lib/useFormDraft.js';
@@ -27,6 +28,8 @@ export default function SettingsMqtt() {
   // server's values have arrived, and stays false if that request fails: a failed load must neither write nor CLEAR
   // a stored draft (an unloaded form would read as "nothing changed").
   const [baseline, setBaseline] = useState(null);
+  // The broker the person last picked from "Find my broker" (not stored anywhere; it only drives the hint under the search).
+  const [picked, setPicked] = useState(null);
   const [passwordSet, setPasswordSet] = useState(false);
   const [error, setError] = useState('');
   // A refusal that belongs to one control (the CA text) is shown beside it, not in the banner above the form.
@@ -135,6 +138,22 @@ export default function SettingsMqtt() {
               Optional — connects to your existing MQTT broker (e.g. from Home Assistant /
               Zigbee2MQTT) to show temperature and humidity on each camera.
         </div>
+        {/* Find my broker. A pick only FILLS the form (host, port, TLS); nothing is saved until Save, and the login is always typed
+            by the person (the search never tries one). `picked` is forgotten as soon as the host box no longer holds what was picked. */}
+        <MqttDiscovery selectedId={picked?.id} onPick={(candidate) => {
+          setPicked(candidate);
+          setForm((f) => ({ ...f, mqtt_host: candidate.ip, mqtt_port: String(candidate.port), mqtt_tls: candidate.tls }));
+        }} />
+        {/* The hint describes what the search filled in, so it goes as soon as the host, the port or the TLS box no longer
+            matches it (code review of #1261: after a port edit it still said the old port). */}
+        {picked && form.mqtt_host === picked.ip && String(form.mqtt_port) === String(picked.port) && !!form.mqtt_tls === picked.tls && (
+          <div className="page-intro" role="status">
+            Filled in from your search: {picked.ip}:{picked.port}{picked.tls ? ' with TLS' : ''}. Nothing is saved until you press Save.
+            {picked.needsLogin && ' This broker needs a username and password. For the Home Assistant Mosquitto add-on, use a Home Assistant user.'}
+            {picked.open && ' This broker accepts connections with no login at all, so anyone on your network can publish to it.'}
+            {picked.tls && ' Nightlight checks the broker’s certificate: if it is self-signed, add its certificate below or turn off checking.'}
+          </div>
+        )}
         <form onSubmit={save}>
           <div className="card">
             <h2 className="card-heading">Broker</h2>
