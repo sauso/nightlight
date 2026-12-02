@@ -356,21 +356,24 @@ describe('#508 coverage: mostly unwatched is no_data, and half-watched is never 
     // discards frames; RecomputeNight is hidden while `in_progress`. So the guard keeps the basis the
     // 50% no_data gate already uses — minutes elapsed so far — and this pins it (Opus B17: a guard on the
     // full configured window would say "no data" here all night until its last hour).
-    // At 00:00 the window has run 270 minutes: 90% of that is 243 (exactly, in floating point).
-    t.mock.timers.enable({ apis: ['Date'], now: at(0, 0, 1).getTime() });
-    watched(at(19, 30), addMin(at(19, 30), 250), { still: STILL_EMPTY });
-    deadVideo(addMin(at(19, 30), 250), at(0, 0, 1));
+    // At 03:00 the window has run 450 minutes: 90% of that is 405 (exactly, in floating point).
+    // (It was 00:00 / 270 minutes until an open night stopped being called `empty` before HALF its window (345 of these 690
+    // minutes) had gone, EMPTY_IN_PROGRESS_MIN_FRAC: sleep-empty-in-progress.test.js. The 90% basis pinned here is unchanged;
+    // only the time it is read at moved past that line.)
+    t.mock.timers.enable({ apis: ['Date'], now: at(3, 0, 1).getTime() });
+    watched(at(19, 30), addMin(at(19, 30), 410), { still: STILL_EMPTY });
+    deadVideo(addMin(at(19, 30), 410), at(3, 0, 1));
     let night = computeNight(CHILD, DATE);
     assert.equal(night.in_progress, true, 'sanity');
-    assert.equal(night.coverage_minutes, 250);
-    assert.equal(night.status, 'empty', '250 of 270 elapsed minutes watched: over 90% of the elapsed window');
+    assert.equal(night.coverage_minutes, 410);
+    assert.equal(night.status, 'empty', '410 of 450 elapsed minutes watched: over 90% of the elapsed window');
 
     db.prepare('DELETE FROM activity_samples').run();
-    watched(at(19, 30), addMin(at(19, 30), 240), { still: STILL_EMPTY });
-    deadVideo(addMin(at(19, 30), 240), at(0, 0, 1));
+    watched(at(19, 30), addMin(at(19, 30), 400), { still: STILL_EMPTY });
+    deadVideo(addMin(at(19, 30), 400), at(3, 0, 1));
     night = computeNight(CHILD, DATE);
-    assert.equal(night.coverage_minutes, 240);
-    assert.equal(night.status, 'no_data', '240 of 270 is under 90% of the elapsed window');
+    assert.equal(night.coverage_minutes, 400);
+    assert.equal(night.status, 'no_data', '400 of 450 is under 90% of the elapsed window');
   });
 });
 

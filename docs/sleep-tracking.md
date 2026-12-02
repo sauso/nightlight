@@ -138,7 +138,17 @@ the first quiet minute after the video came back, and a cry during a stall is no
 wake-up from the noise alone. A night more than half unwatched is "no data", and a night is only
 ever reported as **"no one was in the bed"** when at least **90%** of it was watched (a fixed
 first estimate, not a setting; on a night still in progress, 90% of the part so far), because
-that answer also discards the night's timelapse. A
+that answer also discards the night's timelapse. On a night **still in progress** it is
+also never given **before half of the window has gone** (about 01:15 on a 19:30 to 07:00 window; a
+fixed fraction, not a setting, 0.5): a child who has not stirred yet an hour after bedtime looks the
+same as an empty bed, and the live "Tonight" card used to say "No one in the bed" for a child who was
+in it. Until then the night reads as asleep from when the child settled. The cost: a bed that really is
+empty shows as asleep on the live card for the first half of the window, then as empty; the night is
+decided in full when its window closes, and nothing is stored or sent from the open night's answer.
+A closed night is judged exactly as before. The 0.5 is a judgment, checked against one house's
+stored nights: on 60 nights on each of two databases (two children) the child first stirred a median of
+about 104 minutes after the window opened and at the latest 190 and 257 minutes after it, so half the
+window is conservative here; another house may differ. A
 frozen picture still counts as watched — see
 [KNOWN-ISSUES.md](../KNOWN-ISSUES.md), "Minutes with no video are unknown in the sleep numbers".
 

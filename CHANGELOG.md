@@ -17,6 +17,10 @@ features, patch bumps for fixes. History before 0.1.0 exists only as git history
 
 - **A saved camera's MQTT topic moved from Advanced to its Room climate screen.** With **MQTT topic** chosen as the source, the box shows right there, with a **Save topic** button, so the topic and the choice of ESPHome sensors sit together. The camera form's Advanced section no longer has the box for a saved camera (a new camera still has it on the add form). Nothing about how the topic is read changes, and saving it there does not restart the camera's detectors the way saving the camera form does. The notes under the Room climate pickers also have a little more room above them.
 
+### Fixed
+
+- **A child who is in bed but has not stirred yet is no longer shown as "No one in the bed" early in the evening.** The empty-bed test was measured on whole nights, and an hour into a night a still sleeper looks the same as an empty bed. An open night is now called empty only once **half of its window** has gone (about 01:15 on a 19:30 to 07:00 window; a fixed fraction, not a setting), and shows as asleep until then. A closed night is judged exactly as before, and nothing stored or sent changes (nothing acts on an open night's answer). The cost: a bed that really is empty shows as asleep on the live card for the first half of the window. See [sleep-tracking.md](docs/sleep-tracking.md).
+
 ## [0.52.0] - 2026-12-01
 
 ### Added
