@@ -19,7 +19,7 @@ features, patch bumps for fixes. History before 0.1.0 exists only as git history
 
 ### Fixed
 
-- **A child who is in bed but has not stirred yet is no longer shown as "No one in the bed" early in the evening.** The empty-bed test was measured on whole nights, and an hour into a night a still sleeper looks the same as an empty bed. An open night is now called empty only once **half of its window** has gone (about 01:15 on a 19:30 to 07:00 window; a fixed fraction, not a setting), and shows as asleep until then. A closed night is judged exactly as before, and nothing stored or sent changes (nothing acts on an open night's answer). The cost: a bed that really is empty shows as asleep on the live card for the first half of the window. See [sleep-tracking.md](docs/sleep-tracking.md).
+- **A child who is in bed but has not stirred yet is no longer shown as "No one in the bed" early in the evening.** The empty-bed test was measured on whole nights, and an hour into a night a still sleeper looks the same as an empty bed. An open night is now called empty only once **half of its window** has gone (about 01:15 on a 19:30 to 07:00 window; a fixed fraction, not a setting), and shows as asleep until then. A closed night is judged exactly as before, and the nightly job, its report and the frame sweep only ever see closed nights. The live wake watcher reads an open night's onset to start watching for wakes; for a still child that onset is now there in the first half of the window, as it already was for every other night. The cost: a bed that really is empty shows as asleep on the live card for the first half of the window. See [sleep-tracking.md](docs/sleep-tracking.md).
 
 ## [0.52.0] - 2026-12-01
 

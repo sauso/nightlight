@@ -181,9 +181,11 @@ export const EMPTY_MIN_COVERAGE_FRAC = 0.9;
 // replayed with the clock frozen showed the old rule calling 1 of 60 nights on each database `empty` at the first hour (the night
 // went on to be `ok`) and the new rule none. Another house may have a child who stays still for longer: nothing here knows.
 // A constant, not a setting. The cost, stated: a REALLY empty bed (the child is away) reads as asleep on the live card for
-// the first half of the window, then `empty`. That is the reversible direction: nothing acts on an open night's `empty`
-// (the nightly job and the "no one was in the bed" report only see closed windows), while a wrong `empty` tells a parent
-// the camera lost their child. Any value in (0, 1] is coherent; 0 would restore the old behaviour.
+// the first half of the window, then `empty`. That is the reversible direction: little acts on an open night's `empty`
+// (the nightly job, the "no one was in the bed" report and the frame sweep only see closed windows; the one live reader is the
+// wake watcher, which uses an open night's ONSET to start watching for wakes, and now gets it for a still child in the first
+// half of the window as it already did on every night not read as `empty`; code review of #1262), while a wrong `empty` tells a
+// parent the camera lost their child. Any value in (0, 1] is coherent; 0 would restore the old behaviour.
 export const EMPTY_IN_PROGRESS_MIN_FRAC = 0.5;
 // WAS THIS MINUTE WATCHED? (issue #508) — true only when the motion detector actually analysed at least
 // one real frame in it. The ONE definition every `activity_samples` reader in this file uses (the main

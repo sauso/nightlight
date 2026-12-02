@@ -144,7 +144,7 @@ fixed fraction, not a setting, 0.5): a child who has not stirred yet an hour aft
 same as an empty bed, and the live "Tonight" card used to say "No one in the bed" for a child who was
 in it. Until then the night reads as asleep from when the child settled. The cost: a bed that really is
 empty shows as asleep on the live card for the first half of the window, then as empty; the night is
-decided in full when its window closes, and nothing is stored or sent from the open night's answer.
+decided in full when its window closes, and the nightly job, its report and the frame sweep only ever see closed nights. (The live wake watcher does read an open night's onset, to start watching for wakes; for a still child that onset is now there in the first half of the window, as it already was for every other night.)
 A closed night is judged exactly as before. The 0.5 is a judgment, checked against one house's
 stored nights: on 60 nights on each of two databases (two children) the child first stirred a median of
 about 104 minutes after the window opened and at the latest 190 and 257 minutes after it, so half the
