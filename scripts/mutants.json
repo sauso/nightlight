@@ -27492,8 +27492,8 @@
   {
     "label": "esphome climate: the upper bound of the plausible range is exclusive",
     "file": "backend/src/lib/climateSource.js",
-    "find": "  return v >= lo && v <= hi ? v : null;",
-    "replace": "  return v >= lo && v < hi ? v : null;",
+    "find": "  if (!(v >= lo && v <= hi)) return null;",
+    "replace": "  if (!(v >= lo && v < hi)) return null;",
     "expect": "killed",
     "tests": ["esphome-climate-source.test.js"],
     "namePattern": "an implausible value is dropped"

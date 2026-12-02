@@ -60,9 +60,11 @@ export function normalise(kind, value, unit) {
   } else if (!humidityUnitOk(unit)) {
     return null;
   }
-  v = Math.round(v * 100) / 100;
+  // The limits are checked on the value BEFORE rounding: rounding first accepted 85.004 °C as 85 and 100.004 % as 100,
+  // values past the stated bounds (code review of #1259).
   const [lo, hi] = RANGES[kind];
-  return v >= lo && v <= hi ? v : null;
+  if (!(v >= lo && v <= hi)) return null;
+  return Math.round(v * 100) / 100;
 }
 
 function one(kind, entityId, now, live) {

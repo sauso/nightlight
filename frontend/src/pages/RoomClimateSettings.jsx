@@ -45,7 +45,10 @@ export default function RoomClimateSettings() {
       if (!alive.current) return;
       setInfo(next);
       setLoadError(null);
-      setMode((m) => m ?? (next.temperature_entity != null || next.humidity_entity != null ? 'esphome' : 'mqtt'));
+      // The server is the truth: a sensor still chosen means ESPHome, whatever the select was last set to. Without this a
+      // refused switch back to MQTT left the select on "MQTT topic" while the camera was still reading ESPHome (code
+      // review of #1259). With nothing chosen the person's own pick stands (ESPHome shown with its pickers still empty).
+      setMode((m) => (next.temperature_entity != null || next.humidity_entity != null ? 'esphome' : (m ?? 'mqtt')));
     } catch (err) {
       if (alive.current) setLoadError(err);
     }

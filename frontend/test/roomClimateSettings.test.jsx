@@ -89,6 +89,16 @@ test('switching back to MQTT clears both ESPHome sensors in one request, and doe
   expect(screen.queryByLabelText('Temperature sensor')).toBeNull();
 });
 
+test('a refused switch back to MQTT leaves the screen on ESPHome, because the camera still reads ESPHome', async () => {
+  state = answer({ temperature_entity: 7 });
+  api.put.mockRejectedValue(new Error('Could not save.'));
+  const { user } = open();
+  await user.selectOptions(await screen.findByLabelText('Source'), 'mqtt');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Not saved.');
+  await waitFor(() => expect(screen.getByLabelText('Source')).toHaveValue('esphome'));
+  expect(screen.getByLabelText('Temperature sensor')).toHaveValue('7');
+});
+
 test('a silent sensor and a vanished one are each explained, and neither says it switched to MQTT', async () => {
   state = answer({ temperature_entity: 8, humidity_entity: 99, status: { temperature: 'waiting', humidity: 'missing' } });
   open();

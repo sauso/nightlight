@@ -167,12 +167,22 @@ test('an implausible value is dropped: a sensor fault must not become a night av
   choose('fault', dev.entityId('temp'), dev.entityId('hum'));
   dev.send('temp', 85.5); dev.send('hum', 100.5);
   assert.equal(sampleSensorReadings(now), 0);
+  // Past the bound by less than the rounding step: still ignored (the limit is checked before rounding).
+  dev.send('temp', 85.004); dev.send('hum', 100.004);
+  assert.equal(sampleSensorReadings(now), 0);
   dev.send('temp', 85); dev.send('hum', 120);
   assert.equal(sampleSensorReadings(now), 1);
   assert.deepEqual(rows().map((r) => [r.temperature, r.humidity]), [[85, null]], 'the bound is inclusive; the bad half is null');
   dev.send('temp', -40.5);
   db.prepare('DELETE FROM sensor_readings').run();
   assert.equal(sampleSensorReadings(now), 0);
+});
+
+test('a binary sensor is never read as a temperature, even with a temperature device class and a pointer set directly', async () => {
+  const dev = await bringUp([{ object_id: 'door', kind: 'binary_sensor', name: 'door', device_class: 'temperature', unit: '°C',
+    state_class: null, entity_category: null, ignored: false }]);
+  dev.hooks.onState({ objectId: 'door', kind: 'binary_sensor', value: 1, missing: false });
+  assert.deepEqual(esphomeClimateReading({ climate_esphome_temp: dev.entityId('door') }, now), { temperature: null, humidity: null });
 });
 
 test('a sensor of the wrong device class is never read, and a camera with no source at all is not sampled', async () => {
