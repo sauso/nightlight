@@ -7,7 +7,7 @@ import { Route, Routes } from 'react-router-dom';
 import { renderAsAdmin } from './helpers/render.jsx';
 import RoomClimateSettings from '../src/pages/RoomClimateSettings.jsx';
 import { cameraReadingParts } from '../src/components/CameraTile.jsx';
-import { usesEsphomeClimate } from '../src/lib/nightlightSensors.js';
+import { usesEsphomeClimate, climateOff } from '../src/lib/nightlightSensors.js';
 import { api } from '../src/lib/api.js';
 
 vi.mock('../src/lib/api.js', async (original) => {
@@ -23,7 +23,7 @@ const answer = (over = {}) => ({
     humidity: [{ id: 9, name: 'Room humidity', device: 'Nursery node', unit: '%', value: 48 }],
   },
   now: { temperature: null, humidity: null }, status: { temperature: null, humidity: null },
-  overridden_by_nightlight_camera: false, has_mqtt_topic: true, ...over,
+  overridden_by_nightlight_camera: false, has_mqtt_topic: true, mqtt_topic: 'zigbee/room', ...over,
 });
 let state;
 
@@ -52,6 +52,47 @@ test('a camera on MQTT shows the MQTT source and no ESPHome pickers, and choosin
   expect(await screen.findByLabelText('Temperature sensor')).toBeInTheDocument();
   expect(screen.getByLabelText('Humidity sensor (optional)')).toBeInTheDocument();
   expect(api.put).not.toHaveBeenCalled();
+});
+
+test('the MQTT topic box shows only while MQTT is the source, with the stored topic', async () => {
+  const { user } = open();
+  expect(await screen.findByLabelText('MQTT topic for temperature and humidity')).toHaveValue('zigbee/room');
+  await user.selectOptions(screen.getByLabelText('Source'), 'esphome');
+  expect(screen.queryByLabelText('MQTT topic for temperature and humidity')).toBeNull();
+  await user.selectOptions(screen.getByLabelText('Source'), 'mqtt');
+  expect(await screen.findByLabelText('MQTT topic for temperature and humidity')).toHaveValue('zigbee/room');
+});
+
+test('Save topic is off until the topic changes, sends the trimmed topic alone, and turns off again once saved', async () => {
+  const { user } = open();
+  const box = await screen.findByLabelText('MQTT topic for temperature and humidity');
+  const save = screen.getByRole('button', { name: 'Save topic' });
+  expect(save).toBeDisabled();
+  await user.clear(box);
+  await user.type(box, '  zigbee/nursery  ');
+  expect(save).toBeEnabled();
+  await user.click(save);
+  await waitFor(() => expect(api.put).toHaveBeenCalledWith('/cameras/cam-1/climate', { mqtt_topic: 'zigbee/nursery' }));
+  expect(api.put).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save topic' })).toBeDisabled());
+  expect(screen.getByLabelText('MQTT topic for temperature and humidity')).toHaveValue('zigbee/nursery');
+  // Putting it back to what is stored is not a change.
+  await user.type(screen.getByLabelText('MQTT topic for temperature and humidity'), 'x');
+  expect(screen.getByRole('button', { name: 'Save topic' })).toBeEnabled();
+  await user.type(screen.getByLabelText('MQTT topic for temperature and humidity'), '{Backspace}');
+  expect(screen.getByRole('button', { name: 'Save topic' })).toBeDisabled();
+});
+
+test('a refused topic save is shown and keeps what was typed', async () => {
+  api.put.mockRejectedValue(new Error('The MQTT topic is too long.'));
+  const { user } = open();
+  const box = await screen.findByLabelText('MQTT topic for temperature and humidity');
+  await user.clear(box);
+  await user.type(box, 'a/b');
+  await user.click(screen.getByRole('button', { name: 'Save topic' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Not saved. The MQTT topic is too long.');
+  expect(screen.getByLabelText('MQTT topic for temperature and humidity')).toHaveValue('a/b');
+  expect(screen.getByRole('button', { name: 'Save topic' })).toBeEnabled();
 });
 
 test('picking a sensor saves just that reading; a camera already on ESPHome opens on it', async () => {
@@ -85,7 +126,8 @@ test('switching back to MQTT clears both ESPHome sensors in one request, and doe
   state = answer({ temperature_entity: 7, humidity_entity: 9 });
   const { user } = open();
   await user.selectOptions(await screen.findByLabelText('Source'), 'mqtt');
-  await waitFor(() => expect(api.put).toHaveBeenCalledWith('/cameras/cam-1/climate', { temperature_entity: null, humidity_entity: null }));
+  // `off: false` rides along: choosing MQTT also ends Off, in the same one request.
+  await waitFor(() => expect(api.put).toHaveBeenCalledWith('/cameras/cam-1/climate', { off: false, temperature_entity: null, humidity_entity: null }));
   expect(screen.queryByLabelText('Temperature sensor')).toBeNull();
 });
 
@@ -145,4 +187,96 @@ test('usesEsphomeClimate: a chosen sensor counts, none does not, and a Nightligh
   expect(usesEsphomeClimate({ mqtt_topic: 'x' })).toBe(false);
   expect(usesEsphomeClimate({ climate_esphome_temp: 7, sensor_source: 'nightlight-api', sensor_groups: null })).toBe(false);
   expect(usesEsphomeClimate({ climate_esphome_temp: 7, sensor_source: 'nightlight-api', sensor_groups: '{"climate":false}' })).toBe(true);
+});
+
+// --- Off ---------------------------------------------------------------------------------------------------------------
+
+test('Off is a third source: choosing it saves off alone, hides the topic and the pickers, and says what is kept', async () => {
+  const { user } = open();
+  await user.selectOptions(await screen.findByLabelText('Source'), 'off');
+  await waitFor(() => expect(api.put).toHaveBeenCalledWith('/cameras/cam-1/climate', { off: true }));
+  expect(api.put).toHaveBeenCalledTimes(1);
+  expect(screen.queryByLabelText('MQTT topic for temperature and humidity')).toBeNull();
+  expect(screen.queryByLabelText('Temperature sensor')).toBeNull();
+  expect(await screen.findByText(/Nothing is read or stored for this camera.s room climate/)).toBeInTheDocument();
+  expect(screen.getByText(/Your MQTT topic and ESPHome sensors are kept/)).toBeInTheDocument();
+});
+
+test('a camera that is Off opens on Off', async () => {
+  state = answer({ off: true, temperature_entity: 7 });
+  open();
+  expect(await screen.findByLabelText('Source')).toHaveValue('off');
+  expect(screen.queryByLabelText('Temperature sensor')).toBeNull();
+});
+
+test('leaving Off: to MQTT ends Off and clears the sensors, to ESPHome with sensors kept ends Off, to ESPHome with none sends nothing', async () => {
+  state = answer({ off: true, temperature_entity: 7 });
+  const { user } = open();
+  await user.selectOptions(await screen.findByLabelText('Source'), 'esphome');
+  await waitFor(() => expect(api.put).toHaveBeenCalledWith('/cameras/cam-1/climate', { off: false }));
+  expect(await screen.findByLabelText('Temperature sensor')).toHaveValue('7');
+  await user.selectOptions(screen.getByLabelText('Source'), 'off');
+  await user.selectOptions(screen.getByLabelText('Source'), 'mqtt');
+  await waitFor(() => expect(api.put).toHaveBeenLastCalledWith('/cameras/cam-1/climate', { off: false, temperature_entity: null, humidity_entity: null }));
+});
+
+test('Off with no sensor chosen: picking ESPHome waits, and the first sensor picked is what turns it back on', async () => {
+  state = answer({ off: true });
+  const { user } = open();
+  await user.selectOptions(await screen.findByLabelText('Source'), 'esphome');
+  expect(api.put).not.toHaveBeenCalled();
+  await user.selectOptions(await screen.findByLabelText('Temperature sensor'), '7');
+  await waitFor(() => expect(api.put).toHaveBeenCalledWith('/cameras/cam-1/climate', { temperature_entity: 7 }));
+});
+
+test('a refused switch to Off puts the select back on the source the camera really has', async () => {
+  api.put.mockRejectedValue(new Error('Could not save.'));
+  const { user } = open();
+  await user.selectOptions(await screen.findByLabelText('Source'), 'off');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Not saved.');
+  await waitFor(() => expect(screen.getByLabelText('Source')).toHaveValue('mqtt'));
+});
+
+test('an Off camera has no chips on its tile, and no chart on the child page; Off does not apply to a Nightlight Camera whose climate is on', () => {
+  const parts = (cam) => cameraReadingParts(cam, 'C').map((p) => p.text);
+  expect(parts({ climate_off: 1, mqtt: { temperature: 30, humidity: 70 } })).toEqual([]);
+  expect(parts({ climate_off: 1, climate_esphome: { temperature: 21, humidity: 48 } })).toEqual([]);
+  expect(parts({ climate_off: 0, mqtt: { temperature: 30, humidity: 70 } })).toEqual(['30.0°C', '70%']);
+  expect(climateOff({ climate_off: 1 })).toBe(true);
+  expect(climateOff({ climate_off: 0 })).toBe(false);
+  expect(climateOff({ climate_off: 1, sensor_source: 'nightlight-api', sensor_groups: null })).toBe(false);
+  expect(parts({ climate_off: 1, sensor_source: 'nightlight-api', sensor_groups: null, nightlight_sensors: { metrics: { temperature: 22 } } })).toEqual(['22.0°C']);
+});
+
+// --- quick successive changes (code review of #1260) ---------------------------------------------------------------------
+
+test('a second choice made while the first is still saving is not lost', async () => {
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  api.put.mockImplementationOnce(async (path, body) => { await gate; state = { ...state, ...body }; return {}; });
+  const { user } = open();
+  const source = await screen.findByLabelText('Source');
+  await user.selectOptions(source, 'off');
+  await user.selectOptions(source, 'mqtt');
+  release();
+  await waitFor(() => expect(api.put).toHaveBeenCalledTimes(2));
+  expect(api.put).toHaveBeenLastCalledWith('/cameras/cam-1/climate', { off: false, temperature_entity: null, humidity_entity: null });
+  await waitFor(() => expect(screen.getByLabelText('Source')).toHaveValue('mqtt'));
+  expect(state.off).toBe(false);
+});
+
+test('typing more while a topic save is running keeps the newer text and leaves Save topic on for it', async () => {
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  api.put.mockImplementationOnce(async (path, body) => { await gate; state = { ...state, ...body }; return {}; });
+  const { user } = open();
+  const box = await screen.findByLabelText('MQTT topic for temperature and humidity');
+  await user.clear(box);
+  await user.type(box, 'first/topic');
+  await user.click(screen.getByRole('button', { name: 'Save topic' }));
+  await user.type(box, '/second');
+  release();
+  await waitFor(() => expect(state.mqtt_topic).toBe('first/topic'));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save topic' })).toBeEnabled());
+  expect(screen.getByLabelText('MQTT topic for temperature and humidity')).toHaveValue('first/topic/second');
 });

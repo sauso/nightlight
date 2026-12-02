@@ -27506,5 +27506,14 @@
     "expect": "killed",
     "tests": ["cameras-climate-routes.test.js"],
     "namePattern": "PUT refuses what Nightlight could not read"
+  },
+  {
+    "label": "esphome climate: an Off camera is still sampled",
+    "file": "backend/src/lib/sensorSampler.js",
+    "find": "    if (climateOff(cam)) continue;",
+    "replace": "    if (false) continue;",
+    "expect": "killed",
+    "tests": ["esphome-climate-source.test.js"],
+    "namePattern": "OFF: neither the MQTT topic nor an ESPHome sensor is read"
   }
 ]

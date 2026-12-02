@@ -2,7 +2,7 @@ import db from '../db.js';
 import { logger } from './logger.js';
 import { getReading } from './mqttClient.js';
 import { usesApiClimate } from './nightlightCamera.js';
-import { usesEsphomeClimate, esphomeClimateReading } from './climateSource.js';
+import { usesEsphomeClimate, esphomeClimateReading, climateOff } from './climateSource.js';
 
 // Persists each camera's latest MQTT temperature/humidity reading over time so the app can chart
 // trends (and, in Stage 2, correlate overnight warmth with wake-ups). MQTT readings are otherwise
@@ -30,7 +30,7 @@ export function sampleSensorReadings(now = Date.now()) {
     // A camera with an ESPHome climate sensor chosen is selected even with no MQTT topic (it never needs one).
     cams = db
       .prepare(
-        `SELECT id, mqtt_topic, sensor_source, sensor_groups, climate_esphome_temp, climate_esphome_humidity FROM cameras
+        `SELECT id, mqtt_topic, sensor_source, sensor_groups, climate_esphome_temp, climate_esphome_humidity, climate_off FROM cameras
            WHERE ((mqtt_topic IS NOT NULL AND mqtt_topic != '')
                   OR climate_esphome_temp IS NOT NULL OR climate_esphome_humidity IS NOT NULL)
              AND (disabled IS NULL OR disabled = 0)`
@@ -45,6 +45,8 @@ export function sampleSensorReadings(now = Date.now()) {
     // camera is skipped whether or not the API answered just now, so a night never mixes two sources or counts a
     // five-minute slot twice. Switching the climate group off hands the camera back to MQTT.
     if (usesApiClimate(cam)) continue;
+    // Room climate switched OFF for this camera (lib/climateSource.js): neither its MQTT topic nor an ESPHome sensor is read.
+    if (climateOff(cam)) continue;
     // An ESPHome sensor chosen for this camera is its ONE source (lib/climateSource.js): the MQTT topic is not read
     // while it is set, even if the sensor is silent right now (a gap, never a blend of two sensors).
     if (usesEsphomeClimate(cam)) {

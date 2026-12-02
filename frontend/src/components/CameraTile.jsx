@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Maximize2, Minimize2, Settings, PictureInPicture2, Volume2, VolumeX, Radio, GripVertical, Move, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, Mic, Thermometer, Droplet, Zap, AudioLines, Bell, Square, Play, RotateCcw, Power, BellOff } from 'lucide-react';
-import { usesCameraClimate } from '../lib/nightlightSensors.js';
+import { usesCameraClimate, climateOff } from '../lib/nightlightSensors.js';
 import { useNavigate } from 'react-router-dom';
 import { api, SLOW_REQUEST_TIMEOUT_MS } from '../lib/api.js';
 import { startTalk } from '../lib/twoWayTalk.js';
@@ -70,6 +70,8 @@ export function readingParts(mqtt, tempUnit) {
 // so showing MQTT's chips here would put a number on the tile that is not the one the night uses. The server leaves the key
 // off whenever a Nightlight Camera's own climate wins, so it needs no second check here.
 export function cameraReadingParts(camera, tempUnit) {
+  // Room climate switched off for this camera: no chips at all (the server also sends no MQTT reading for it).
+  if (climateOff(camera)) return [];
   const room = camera?.climate_esphome ?? camera?.mqtt;
   const live = camera?.nightlight_sensors;
   if (!live || camera?.sensor_source !== 'nightlight-api') return readingParts(room, tempUnit);

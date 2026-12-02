@@ -50,7 +50,7 @@ While a device is connected, each of its entities writes about one row a minute 
 
 If your ESPHome device measures the room's temperature or humidity better than an MQTT sensor does, you can point a camera at it. The camera's tile, the chart on the child's page, each night's average and the "Sleep & room temperature" card then use the ESPHome reading.
 
-Open the camera's settings and choose **Room climate** (admins only). Pick **ESPHome sensors**, then a **Temperature sensor** and, if you want it, a **Humidity sensor**. Changes save as you make them. Choose **MQTT topic** to go back.
+Open the camera's settings and choose **Room climate** (admins only). Pick **ESPHome sensors**, then a **Temperature sensor** and, if you want it, a **Humidity sensor**. Changes save as you make them. Choose **MQTT topic** to go back; the topic itself is entered on the same screen (press **Save topic**), and a saved camera no longer has an MQTT topic box under Advanced in its settings.
 
 | | Default (MQTT topic) | ESPHome sensors |
 | --- | --- | --- |
@@ -59,6 +59,7 @@ Open the camera's settings and choose **Room climate** (admins only). Pick **ESP
 | If the sensor goes quiet | A gap | A gap. Nightlight does **not** fall back to the MQTT topic |
 | The MQTT topic | Read | Kept, but not read |
 
+- **Off.** Choose **Off** on the Room climate screen to switch a camera's room climate off completely: nothing is read from its MQTT topic or its ESPHome sensors, nothing is stored, and no temperature or humidity shows on its tile or chart. The topic and sensors are kept, so switching back restores them, and choosing an ESPHome sensor turns Off off. It does not apply to a Nightlight Camera whose own room-climate switch is on. Nights already stored keep their numbers; a night that was partly on and partly off averages only the readings taken while it was on.
 - **One source per camera.** A night's average never blends two sensors, and the sensor people leave ESPHome-side for is usually the steadier one. If a [Nightlight Camera's](cameras.md#nightlight-cameras-and-their-sensors) own room-climate switch is on, that wins over both until you switch it off.
 - **What is offered.** Active numeric sensors with device class `temperature` or `humidity`, from any ESPHome device. Set the device class in the device's own configuration; a sensor with none is not listed. Temperature must be in °C or °F (Nightlight converts °F to °C), humidity in `%`. A sensor in another unit, such as K, is not offered rather than guessed at.
 - **What is used.** The sensor's latest value, as long as the device is connected and it reported within the last **15 minutes** (the same limit as MQTT). A value outside **-40 to 85 °C** or **0 to 100 %** is ignored, so a faulty sensor cannot move a night's average. Each part is checked on its own: a good temperature is still stored when the humidity is ignored.

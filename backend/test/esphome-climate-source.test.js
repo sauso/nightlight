@@ -198,3 +198,18 @@ test('a sensor of the wrong device class is never read, and a camera with no sou
   assert.equal(usesEsphomeClimate({}), false);
   assert.equal(usesEsphomeClimate({ climate_esphome_humidity: 3 }), true);
 });
+
+test('OFF: neither the MQTT topic nor an ESPHome sensor is read, the choice is kept, and switching back resumes', async () => {
+  const dev = await bringUp([sensor('temp', 'temperature', '°C')]);
+  dev.send('temp', 21);
+  makeCamera(db, { id: 'esp-off' });
+  makeCamera(db, { id: 'mqtt-off', extra: { mqtt_topic: 't-off' } });
+  mqtt['t-off'] = { temperature: 25, humidity: 50, receivedAt: now };
+  choose('esp-off', dev.entityId('temp'), null);
+  db.prepare("UPDATE cameras SET climate_off = 1 WHERE id IN ('esp-off', 'mqtt-off')").run();
+  assert.equal(sampleSensorReadings(now), 0);
+  assert.deepEqual(rows(), []);
+  db.prepare("UPDATE cameras SET climate_off = 0 WHERE id IN ('esp-off', 'mqtt-off')").run();
+  assert.equal(sampleSensorReadings(now), 2, 'the sensor and the topic were never forgotten');
+  assert.deepEqual(rows().map((r) => [r.camera_id, r.temperature]).sort(), [['esp-off', 21], ['mqtt-off', 25]]);
+});
