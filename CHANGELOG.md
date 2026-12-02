@@ -9,6 +9,10 @@ features, patch bumps for fixes. History before 0.1.0 exists only as git history
 
 ## [Unreleased]
 
+### Added
+
+- **A camera's room temperature and humidity can now come from an ESPHome sensor instead of its MQTT topic.** On a camera's settings page, **Room climate** opens a screen where an admin picks the source: the MQTT topic (the default, so every existing camera is unchanged) or ESPHome sensors, a temperature sensor and an optional humidity sensor chosen from the ones your ESPHome devices already report. A camera uses **one** source: while ESPHome is chosen its MQTT topic is not read at all, even if the ESPHome sensor goes quiet, so a night's average never blends two sensors and a gap stays a gap. A Nightlight Camera whose own room-climate switch is on still wins over both. The sensor's value is stored every 5 minutes in the same place MQTT readings go, so the tile, the child page chart, the night's average and the "Sleep & room temperature" card all follow it; nights already stored keep the numbers they had. Only a sensor with device class `temperature` or `humidity` and a unit of °C or °F (temperature) or % (humidity) is offered, a value older than 15 minutes is not used, and a reading outside -40 to 85 °C or 0 to 100 % is ignored. See [esphome.md](docs/esphome.md#using-an-esphome-sensor-as-a-cameras-room-climate).
+
 ## [0.52.0] - 2026-12-01
 
 ### Added

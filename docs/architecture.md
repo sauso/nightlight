@@ -128,6 +128,16 @@ a blank password means "keep the existing one." Keep that invariant.
   30 seconds and only suggests private IPv4 addresses to admins; it never connects to or adds a device. It reuses
   `createScanManager` from `cameraDiscovery.js` through its own instance, so a camera search and a device search can
   run side by side (`POST /api/esphome/discover`, `GET /api/esphome/discover/:scanId`).
+- **Room climate sources** (`lib/climateSource.js`, `lib/sensorSampler.js`) — a camera's temperature and humidity have
+  three possible sources, in this order: a Nightlight Camera's own API (`usesApiClimate`), an ESPHome sensor
+  (`cameras.climate_esphome_temp` / `climate_esphome_humidity`, ids of `esphome_entities` rows), then its MQTT topic.
+  All three write the same `sensor_readings` table, one row per camera every 5 minutes, which is the only thing
+  `sleepAnalysis.js` `nightClimate`, the chart and the tile history read; nothing downstream knows the source. The
+  sampler gives a camera exactly one source and never falls back (a silent ESPHome sensor is a gap, not an MQTT
+  reading). The ESPHome value is the live in-memory one (`getEsphomeLive`, `esphomeManager.js`), not the per-minute
+  `esphome_readings`, and is accepted for 15 minutes. The pointers are plain integers, not foreign keys, and are
+  never cleared when a sensor is deleted: `esphome_entities.id` is AUTOINCREMENT, so a stale pointer can only ever mean
+  "that sensor, not reporting". `GET`/`PUT /api/cameras/:id/climate` (admin) list the sensors on offer and set the choice.
 
 ## Self-healing / reconciliation (`backend/src/index.js`)
 

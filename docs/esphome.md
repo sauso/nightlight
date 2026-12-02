@@ -1,6 +1,6 @@
 # ESPHome data collection
 
-Nightlight can connect directly to an ESPHome device through its Native API and collect its numeric and binary sensor updates. This first version is for collecting data to see whether it is useful. It does not show a chart or send an alert, and it changes no sleep time, figure or notification. The one thing sleep tracking does with the readings is store a second, sensor-based wake time beside each night, **for comparison only** (see [The sleep shadow](#the-sleep-shadow-for-comparison-only)). It does not connect through Home Assistant. An admin can search for devices on the network.
+Nightlight can connect directly to an ESPHome device through its Native API and collect its numeric and binary sensor updates. This first version is for collecting data to see whether it is useful. It does not send an alert, and it changes no sleep time, figure or notification. Two things use the readings. Sleep tracking stores a second, sensor-based wake time beside each night, **for comparison only** (see [The sleep shadow](#the-sleep-shadow-for-comparison-only)). And, only if you choose it for a camera, a temperature or humidity sensor can be that camera's room climate (see [Using an ESPHome sensor as a camera's room climate](#using-an-esphome-sensor-as-a-cameras-room-climate)). It does not connect through Home Assistant. An admin can search for devices on the network.
 
 An admin adds and manages devices in **Settings → Integrations → ESPHome** (described [below](#the-settings-screen)). The server connects to the device's IP address on port **6053** by default. Give the device a fixed IP address and use that address; names ending in `.local` do not resolve inside the container. Up to **8 devices** and **200 discovered entities per device** are supported. Only numeric `sensor` and `binary_sensor` entities are recorded. Diagnostic and disabled entities are skipped. Other kinds, including lights and switches, are ignored. ESPHome builds an entity's id from its name, so two names such as "Temp 1" and "Temp.1" can end up with the same id; only the first of them is recorded, and the log notes `duplicate entity id ignored` once for that device. Two entities of different kinds with the same name, such as a binary sensor and a sensor both called "Presence", share one key on the device, and their updates cannot be told apart. Neither of them is recorded, and the log notes `entity id shared by two kinds, ignored` once for that device. To record both, give one of them another name in the device's configuration. Nightlight sends no control instructions to the device.
 
@@ -45,6 +45,29 @@ The default retention is **30 days**, adjustable from **1 to 365 days** on the s
 On the settings screen, **Download CSV** gives the same file for a From and a To date. They are **UTC days**, the To day is included, and the times in the file are UTC, so nothing depends on the timezone of the server or the phone. The screen holds the whole file in memory, so it refuses a range it estimates at more than about **25 MB**, counting one row per sensor per minute at about 75 bytes a row (an estimate from the sensors the device has now, not a measurement; readings of sensors it no longer reports are not counted). A device with the usual handful of sensors can be downloaded for the full 31 days; a device with 200 sensors is limited to one day. The API itself does not limit the number of rows, so a script can ask for more. The screen saves the file as a normal download in a browser, and into the Downloads folder in the Android app (an old app version that cannot save files says to update).
 
 While a device is connected, each of its entities writes about one row a minute (a minute of only zeros is a row too). A device with 5 numeric entities and 1 binary one writes roughly **8,600 rows per day**, about **0.4 MB per day**. This is an estimate, not a capacity guarantee: it has not been measured against the current behaviour. The database and its backups contain the raw readings and the stored encryption key; protect the data directory.
+
+## Using an ESPHome sensor as a camera's room climate
+
+If your ESPHome device measures the room's temperature or humidity better than an MQTT sensor does, you can point a camera at it. The camera's tile, the chart on the child's page, each night's average and the "Sleep & room temperature" card then use the ESPHome reading.
+
+Open the camera's settings and choose **Room climate** (admins only). Pick **ESPHome sensors**, then a **Temperature sensor** and, if you want it, a **Humidity sensor**. Changes save as you make them. Choose **MQTT topic** to go back.
+
+| | Default (MQTT topic) | ESPHome sensors |
+| --- | --- | --- |
+| Where the value comes from | The camera's MQTT topic ([mqtt.md](mqtt.md#temperature--humidity)) | The sensors you picked |
+| Stored | One reading every 5 minutes, kept 30 days | The same: one reading every 5 minutes, kept 30 days (this is **not** the ESPHome retention above) |
+| If the sensor goes quiet | A gap | A gap. Nightlight does **not** fall back to the MQTT topic |
+| The MQTT topic | Read | Kept, but not read |
+
+- **One source per camera.** A night's average never blends two sensors, and the sensor people leave ESPHome-side for is usually the steadier one. If a [Nightlight Camera's](cameras.md#nightlight-cameras-and-their-sensors) own room-climate switch is on, that wins over both until you switch it off.
+- **What is offered.** Active numeric sensors with device class `temperature` or `humidity`, from any ESPHome device. Set the device class in the device's own configuration; a sensor with none is not listed. Temperature must be in °C or °F (Nightlight converts °F to °C), humidity in `%`. A sensor in another unit, such as K, is not offered rather than guessed at.
+- **What is used.** The sensor's latest value, as long as the device is connected and it reported within the last **15 minutes** (the same limit as MQTT). A value outside **-40 to 85 °C** or **0 to 100 %** is ignored, so a faulty sensor cannot move a night's average. Each part is checked on its own: a good temperature is still stored when the humidity is ignored.
+- **Nights already stored keep their numbers.** Only readings taken after you switch are affected.
+- **Nothing checks the sensor is in the right room.** As with an MQTT topic, Nightlight trusts you: the device does not have to be assigned to the same child as the camera.
+- **If a sensor disappears** (the device is deleted, or it stops reporting that sensor), the camera keeps your choice and shows it as no longer reported. Nothing is stored until you pick another or go back to MQTT.
+- Sensor estimates, not for medical use. Nightlight is not a safety device.
+
+Through the API (admin only): `GET /api/cameras/<id>/climate` lists the sensors on offer and each choice's state (`ok`, `waiting` or `missing`); `PUT` the same address with `temperature_entity` and/or `humidity_entity` (a sensor id, or `null` to clear; leave a key out to keep it). A sensor that could not be read is refused with a 400 and its reason, and nothing is changed.
 
 ## Heart rate and breathing on the sleep screens
 

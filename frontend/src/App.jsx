@@ -43,6 +43,7 @@ const Setup = lazyPage(() => import('./pages/Setup.jsx'));
 const AcceptInvite = lazyPage(() => import('./pages/AcceptInvite.jsx'));
 const DetectionSettings = lazyPage(() => import('./pages/DetectionSettings.jsx'));
 const NightlightCameraSettings = lazyPage(() => import('./pages/NightlightCameraSettings.jsx'));
+const RoomClimateSettings = lazyPage(() => import('./pages/RoomClimateSettings.jsx'));
 const SettingsGeneral = lazyPage(() => import('./pages/SettingsGeneral.jsx'));
 const SettingsCamera = lazyPage(() => import('./pages/SettingsCamera.jsx'));
 const SettingsCameraRecording = lazyPage(() => import('./pages/SettingsCameraRecording.jsx'));
@@ -363,6 +364,7 @@ function Shell() {
                     <Route path="/cameras/:id" element={<AdminProtected><CameraSettings /></AdminProtected>} />
                     {/* A Nightlight Camera's own sensors: a literal segment, so it wins over :kind below. */}
                     <Route path="/cameras/:id/nightlight" element={<AdminProtected><NightlightCameraSettings /></AdminProtected>} />
+                    <Route path="/cameras/:id/climate" element={<AdminProtected><RoomClimateSettings /></AdminProtected>} />
                     <Route path="/cameras/:id/:kind" element={<AdminProtected><DetectionSettings /></AdminProtected>} />
                     {/* Settings hub is role-aware internally (admin-only rows are hidden for
                         caregivers), so the hub route itself is open to any signed-in user;

@@ -46,8 +46,10 @@ import { childTracksSleep } from '../lib/sleepAnalysis.js';
 import { purgeCamera, preflightCameraPurge, purgeFailureReason } from '../lib/entityPurge.js';
 import { recordingReadiness } from '../lib/recordingReadiness.js';
 import { createScanManager } from '../lib/cameraDiscovery.js';
-import { NLCAM_SOURCE, NLCAM_PORT, GROUPS, isNightlightHost, cameraHost, cameraLogin, readHealth, readCapabilities, parseGroups } from '../lib/nightlightCamera.js';
+import { NLCAM_SOURCE, NLCAM_PORT, GROUPS, isNightlightHost, cameraHost, cameraLogin, readHealth, readCapabilities, parseGroups, usesApiClimate } from '../lib/nightlightCamera.js';
 import { liveSensors, retryCameraSensors } from '../lib/cameraSensors.js';
+import { usesEsphomeClimate, esphomeClimateReading, climateEntityUsable, CLIMATE_CLASS } from '../lib/climateSource.js';
+import { getEsphomeLive } from '../lib/esphomeManager.js';
 
 const router = Router();
 
@@ -706,6 +708,9 @@ router.get('/', asyncHandler(async (req, res) => {
       mqtt: cam.mqtt_topic ? getReading(cam.mqtt_topic) : null,
       // Only on a camera whose owner switched its own sensors on; from memory, no request to the camera. Additive.
       ...(cam.sensor_source === NLCAM_SOURCE ? { nightlight_sensors: liveSensors(cam.id) } : {}),
+      // Only on a camera whose room climate is set to an ESPHome sensor: its current temperature (°C) and humidity (%) from
+      // memory, null for a part that is not reporting. The tile shows these in place of the MQTT reading. Additive.
+      ...(usesEsphomeClimate(cam) && !usesApiClimate(cam) ? { esphome_climate: esphomeClimateReading(cam) } : {}),
     }))
   );
   res.json(withStatus);
@@ -845,6 +850,71 @@ router.put('/:id/nightlight', requireAdmin, asyncHandler(async (req, res) => {
   const on = fresh?.sensor_source === NLCAM_SOURCE;
   res.json({ enabled: on, groups: parseGroups(fresh?.sensor_groups), status: on ? liveSensors(cam.id).status : 'off' });
 }));
+
+// Where this camera's room temperature and humidity come from: its MQTT topic (the default) or ESPHome sensors
+// (lib/climateSource.js). Admin only, like the camera's other settings. A camera has ONE source; there is no fallback.
+// The sensors offered are the ACTIVE numeric ESPHome sensors whose device class is temperature / humidity and whose unit
+// Nightlight can read (°C or °F; %), from any device: ESPHome devices are assigned to a child, a camera is not tied to the
+// device's child, and nothing here checks that the sensor is in the camera's room (the same trust as an MQTT topic).
+function climateCandidates() {
+  const rows = db.prepare(
+    `SELECT e.id, e.name, e.device_class, e.unit, d.name AS device_name
+       FROM esphome_entities e JOIN esphome_devices d ON d.id = e.device_id
+      WHERE e.active = 1 AND e.kind = 'sensor' AND e.device_class IN ('temperature', 'humidity')
+      ORDER BY d.id, e.id`
+  ).all().filter((e) => climateEntityUsable(e.device_class, e.device_class, e.unit));
+  const out = { temperature: [], humidity: [] };
+  for (const e of rows) {
+    out[e.device_class].push({ id: e.id, name: e.name, device: e.device_name, unit: e.unit, value: getEsphomeLive(e.id)?.value ?? null });
+  }
+  return out;
+}
+
+router.get('/:id/climate', requireAdmin, (req, res) => {
+  const cam = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);
+  if (!cam) return res.status(404).json({ error: 'Camera not found' });
+  const candidates = climateCandidates();
+  const now = esphomeClimateReading(cam);
+  // 'ok' reporting now; 'waiting' chosen and still offered but nothing current (device off, silent or stale); 'missing'
+  // the sensor is gone (device or child deleted, sensor retired, or its class/unit changed). null = none chosen.
+  const state = (kind, id) => (!Number.isInteger(id) ? null
+    : !candidates[kind].some((e) => e.id === id) ? 'missing' : now[kind] === null ? 'waiting' : 'ok');
+  res.json({
+    temperature_entity: cam.climate_esphome_temp ?? null,
+    humidity_entity: cam.climate_esphome_humidity ?? null,
+    candidates,
+    now,
+    status: { temperature: state('temperature', cam.climate_esphome_temp), humidity: state('humidity', cam.climate_esphome_humidity) },
+    // A Nightlight Camera with its own climate switch on wins over both (lib/nightlightCamera.js usesApiClimate).
+    overridden_by_nightlight_camera: !!usesApiClimate(cam),
+    has_mqtt_topic: !!cam.mqtt_topic,
+  });
+});
+
+// `temperature_entity` / `humidity_entity`: an esphome_entities id to use, null to stop using ESPHome for that reading,
+// absent to leave it alone. Both null puts the camera back on its MQTT topic (kept stored all along). A refusal is a 4xx
+// with its message (a proxy hides a 5xx body).
+router.put('/:id/climate', requireAdmin, (req, res) => {
+  const cam = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);
+  if (!cam) return res.status(404).json({ error: 'Camera not found' });
+  const body = req.body || {};
+  const next = { temperature: cam.climate_esphome_temp ?? null, humidity: cam.climate_esphome_humidity ?? null };
+  for (const [kind, key] of [['temperature', 'temperature_entity'], ['humidity', 'humidity_entity']]) {
+    const v = body[key];
+    if (v === undefined) continue;
+    if (v === null) { next[kind] = null; continue; }
+    if (!Number.isInteger(v)) return res.status(400).json({ error: `${key} must be a sensor id or null` });
+    const row = db.prepare("SELECT device_class, unit FROM esphome_entities WHERE id = ? AND active = 1 AND kind = 'sensor'").get(v);
+    if (!row) return res.status(400).json({ error: 'That sensor is not reported by any ESPHome device.' });
+    if (row.device_class !== CLIMATE_CLASS[kind]) return res.status(400).json({ error: `That sensor is not a ${kind} sensor.` });
+    if (!climateEntityUsable(kind, row.device_class, row.unit)) {
+      return res.status(400).json({ error: `Nightlight reads ${kind === 'temperature' ? 'temperature in °C or °F' : 'humidity in %'}. That sensor reports another unit.` });
+    }
+    next[kind] = v;
+  }
+  db.prepare('UPDATE cameras SET climate_esphome_temp = ?, climate_esphome_humidity = ? WHERE id = ?').run(next.temperature, next.humidity, cam.id);
+  res.json({ temperature_entity: next.temperature, humidity_entity: next.humidity });
+});
 
 // Per-minute motion/sound activity timeline for one camera (the raw signal sleep tracking is built
 // on). Any signed-in user. `hours` (default 24, capped at 7 days); ascending by minute. Empty until

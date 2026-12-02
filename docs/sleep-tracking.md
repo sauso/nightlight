@@ -192,7 +192,8 @@ Known limits. For the first three, use **Show with today's settings**, or have a
 
 If a camera reports temperature/humidity over **MQTT** (set
 up under **Settings → Integrations → MQTT**, e.g. via Zigbee2MQTT — the readings also show on the camera
-tile), the sleep detail overlays the night's room temperature beneath the timeline, aligned to
+tile), or you point it at an **ESPHome** sensor instead (the camera's **Room climate** screen; a camera uses
+one or the other, see [ESPHome](esphome.md#using-an-esphome-sensor-as-a-cameras-room-climate)), the sleep detail overlays the night's room temperature beneath the timeline, aligned to
 the same time axis. A **"Sleep & room temperature"** card compares wake-ups per watched hour of the
 sleep window on a child's warmer and cooler nights. It can suggest a pattern, not a cause. It reads
 the child's 30 most recent tracked nights with a temperature and watched time (fixed, not a

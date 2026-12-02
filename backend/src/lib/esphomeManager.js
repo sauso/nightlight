@@ -339,6 +339,20 @@ export function getEsphomeEntities(deviceId) {
       value: v?.value ?? null, age_s: v?.updatedAt == null ? null : Math.floor((now - v.updatedAt) / 1000) }; });
 }
 
+// The live value of ONE active numeric sensor, from memory (no request to the device, no database write): used by the
+// room-climate source (lib/climateSource.js). Null unless the entity is active, the device is connected right now and it
+// has reported since connecting (changed() clears every value on a disconnect, so a dropped device never hands back its
+// last value as if current). `updatedAt` is the device clock() at the last valid update; the caller judges how old is too old.
+export function getEsphomeLive(entityId) {
+  const row = db.prepare("SELECT device_id, object_id, device_class, unit FROM esphome_entities WHERE id = ? AND active = 1 AND kind = 'sensor'").get(entityId);
+  if (!row) return null;
+  const entry = devices.get(row.device_id);
+  if (!entry || entry.state !== 'connected') return null;
+  const item = entry.entities.get(row.object_id);
+  if (!item || item.value == null || item.updatedAt == null) return null;
+  return { value: item.value, updatedAt: item.updatedAt, device_class: row.device_class, unit: row.unit };
+}
+
 export async function testEsphomeDevice(config, { signal, open = openDevice } = {}) {
   if (testBusy) return { busy: true };
   testBusy = true;
