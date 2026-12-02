@@ -122,8 +122,9 @@ router.get('/mqtt/status', requireAuth, requireAdmin, (req, res) => {
 // MQTT ports on that machine) and, only when that finds no broker, this server's own subnet. It shares one scan server-wide (a
 // second press while one runs gets the same scan), is limited per admin like the ESPHome search, and answers `no-store`: a
 // result is a list of private LAN addresses. The targets are never taken from the request; the body is ignored.
-// Worst case is about 16 s (5 s listening, then up to 1012 checks, 48 at a time, a silent host costing 0.5 s), under the
-// scan manager's 30 s cap, which is the upper bound.
+// Typical worst case is about 16 s (5 s listening, then up to 1012 checks, 48 at a time, a silent host costing 0.5 s). The scan
+// manager stops EVERY search at 30 s and keeps what it had found; a network where many hosts hold a port open without
+// answering (1.5 s each, so about 33 s for a full /24, found by the #1264 review) would be cut there. The card says 30 s.
 const mqttDiscoveryLimiter = rateLimit({
   windowMs: 60_000, limit: 5, standardHeaders: true, legacyHeaders: false,
   // Per ADMIN, not per admin and address: the claim is "5 searches a minute per admin", and keying on the address too gave one

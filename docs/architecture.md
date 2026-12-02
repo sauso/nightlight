@@ -129,8 +129,7 @@ a blank password means "keep the existing one." Keep that invariant.
   (results at `GET .../discover/:scanId`) runs `discoverMqttBrokers({ mode: 'auto' })`, which browses `_home-assistant._tcp`
   for 5 s and probes 1883 and 8883 on the machines that answered, and ONLY IF that finds no broker probes 1883 and 8883
   across this server's own /24 (at most two networks, 48 checks at once, skipping machines already checked). It was two
-  buttons and two routes in #1261; the owner found that unclear (2026-12-03). Worst case about 16 s, under the scan
-  manager's 30 s cap. A probe is one connection and one MQTT CONNECT with no user name, password or will;
+  buttons and two routes in #1261; the owner found that unclear (2026-12-03). Usually under about 16 s; the scan manager stops every search at 30 s and keeps what it found. A probe is one connection and one MQTT CONNECT with no user name, password or will;
   only a CONNACK counts as a broker. Targets are literal private IPv4 addresses from an mDNS record or the server's own
   interfaces, never from a request, never public / loopback / 169.254. A hit only fills the settings form. The results are LAN
   addresses, so the GET is on the demo guard's `DISCOVERY_GET_BLOCKLIST` and the POST is refused by its mutation allowlist.
