@@ -1,0 +1,19 @@
+  # Appended to fakecam.yml by start.sh, under its `paths:`, ONLY when run.sh was given a media folder (WALK_MEDIA).
+  # One camera path per child, the same publish recipe as /demo: copy the video, turn the AAC audio into G.711.
+  # media.mjs points each seeded camera at its own path.
+  avery:
+    runOnInit: >
+      ffmpeg -hide_banner -loglevel warning -re -stream_loop -1
+      -i /app/demo/avery.mp4
+      -map 0:v:0 -map 0:a:0
+      -c:v copy -c:a pcm_mulaw -ar 8000 -ac 1
+      -f rtsp -rtsp_transport tcp rtsp://127.0.0.1:8555/avery
+    runOnInitRestart: yes
+  riley:
+    runOnInit: >
+      ffmpeg -hide_banner -loglevel warning -re -stream_loop -1
+      -i /app/demo/riley.mp4
+      -map 0:v:0 -map 0:a:0
+      -c:v copy -c:a pcm_mulaw -ar 8000 -ac 1
+      -f rtsp -rtsp_transport tcp rtsp://127.0.0.1:8555/riley
+    runOnInitRestart: yes

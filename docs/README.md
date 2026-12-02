@@ -45,7 +45,7 @@ after the next release to `main`; until then, the link opens a plain new issue.
 
 ## Visual walkthrough
 
-A short tour of Nightlight with a made-up household: two children, Avery and Riley, one camera each, and two weeks of invented nights. Nothing here is real footage or real data. The video is a plain synthetic picture, and the sleep, alerts and recordings are generated, so none of it was recorded in a real home. Notifications show as "Not set up" because that is how a fresh install looks. The images may lag behind the latest screens.
+A short tour of Nightlight with a made-up household: two children, Avery and Riley, one camera each, and two weeks of invented nights. Nothing here is real footage or real data. The children's photos and the sleeping-child video are sample material made for these pictures, and the sleep, alerts and recordings are generated, so none of it was recorded in a real home. Notifications show as "Not set up" because that is how a fresh install looks. The images may lag behind the latest screens.
 
 ### 1. Create the admin account
 
@@ -55,7 +55,7 @@ The first time you open Nightlight, a welcome screen lists the setup steps. The 
 
 ### 2. Watch live
 
-The Live tab shows every enabled camera, with its status, name, assigned child and available room readings under the picture. The gear opens its controls; Camera settings in that sheet is for admins. On a wide screen the navigation moves from the bottom of the screen to a side bar on the left. The picture in these images is a plain synthetic one, standing in for a camera's video.
+The Live tab shows every enabled camera, with its status, name, assigned child and available room readings under the picture. The gear opens its controls; Camera settings in that sheet is for admins. On a wide screen the navigation moves from the bottom of the screen to a side bar on the left. The video in these images is a short looped sample clip, standing in for a camera's live view.
 
 ![Live view on a phone](screenshots/live-mobile.png)
 
@@ -93,7 +93,7 @@ The morning check asks one question: is the wake time right? Choose **That's rig
 
 ### 6. Recent alerts
 
-Motion and sound alerts are listed on the child's page, each with a snapshot from the camera. Here the snapshots are the synthetic picture.
+Motion and sound alerts are listed on the child's page, each with a snapshot from the camera. Here the snapshots are a frame of the sample clip.
 
 ![Recent alerts on a phone](screenshots/alerts-mobile.png)
 
