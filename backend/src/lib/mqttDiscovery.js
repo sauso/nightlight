@@ -1,10 +1,11 @@
 // Find the MQTT broker (owner, 2026-12-02): "most brokers do not announce themselves over mDNS, but Home Assistant does".
 //
-// Two admin-pressed searches, never automatic:
-//  - 'home-assistant': browse `_home-assistant._tcp` for a few seconds, then check the MQTT ports on the machine that
+// One admin-pressed search (never automatic), in two steps that run in this order:
+//  1. 'home-assistant': browse `_home-assistant._tcp` for a few seconds, then check the MQTT ports on the machine that
 //    answered (the Home Assistant Mosquitto add-on lives there for most Home Assistant users).
-//  - 'network': check the MQTT ports on every host of this server's OWN subnet. A port scan can look odd to a network
-//    monitor, which is why it is a separate button and not part of the first search.
+//  2. 'network': ONLY if step 1 found no broker, check the MQTT ports on every host of this server's OWN subnet. A port scan
+//    can look odd to a network monitor. It used to be a second button (#1261); the owner found two buttons confusing
+//    (2026-12-03), so it is now the fallback of the one button, and the card says so before it is pressed.
 //
 // WHAT IS NEVER DONE (each is pinned by a test in mqtt-discovery.test.js):
 //  - A target comes only from an mDNS record or from this server's own network interfaces, never from a request, and it is
@@ -217,7 +218,9 @@ async function findHomeAssistant({ createBonjour, reuseBonjour, signal, browseMs
 
 const candidateId = (ip, port) => createHash('sha256').update(`${ip}:${port}`).digest('hex').slice(0, 12);
 
-export async function discoverMqttBrokers({ mode = 'home-assistant', signal, onCandidate = () => {}, existingHosts = new Set(),
+// `mode`: 'auto' (what the screen's one button runs) looks for Home Assistant first and ONLY IF that finds no broker checks this
+// server's own subnet; 'home-assistant' and 'network' run one half alone (kept for the tests and for a caller that wants one).
+export async function discoverMqttBrokers({ mode = 'auto', signal, onCandidate = () => {}, existingHosts = new Set(),
   createBonjour = defaultCreateBonjour, reuseBonjour = null, probe = probeMqttBroker, interfaces = os.networkInterfaces,
   browseMs = HA_BROWSE_MS, concurrency = PROBE_CONCURRENCY, now = Date.now,
   setTimer = (fn, ms) => { const t = setTimeout(fn, ms); return () => clearTimeout(t); },
@@ -226,38 +229,45 @@ export async function discoverMqttBrokers({ mode = 'home-assistant', signal, onC
   const sourceErrors = [];
   const candidates = new Map();
   let dropped = 0;
-  let targets = [];
-  let via = 'network';
-  if (mode === 'home-assistant') {
-    via = 'home-assistant';
+  // Addresses already checked on both ports, so the subnet pass does not check Home Assistant's machine a second time.
+  const checked = new Set();
+  // One pass: probe both MQTT ports on each target and record every broker that answers, labelled with how it was found.
+  const runPass = async (targets, via) => {
+    const tasks = [];
+    for (const ip of targets) {
+      if (!targetable(ip)) { dropped++; continue; } // defence in depth: nothing else may ever be probed
+      checked.add(ip);
+      for (const [port, useTls] of [[MQTT_PORT, false], [MQTTS_PORT, true]]) {
+        tasks.push(async () => {
+          const result = await probe({ host: ip, port, tls: useTls, signal });
+          if (!result?.broker || signal?.aborted || candidates.size >= MAX_CANDIDATES) return;
+          const candidate = {
+            id: candidateId(ip, port), ip, port, tls: useTls, via,
+            name: via === 'home-assistant' ? `MQTT broker on your Home Assistant machine (${ip})` : `MQTT broker at ${ip}`,
+            needsLogin: result.needsLogin === true, open: result.open === true,
+            alreadySet: existingHosts.has(`${ip}:${port}`),
+          };
+          candidates.set(candidate.id, candidate);
+          onCandidate({ ...candidate });
+        });
+      }
+    }
+    await runPool(tasks, concurrency, signal);
+  };
+  if (mode === 'auto' || mode === 'home-assistant') {
     const ha = await findHomeAssistant({ createBonjour, reuseBonjour, signal, browseMs, setTimer });
     dropped += ha.dropped;
     if (ha.error) sourceErrors.push({ source: 'mdns', code: ha.error });
-    targets = ha.ips;
-  } else {
+    await runPass(ha.ips, 'home-assistant');
+  }
+  // Owner, 2026-12-03: one button, not two ("2 find buttons is not intuitive"). The subnet pass is the fallback, so a person
+  // whose Home Assistant answered is not port-scanned at all; it runs when Home Assistant was not found or its machine has no
+  // broker (the broker is on another machine). Never after an abort, and a 'network'-only run is always the subnet pass.
+  if ((mode === 'network' || (mode === 'auto' && candidates.size === 0)) && !signal?.aborted) {
     const local = localScanHosts(interfaces);
-    targets = local.hosts;
     if (local.truncated) sourceErrors.push({ source: 'scan', code: 'RANGE_LIMITED' });
+    await runPass(local.hosts.filter((ip) => !checked.has(ip)), 'network');
   }
-  const tasks = [];
-  for (const ip of targets) {
-    if (!targetable(ip)) { dropped++; continue; } // defence in depth: nothing else may ever be probed
-    for (const [port, useTls] of [[MQTT_PORT, false], [MQTTS_PORT, true]]) {
-      tasks.push(async () => {
-        const result = await probe({ host: ip, port, tls: useTls, signal });
-        if (!result?.broker || signal?.aborted || candidates.size >= MAX_CANDIDATES) return;
-        const candidate = {
-          id: candidateId(ip, port), ip, port, tls: useTls, via,
-          name: via === 'home-assistant' ? `MQTT broker on your Home Assistant machine (${ip})` : `MQTT broker at ${ip}`,
-          needsLogin: result.needsLogin === true, open: result.open === true,
-          alreadySet: existingHosts.has(`${ip}:${port}`),
-        };
-        candidates.set(candidate.id, candidate);
-        onCandidate({ ...candidate });
-      });
-    }
-  }
-  await runPool(tasks, concurrency, signal);
   const ordered = [...candidates.values()].sort((a, b) => toInt(a.ip) - toInt(b.ip) || a.port - b.port);
   return { candidates: ordered, sourceErrors, dropped, elapsedMs: now() - begun };
 }

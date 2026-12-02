@@ -1,5 +1,5 @@
-// The Find-my-MQTT-broker routes (routes/settings.js): admin only, one scan per search kind, ids hidden unless valid, answers
-// never cached, the saved broker marked, a per-admin limit, and refused in demo mode (the results are private LAN addresses).
+// The Find-my-MQTT-broker routes (routes/settings.js): admin only, one search, ids hidden unless valid, answers never cached,
+// the saved broker marked, a per-admin limit, and refused in demo mode (the results are private LAN addresses).
 // The search itself is faked here (it is tested in mqtt-discovery.test.js); this file is about who may ask and what comes back.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,7 +7,7 @@ import { useTempDataDir, cleanupTempDataDirs, makeUser, makeSession, signToken, 
 
 useTempDataDir();
 const { default: db } = await import('../src/db.js');
-const { default: router, setMqttDiscoveryScansForTest, existingMqttHostsForDiscovery } = await import('../src/routes/settings.js');
+const { default: router, setMqttDiscoveryScanForTest, createMqttDiscoveryScan, existingMqttHostsForDiscovery } = await import('../src/routes/settings.js');
 const { createScanManager } = await import('../src/lib/cameraDiscovery.js');
 const { demoGuard } = await import('../src/middleware/demoMode.js');
 
@@ -34,45 +34,46 @@ before(async () => {
   limitedToken = token(limited);
   freshToken = token(fresh);
   caregiverToken = token(caregiver);
-  setMqttDiscoveryScansForTest({ 'home-assistant': fakeScan('home-assistant', '192.168.1.10'), network: fakeScan('network', '192.168.1.40') });
+  setMqttDiscoveryScanForTest(fakeScan('home-assistant', '192.168.1.10'));
 });
 after(async () => { await server.close(); cleanupTempDataDirs(); delete process.env.DEMO_MODE; });
 
-const PATHS = { 'home-assistant': '/api/settings/mqtt/discover', network: '/api/settings/mqtt/discover-network' };
-const post = (mode, token) => call(`${server.url}${PATHS[mode]}`, { method: 'POST', token, body: {} });
-const get = (mode, id, token) => call(`${server.url}${PATHS[mode]}/${id}`, { token });
-// The limit (5 a minute) is shared by the four routes and counted per admin: adminToken starts exactly five searches in this
-// file (two, two and one), so any more would be refused; the limit test has its own admins.
+const PATH = '/api/settings/mqtt/discover';
+const post = (token) => call(`${server.url}${PATH}`, { method: 'POST', token, body: {} });
+const get = (id, token) => call(`${server.url}${PATH}/${id}`, { token });
+// The limit (5 a minute) is counted per admin: adminToken starts fewer than five searches in this file, and the limit test
+// has its own admins.
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
-test('both searches are admin only, start one scan, answer without caching, and hide invalid ids', async () => {
-  for (const mode of Object.keys(PATHS)) {
-    assert.equal((await post(mode)).status, 401, `${mode}: anonymous`);
-    assert.equal((await post(mode, caregiverToken)).status, 403, `${mode}: caregiver`);
-    assert.equal((await get(mode, unknownId, caregiverToken)).status, 403);
-    const started = await post(mode, adminToken);
-    assert.equal(started.status, 200);
-    assert.match(started.body.scanId, /^[0-9a-f-]{36}$/);
-    await tick();
-    const result = await get(mode, started.body.scanId, adminToken);
-    assert.equal(result.status, 200);
-    const raw = await fetch(`${server.url}${PATHS[mode]}/${started.body.scanId}`, { headers: { authorization: `Bearer ${adminToken}` } });
-    assert.equal(raw.headers.get('cache-control'), 'private, no-store');
-    assert.equal(started.status, 200);
-    assert.equal(result.body.done, true);
-    assert.deepEqual(result.body.candidates.map((c) => [c.via, c.port]), [[mode, 1883]]);
-    assert.equal((await get(mode, 'not-a-uuid', adminToken)).status, 404);
-    assert.equal((await get(mode, unknownId, adminToken)).status, 404);
-  }
+test('the search is admin only, starts one scan, answers without caching, and hides invalid ids', async () => {
+  assert.equal((await post()).status, 401, 'anonymous');
+  assert.equal((await post(caregiverToken)).status, 403, 'caregiver');
+  assert.equal((await get(unknownId, caregiverToken)).status, 403);
+  const started = await post(adminToken);
+  assert.equal(started.status, 200);
+  assert.match(started.body.scanId, /^[0-9a-f-]{36}$/);
+  await tick();
+  const result = await get(started.body.scanId, adminToken);
+  assert.equal(result.status, 200);
+  const raw = await fetch(`${server.url}${PATH}/${started.body.scanId}`, { headers: { authorization: `Bearer ${adminToken}` } });
+  assert.equal(raw.headers.get('cache-control'), 'private, no-store');
+  assert.equal(result.body.done, true);
+  assert.deepEqual(result.body.candidates.map((c) => [c.via, c.port]), [['home-assistant', 1883]]);
+  assert.equal((await get('not-a-uuid', adminToken)).status, 404);
+  assert.equal((await get(unknownId, adminToken)).status, 404);
 });
 
-test('a scan id belongs to ITS search: the Home Assistant id is not found on the network path, and the reverse', async () => {
-  const ha = await post('home-assistant', adminToken);
-  const network = await post('network', adminToken);
+test('★ there is ONE search: the old separate network path is gone, and the route asks for the combined mode', async () => {
+  // A second path would bring back the two-button design the owner rejected (2026-12-03); a POST to it must not start a scan.
+  const gone = await call(`${server.url}${PATH}-network`, { method: 'POST', token: adminToken, body: {} });
+  assert.equal(gone.status, 404);
+  // The route must ask for 'auto' (Home Assistant first, the subnet only as the fallback). Asking for 'home-assistant'
+  // would make the one button find nothing on a network without Home Assistant, and tests of the search alone cannot see that.
+  const modes = [];
+  const scan = createMqttDiscoveryScan(async (options) => { modes.push(options.mode); return { candidates: [], sourceErrors: [] }; });
+  scan.start();
   await tick();
-  assert.equal((await get('network', ha.body.scanId, adminToken)).status, 404);
-  assert.equal((await get('home-assistant', network.body.scanId, adminToken)).status, 404);
-  assert.equal((await get('home-assistant', ha.body.scanId, adminToken)).status, 200);
+  assert.deepEqual(modes, ['auto']);
 });
 
 test('the broker already saved is marked: host and port, with the TLS and plain defaults', () => {
@@ -88,26 +89,24 @@ test('the broker already saved is marked: host and port, with the TLS and plain 
   set('', null, 0);
 });
 
-test('demo mode refuses both searches and both result paths', async () => {
-  const started = await post('network', adminToken);
+test('demo mode refuses the search and its result path', async () => {
+  const started = await post(adminToken);
   await tick();
   process.env.DEMO_MODE = 'true';
   try {
-    for (const mode of Object.keys(PATHS)) {
-      assert.equal((await post(mode, adminToken)).status, 403, `${mode}: start`);
-      assert.equal((await get(mode, started.body.scanId, adminToken)).status, 403, `${mode}: results`);
-    }
+    assert.equal((await post(adminToken)).status, 403, 'start');
+    assert.equal((await get(started.body.scanId, adminToken)).status, 403, 'results');
   } finally {
     delete process.env.DEMO_MODE;
   }
-  assert.equal((await get('network', started.body.scanId, adminToken)).status, 200, 'and outside the demo it is readable again');
+  assert.equal((await get(started.body.scanId, adminToken)).status, 200, 'and outside the demo it is readable again');
 });
 
 test('★ an admin may start five searches a minute, not six, and the limit is per admin', async () => {
-  for (let i = 0; i < 5; i++) assert.equal((await post(i % 2 ? 'network' : 'home-assistant', limitedToken)).status, 200, `search ${i + 1}`);
-  const sixth = await post('home-assistant', limitedToken);
+  for (let i = 0; i < 5; i++) assert.equal((await post(limitedToken)).status, 200, `search ${i + 1}`);
+  const sixth = await post(limitedToken);
   assert.equal(sixth.status, 429);
   assert.match(sixth.body.error, /Too many broker searches/);
   // Another admin is not affected by the first one's limit.
-  assert.equal((await post('home-assistant', freshToken)).status, 200);
+  assert.equal((await post(freshToken)).status, 200);
 });
