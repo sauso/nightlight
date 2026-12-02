@@ -24930,7 +24930,7 @@
   {
     "label": "#904 the never-empty rule removed: a discounted still night becomes `empty` (and loses its frames)",
     "file": "backend/src/lib/sleepAnalysis.js",
-    "find": "    if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound) {",
+    "find": "    if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !tooEarlyForEmpty) {",
     "replace": "    if (true) {",
     "expect": "killed",
     "tests": ["sleep-faulty-mic.test.js"],
@@ -24948,8 +24948,8 @@
   {
     "label": "#904 the never-empty rule counts the whole window instead of the measured span: an evening-only fault blocks `empty`",
     "file": "backend/src/lib/sleepAnalysis.js",
-    "find": "    if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound) {",
-    "replace": "    if (discountedIn(preMin, totalMin) === 0 && !unwitnessedSound) {",
+    "find": "    if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !tooEarlyForEmpty) {",
+    "replace": "    if (discountedIn(preMin, totalMin) === 0 && !unwitnessedSound && !tooEarlyForEmpty) {",
     "expect": "killed",
     "tests": ["sleep-faulty-mic.test.js"],
     "namePattern": "discounted minutes all lie before its onset"
@@ -27515,5 +27515,49 @@
     "expect": "killed",
     "tests": ["esphome-climate-source.test.js"],
     "namePattern": "OFF: neither the MQTT topic nor an ESPHome sensor is read"
+  },
+  {
+    "label": "sleep empty in progress: the early guard is dropped",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !tooEarlyForEmpty) {",
+    "replace": "if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound) {",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-in-progress.test.js"
+    ],
+    "namePattern": "the constant is a half, and the incident"
+  },
+  {
+    "label": "sleep empty in progress: the line is measured against the elapsed part instead of the full window",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "winMin < ((endUtc.getTime() - startUtc.getTime()) / 60000) * EMPTY_IN_PROGRESS_MIN_FRAC;",
+    "replace": "winMin < winMin * EMPTY_IN_PROGRESS_MIN_FRAC;",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-in-progress.test.js"
+    ],
+    "namePattern": "the constant is a half, and the incident"
+  },
+  {
+    "label": "sleep empty in progress: the half becomes 0.499",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "export const EMPTY_IN_PROGRESS_MIN_FRAC = 0.5;",
+    "replace": "export const EMPTY_IN_PROGRESS_MIN_FRAC = 0.499;",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-in-progress.test.js"
+    ],
+    "namePattern": "the line is exactly half the FULL window"
+  },
+  {
+    "label": "sleep empty in progress: the half becomes 0.501",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "export const EMPTY_IN_PROGRESS_MIN_FRAC = 0.5;",
+    "replace": "export const EMPTY_IN_PROGRESS_MIN_FRAC = 0.501;",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-in-progress.test.js"
+    ],
+    "namePattern": "the line is exactly half the FULL window"
   }
 ]
