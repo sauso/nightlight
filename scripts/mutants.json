@@ -27542,5 +27542,16 @@
     "expect": "killed",
     "tests": ["mqtt-discovery.test.js"],
     "namePattern": "a /24 searches its own 253 neighbours"
+  },
+  {
+    "label": "mqtt discovery: a CONNACK followed by more bytes is a broker",
+    "file": "backend/src/lib/mqttDiscovery.js",
+    "find": "      if (seen.length > 4) return finish(NOT_A_BROKER);\n      if (seen.length === 4) {",
+    "replace": "      if (seen.length >= 4) {",
+    "expect": "killed",
+    "tests": [
+      "mqtt-discovery.test.js"
+    ],
+    "namePattern": "what is not a broker"
   }
 ]

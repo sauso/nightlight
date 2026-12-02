@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
+import rateLimit from 'express-rate-limit';
 import db from '../db.js';
 import { createScanManager } from '../lib/cameraDiscovery.js';
 import { discoverMqttBrokers } from '../lib/mqttDiscovery.js';
@@ -125,7 +125,9 @@ router.get('/mqtt/status', requireAuth, requireAdmin, (req, res) => {
 // The first search ends by itself (a few seconds), so the scan manager's 30 s cap is only the upper bound.
 const mqttDiscoveryLimiter = rateLimit({
   windowMs: 60_000, limit: 5, standardHeaders: true, legacyHeaders: false,
-  keyGenerator: (req) => `${ipKeyGenerator(req.ip)}|${req.user.id}`,
+  // Per ADMIN, not per admin and address: the claim is "5 searches a minute per admin", and keying on the address too gave one
+  // admin a fresh budget from every address (code review of #1261). The ESPHome search keys on both; this one is the scanner.
+  keyGenerator: (req) => `mqtt-find|${req.user.id}`,
   message: { error: 'Too many broker searches. Try again in a minute.' },
 });
 // The broker already saved, as `host:port`, so the screen can mark it instead of offering it as new.

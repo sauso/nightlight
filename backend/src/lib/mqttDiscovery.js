@@ -95,7 +95,9 @@ export function probeMqttBroker({ host, port, tls: useTls = false, connectMs = C
       if (seen.length >= 1 && seen[0] !== 0x20) return finish(NOT_A_BROKER);
       if (seen.length >= 2 && seen[1] !== 0x02) return finish(NOT_A_BROKER);
       if (seen.length >= 3 && seen[2] > 1) return finish(NOT_A_BROKER);
-      if (seen.length >= 4) {
+      // A CONNACK is exactly four bytes: a reply with more is not one (code review of #1261: `20 02 00 00 99` was accepted).
+      if (seen.length > 4) return finish(NOT_A_BROKER);
+      if (seen.length === 4) {
         const code = seen[3];
         if (code > 5) return finish(NOT_A_BROKER);
         const result = { broker: true, needsLogin: code === 4 || code === 5, open: code === 0 };

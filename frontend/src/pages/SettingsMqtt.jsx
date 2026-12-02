@@ -144,7 +144,9 @@ export default function SettingsMqtt() {
           setPicked(candidate);
           setForm((f) => ({ ...f, mqtt_host: candidate.ip, mqtt_port: String(candidate.port), mqtt_tls: candidate.tls }));
         }} />
-        {picked && form.mqtt_host === picked.ip && (
+        {/* The hint describes what the search filled in, so it goes as soon as the host, the port or the TLS box no longer
+            matches it (code review of #1261: after a port edit it still said the old port). */}
+        {picked && form.mqtt_host === picked.ip && String(form.mqtt_port) === String(picked.port) && !!form.mqtt_tls === picked.tls && (
           <div className="page-intro" role="status">
             Filled in from your search: {picked.ip}:{picked.port}{picked.tls ? ' with TLS' : ''}. Nothing is saved until you press Save.
             {picked.needsLogin && ' This broker needs a username and password. For the Home Assistant Mosquitto add-on, use a Home Assistant user.'}

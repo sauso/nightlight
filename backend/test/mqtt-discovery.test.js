@@ -69,6 +69,7 @@ test('what is not a broker: an HTTP banner, a wrong-shaped CONNACK, silence, a r
     Buffer.from([0x20, 0x02, 0x02, 0x00]), // session-present flag out of range
     Buffer.from([0x20, 0x02, 0x00, 0x06]), // return code out of range
     Buffer.from([0x30, 0x02, 0x00, 0x00]), // a PUBLISH, not a CONNACK
+    Buffer.from([0x20, 0x02, 0x00, 0x00, 0x99]), // a CONNACK followed by more: a CONNACK is exactly four bytes
   ];
   for (const bytes of wrong) {
     const server = await serve((socket) => socket.write(bytes));

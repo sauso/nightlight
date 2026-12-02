@@ -109,6 +109,20 @@ describe('picking a result', () => {
     expect(screen.queryByText(/Filled in from your search/)).toBeNull();
   });
 
+  test('the hint also goes when the port or the TLS box is changed after the pick (it describes what was filled in)', async () => {
+    const { user } = renderAsAdmin(<SettingsMqtt />);
+    await user.click(await screen.findByRole('button', { name: 'Find my broker' }));
+    await user.click((await screen.findAllByRole('button', { name: /MQTT broker on your Home Assistant machine/ }))[0]);
+    expect(await screen.findByText(/Filled in from your search: 192.168.1.10:1883/)).toBeInTheDocument();
+    await user.type(portBox(), '4');
+    expect(screen.queryByText(/Filled in from your search/)).toBeNull();
+    await user.clear(portBox());
+    await user.type(portBox(), '1883');
+    expect(await screen.findByText(/Filled in from your search: 192.168.1.10:1883/)).toBeInTheDocument();
+    await user.click(tlsSwitch());
+    expect(screen.queryByText(/Filled in from your search/)).toBeNull();
+  });
+
   test('the broker already saved is shown as added and cannot be picked', async () => {
     results = [saved];
     const { user } = renderAsAdmin(<SettingsMqtt />);
