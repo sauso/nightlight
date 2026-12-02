@@ -27461,5 +27461,50 @@
     "expect": "killed",
     "tests": ["tv-pairing.test.js"],
     "namePattern": "customUrl refuses is null"
+  },
+  {
+    "label": "esphome climate: a silent ESPHome sensor falls back to MQTT",
+    "file": "backend/src/lib/sensorSampler.js",
+    "find": "    if (usesEsphomeClimate(cam)) {",
+    "replace": "    if (usesEsphomeClimate(cam) && esphomeClimateReading(cam, now).temperature !== null) {",
+    "expect": "killed",
+    "tests": ["esphome-climate-source.test.js"],
+    "namePattern": "ONE source: while ESPHome is chosen"
+  },
+  {
+    "label": "esphome climate: a 15-minute-old value stops counting one tick early",
+    "file": "backend/src/lib/climateSource.js",
+    "find": "now - l.updatedAt <= CLIMATE_ESPHOME_FRESH_MS",
+    "replace": "now - l.updatedAt < CLIMATE_ESPHOME_FRESH_MS",
+    "expect": "killed",
+    "tests": ["esphome-climate-source.test.js"],
+    "namePattern": "a value is current for exactly 15 minutes"
+  },
+  {
+    "label": "esphome climate: Fahrenheit is stored unconverted",
+    "file": "backend/src/lib/climateSource.js",
+    "find": "    if (u === 'F') v = ((value - 32) * 5) / 9;",
+    "replace": "    if (u === 'F') v = value;",
+    "expect": "killed",
+    "tests": ["esphome-climate-source.test.js"],
+    "namePattern": "units: Fahrenheit is converted"
+  },
+  {
+    "label": "esphome climate: the upper bound of the plausible range is exclusive",
+    "file": "backend/src/lib/climateSource.js",
+    "find": "  if (!(v >= lo && v <= hi)) return null;",
+    "replace": "  if (!(v >= lo && v < hi)) return null;",
+    "expect": "killed",
+    "tests": ["esphome-climate-source.test.js"],
+    "namePattern": "an implausible value is dropped"
+  },
+  {
+    "label": "esphome climate: PUT accepts a sensor of the wrong device class",
+    "file": "backend/src/routes/cameras.js",
+    "find": "    if (row.device_class !== CLIMATE_CLASS[kind]) return res.status(400)",
+    "replace": "    if (false) return res.status(400)",
+    "expect": "killed",
+    "tests": ["cameras-climate-routes.test.js"],
+    "namePattern": "PUT refuses what Nightlight could not read"
   }
 ]

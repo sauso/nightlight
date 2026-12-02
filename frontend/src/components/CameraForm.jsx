@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { Zap, AudioLines, Clock, RotateCcw, Trash2, ChevronDown, Activity } from 'lucide-react';
+import { Zap, AudioLines, Clock, RotateCcw, Trash2, ChevronDown, Activity, Thermometer } from 'lucide-react';
 import { api, SLOW_REQUEST_TIMEOUT_MS } from '../lib/api.js';
 import { useCameras } from '../lib/CamerasContext.jsx';
 import AppHeader from '../components/AppHeader.jsx';
@@ -450,6 +450,14 @@ export default function CameraForm({ onCreated, initialChildId = '', embedded = 
                   <NavRow Icon={Clock} label="Alert schedule"
                     value={cam.detect_schedule_enabled ? `${minToHHMM(cam.detect_start)}–${minToHHMM(cam.detect_end)}` : 'Always'}
                     onClick={() => navigate(`/cameras/${id}/schedule`, detFrom)} />
+                </div>
+                {/* Where this camera's room temperature and humidity come from (its MQTT topic, or ESPHome sensors). Its own
+                    screen, saved instantly, so it does not touch this form's draft or Save. */}
+                <div className="section-title">Room climate</div>
+                <div className="card camera-form__nav-card">
+                  <NavRow Icon={Thermometer} label="Temperature and humidity" sub="From MQTT or an ESPHome sensor"
+                    value={cam.climate_esphome_temp != null || cam.climate_esphome_humidity != null ? 'ESPHome' : cam.mqtt_topic ? 'MQTT' : 'Not set'}
+                    onClick={() => navigate(`/cameras/${id}/climate`, detFrom)} />
                 </div>
                 {/* Only for a camera that is a Nightlight Camera: recorded when its sensors were switched on, or found by the
                     one background check below. Its own screen, like the detection rows. */}

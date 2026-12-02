@@ -35,7 +35,8 @@ export const METRIC_GROUP = {
 // A value outside these is not a plausible reading of the thing it names (a sensor fault, or a lying device): dropped
 // like a reading that is not `ok`. Chosen for a nursery, not measured: the widest the hardware can honestly report.
 // Heart and breathing rate start at 1 because the camera itself treats 0 as "no measurement".
-const RANGES = {
+// Exported so an ESPHome room-climate sensor (lib/climateSource.js) is held to the SAME limits for temperature and humidity.
+export const RANGES = {
   temperature: [-40, 85], humidity: [0, 100], heart_rate: [1, 250], breathing_rate: [1, 80],
   distance_cm: [0, 2000], light_lux: [0, 200000], pad_level: [0, 1e6], pad_weight_kg: [0, 200],
 };

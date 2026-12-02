@@ -1319,6 +1319,16 @@ if (!camerasColumnsNl.includes('nlcam_device_id')) db.exec('ALTER TABLE cameras 
 if (!camerasColumnsNl.includes('sensor_groups')) db.exec('ALTER TABLE cameras ADD COLUMN sensor_groups TEXT');
 const sensorReadingsColumns = db.prepare('PRAGMA table_info(sensor_readings)').all().map((c) => c.name);
 if (!sensorReadingsColumns.includes('simulated')) db.exec('ALTER TABLE sensor_readings ADD COLUMN simulated INTEGER NOT NULL DEFAULT 0');
+// ESPHome as a camera's room-climate source (lib/climateSource.js). Two nullable ids of esphome_entities rows: the sensor
+// that gives this camera's temperature and the one that gives its humidity. NULL on both (every existing camera) means
+// the camera's climate comes from its MQTT topic exactly as before, so no stored or reported number moves on upgrade.
+// Deliberately NOT foreign keys: esphome_entities rows are deleted when a device or child is deleted and retired when a
+// sensor stops being reported, and a camera must keep its choice through a retire. A pointer to a row that is gone is
+// safe because esphome_entities.id is AUTOINCREMENT (ids are never reused), so it can only ever mean "that sensor, not
+// reporting" and never silently become some other entity.
+const camerasColumnsClimate = db.prepare('PRAGMA table_info(cameras)').all().map((c) => c.name);
+if (!camerasColumnsClimate.includes('climate_esphome_temp')) db.exec('ALTER TABLE cameras ADD COLUMN climate_esphome_temp INTEGER');
+if (!camerasColumnsClimate.includes('climate_esphome_humidity')) db.exec('ALTER TABLE cameras ADD COLUMN climate_esphome_humidity INTEGER');
 db.exec(`
   CREATE TABLE IF NOT EXISTS nlcam_readings (
     camera_id TEXT NOT NULL REFERENCES cameras(id) ON DELETE CASCADE,
