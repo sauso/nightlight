@@ -3,11 +3,17 @@
 // can really read is accepted (active, numeric, the right device class, a unit it understands); a refused request changes
 // NOTHING (even its valid half); null clears and an absent key leaves a part alone; the list carries `climate_esphome` for
 // an ESPHome camera and for no other.
-import { test, after, before, beforeEach } from 'node:test';
+import { test, mock, after, before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { useTempDataDir, cleanupTempDataDirs, makeUser, makeSession, signToken, makeCamera, mountRouter, call } from './helpers/harness.js';
 
 useTempDataDir();
+// mqttClient keeps live readings in memory with no setter, so a table of readings stands in for getReading (the rest of the
+// module is the real one). It is not in test:core's include list, so mocking it cannot corrupt the coverage run. It lets
+// the Off test see a reading that WOULD be on the tile if the camera were not Off.
+const realMqtt = await import('../src/lib/mqttClient.js');
+const mqttReadings = {};
+mock.module('../src/lib/mqttClient.js', { exports: { ...realMqtt, getReading: (topic) => mqttReadings[topic] || null } });
 const { default: db } = await import('../src/db.js');
 const manager = await import('../src/lib/esphomeManager.js');
 const { default: router } = await import('../src/routes/cameras.js');
@@ -228,6 +234,13 @@ test('an Off ESPHome camera carries no climate_esphome in the list; a Nightlight
   await put('cam-a', { off: true });
   assert.equal('climate_esphome' in await read(), false, 'off: nothing for the tile');
   assert.equal((await read()).climate_off, 1, 'the flag itself is in the camera answer, for the screens');
+  // The MQTT reading is withheld too: a topic with a live reading shows it on the tile when on, and nothing when Off.
+  db.prepare("UPDATE cameras SET mqtt_topic = 'zigbee/live' WHERE id = 'cam-a'").run();
+  mqttReadings['zigbee/live'] = { temperature: 30.5, humidity: 61, receivedAt: Date.now() };
+  assert.equal((await read()).mqtt, null, 'off: no MQTT reading either');
+  await put('cam-a', { off: false });
+  assert.deepEqual((await read()).mqtt, mqttReadings['zigbee/live'], 'on again: the reading is back');
+  await put('cam-a', { off: true });
   db.prepare("UPDATE cameras SET sensor_source = 'nightlight-api' WHERE id = 'cam-a'").run();
   assert.equal('climate_esphome' in await read(), false, 'API climate on: still not ESPHome (it has its own source)');
 });

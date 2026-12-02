@@ -40,6 +40,11 @@ export default function RoomClimateSettings() {
   const [topic, setTopic] = useState(null);
   const chain = useRef(Promise.resolve());
   const alive = useRef(true);
+  // The source as the person last chose it, readable at once (state is only readable after the next render, and a quick
+  // second choice must see the first) and how many saves are queued or running.
+  const modeRef = useRef(null);
+  const pending = useRef(0);
+  const applyMode = (value) => { modeRef.current = value; setMode(value); };
 
   const load = useCallback(async () => {
     try {
@@ -51,11 +56,13 @@ export default function RoomClimateSettings() {
       // refused switch back to MQTT left the select on "MQTT topic" while the camera was still reading ESPHome (code
       // review of #1259). With nothing chosen the person's own pick stands (ESPHome shown with its pickers still empty),
       // except "Off": that is stored, so a refused switch to Off falls back to MQTT instead of showing Off while it is on.
-      setMode((m) => {
-        if (next.off) return 'off';
-        if (next.temperature_entity != null || next.humidity_entity != null) return 'esphome';
-        return m === 'off' ? 'mqtt' : (m ?? 'mqtt');
-      });
+      // Only when no LATER save is queued: an answer that predates the person's second choice must not undo it (review of #1260).
+      if (pending.current <= 1) {
+        const m = modeRef.current;
+        applyMode(next.off ? 'off'
+          : (next.temperature_entity != null || next.humidity_entity != null) ? 'esphome'
+            : (m === 'off' ? 'mqtt' : (m ?? 'mqtt')));
+      }
     } catch (err) {
       if (alive.current) setLoadError(err);
     }
@@ -71,6 +78,7 @@ export default function RoomClimateSettings() {
   // reloaded, so a typed value is not swapped for the old stored one for a moment in between.
   function send(body, onSaved) {
     setSave({ state: 'saving' });
+    pending.current++;
     chain.current = chain.current.then(async () => {
       let accepted = false;
       try {
@@ -82,6 +90,7 @@ export default function RoomClimateSettings() {
         if (alive.current) setSave({ state: 'failed', message: err.message });
       } finally {
         if (alive.current) await load();
+        pending.current--;
         if (accepted && alive.current) onSaved?.();
       }
     });
@@ -156,13 +165,16 @@ export default function RoomClimateSettings() {
             <label htmlFor="rc-source">Source</label>
             <select id="rc-source" value={mode} onChange={(e) => {
               const next = e.target.value;
+              const prev = modeRef.current;
               const hasSensors = info.temperature_entity != null || info.humidity_entity != null;
-              setMode(next);
-              // Off keeps the topic and the sensors; MQTT clears the sensors (and ends Off); ESPHome ends Off only when sensors are
-              // already chosen. With none chosen it waits: picking one turns Off off on the server.
-              if (next === 'off') { if (!info.off) send({ off: true }); }
-              else if (next === 'mqtt') { if (info.off || hasSensors) send({ off: false, temperature_entity: null, humidity_entity: null }); }
-              else if (info.off && hasSensors) send({ off: false });
+              applyMode(next);
+              // Off and MQTT always send: they are idempotent, and deciding from `info` (the last answer, which can predate the
+              // choice just before this one) lost a quick Off-then-MQTT (review of #1260). Off keeps the topic and the sensors;
+              // MQTT clears the sensors and ends Off; ESPHome ends Off only when the person came from Off with sensors already
+              // chosen. With none chosen it waits: picking one turns Off off on the server.
+              if (next === 'off') send({ off: true });
+              else if (next === 'mqtt') send({ off: false, temperature_entity: null, humidity_entity: null });
+              else if (prev === 'off' && hasSensors) send({ off: false });
             }}>
               <option value="mqtt">MQTT topic{info.has_mqtt_topic ? '' : ' (none set)'}</option>
               <option value="esphome">ESPHome sensors</option>
@@ -177,7 +189,13 @@ export default function RoomClimateSettings() {
           </div>
           {mode === 'mqtt' && (
             // Saved with its own button, not on every keystroke: a half-typed topic must never be subscribed to.
-            <form className="field room-climate__topic" onSubmit={(e) => { e.preventDefault(); if (topicDirty) send({ mqtt_topic: shownTopic.trim() }, () => setTopic(null)); }}>
+            // A save that finishes while the person has typed more must not wipe the newer text: the draft is cleared only if it
+            // is still exactly what was sent (review of #1260).
+            <form className="field room-climate__topic" onSubmit={(e) => {
+              e.preventDefault();
+              const sent = shownTopic;
+              if (topicDirty) send({ mqtt_topic: sent.trim() }, () => setTopic((current) => (current === sent ? null : current)));
+            }}>
               <label htmlFor="rc-topic">MQTT topic for temperature and humidity</label>
               <input id="rc-topic" value={shownTopic} onChange={(e) => setTopic(e.target.value)}
                 placeholder="e.g. zigbee2mqtt/nursery-sensor" autoCapitalize="none" autoCorrect="off" spellCheck={false} />

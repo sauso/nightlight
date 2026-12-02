@@ -247,3 +247,36 @@ test('an Off camera has no chips on its tile, and no chart on the child page; Of
   expect(climateOff({ climate_off: 1, sensor_source: 'nightlight-api', sensor_groups: null })).toBe(false);
   expect(parts({ climate_off: 1, sensor_source: 'nightlight-api', sensor_groups: null, nightlight_sensors: { metrics: { temperature: 22 } } })).toEqual(['22.0°C']);
 });
+
+// --- quick successive changes (code review of #1260) ---------------------------------------------------------------------
+
+test('a second choice made while the first is still saving is not lost', async () => {
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  api.put.mockImplementationOnce(async (path, body) => { await gate; state = { ...state, ...body }; return {}; });
+  const { user } = open();
+  const source = await screen.findByLabelText('Source');
+  await user.selectOptions(source, 'off');
+  await user.selectOptions(source, 'mqtt');
+  release();
+  await waitFor(() => expect(api.put).toHaveBeenCalledTimes(2));
+  expect(api.put).toHaveBeenLastCalledWith('/cameras/cam-1/climate', { off: false, temperature_entity: null, humidity_entity: null });
+  await waitFor(() => expect(screen.getByLabelText('Source')).toHaveValue('mqtt'));
+  expect(state.off).toBe(false);
+});
+
+test('typing more while a topic save is running keeps the newer text and leaves Save topic on for it', async () => {
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  api.put.mockImplementationOnce(async (path, body) => { await gate; state = { ...state, ...body }; return {}; });
+  const { user } = open();
+  const box = await screen.findByLabelText('MQTT topic for temperature and humidity');
+  await user.clear(box);
+  await user.type(box, 'first/topic');
+  await user.click(screen.getByRole('button', { name: 'Save topic' }));
+  await user.type(box, '/second');
+  release();
+  await waitFor(() => expect(state.mqtt_topic).toBe('first/topic'));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save topic' })).toBeEnabled());
+  expect(screen.getByLabelText('MQTT topic for temperature and humidity')).toHaveValue('first/topic/second');
+});
