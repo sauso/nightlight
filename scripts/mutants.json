@@ -26068,11 +26068,12 @@
   {
     "label": "#15 backend glob lock regresses below its advisory floor",
     "file": "backend/package-lock.json",
-    "find": "\"version\": \"14.0.4\"",
-    "replace": "\"version\": \"10.5.0\"",
+    "find": "\"node_modules/glob\": {\n      \"version\": \"14.",
+    "replace": "\"node_modules/glob\": {\n      \"version\": \"10.",
     "expect": "killed",
     "tests": ["dependency-hygiene.test.js"],
-    "namePattern": "^T6:"
+    "namePattern": "^T6:",
+    "note": "Anchored on the glob entry's key plus the 14. major, not on one patch version: it used to be the literal \"14.0.4\", so every Dependabot glob bump made this entry STALE and failed mutants-catalogue.test.js (found on the 14.0.7 bump, 2026-12-07). A move to glob 15 will still need this edited, on purpose."
   },
   {
     "label": "#1094 invite redeem: the clock is read BEFORE the hash await, not after",
