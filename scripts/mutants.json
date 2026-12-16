@@ -3668,11 +3668,12 @@
   {
     "label": "#455 M2: Playwright browser image falls behind the package",
     "file": "e2e/docker-compose.e2e.yml",
-    "find": "    image: mcr.microsoft.com/playwright:v1.65.1-jammy",
-    "replace": "    image: mcr.microsoft.com/playwright:v1.62.1-jammy",
+    "find": "    image: mcr.microsoft.com/playwright:v1.",
+    "replace": "    image: mcr.microsoft.com/playwright:v0.",
     "expect": "killed",
     "tests": ["dependency-hygiene.test.js"],
-    "namePattern": "^T2:"
+    "namePattern": "^T2:",
+    "note": "Anchored on the 1. major so a Playwright patch bump does not make it STALE (same fix as M3 and M6; found on the 1.65.2 bump, 2026-12-16). The image then reads v0.65.x against a 1.65.x package, which T2 must refuse."
   },
   {
     "label": "#455 M3: Playwright pin becomes a range",
