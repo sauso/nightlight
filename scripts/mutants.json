@@ -3677,11 +3677,12 @@
   {
     "label": "#455 M3: Playwright pin becomes a range",
     "file": "e2e/playwright/package.json",
-    "find": "\"@playwright/test\": \"1.65.1\"",
-    "replace": "\"@playwright/test\": \"^1.65.1\"",
+    "find": "\"@playwright/test\": \"1.",
+    "replace": "\"@playwright/test\": \"^1.",
     "expect": "killed",
     "tests": ["dependency-hygiene.test.js"],
-    "namePattern": "^T2:"
+    "namePattern": "^T2:",
+    "note": "Anchored on the 1. major, not one patch version: the literal \"1.65.1\" made every Dependabot Playwright bump report this entry STALE in mutants-catalogue.test.js (found on the 1.65.2 bump, 2026-12-16, same shape as #1271's glob entry). A move to Playwright 2 will need this edited, on purpose."
   },
   {
     "label": "#455 M4: backend qs lock regresses below its advisory floor",
@@ -3713,11 +3714,12 @@
   {
     "label": "#455 M6: Playwright pin regresses below its advisory floor",
     "file": "e2e/playwright/package.json",
-    "find": "\"@playwright/test\": \"1.65.1\"",
-    "replace": "\"@playwright/test\": \"1.49.0\"",
+    "find": "\"@playwright/test\": \"1.",
+    "replace": "\"@playwright/test\": \"0.",
     "expect": "killed",
     "tests": ["dependency-hygiene.test.js"],
-    "namePattern": "^T3:"
+    "namePattern": "^T3:",
+    "note": "Anchored on the 1. major so a patch bump does not make it STALE (see M3). 1.65.x becomes 0.65.x, which is below the advisory floor."
   },
   {
     "label": "#455 M7: push passes an invalid service-account credential",
