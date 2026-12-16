@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { Zap, AudioLines, Clock, RotateCcw, Trash2, ChevronDown, Activity } from 'lucide-react';
+import { Zap, AudioLines, Clock, RotateCcw, Trash2, ChevronDown, Activity, Thermometer } from 'lucide-react';
 import { api, SLOW_REQUEST_TIMEOUT_MS } from '../lib/api.js';
 import { useCameras } from '../lib/CamerasContext.jsx';
 import AppHeader from '../components/AppHeader.jsx';
@@ -265,6 +265,9 @@ export default function CameraForm({ onCreated, initialChildId = '', embedded = 
     // empty talk fields for them — the API reads an empty talk_username as "disable talk-back", which
     // would silently turn two-way audio off on any unrelated edit.
     if (talkOverStream) { delete payload.talk_username; delete payload.talk_password; }
+    // An existing camera's MQTT topic is saved on its Room climate screen. Leaving it out of this PUT means "keep what is
+    // stored", so a save here can never put back a topic that was changed there meanwhile.
+    if (!isNew) delete payload.mqtt_topic;
     try {
       // A camera save probes each of its streams (and the talk backchannel) server-side before it
       // answers, so it is one of the calls allowed to run long.
@@ -451,6 +454,14 @@ export default function CameraForm({ onCreated, initialChildId = '', embedded = 
                     value={cam.detect_schedule_enabled ? `${minToHHMM(cam.detect_start)}–${minToHHMM(cam.detect_end)}` : 'Always'}
                     onClick={() => navigate(`/cameras/${id}/schedule`, detFrom)} />
                 </div>
+                {/* Where this camera's room temperature and humidity come from (its MQTT topic, or ESPHome sensors). Its own
+                    screen, saved instantly, so it does not touch this form's draft or Save. */}
+                <div className="section-title">Room climate</div>
+                <div className="card camera-form__nav-card">
+                  <NavRow Icon={Thermometer} label="Temperature and humidity" sub="From MQTT or an ESPHome sensor"
+                    value={cam.climate_off === 1 ? 'Off' : cam.climate_esphome_temp != null || cam.climate_esphome_humidity != null ? 'ESPHome' : cam.mqtt_topic ? 'MQTT' : 'Not set'}
+                    onClick={() => navigate(`/cameras/${id}/climate`, detFrom)} />
+                </div>
                 {/* Only for a camera that is a Nightlight Camera: recorded when its sensors were switched on, or found by the
                     one background check below. Its own screen, like the detection rows. */}
                 {(cam.nlcam_device_id || nlDetected) && (
@@ -532,11 +543,16 @@ export default function CameraForm({ onCreated, initialChildId = '', embedded = 
                     </div>
                   )}
 
-                  <div className="field">
-                    <label htmlFor="cam-mqtt-topic">MQTT topic for temp/humidity (optional)</label>
-                    <input id="cam-mqtt-topic" value={form.mqtt_topic} onChange={(e) => setForm({ ...form, mqtt_topic: e.target.value })}
-                      placeholder="e.g. zigbee2mqtt/Child B Room Temp" />
-                  </div>
+                  {/* A saved camera sets its MQTT topic on its Room climate screen, beside the choice of ESPHome sensors
+                      (owner, 2026-12-02), so it is not here. A NEW camera has no such screen yet, so the field stays on
+                      the add form. */}
+                  {isNew && (
+                    <div className="field">
+                      <label htmlFor="cam-mqtt-topic">MQTT topic for temp/humidity (optional)</label>
+                      <input id="cam-mqtt-topic" value={form.mqtt_topic} onChange={(e) => setForm({ ...form, mqtt_topic: e.target.value })}
+                        placeholder="e.g. zigbee2mqtt/Child B Room Temp" />
+                    </div>
+                  )}
 
                   {/* Read-only summary of what this camera alerts on and records, and whether it is ready (#394). It lives
                       here, not under Detection, because it is a status read-out rather than something you set: the owner

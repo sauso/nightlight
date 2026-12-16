@@ -135,7 +135,7 @@ The walkthrough in [docs/](../docs/README.md#visual-walkthrough) is captured fro
 made-up household, by a script you run on your own machine (no CI run needed):
 
 ```
-cd e2e/playwright && npm ci && cd ../..     # once: installs Playwright
+cd e2e/playwright && npm install && cd ../..   # once: installs Playwright (there is no lockfile, so not `npm ci`)
 sh e2e/walkthrough/run.sh                   # default image sauso/nightlight:dev; pass another image as the argument
 ```
 
@@ -144,10 +144,22 @@ fictional demo household (`backend/src/lib/demoSeed.js`) and turned into a norma
 `walkthrough/prepare.mjs`, and one empty, for the first-run screen. `walkthrough/capture.mjs` drives them and
 writes the PNGs into `docs/screenshots/`. Look at the images, update the captions in `docs/README.md` if a screen
 changed, and commit the PNGs. If Playwright's own browser is not installed, set `WALK_CHROMIUM` to a Chromium
-executable. The video is synthetic (`walkthrough/make-loop.sh`); the image ships no fonts, so it has no caption.
+executable. By default the video is a plain synthetic picture (`walkthrough/make-loop.sh`); the image ships no fonts,
+so it has no caption, and the children show initials instead of photos.
 The seeded child's sleep window is 19:00 to 07:00, and the child page only reads "Last night" while it is closed, so
 when you run it between about 17:00 and 08:00 UTC, `run.sh` seeds in a fixed-offset zone where it is about midday (the
-times in the pictures then read "GMT+10" or similar instead of "UTC").
+times in the pictures then read "GMT+10" or similar instead of "UTC"). For pictures you are going to publish, set
+`WALK_TZ` to a real zone where it is daytime and the window is closed right now (for example `WALK_TZ=America/Los_Angeles`
+at 00:00 UTC) and the times read "GMT-8" instead.
+
+**Real-looking footage and photos (optional).** Set `WALK_MEDIA` to a folder holding `avery.mp4`, `avery-clip.mp4`,
+`avery.jpg`, `avery-photo.jpg` and the same four for `riley`, and each child gets a looping video on their camera, a
+profile photo, and their own frame in the alerts, recording and timelapse (`walkthrough/media.mjs`, run by
+`walkthrough/start.sh` after the seed). The files are not in this repository: they are built from the owner's
+source pictures and clips by `nightlight-website/demo/make-footage.sh`, the same encode the public demo uses. Without
+`WALK_MEDIA` nothing changes. `run.sh` refuses a folder that lacks any of the eight files, because half a household would
+photograph inconsistently. The admin (Sam Rivera) and caregiver (Jordan Lee) keep initials: they are throwaway accounts
+that `prepare.mjs` creates, and no walkthrough screen shows the admin's picture.
 
 The three phone pictures on the front-page README are drawn inside a phone frame, all the same size, by
 `node e2e/walkthrough/phone-frame.mjs` (it reads `docs/screenshots/{live,child,review}-mobile.png` and writes

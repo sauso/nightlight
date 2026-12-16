@@ -30,6 +30,27 @@ unencrypted on your LAN. That is how every install worked before TLS was added, 
 changes nothing**: TLS stays off until you turn it on. Plain `mqtt://` is fine for a broker on the
 same machine or a network you trust, and it is not something to expose across the internet.
 
+### Finding your broker
+
+If you do not know where your broker is, the **Find my broker** button above the **Broker** card looks for it. Admins only, and it never starts by itself. A hit only **fills in** the host, port and TLS box; nothing is saved until you press Save, and Nightlight never tries a username or password: you type those.
+
+It runs two steps, in this order, and stops at the first that finds a broker:
+
+| Step | What it does | Reaches |
+|---|---|---|
+| 1. Home Assistant | Listens for Home Assistant announcing itself on your network (about 5 seconds), then checks ports **1883** (plain) and **8883** (TLS) on the machine that answered. Most Home Assistant users run the Mosquitto add-on on that same machine. | Home Assistant on the same network segment as Nightlight, at most 5 machines. |
+| 2. Your network (only if step 1 found no broker) | Checks ports **1883** and **8883** on every address of this server's own network. Takes a few more seconds. | This server's own network only, at most a /24 (254 addresses) around its address, and at most two networks. A wider network (such as a /16) is cut to the /24 around this server's address. |
+
+Step 2 is a port scan, so it can look odd to a network monitor. It only runs when step 1 found nothing (no Home Assistant on the network, or no broker on its machine), and the card says so before you press the button. The whole search usually takes under about 16 seconds. Every search is stopped at 30 seconds and keeps what it had found; a network where many machines hold the port open without answering could reach that, in which case the search ends early with a partial list.
+
+- **How a broker is recognised.** Nightlight opens a connection to the port and sends one MQTT "connect" with **no username, no password and no will**. A real broker answers with its own reply, which says whether it needs a login. Anything else (a web server, silence, a refused connection) is not listed. The result says **Needs a login**, or **No login required** (anyone on your network can publish to that broker: worth fixing on the broker).
+- **TLS ports** are checked without verifying the certificate, because nothing secret is sent. The saved connection still verifies it by your settings above, so a self-signed broker needs its certificate added below, as before.
+- **Only private addresses.** The addresses searched come from Home Assistant's announcement or from this server's own network interfaces, never from anything you type, and are always private home-network addresses (never a public, loopback or link-local one). Text in an announcement is never shown.
+- **Known limits.** The search sees only the network the server is on. In Docker's default bridge mode that is the container's own network, so nothing is found (the same limit as the ESPHome and camera searches); give the container its own LAN address or type the broker in. A broker on another network (VLAN) is not reached. When Home Assistant is on the network **and has a broker on its own machine**, the search stops there and does not look at the rest of the network; if you want a different broker, type it in.
+- **Limits per admin:** 5 searches a minute. The saved broker is shown as **Added**.
+- **Demo mode** refuses the search.
+- Through the API (admin only): `POST /api/settings/mqtt/discover` starts a search; `GET /api/settings/mqtt/discover/<scanId>` reads its results.
+
 ### Using TLS
 
 1. On the broker, enable a TLS listener (Mosquitto: a `listener 8883` with `certfile`, `keyfile`
@@ -79,8 +100,10 @@ whether any camera's topic is actually being published to. See "Troubleshooting"
 ## Temperature / humidity
 
 > A [Nightlight Camera](cameras.md#nightlight-cameras-and-their-sensors) whose sensors are switched on in Nightlight takes its temperature and humidity from the camera directly, and its MQTT readings are ignored for that camera. Switch off its room temperature and humidity group to use MQTT again.
+>
+> A camera whose **Room climate** is set to an [ESPHome sensor](esphome.md#using-an-esphome-sensor-as-a-cameras-room-climate) works the same way: its MQTT topic is kept but not read, and it is not used as a fallback when the ESPHome sensor is silent. Set the camera's Room climate back to **MQTT topic** to read it again.
 
-On each camera's edit page, set **MQTT topic** to whatever topic your sensor publishes to (e.g.
+On the camera's **Room climate** screen (camera settings, then Room climate, with **MQTT topic** chosen as the source), enter the topic and press **Save topic**. Set it to whatever topic your sensor publishes to (e.g.
 `zigbee2mqtt/nursery-sensor`). Nightlight subscribes to it and accepts a **JSON payload with
 numeric `temperature` and/or `humidity` fields** — nothing else is read from this payload
 shape:

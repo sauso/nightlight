@@ -4021,6 +4021,11 @@ html.setup-wizard body::before { content: ""; position: fixed; top: 0; left: 0; 
 .nlcam-status { margin: 8px 0 4px; font-size: 14px; font-weight: 700; color: var(--text-secondary); }
 .nlcam-status--ok { color: var(--live); }
 .nlcam-status--offline, .nlcam-status--login_failed, .nlcam-status--wrong_device { color: var(--offline); }
+/* Room climate screen: the note under a select or input ("Reporting now", "No ESPHome sensors found", the MQTT help) sat
+   tight against the control above it (owner, 2026-12-02, on a phone). 8px is the stylesheet's commonest gap; the Save topic
+   button gets 10px so it does not touch the note either. */
+.room-climate__note { margin: 8px 0 0; }
+.room-climate__topic .btn { margin-top: 10px; }
 .nlcam-readings { margin: 0 0 8px; }
 .nlcam-readings__row { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--border); font-size: 15px; }
 .nlcam-readings__row:first-child { border-top: 0; }

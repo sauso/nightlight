@@ -3668,20 +3668,22 @@
   {
     "label": "#455 M2: Playwright browser image falls behind the package",
     "file": "e2e/docker-compose.e2e.yml",
-    "find": "    image: mcr.microsoft.com/playwright:v1.65.1-jammy",
-    "replace": "    image: mcr.microsoft.com/playwright:v1.62.1-jammy",
+    "find": "    image: mcr.microsoft.com/playwright:v1.",
+    "replace": "    image: mcr.microsoft.com/playwright:v0.",
     "expect": "killed",
     "tests": ["dependency-hygiene.test.js"],
-    "namePattern": "^T2:"
+    "namePattern": "^T2:",
+    "note": "Anchored on the 1. major so a Playwright patch bump does not make it STALE (same fix as M3 and M6; found on the 1.65.2 bump, 2026-12-16). The image then reads v0.65.x against a 1.65.x package, which T2 must refuse."
   },
   {
     "label": "#455 M3: Playwright pin becomes a range",
     "file": "e2e/playwright/package.json",
-    "find": "\"@playwright/test\": \"1.65.1\"",
-    "replace": "\"@playwright/test\": \"^1.65.1\"",
+    "find": "\"@playwright/test\": \"1.",
+    "replace": "\"@playwright/test\": \"^1.",
     "expect": "killed",
     "tests": ["dependency-hygiene.test.js"],
-    "namePattern": "^T2:"
+    "namePattern": "^T2:",
+    "note": "Anchored on the 1. major, not one patch version: the literal \"1.65.1\" made every Dependabot Playwright bump report this entry STALE in mutants-catalogue.test.js (found on the 1.65.2 bump, 2026-12-16, same shape as #1271's glob entry). A move to Playwright 2 will need this edited, on purpose."
   },
   {
     "label": "#455 M4: backend qs lock regresses below its advisory floor",
@@ -3713,11 +3715,12 @@
   {
     "label": "#455 M6: Playwright pin regresses below its advisory floor",
     "file": "e2e/playwright/package.json",
-    "find": "\"@playwright/test\": \"1.65.1\"",
-    "replace": "\"@playwright/test\": \"1.49.0\"",
+    "find": "\"@playwright/test\": \"1.",
+    "replace": "\"@playwright/test\": \"0.",
     "expect": "killed",
     "tests": ["dependency-hygiene.test.js"],
-    "namePattern": "^T3:"
+    "namePattern": "^T3:",
+    "note": "Anchored on the 1. major so a patch bump does not make it STALE (see M3). 1.65.x becomes 0.65.x, which is below the advisory floor."
   },
   {
     "label": "#455 M7: push passes an invalid service-account credential",
@@ -24930,7 +24933,7 @@
   {
     "label": "#904 the never-empty rule removed: a discounted still night becomes `empty` (and loses its frames)",
     "file": "backend/src/lib/sleepAnalysis.js",
-    "find": "    if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound) {",
+    "find": "    if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !tooEarlyForEmpty) {",
     "replace": "    if (true) {",
     "expect": "killed",
     "tests": ["sleep-faulty-mic.test.js"],
@@ -24948,8 +24951,8 @@
   {
     "label": "#904 the never-empty rule counts the whole window instead of the measured span: an evening-only fault blocks `empty`",
     "file": "backend/src/lib/sleepAnalysis.js",
-    "find": "    if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound) {",
-    "replace": "    if (discountedIn(preMin, totalMin) === 0 && !unwitnessedSound) {",
+    "find": "    if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !tooEarlyForEmpty) {",
+    "replace": "    if (discountedIn(preMin, totalMin) === 0 && !unwitnessedSound && !tooEarlyForEmpty) {",
     "expect": "killed",
     "tests": ["sleep-faulty-mic.test.js"],
     "namePattern": "discounted minutes all lie before its onset"
@@ -26068,11 +26071,12 @@
   {
     "label": "#15 backend glob lock regresses below its advisory floor",
     "file": "backend/package-lock.json",
-    "find": "\"version\": \"14.0.4\"",
-    "replace": "\"version\": \"10.5.0\"",
+    "find": "\"node_modules/glob\": {\n      \"version\": \"14.",
+    "replace": "\"node_modules/glob\": {\n      \"version\": \"10.",
     "expect": "killed",
     "tests": ["dependency-hygiene.test.js"],
-    "namePattern": "^T6:"
+    "namePattern": "^T6:",
+    "note": "Anchored on the glob entry's key plus the 14. major, not on one patch version: it used to be the literal \"14.0.4\", so every Dependabot glob bump made this entry STALE and failed mutants-catalogue.test.js (found on the 14.0.7 bump, 2026-12-07). A move to glob 15 will still need this edited, on purpose."
   },
   {
     "label": "#1094 invite redeem: the clock is read BEFORE the hash await, not after",
@@ -27461,5 +27465,150 @@
     "expect": "killed",
     "tests": ["tv-pairing.test.js"],
     "namePattern": "customUrl refuses is null"
+  },
+  {
+    "label": "esphome climate: a silent ESPHome sensor falls back to MQTT",
+    "file": "backend/src/lib/sensorSampler.js",
+    "find": "    if (usesEsphomeClimate(cam)) {",
+    "replace": "    if (usesEsphomeClimate(cam) && esphomeClimateReading(cam, now).temperature !== null) {",
+    "expect": "killed",
+    "tests": ["esphome-climate-source.test.js"],
+    "namePattern": "ONE source: while ESPHome is chosen"
+  },
+  {
+    "label": "esphome climate: a 15-minute-old value stops counting one tick early",
+    "file": "backend/src/lib/climateSource.js",
+    "find": "now - l.updatedAt <= CLIMATE_ESPHOME_FRESH_MS",
+    "replace": "now - l.updatedAt < CLIMATE_ESPHOME_FRESH_MS",
+    "expect": "killed",
+    "tests": ["esphome-climate-source.test.js"],
+    "namePattern": "a value is current for exactly 15 minutes"
+  },
+  {
+    "label": "esphome climate: Fahrenheit is stored unconverted",
+    "file": "backend/src/lib/climateSource.js",
+    "find": "    if (u === 'F') v = ((value - 32) * 5) / 9;",
+    "replace": "    if (u === 'F') v = value;",
+    "expect": "killed",
+    "tests": ["esphome-climate-source.test.js"],
+    "namePattern": "units: Fahrenheit is converted"
+  },
+  {
+    "label": "esphome climate: the upper bound of the plausible range is exclusive",
+    "file": "backend/src/lib/climateSource.js",
+    "find": "  if (!(v >= lo && v <= hi)) return null;",
+    "replace": "  if (!(v >= lo && v < hi)) return null;",
+    "expect": "killed",
+    "tests": ["esphome-climate-source.test.js"],
+    "namePattern": "an implausible value is dropped"
+  },
+  {
+    "label": "esphome climate: PUT accepts a sensor of the wrong device class",
+    "file": "backend/src/routes/cameras.js",
+    "find": "    if (row.device_class !== CLIMATE_CLASS[kind]) return res.status(400)",
+    "replace": "    if (false) return res.status(400)",
+    "expect": "killed",
+    "tests": ["cameras-climate-routes.test.js"],
+    "namePattern": "PUT refuses what Nightlight could not read"
+  },
+  {
+    "label": "esphome climate: an Off camera is still sampled",
+    "file": "backend/src/lib/sensorSampler.js",
+    "find": "    if (climateOff(cam)) continue;",
+    "replace": "    if (false) continue;",
+    "expect": "killed",
+    "tests": ["esphome-climate-source.test.js"],
+    "namePattern": "OFF: neither the MQTT topic nor an ESPHome sensor is read"
+  },
+  {
+    "label": "mqtt discovery: a link-local address is probed",
+    "file": "backend/src/lib/mqttDiscovery.js",
+    "find": "const targetable = (ip) => isPrivateLanIPv4(ip) && !ip.startsWith('169.254.');",
+    "replace": "const targetable = (ip) => isPrivateLanIPv4(ip);",
+    "expect": "killed",
+    "tests": ["mqtt-discovery.test.js"],
+    "namePattern": "Home Assistant search: browses"
+  },
+  {
+    "label": "mqtt discovery: a CONNACK with a return code above 5 is a broker",
+    "file": "backend/src/lib/mqttDiscovery.js",
+    "find": "        if (code > 5) return finish(NOT_A_BROKER);",
+    "replace": "        if (false) return finish(NOT_A_BROKER);",
+    "expect": "killed",
+    "tests": ["mqtt-discovery.test.js"],
+    "namePattern": "what is not a broker"
+  },
+  {
+    "label": "mqtt discovery: a /16 is searched whole",
+    "file": "backend/src/lib/mqttDiscovery.js",
+    "find": "      const prefix = Math.max(ones, 24);",
+    "replace": "      const prefix = ones;",
+    "expect": "killed",
+    "tests": ["mqtt-discovery.test.js"],
+    "namePattern": "a /24 searches its own 253 neighbours"
+  },
+  {
+    "label": "mqtt discovery: a CONNACK followed by more bytes is a broker",
+    "file": "backend/src/lib/mqttDiscovery.js",
+    "find": "      if (seen.length > 4) return finish(NOT_A_BROKER);\n      if (seen.length === 4) {",
+    "replace": "      if (seen.length >= 4) {",
+    "expect": "killed",
+    "tests": [
+      "mqtt-discovery.test.js"
+    ],
+    "namePattern": "what is not a broker"
+  },
+  {
+    "label": "mqtt discovery: the subnet is scanned even when Home Assistant's machine had a broker",
+    "file": "backend/src/lib/mqttDiscovery.js",
+    "find": "(mode === 'auto' && candidates.size === 0)",
+    "replace": "(mode === 'auto')",
+    "expect": "killed",
+    "tests": ["mqtt-discovery.test.js"],
+    "namePattern": "when Home Assistant is found WITH a broker"
+  },
+  {
+    "label": "sleep empty in progress: the early guard is dropped",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !tooEarlyForEmpty) {",
+    "replace": "if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound) {",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-in-progress.test.js"
+    ],
+    "namePattern": "the constant is a half, and the incident"
+  },
+  {
+    "label": "sleep empty in progress: the line is measured against the elapsed part instead of the full window",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "winMin < ((endUtc.getTime() - startUtc.getTime()) / 60000) * EMPTY_IN_PROGRESS_MIN_FRAC;",
+    "replace": "winMin < winMin * EMPTY_IN_PROGRESS_MIN_FRAC;",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-in-progress.test.js"
+    ],
+    "namePattern": "the constant is a half, and the incident"
+  },
+  {
+    "label": "sleep empty in progress: the half becomes 0.499",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "export const EMPTY_IN_PROGRESS_MIN_FRAC = 0.5;",
+    "replace": "export const EMPTY_IN_PROGRESS_MIN_FRAC = 0.499;",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-in-progress.test.js"
+    ],
+    "namePattern": "the line is exactly half the FULL window"
+  },
+  {
+    "label": "sleep empty in progress: the half becomes 0.501",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "export const EMPTY_IN_PROGRESS_MIN_FRAC = 0.5;",
+    "replace": "export const EMPTY_IN_PROGRESS_MIN_FRAC = 0.501;",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-in-progress.test.js"
+    ],
+    "namePattern": "the line is exactly half the FULL window"
   }
 ]

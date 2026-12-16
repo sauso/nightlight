@@ -228,7 +228,11 @@ describe('far pre-window put-downs need watched evidence', () => {
       const night = computeNight(CHILD, DATE);
       outcomes.push([night.status, hhmm(night.onset_at)]);
     }
-    assert.deepEqual(outcomes, [['no_sleep', null], ['empty', null]]);
+    // The later clock is 60 of this window's 720 minutes in. It read `empty` (no onset) until an open night stopped being called
+    // empty before half of its window had gone (EMPTY_IN_PROGRESS_MIN_FRAC, sleep-empty-in-progress.test.js): it is now the `ok`
+    // night it becomes, with the first quiet run INSIDE the window as its onset. What this test pins is unchanged: the 17:19
+    // put-down never anchors the onset, at either clock.
+    assert.deepEqual(outcomes, [['no_sleep', null], ['ok', '19:20']]);
   });
 
   test('guard: a cut after sufficient stirs keeps a real far-early onset', () => {
@@ -335,7 +339,10 @@ describe('far pre-window put-downs need watched evidence', () => {
     t.mock.timers.enable({ apis: ['Date'], now: at(19, 22).getTime() });
     assert.equal(hhmm(computeNight(CHILD, DATE).onset_at), '18:20');
     t.mock.timers.setTime(at(21, 10).getTime());
-    assert.equal(computeNight(CHILD, DATE).onset_at, null);
+    // 130 of the window's 720 minutes: it read `empty` (no onset) here until an open night stopped being called empty before half
+    // of its window had gone (EMPTY_IN_PROGRESS_MIN_FRAC). It is now the `ok` night it becomes, with the first quiet run INSIDE
+    // the window as its onset. What this test pins is unchanged: the 18:20 pre-window anchor of the 19:22 clock is gone.
+    assert.equal(hhmm(computeNight(CHILD, DATE).onset_at), '19:20');
   });
 
   test('guard: a pre-window onset is preserved when a daylight-saving change follows the window', () => {

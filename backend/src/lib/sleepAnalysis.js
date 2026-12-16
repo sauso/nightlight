@@ -165,6 +165,31 @@ export const MIN_COVERAGE_FRAC = 0.5; // need WATCHED minutes (see motionSeen) f
 // coherent (at MIN_COVERAGE_FRAC this guard does nothing, above 1 nothing could ever be `empty`). A
 // constant, not a setting — documented in README "Sleep tracking" and KNOWN-ISSUES alongside #508.
 export const EMPTY_MIN_COVERAGE_FRAC = 0.9;
+// EMPTY BED, part three: NOT ON A NIGHT THAT IS STILL EARLY (owner, 2026-12-02). The empty-bed test (no in-bed peak at
+// EMPTY_BED_MAX_PEAK, no wake, no awake minute) was measured on whole nights: "even the quietest occupied night on record
+// stirred". Asked an hour into an open night it can pass for the WRONG reason. Staging, 2026-12-02 20:37: a child in bed since
+// 19:18 had every minute from his onset (19:34) read as ACTIVE although his in-bed peak was at most 0.0017, so the night's end
+// was a wake run that began AT the onset: the asleep span [onset, sleepEnd) was empty, `awake` and `wakeCount` were 0 over
+// nothing, and the three tests passed vacuously. The live "Tonight" card said "No one in the bed". (Why those minutes read as
+// active was not established: the activity-only analysis cannot tell a child lying awake from a noisy room.) An open night is
+// therefore not called `empty` until this fraction of its FULL window has elapsed (0.5: about 01:15 on a 19:30-07:00 window),
+// and shows as the `ok` it would otherwise be (here: awake since 19:34). The night is decided in full when its window closes;
+// a closed window is untouched by this. A closed night of the same shape, awake in the bed from onset to the window end, would
+// still read `empty`: not changed here, and none of the 120 recent stored nights replayed below was one.
+// ⚠️ 0.5 IS A JUDGMENT, not a measurement of how long children stay still: it is the owner's choice, then checked against the
+// stored nights (2026-12-02 snapshots, the 60 most recent `ok` nights each on prod and on staging, two children, one house):
+// the first minute after onset with an in-bed peak at EMPTY_BED_MAX_PEAK came a MEDIAN 103-105 minutes after the window opened,
+// the 90th percentile at 166-177 and the LATEST at 190 (prod) and 257 (staging), i.e. at most about a third of a 720-minute
+// window; every one of those 120 nights stirred. So half the window is conservative for this house, and the same evenings
+// replayed with the clock frozen showed the old rule calling 1 of 60 nights on each database `empty` at the first hour (the night
+// went on to be `ok`) and the new rule none. Another house may have a child who stays still for longer: nothing here knows.
+// A constant, not a setting. The cost, stated: a REALLY empty bed (the child is away) reads as asleep on the live card for
+// the first half of the window, then `empty`. That is the reversible direction: little acts on an open night's `empty`
+// (the nightly job, the "no one was in the bed" report and the frame sweep only see closed windows; the one live reader is the
+// wake watcher, which uses an open night's ONSET to start watching for wakes, and now gets it for such a child in the first
+// half of the window as it already did on every night not read as `empty`; code review of #1262), while a wrong `empty` tells a
+// parent the camera lost their child. Any value in (0, 1] is coherent; 0 would restore the old behaviour.
+export const EMPTY_IN_PROGRESS_MIN_FRAC = 0.5;
 // WAS THIS MINUTE WATCHED? (issue #508) — true only when the motion detector actually analysed at least
 // one real frame in it. The ONE definition every `activity_samples` reader in this file uses (the main
 // timeline, the departure scan's extRows, the metrics extension's extraRows), so the three can never
@@ -3146,7 +3171,12 @@ function computeNightPass(childId, nightDate, { includeTimeline = false, context
     // discard timelapse frames. Prefer reversible ok, as the faulty-microphone guard already does.
     let unwitnessedSound = false;
     for (let i = onset; i < sleepEnd; i++) if (soundAt[i] && !soundWitnessed(i)) { unwitnessedSound = true; break; }
-    if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound) {
+    // Part three (EMPTY_IN_PROGRESS_MIN_FRAC): an open night is not called empty before half of its FULL window has elapsed.
+    // `winMin` is the ELAPSED part of the window, so this compares it with the whole window's length; a closed night has
+    // `inProgress` false and goes straight past this. Placed AFTER the coverage `no_data` gate above, so a badly watched
+    // open night is still `no_data`, and it skips ONLY the `empty` return below, so the night falls through to `ok`.
+    const tooEarlyForEmpty = inProgress && winMin < ((endUtc.getTime() - startUtc.getTime()) / 60000) * EMPTY_IN_PROGRESS_MIN_FRAC;
+    if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !tooEarlyForEmpty) {
       return {
         ...result,
         status: 'empty',

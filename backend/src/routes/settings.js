@@ -1,5 +1,8 @@
 import { Router } from 'express';
+import rateLimit from 'express-rate-limit';
 import db from '../db.js';
+import { createScanManager } from '../lib/cameraDiscovery.js';
+import { discoverMqttBrokers } from '../lib/mqttDiscovery.js';
 import { requireAuth, requireAdmin, optionalAuth, isAdminRequest } from '../middleware/auth.js';
 import { refreshMqttConnection, mqttStatus, mqttBrokerUrl, parseMqttCa } from '../lib/mqttClient.js';
 import { applyRecordingSettingsChange } from '../lib/clipCapture.js';
@@ -113,6 +116,47 @@ router.get('/mqtt', requireAuth, requireAdmin, (req, res) => {
 // Admin-only: live broker connection state, for the "Connected" indicator on the Settings hub.
 router.get('/mqtt/status', requireAuth, requireAdmin, (req, res) => {
   res.json(mqttStatus());
+});
+
+// Find my MQTT broker (lib/mqttDiscovery.js). ONE admin-pressed search: Home Assistant first (an mDNS announcement, then the
+// MQTT ports on that machine) and, only when that finds no broker, this server's own subnet. It shares one scan server-wide (a
+// second press while one runs gets the same scan), is limited per admin like the ESPHome search, and answers `no-store`: a
+// result is a list of private LAN addresses. The targets are never taken from the request; the body is ignored.
+// Typical worst case is about 16 s (5 s listening, then up to 1012 checks, 48 at a time, a silent host costing 0.5 s). The scan
+// manager stops EVERY search at 30 s and keeps what it had found; a network where many hosts hold a port open without
+// answering (1.5 s each, so about 33 s for a full /24, found by the #1264 review) would be cut there. The card says 30 s.
+const mqttDiscoveryLimiter = rateLimit({
+  windowMs: 60_000, limit: 5, standardHeaders: true, legacyHeaders: false,
+  // Per ADMIN, not per admin and address: the claim is "5 searches a minute per admin", and keying on the address too gave one
+  // admin a fresh budget from every address (code review of #1261). The ESPHome search keys on both; this one is the scanner.
+  keyGenerator: (req) => `mqtt-find|${req.user.id}`,
+  message: { error: 'Too many broker searches. Try again in a minute.' },
+});
+// The broker already saved, as `host:port`, so the screen can mark it instead of offering it as new.
+export function existingMqttHostsForDiscovery() {
+  const s = db.prepare('SELECT mqtt_host, mqtt_port, mqtt_tls FROM settings WHERE id = ?').get('app');
+  if (!s?.mqtt_host) return new Set();
+  return new Set([`${s.mqtt_host}:${s.mqtt_port || (s.mqtt_tls ? 8883 : 1883)}`]);
+}
+// `mode: 'auto'` is the whole point of the one button (Home Assistant, then the subnet if nothing was found); the factory takes
+// the search so a test can see which mode the route asks for.
+export const createMqttDiscoveryScan = (discover = discoverMqttBrokers) => createScanManager({
+  discover: (options) => discover({ ...options, mode: 'auto' }), existingHosts: existingMqttHostsForDiscovery,
+});
+let mqttDiscoveryScan = createMqttDiscoveryScan();
+export function setMqttDiscoveryScanForTest(scan) { mqttDiscoveryScan = scan; }
+router.post('/mqtt/discover', requireAuth, requireAdmin, mqttDiscoveryLimiter, (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  res.json(mqttDiscoveryScan.start());
+});
+router.get('/mqtt/discover/:scanId', requireAuth, requireAdmin, (req, res) => {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.params.scanId)) {
+    return res.status(404).json({ error: 'Broker search not found.' });
+  }
+  const scan = mqttDiscoveryScan.get(req.params.scanId);
+  if (!scan) return res.status(404).json({ error: 'Broker search not found.' });
+  res.set('Cache-Control', 'private, no-store');
+  return res.json({ done: scan.done, candidates: scan.candidates, sourceErrors: scan.sourceErrors, endsAt: scan.endsAt });
 });
 
 // Admin-only: recording storage usage + where clips live, for the Settings → Recording display.

@@ -152,11 +152,22 @@ describe('loading an existing camera into the form', () => {
     expect(screen.getByLabelText('RTSP port').value).toBe('554');
     expect(screen.getByLabelText('Username').value).toBe('viewer');
     expect(screen.getByLabelText('Child (optional)').value).toBe('kid-1');
-    // The stream paths and the MQTT topic sit behind the Advanced row (#1076), so they are read once it is open.
+    // The stream paths sit behind the Advanced row (#1076), so they are read once it is open.
     await openAdvanced(user);
     expect(screen.getByLabelText('Stream path').value).toBe('/stream1');
     expect(screen.getByLabelText('Low-quality stream path (optional)').value).toBe('/stream2');
-    expect(screen.getByLabelText(/MQTT topic/).value).toBe('room/temp');
+    // The MQTT topic of a SAVED camera is no longer here: it is on the Room climate screen (owner, 2026-12-02).
+    expect(screen.queryByLabelText(/MQTT topic/)).toBeNull();
+  });
+
+  test('the Room climate row says where the camera reads its climate from, and a save leaves the MQTT topic out of the request', async () => {
+    const { user } = mount();
+    const row = await screen.findByRole('button', { name: /Temperature and humidity/ });
+    expect(row).toHaveTextContent('MQTT');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    const body = await saved(putSpy);
+    // Absent, not empty: absent means "keep what is stored", so this save cannot put back a topic changed on the other screen.
+    expect('mqtt_topic' in body).toBe(false);
   });
 
   test('★ the password box is EMPTY, and says the stored one is unchanged', async () => {
@@ -760,7 +771,7 @@ describe('removing a camera', () => {
 // the rule for when the rarely used ones (behind "Advanced") are shown. Each test here fails on the pre-#1076 form.
 // ---------------------------------------------------------------------------------------------------------------
 const advancedRow = () => screen.getByRole('button', { name: /^Advanced/ });
-const HIDDEN_IN_ADVANCED = ['Stream path', 'Low-quality stream path (optional)', /MQTT topic/, 'Talk username'];
+const HIDDEN_IN_ADVANCED = ['Stream path', 'Low-quality stream path (optional)', 'Talk username'];
 const expectAdvancedClosed = () => {
   expect(advancedRow()).toHaveAttribute('aria-expanded', 'false');
   HIDDEN_IN_ADVANCED.forEach((label) => expect(screen.queryByLabelText(label), `${label} is not reachable while closed`).toBeNull());
@@ -932,7 +943,9 @@ describe('#1076 the form is in groups, with the rarely used fields behind Advanc
     await screen.findByLabelText('Name');
     await openAdvanced(user);
     const controls = [...container.querySelectorAll('input, select')];
-    expect(controls.length).toBeGreaterThanOrEqual(11);
+    // 10, not 11: a saved camera's MQTT topic box moved to its Room climate screen (owner, 2026-12-02). The count is only
+    // a guard that the loop below is not vacuous.
+    expect(controls.length).toBeGreaterThanOrEqual(10);
     controls.forEach((control) => expect(control.closest('.field'), `#${control.id} is inside a .field`).not.toBeNull());
   });
 });

@@ -339,6 +339,39 @@ export function getEsphomeEntities(deviceId) {
       value: v?.value ?? null, age_s: v?.updatedAt == null ? null : Math.floor((now - v.updatedAt) / 1000) }; });
 }
 
+// The live value of ONE active numeric sensor, from memory (no request to the device, no database write): used by the
+// room-climate source (lib/climateSource.js). Null unless the entity is active, the device is connected right now and it
+// has reported since connecting (changed() clears every value on a disconnect, so a dropped device never hands back its
+// last value as if current). `updatedAt` is the device clock() at the last valid update; the caller judges how old is too old.
+export function getEsphomeLive(entityId) {
+  const row = db.prepare("SELECT device_id, object_id, device_class, unit FROM esphome_entities WHERE id = ? AND active = 1 AND kind = 'sensor'").get(entityId);
+  if (!row) return null;
+  const entry = devices.get(row.device_id);
+  if (!entry || entry.state !== 'connected') return null;
+  const item = entry.entities.get(row.object_id);
+  if (!item || item.value == null || item.updatedAt == null) return null;
+  return { value: item.value, updatedAt: item.updatedAt, device_class: row.device_class, unit: row.unit };
+}
+
+// The room-climate screen's queries live here, with the other SQL on the ESPHome tables, so the camera route and
+// lib/climateSource.js never name one (the boundary pinned by esphome-boundaries.test.js, #506). Both read entity
+// METADATA only (what a sensor is called and measures), never the stored per-minute history.
+// One active numeric sensor (null when it is retired, deleted or not a numeric sensor).
+export function getClimateEntity(entityId) {
+  return db.prepare("SELECT device_class, unit FROM esphome_entities WHERE id = ? AND active = 1 AND kind = 'sensor'").get(entityId) ?? null;
+}
+
+// Every active numeric sensor that claims a temperature or humidity device class, oldest device first. The caller
+// decides which of them it can read (the unit).
+export function listClimateEntities() {
+  return db.prepare(
+    `SELECT e.id, e.name, e.device_class, e.unit, d.name AS device_name
+       FROM esphome_entities e JOIN esphome_devices d ON d.id = e.device_id
+      WHERE e.active = 1 AND e.kind = 'sensor' AND e.device_class IN ('temperature', 'humidity')
+      ORDER BY d.id, e.id`
+  ).all();
+}
+
 export async function testEsphomeDevice(config, { signal, open = openDevice } = {}) {
   if (testBusy) return { busy: true };
   testBusy = true;

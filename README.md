@@ -25,7 +25,7 @@ Built for parents. Friendly to self-hosters. Open source.
   </tr>
 </table>
 
-[See the full walkthrough](docs/README.md#visual-walkthrough), from first-run setup to a caregiver's view. These are captures of a made-up household with a synthetic camera picture, not live footage or real data, and they may lag behind the latest UI.
+[See the full walkthrough](docs/README.md#visual-walkthrough), from first-run setup to a caregiver's view. These are captures of a made-up household with sample footage and photos, not live footage or real data, and they may lag behind the latest UI.
 
 ## Why Nightlight?
 

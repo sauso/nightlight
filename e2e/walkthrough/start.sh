@@ -23,5 +23,16 @@ fi
 node /app/src/lib/demoSeed.js
 node /app/demo/prepare.mjs
 
-env -i PATH="$PATH" HOME=/app TMPDIR=/tmp /usr/local/bin/mediamtx /app/demo/fakecam.yml &
+# Optional real footage and photos (run.sh WALK_MEDIA): one fake-camera path per child, each seeded camera pointed at
+# its own, and the children's photos set. Without a media folder none of this runs and the captures keep the plain
+# synthetic picture. The config is a COPY, because /app/demo is mounted read-only. tr strips the carriage returns a
+# Windows checkout puts in the two YAML files: the folded `runOnInit:` command must not end in one.
+fakecam=/app/demo/fakecam.yml
+if [ -f /app/demo/avery.mp4 ] && [ -f /app/demo/riley.mp4 ]; then
+  node /app/demo/media.mjs
+  fakecam=/tmp/fakecam-media.yml
+  { cat /app/demo/fakecam.yml; echo; cat /app/demo/fakecam-media-paths.yml; } | tr -d '\r' > "$fakecam"
+fi
+
+env -i PATH="$PATH" HOME=/app TMPDIR=/tmp /usr/local/bin/mediamtx "$fakecam" &
 exec node src/index.js

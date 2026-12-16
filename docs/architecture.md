@@ -124,10 +124,29 @@ a blank password means "keep the existing one." Keep that invariant.
 - **`lib/rtspProbe.js`** — `validateRtspStream()` (ffprobe over TCP) runs on add/edit so a
   camera that can't be reached (bad creds/path/IP) isn't silently saved; the UI can override
   with `force` for a camera that's just momentarily offline.
+- **MQTT broker finder** (`lib/mqttDiscovery.js`, routes in `routes/settings.js`) — ONE admin-pressed search on the same
+  `createScanManager` / `useDiscoveryScan` / `DiscoveryCard` machinery as the two above: `POST /api/settings/mqtt/discover`
+  (results at `GET .../discover/:scanId`) runs `discoverMqttBrokers({ mode: 'auto' })`, which browses `_home-assistant._tcp`
+  for 5 s and probes 1883 and 8883 on the machines that answered, and ONLY IF that finds no broker probes 1883 and 8883
+  across this server's own /24 (at most two networks, 48 checks at once, skipping machines already checked). It was two
+  buttons and two routes in #1261; the owner found that unclear (2026-12-03). Usually under about 16 s; the scan manager stops every search at 30 s and keeps what it found. A probe is one connection and one MQTT CONNECT with no user name, password or will;
+  only a CONNACK counts as a broker. Targets are literal private IPv4 addresses from an mDNS record or the server's own
+  interfaces, never from a request, never public / loopback / 169.254. A hit only fills the settings form. The results are LAN
+  addresses, so the GET is on the demo guard's `DISCOVERY_GET_BLOCKLIST` and the POST is refused by its mutation allowlist.
 - **ESPHome device discovery** (`lib/esphomeDiscovery.js`, #1071) — browses `_esphomelib._tcp` over mDNS for up to
   30 seconds and only suggests private IPv4 addresses to admins; it never connects to or adds a device. It reuses
   `createScanManager` from `cameraDiscovery.js` through its own instance, so a camera search and a device search can
   run side by side (`POST /api/esphome/discover`, `GET /api/esphome/discover/:scanId`).
+- **Room climate sources** (`lib/climateSource.js`, `lib/sensorSampler.js`) — a camera's temperature and humidity have
+  three possible sources, in this order: a Nightlight Camera's own API (`usesApiClimate`), an ESPHome sensor
+  (`cameras.climate_esphome_temp` / `climate_esphome_humidity`, ids of `esphome_entities` rows), then its MQTT topic.
+  All three write the same `sensor_readings` table, one row per camera every 5 minutes, which is the only thing
+  `sleepAnalysis.js` `nightClimate`, the chart and the tile history read; nothing downstream knows the source. The
+  sampler gives a camera exactly one source and never falls back (a silent ESPHome sensor is a gap, not an MQTT
+  reading). The ESPHome value is the live in-memory one (`getEsphomeLive`, `esphomeManager.js`), not the per-minute
+  `esphome_readings`, and is accepted for 15 minutes. The pointers are plain integers, not foreign keys, and are
+  never cleared when a sensor is deleted: `esphome_entities.id` is AUTOINCREMENT, so a stale pointer can only ever mean
+  "that sensor, not reporting". `GET`/`PUT /api/cameras/:id/climate` (admin) list the sensors on offer and set the choice.
 
 ## Self-healing / reconciliation (`backend/src/index.js`)
 

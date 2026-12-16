@@ -22,6 +22,20 @@ export function usesCameraClimate(camera) {
   return camera?.sensor_source === SENSOR_SOURCE && parseSensorGroups(camera.sensor_groups).climate;
 }
 
+// True when this camera's room climate is switched OFF (MQTT and ESPHome both: the Room climate screen). A Nightlight Camera
+// whose own climate switch is on ignores it, as on the server (backend/src/lib/climateSource.js climateOff).
+export function climateOff(camera) {
+  return camera?.climate_off === 1 && !usesCameraClimate(camera);
+}
+
+// True when an ESPHome sensor is chosen as this camera's room temperature or humidity (the server then ignores its MQTT
+// topic, backend/src/lib/climateSource.js). The two ids are plain camera columns the camera list already carries. A
+// Nightlight Camera with its own climate switch on wins over both, as on the server.
+export function usesEsphomeClimate(camera) {
+  return !usesCameraClimate(camera)
+    && (Number.isInteger(camera?.climate_esphome_temp) || Number.isInteger(camera?.climate_esphome_humidity));
+}
+
 // The words for a poll status the server reports (cameraSensors.js liveSensors).
 export const STATUS_TEXT = {
   ok: 'Connected',
