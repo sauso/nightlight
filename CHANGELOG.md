@@ -9,6 +9,8 @@ features, patch bumps for fixes. History before 0.1.0 exists only as git history
 
 ## [Unreleased]
 
+## [0.53.0] - 2026-12-16
+
 ### Added
 
 - **Find my MQTT broker.** On **Settings → Integrations → MQTT**, one **Find my broker** button looks for your broker. It first listens for Home Assistant announcing itself (about 5 seconds) and checks ports 1883 and 8883 on the machine that answered, since that is where most Home Assistant users run their broker. Only if that finds no broker does it check the same two ports on every address of this server's own network (at most a /24, two networks); the card says so before you press it, because that is a port scan and can look odd to a network monitor. Picking a result only fills in the host, port and TLS; nothing is saved until you press Save, and Nightlight never tries a username or password (the result says whether the broker needs one, or allows anyone on your network to publish). Admins only, 5 searches a minute, refused in demo mode. Only private home-network addresses are ever checked, never one you typed, and in Docker's default bridge mode the search can only see the container's own network. See [mqtt.md](docs/mqtt.md#finding-your-broker).
