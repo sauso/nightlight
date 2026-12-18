@@ -2,21 +2,30 @@
 // about the TVs it connected. planning/tv-pairing-design.md §8. The server sends `kind`, `label` and `paired_from` on every
 // session; a server older than that sends none, and every row is then an ordinary one.
 
+import { createTranslator, ENGLISH } from './i18n.js';
+
 export const isTvSession = (s) => s?.kind === 'tv';
+
+// #1282 phase 2a: tvTitle and tvConnectedLine take the screen's translator as an optional last argument. Only SessionLines.jsx
+// calls them, and it passes its own; called without one (a caller that has no provider) they answer in English, as before.
+// revokeNote below is NOT moved: Settings -> Users (a later phase) still reads its English sentence from here.
+const english = createTranslator(ENGLISH);
 
 // The TV's own name for itself is untrusted text and is shown as text only (React escapes it). A TV that calls itself just "TV"
 // (the TV app's own label, pages/TvPair.jsx) would read "TV (TV)", so it shows once.
-export function tvTitle(s) {
+export function tvTitle(s, t = english) {
   const label = typeof s?.label === 'string' ? s.label.trim() : '';
-  return label && label.toLowerCase() !== 'tv' ? `${label} (TV)` : 'TV';
+  return label && label.toLowerCase() !== 'tv' ? t('sessions.tvNamed', { label }) : t('sessions.tv');
 }
 
 // "Connected from <the phone or browser that approved it>, <when>". A TV signed in by password has no approving device
-// (`paired_from` is null), and saying "connected from" nothing would be wrong: it says how it signed in instead.
-export function tvConnectedLine(s, when) {
+// (`paired_from` is null), and saying "connected from" nothing would be wrong: it says how it signed in instead. `when` is
+// already formatted (home time zone; date wording is phase 3). Four whole sentences, not a sentence plus ", " + when, so a
+// language orders them its own way.
+export function tvConnectedLine(s, when, t = english) {
   const from = typeof s?.paired_from === 'string' ? s.paired_from.trim() : '';
-  const at = when ? `, ${when}` : '';
-  return from ? `Connected from ${from}${at}` : `Signed in with a password${at}`;
+  if (from) return when ? t('sessions.connectedFromAt', { from, when }) : t('sessions.connectedFrom', { from });
+  return when ? t('sessions.signedInWithPasswordAt', { when }) : t('sessions.signedInWithPassword');
 }
 
 // The sentence on the confirmation for ending a session (design §8): revoking a session also disconnects the TVs it connected

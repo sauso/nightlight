@@ -1,5 +1,6 @@
 import { useHomeTime } from '../lib/useHomeTime.js';
 import { isTvSession, tvTitle, tvConnectedLine } from '../lib/tvSessions.js';
+import { useT } from '../lib/I18nContext.jsx';
 
 // The two text lines of a row in a sessions list: what it is, and when it was last active. An ordinary session shows its browser
 // string (as it always did); a TV shows its label and "TV", and where it was connected from (planning/tv-pairing-design.md §8).
@@ -9,11 +10,12 @@ import { isTvSession, tvTitle, tvConnectedLine } from '../lib/tvSessions.js';
 const WHEN = Object.freeze({ day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
 export default function SessionLines({ session, activeText }) {
+  const t = useT(); // first hook: the early return below must not change which hooks run
   const { dateTime } = useHomeTime();
   if (!isTvSession(session)) {
     return (
       <>
-        <div className="list-row__title">{session.device}{session.is_current ? ' (this device)' : ''}</div>
+        <div className="list-row__title">{session.is_current ? t('sessions.currentDevice', { device: session.device }) : session.device}</div>
         <div className="camera-tile__sub">{activeText}</div>
       </>
     );
@@ -24,8 +26,8 @@ export default function SessionLines({ session, activeText }) {
   const when = Number.isFinite(created.getTime()) ? dateTime(created, WHEN) : '';
   return (
     <>
-      <div className="list-row__title">{tvTitle(session)}{session.is_current ? ' (this device)' : ''}</div>
-      <div className="camera-tile__sub">{tvConnectedLine(session, when)}</div>
+      <div className="list-row__title">{session.is_current ? t('sessions.currentDevice', { device: tvTitle(session, t) }) : tvTitle(session, t)}</div>
+      <div className="camera-tile__sub">{tvConnectedLine(session, when, t)}</div>
       <div className="camera-tile__sub">{activeText}</div>
     </>
   );

@@ -30,10 +30,10 @@ const SUBTITLES = {
   review: tk('setup.subtitle.review'),
 };
 
-// What is translated here is the chrome (the step counter, Back, Save and exit, Try again) and the titles. The bodies of the
-// signed-in setup guide (Setup.jsx and the cards it shows) are English until phase 2, so with a second language registered the
-// guide would show a translated title over an English body. Nothing can show that today (only English is registered), and
-// phase 2 must land before any language is.
+// What is translated here is the chrome (the step counter, Back, Save and exit, Try again) and the titles; the bodies of the
+// signed-in setup guide (Setup.jsx and the cards it shows) moved onto t() in phase 2a. What stays English inside the guide is
+// listed in docs/translating.md (the camera tile on the picture-check step, and text that came from the server). `error` and
+// `primary.label` arrive here as finished text: Setup.jsx looks the words up at render before passing them.
 export default function SetupStepShell({ step, error, busy, onBack, onExit, onRetry, primary, subtitle, children, terminal = false }) {
   const t = useT();
   const position = STEPS.indexOf(step) + 1;
