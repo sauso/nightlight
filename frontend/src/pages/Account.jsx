@@ -396,7 +396,9 @@ export default function Account() {
 
       {revoking && (
         <Modal title={t('account.revoke.title')} onClose={() => setRevoking(null)}>
-          <p>{t('account.revoke.body', { device: revoking.device, note: tvNote(revoking) ?? '' })}</p>
+          {/* `device ?? ''`, like `note` beside it: a session row with no device string must read as an empty name, not as the literal
+              `{device}` that t() leaves for a missing value (same defect as SessionLines, found by the 2a review). */}
+          <p>{t('account.revoke.body', { device: revoking.device ?? '', note: tvNote(revoking) ?? '' })}</p>
           <ModalActions>
             <button className="btn btn-secondary" type="button" onClick={() => setRevoking(null)}>{t('account.cancel')}</button>
             <button className="btn btn-danger" type="button" onClick={() => { const s = revoking; setRevoking(null); terminateSession(s); }}>{t('account.signOut')}</button>

@@ -94,9 +94,9 @@ The setup guide (every step, its buttons and its messages) and **Settings → Ac
 notifications, sign-in sessions and two-step sign-in) read the word files. Their short list of exceptions, all English
 for now:
 
-- **The camera picture-check step and the camera discovery and manual forms** (the screens inside "Add a camera") are
-  translated in a later update. The step's own title, buttons and messages are translated; the camera tile and the
-  forms it shows are not.
+- **The camera discovery list and the manual camera form** (the screens inside "Add a camera") are translated in a later
+  update. The picture-check step is translated end to end, including the camera tile it shows (see the live view,
+  below).
 - **A "couldn't load" message and the dialogs' own buttons** (the shared load-failed notice, the back link and modal
   chrome) stay English until the shared parts are moved.
 - **Error text** worded by the server, or by the app's request code, is shown as it arrives. Tailscale's own error line
@@ -108,11 +108,31 @@ for now:
 - **A letter shown in a round avatar**, when a child or person has no name yet, stays the English fallback; it is
   hidden from screen readers.
 
+## What the live view and the camera list do not translate yet
+
+The Live page (the camera tiles, the three-state audio button, the camera sheet, the pull-to-reconnect line, the
+drag-to-reorder announcements and the empty states), the two video players' own words, the **Cameras** page and the
+"Camera not connecting?" report box read the word files. What stays English for now:
+
+- **The camera settings screens** (the camera form, the crib zone picker, the sensor and detection settings) and the
+  tile shown on a child's page are translated in later updates. So is the back button's own "Back to" wording: the label
+  it shows after it (Live, Cameras) is translated.
+- **A "couldn't load" notice and the Remove camera dialog** (shared with the camera settings screen) stay English until
+  the shared parts are moved.
+- **Messages from the server, the browser or the microphone code** are shown as they arrive: why a recording, a reboot or
+  a talk request was refused, what the stream request answered when it failed, and the two-way talk errors.
+- **The note on a GitHub issue the report box opens** is English on purpose: the project's maintainers read it, whatever
+  language the person reporting speaks.
+- **The names of two standards** ("ONVIF", "PTZ") on a camera card, like the app's own name, are not translated.
+- **Numbers, units and times are left as they are**: the temperature and humidity chips on a tile, the recording timer
+  and the time a silence ends (phase 3). A sentence around one takes it as a value.
+- **The native app's own prompts** (the background-audio notification, the permission dialogs) are the native app's.
+
 ## Adding a language (planned)
 
 This does not work end to end yet: only the navigation bar, the Settings menu, the screens before sign-in, the setup
-guide and the Account page read the word files so far, and no language file ships. Once more screens do, adding a
-language will be:
+guide, the Account page and the live view with the camera list read the word files so far, and no language file ships.
+Once more screens do, adding a language will be:
 
 1. Copy `frontend/src/locales/en.json` to `frontend/src/locales/<code>.json` and translate the phrases. Keep every
    `{placeholder}` exactly as it is in English.

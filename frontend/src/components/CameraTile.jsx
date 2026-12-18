@@ -17,6 +17,16 @@ import BreathingDot from './BreathingDot.jsx';
 import { cameraState } from '../lib/cameraStatus.js';
 import RecordIcon from './icons/RecordIcon.jsx';
 import ModalActions from './ModalActions.jsx';
+import { useT } from '../lib/I18nContext.jsx';
+import { tk } from '../lib/i18n.js';
+import { messageText, fromServer } from '../lib/i18nParts.jsx';
+
+// WORDS (#1282, translations phase 2b-1). Every phrase on the tile goes through t() (keys `camera.*`); which phrase shows is chosen
+// by exactly the logic it was before. What stays as it arrived: the server's own message when a record, reboot or talk request
+// fails (`{ text }`, English until phase 4), the numbers and units of the reading chips and the elapsed timer (phase 3), and the
+// time the mute ends (home-time formatting, phase 3), which a sentence takes as a {time} placeholder. A failure message this tile
+// KEEPS in state (recError, rebootMsg, talkError) is a { key } or { text } and is resolved where it is drawn, so a language that
+// finishes loading after the failure still reaches it (lib/i18nParts.jsx, messageText).
 
 // The tile's quick motion/sound/schedule toggles write to the same /detection endpoint the full
 // DetectionSettings screens do, and since #444 both go through the same per-camera save queue
@@ -101,6 +111,7 @@ function TileStatusDot({ dot, className = '' }) {
 }
 
 export default function CameraTile({ camera, childName, dragHandleProps, refreshNonce = 0, onRecordingSaved, frameTestId, onFrames }) {
+  const t = useT(); // first hook, as everywhere on t()
   const { settings } = useSettings();
   const { user } = useAuth();
   const { refresh: refreshCameras } = useCameras();
@@ -192,7 +203,7 @@ export default function CameraTile({ camera, childName, dragHandleProps, refresh
   const [talking, setTalking] = useState(false);
   const talkStopRef = useRef(null);
   const talkTimeoutRef = useRef(null);
-  const [talkError, setTalkError] = useState('');
+  const [talkError, setTalkError] = useState(''); // a message: { key } or { text } (see the note at the top), '' = none
 
   // On-demand recording. The server owns the recording state (so a reload, or a second device, sees a
   // capture that's still running); `camera.recording` / `elapsed_s` come back on the camera row, and we
@@ -209,8 +220,8 @@ export default function CameraTile({ camera, childName, dragHandleProps, refresh
 
   useEffect(() => {
     if (!recording) return;
-    const t = setInterval(() => setRecElapsed((s) => s + 1), 1000);
-    return () => clearInterval(t);
+    const tick = setInterval(() => setRecElapsed((s) => s + 1), 1000); // not `t`: that is the translator
+    return () => clearInterval(tick);
   }, [recording]);
 
   async function toggleRecord() {
@@ -230,7 +241,8 @@ export default function CameraTile({ camera, childName, dragHandleProps, refresh
       }
     } catch (err) {
       // The server refuses with a clear reason (feature off, camera not buffering, disk full).
-      setRecError(err.message || 'Recording failed');
+      // The server's reason as it came, or our own words when it sent none (a key, so a late language reaches it).
+      setRecError(fromServer(err.message) || { key: tk('camera.recordFailed') });
       setRecording(false);
       later(() => setRecError(''), 4000);
     } finally {
@@ -245,7 +257,8 @@ export default function CameraTile({ camera, childName, dragHandleProps, refresh
     setTalkError('');
     setTalking(true);
     talkStopRef.current = startTalk(camera.id, {
-      onError: (msg) => { setTalkError(msg || 'Talk failed'); stopTalking(); },
+      // `msg` is lib/twoWayTalk.js's own English sentence (a lib helper: listed in docs/translating.md, English until phase 4).
+      onError: (msg) => { setTalkError(fromServer(msg) || { key: tk('camera.talkFailed') }); stopTalking(); },
     });
     clearTimeout(talkTimeoutRef.current);
     talkTimeoutRef.current = setTimeout(stopTalking, TALK_MAX_MS);
@@ -313,7 +326,7 @@ export default function CameraTile({ camera, childName, dragHandleProps, refresh
   const [restarting, setRestarting] = useState(false); // "Restart stream" in flight
   const [rebooting, setRebooting] = useState(false); // "Restart camera" (ONVIF reboot) in flight
   const [confirmAction, setConfirmAction] = useState(null); // null | 'restart' | 'reboot' — inline confirm
-  const [rebootMsg, setRebootMsg] = useState(''); // transient error text if a reboot request is rejected
+  const [rebootMsg, setRebootMsg] = useState(''); // transient message ({ key } or { text }) if a reboot request is rejected
 
   // Force a fresh server-side restart of this camera's stream — clears a feed that's drifted behind live
   // or wedged. The players reconnect on their own once the transcoder relaunches (~5s). Both this and the
@@ -335,7 +348,7 @@ export default function CameraTile({ camera, childName, dragHandleProps, refresh
     try {
       await api.post(`/cameras/${camera.id}/reboot`, {});
     } catch (e) {
-      setRebootMsg(e?.message || 'Reboot failed');
+      setRebootMsg(fromServer(e?.message) || { key: tk('camera.rebootFailed') });
       later(() => setRebootMsg(''), 5000);
     }
     // Keep the button disabled while the camera is away and reconnecting.
@@ -356,7 +369,15 @@ export default function CameraTile({ camera, childName, dragHandleProps, refresh
   // the silence lasts (the server also nulls it after expiry), and nothing at all when the server sent
   // none: a silence set before this existed, or by an older server.
   const snoozedBy = snoozedUntil && camera.alerts_snoozed_by ? camera.alerts_snoozed_by : null;
-  const snoozeText = snoozedBy ? `${snoozeLabel} by ${snoozedBy}` : snoozeLabel;
+  // "<time> by <who>" is no longer built here: the two sentences that carry it (the mute button and the chip's tooltip) each
+  // have a "with who" and a "without who" phrase, so a language orders time and name its own way. `snoozeLabel` (the formatted
+  // time, phase 3) goes in as {time}; `snoozedBy` is set whenever the "with who" phrase is the one chosen, so {user} is never empty.
+  const mutedUntil = () => (snoozedBy
+    ? t('camera.mutedUntilBy', { time: snoozeLabel, user: snoozedBy })
+    : t('camera.mutedUntil', { time: snoozeLabel }));
+  const alertsMutedUntil = () => (snoozedBy
+    ? t('camera.alertsMutedUntilBy', { time: snoozeLabel, user: snoozedBy })
+    : t('camera.alertsMutedUntil', { time: snoozeLabel }));
   async function snoozeAlerts(minutes) {
     if (snoozeBusy) return;
     setShowSilenceMenu(false);
@@ -438,7 +459,8 @@ export default function CameraTile({ camera, childName, dragHandleProps, refresh
   // `from` makes its back button return to Live, where the gear sheet was opened.
   function openCameraSettings() {
     closeMenu();
-    navigate(`/cameras/${camera.id}`, { state: { from: { to: '/', label: 'Live' } } });
+    // The back button's label travels in router state, so it is looked up here, at click time, in the language now showing.
+    navigate(`/cameras/${camera.id}`, { state: { from: { to: '/', label: t('nav.live') } } });
   }
   const manualModeRef = useRef(false);
   const videoWrapRef = useRef(null);
@@ -645,14 +667,15 @@ export default function CameraTile({ camera, childName, dragHandleProps, refresh
     }
   }, [canBackgroundAudio, audioState, muteKey]);
 
+  // The three-state audio button's label. Which of the four is chosen is the same logic as before; only the words moved.
   const audioLabel =
     audioState === 'off'
-      ? `${camera.name} muted - tap to unmute`
+      ? t('camera.audio.off', { name: camera.name })
       : audioState === 'bg'
-        ? `${camera.name} listening in background - tap to return to normal audio`
+        ? t('camera.audio.background', { name: camera.name })
         : canBackgroundAudio
-          ? `${camera.name} audio on - tap to mute, tap twice for background listening`
-          : `Mute ${camera.name}`;
+          ? t('camera.audio.onBackground', { name: camera.name })
+          : t('camera.audio.on', { name: camera.name });
 
   // Clean up any pending single-tap timer if the tile unmounts mid-wait.
   useEffect(() => () => clearTimeout(singleTapTimeoutRef.current), []);
@@ -736,7 +759,7 @@ export default function CameraTile({ camera, childName, dragHandleProps, refresh
   }
   // Stop any active hold-loop if the tile unmounts mid-press.
   useEffect(() => () => { ptzHoldingRef.current = false; }, []);
-  const tileState = cameraState(camera);
+  const tileState = cameraState(camera, t);
 
   return (
     <div className="camera-tile">
@@ -786,7 +809,7 @@ export default function CameraTile({ camera, childName, dragHandleProps, refresh
         <button
           className="pip-btn"
           onClick={enterPip}
-          aria-label={`Pop out ${camera.name} as a floating window`}
+          aria-label={t('camera.popOut', { name: camera.name })}
         >
           <PictureInPicture2 size={16} />
         </button>
@@ -794,7 +817,7 @@ export default function CameraTile({ camera, childName, dragHandleProps, refresh
         <button
           className="settings-btn"
           onClick={() => setModeMenuOpen((o) => !o)}
-          aria-label="Camera settings"
+          aria-label={t('camera.cameraSettings')}
           aria-expanded={modeMenuOpen}
         >
           <Settings size={16} />
@@ -806,7 +829,7 @@ export default function CameraTile({ camera, childName, dragHandleProps, refresh
             <div
               className="tile-menu"
               role="dialog"
-              aria-label={`${camera.name} settings`}
+              aria-label={t('camera.settingsOf', { name: camera.name })}
               ref={sheetRef}
               onTouchStart={onSheetTouchStart}
               onTouchMove={onSheetTouchMove}
@@ -823,15 +846,15 @@ export default function CameraTile({ camera, childName, dragHandleProps, refresh
                 <span>{tileState.word}</span>
               </div>
 
-              <div className="tile-menu__label">Connection mode</div>
-              <div className="seg-track" role="group" aria-label="Connection mode" style={{ marginBottom: 12 }}>
+              <div className="tile-menu__label">{t('camera.connectionMode')}</div>
+              <div className="seg-track" role="group" aria-label={t('camera.connectionMode')} style={{ marginBottom: 12 }}>
                 <button
                   type="button"
                   className={`seg-track__btn${mode === 'live' ? ' seg-track__btn--active' : ''}`}
                   aria-pressed={mode === 'live'}
                   onClick={() => selectMode('live')}
                 >
-                  Low latency
+                  {t('camera.lowLatency')}
                 </button>
                 <button
                   type="button"
@@ -839,21 +862,21 @@ export default function CameraTile({ camera, childName, dragHandleProps, refresh
                   aria-pressed={mode === 'compat'}
                   onClick={() => selectMode('compat')}
                 >
-                  Compatibility
+                  {t('camera.compatibility')}
                 </button>
               </div>
 
               {camera.has_sub && (
                 <>
-                  <div className="tile-menu__label">Quality</div>
-                  <div className="seg-track" role="group" aria-label="Stream quality" style={{ marginBottom: 12 }}>
+                  <div className="tile-menu__label">{t('camera.quality.label')}</div>
+                  <div className="seg-track" role="group" aria-label={t('camera.quality.stream')} style={{ marginBottom: 12 }}>
                     <button
                       type="button"
                       className={`seg-track__btn${quality === 'high' ? ' seg-track__btn--active' : ''}`}
                       aria-pressed={quality === 'high'}
                       onClick={() => setQuality('high')}
                     >
-                      High
+                      {t('camera.quality.high')}
                     </button>
                     <button
                       type="button"
@@ -861,7 +884,7 @@ export default function CameraTile({ camera, childName, dragHandleProps, refresh
                       aria-pressed={quality === 'low'}
                       onClick={() => setQuality('low')}
                     >
-                      Low
+                      {t('camera.quality.low')}
                     </button>
                   </div>
                 </>
@@ -869,8 +892,8 @@ export default function CameraTile({ camera, childName, dragHandleProps, refresh
 
               {isAdmin && (
                 <>
-                  <div className="tile-menu__label">Detection</div>
-                  <div className="detect-toggles" role="group" aria-label="Detection toggles">
+                  <div className="tile-menu__label">{t('camera.detection')}</div>
+                  <div className="detect-toggles" role="group" aria-label={t('camera.detectionToggles')}>
                     <button
                       type="button"
                       className={`detect-toggle${camera.detect_motion_enabled ? ' detect-toggle--on' : ''}`}
@@ -879,7 +902,7 @@ export default function CameraTile({ camera, childName, dragHandleProps, refresh
                       onClick={() => toggleDetection('motion')}
                     >
                       <Zap size={20} aria-hidden="true" />
-                      <span>Motion</span>
+                      <span>{t('camera.motion')}</span>
                     </button>
                     <button
                       type="button"
@@ -889,7 +912,7 @@ export default function CameraTile({ camera, childName, dragHandleProps, refresh
                       onClick={() => toggleDetection('sound')}
                     >
                       <AudioLines size={20} aria-hidden="true" />
-                      <span>Sound</span>
+                      <span>{t('camera.sound')}</span>
                     </button>
                     <button
                       type="button"
@@ -899,14 +922,14 @@ export default function CameraTile({ camera, childName, dragHandleProps, refresh
                       onClick={() => toggleDetection('schedule')}
                     >
                       <Bell size={20} aria-hidden="true" />
-                      <span>Alerts</span>
+                      <span>{t('camera.alerts')}</span>
                     </button>
                   </div>
                 </>
               )}
 
               {/* Quick-silence: temporarily mute this camera's alerts, e.g. when you're still up at bedtime. */}
-              <div className="tile-menu__label">Silence alerts</div>
+              <div className="tile-menu__label">{t('camera.silenceAlerts')}</div>
               <div className="silence-block">
                 {snoozedUntil ? (
                   <button
@@ -916,16 +939,16 @@ export default function CameraTile({ camera, childName, dragHandleProps, refresh
                     onClick={() => snoozeAlerts(0)}
                   >
                     <BellOff size={16} aria-hidden="true" />
-                    Muted until {snoozeText} · tap to un-mute
+                    {mutedUntil()}
                   </button>
                 ) : showSilenceMenu ? (
-                  <div className="silence-menu" role="group" aria-label="Silence duration">
+                  <div className="silence-menu" role="group" aria-label={t('camera.silence.duration')}>
                     <button type="button" className="btn btn-sm btn-secondary" disabled={snoozeBusy}
-                      onClick={() => snoozeAlerts(15)}>15 min</button>
+                      onClick={() => snoozeAlerts(15)}>{t('camera.silence.min15')}</button>
                     <button type="button" className="btn btn-sm btn-secondary" disabled={snoozeBusy}
-                      onClick={() => snoozeAlerts(30)}>30 min</button>
+                      onClick={() => snoozeAlerts(30)}>{t('camera.silence.min30')}</button>
                     <button type="button" className="btn btn-sm btn-secondary" disabled={snoozeBusy}
-                      onClick={() => snoozeAlerts(60)}>1 hour</button>
+                      onClick={() => snoozeAlerts(60)}>{t('camera.silence.hour1')}</button>
                   </div>
                 ) : (
                   <button
@@ -935,7 +958,7 @@ export default function CameraTile({ camera, childName, dragHandleProps, refresh
                     onClick={() => setShowSilenceMenu(true)}
                   >
                     <BellOff size={16} aria-hidden="true" />
-                    Silence alerts
+                    {t('camera.silenceAlerts')}
                   </button>
                 )}
               </div>
@@ -947,12 +970,12 @@ export default function CameraTile({ camera, childName, dragHandleProps, refresh
                   onClick={() => { setStopped(!stopped); closeMenu(); }}
                 >
                   {stopped ? <Play size={18} aria-hidden="true" /> : <Square size={18} aria-hidden="true" />}
-                  {stopped ? 'Start' : 'Stop'}
+                  {stopped ? t('camera.start') : t('camera.stop')}
                 </button>
                 {isAdmin && (
                   <button type="button" className="tile-menu__action" onClick={openCameraSettings}>
                     <Settings size={18} aria-hidden="true" />
-                    Camera settings
+                    {t('camera.cameraSettings')}
                   </button>
                 )}
               </div>
@@ -960,17 +983,15 @@ export default function CameraTile({ camera, childName, dragHandleProps, refresh
               {confirmAction ? (
                 <div style={{ marginBottom: 8 }}>
                   <div className="camera-tile__sub" style={{ margin: '0 2px 8px', textAlign: 'center' }}>
-                    {confirmAction === 'reboot'
-                      ? 'Power-cycle the camera? It goes fully offline for everyone for about 30–60 seconds while it reboots.'
-                      : 'Restart the stream? It reloads the feed for everyone.'}
+                    {confirmAction === 'reboot' ? t('camera.confirmReboot') : t('camera.confirmRestart')}
                   </div>
                   <ModalActions>
                     <button type="button" className="btn btn-secondary" onClick={() => setConfirmAction(null)}>
-                      Cancel
+                      {t('camera.cancel')}
                     </button>
                     <button type="button" className="btn btn-danger"
                       onClick={confirmAction === 'reboot' ? rebootCameraNow : restartStreamNow}>
-                      {confirmAction === 'reboot' ? 'Restart camera' : 'Restart stream'}
+                      {confirmAction === 'reboot' ? t('camera.restartCamera') : t('camera.restartStream')}
                     </button>
                   </ModalActions>
                 </div>
@@ -980,30 +1001,28 @@ export default function CameraTile({ camera, childName, dragHandleProps, refresh
                     <button type="button" className="btn btn-secondary" style={{ flex: 1 }}
                       onClick={() => setConfirmAction('restart')} disabled={restarting}>
                       <RotateCcw size={16} />
-                      {restarting ? 'Restarting…' : 'Restart stream'}
+                      {restarting ? t('camera.restarting') : t('camera.restartStream')}
                     </button>
                     {camera.reboot_capable && (
                       <button type="button" className="btn btn-secondary" style={{ flex: 1 }}
                         onClick={() => setConfirmAction('reboot')} disabled={rebooting}>
                         <Power size={16} />
-                        {rebooting ? 'Rebooting…' : 'Restart camera'}
+                        {rebooting ? t('camera.rebooting') : t('camera.restartCamera')}
                       </button>
                     )}
                   </div>
                   <div className="camera-tile__sub" style={{ margin: '-2px 2px 8px', textAlign: 'center' }}>
-                    {camera.reboot_capable
-                      ? 'Restart stream reloads the feed; Restart camera power-cycles it (~30–60s offline).'
-                      : "Reloads the feed for everyone — use if it's frozen or lagging behind."}
+                    {camera.reboot_capable ? t('camera.hintReboot') : t('camera.hintRestart')}
                   </div>
                   {rebootMsg && (
                     <div className="camera-tile__sub" style={{ margin: '-4px 2px 8px', textAlign: 'center', color: 'var(--offline)' }}>
-                      {rebootMsg}
+                      {messageText(t, rebootMsg)}
                     </div>
                   )}
                 </>
               )}
 
-              <button className="tile-menu__done" onClick={closeMenu}>Done</button>
+              <button className="tile-menu__done" onClick={closeMenu}>{t('camera.done')}</button>
             </div>
           </>
         )}
@@ -1013,7 +1032,7 @@ export default function CameraTile({ camera, childName, dragHandleProps, refresh
           <button
             className="ptz-btn"
             onClick={() => setPtzOpen((o) => !o)}
-            aria-label={`Move ${camera.name}`}
+            aria-label={t('camera.move', { name: camera.name })}
             aria-expanded={ptzOpen}
           >
             <Move size={16} />
@@ -1029,19 +1048,19 @@ export default function CameraTile({ camera, childName, dragHandleProps, refresh
                 setPtzOpen(false);
               }}
             />
-            <div className="ptz-pad" role="group" aria-label="Pan and tilt controls">
-              <button className="ptz-arrow" aria-label="Tilt up" {...ptzHold(0, PTZ_SPEED)}>
+            <div className="ptz-pad" role="group" aria-label={t('camera.panTilt')}>
+              <button className="ptz-arrow" aria-label={t('camera.tiltUp')} {...ptzHold(0, PTZ_SPEED)}>
                 <ChevronUp size={24} />
               </button>
               <div className="ptz-pad__mid">
-                <button className="ptz-arrow" aria-label="Pan left" {...ptzHold(-PTZ_SPEED, 0)}>
+                <button className="ptz-arrow" aria-label={t('camera.panLeft')} {...ptzHold(-PTZ_SPEED, 0)}>
                   <ChevronLeft size={24} />
                 </button>
-                <button className="ptz-arrow" aria-label="Pan right" {...ptzHold(PTZ_SPEED, 0)}>
+                <button className="ptz-arrow" aria-label={t('camera.panRight')} {...ptzHold(PTZ_SPEED, 0)}>
                   <ChevronRight size={24} />
                 </button>
               </div>
-              <button className="ptz-arrow" aria-label="Tilt down" {...ptzHold(0, -PTZ_SPEED)}>
+              <button className="ptz-arrow" aria-label={t('camera.tiltDown')} {...ptzHold(0, -PTZ_SPEED)}>
                 <ChevronDown size={24} />
               </button>
             </div>
@@ -1067,9 +1086,9 @@ export default function CameraTile({ camera, childName, dragHandleProps, refresh
           <button
             className={`talk-btn${talking ? ' talk-btn--active' : ''}`}
             onClick={toggleTalk}
-            aria-label={talking ? `Stop talking to ${camera.name}` : `Talk to ${camera.name}`}
+            aria-label={talking ? t('camera.talkStop', { name: camera.name }) : t('camera.talk', { name: camera.name })}
             aria-pressed={talking}
-            title={talkError || (talking ? 'Tap to stop' : 'Tap to talk')}
+            title={messageText(t, talkError) || (talking ? t('camera.talkStopHint') : t('camera.talkHint'))}
           >
             <Mic size={16} />
           </button>
@@ -1089,10 +1108,10 @@ export default function CameraTile({ camera, childName, dragHandleProps, refresh
           <button
             className={`rec-btn${recording ? ' rec-btn--active' : ''}`}
             onClick={toggleRecord}
-            aria-label={recording ? `Stop recording ${camera.name}` : `Record ${camera.name}`}
+            aria-label={recording ? t('camera.recordStop', { name: camera.name }) : t('camera.record', { name: camera.name })}
             aria-pressed={recording}
             disabled={recBusy}
-            title={recError || (recording ? 'Tap to stop and save' : 'Record this moment')}
+            title={messageText(t, recError) || (recording ? t('camera.recordStopHint') : t('camera.recordHint'))}
           >
             {/* Idle = ring with a centre dot (#680): the old solid disc was a lot of white on a bedside
                 screen at night. Recording keeps the solid disc inside the red chip, so the state change
@@ -1108,7 +1127,7 @@ export default function CameraTile({ camera, childName, dragHandleProps, refresh
         <button
           className="fullscreen-btn"
           onClick={toggleFullscreen}
-          aria-label={isFullscreen ? `Exit fullscreen` : `View ${camera.name} fullscreen`}
+          aria-label={isFullscreen ? t('camera.exitFullscreen') : t('camera.viewFullscreen', { name: camera.name })}
         >
           {isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
         </button>
@@ -1118,9 +1137,9 @@ export default function CameraTile({ camera, childName, dragHandleProps, refresh
             message and a one-tap way to bring it back. */}
         {stopped && (
           <div className="camera-tile__stopped">
-            <span>Camera stopped</span>
+            <span>{t('camera.cameraStopped')}</span>
             <button className="btn btn-sm" onClick={() => setStopped(false)}>
-              Start camera
+              {t('camera.startCamera')}
             </button>
           </div>
         )}
@@ -1128,7 +1147,7 @@ export default function CameraTile({ camera, childName, dragHandleProps, refresh
       <div className="camera-tile__meta">
         <div className="camera-tile__meta-left">
           {dragHandleProps && (
-            <button className="drag-handle" {...dragHandleProps} aria-label={`Reorder ${camera.name}`}>
+            <button className="drag-handle" {...dragHandleProps} aria-label={t('camera.reorder', { name: camera.name })}>
               <GripVertical size={16} />
             </button>
           )}
@@ -1139,16 +1158,17 @@ export default function CameraTile({ camera, childName, dragHandleProps, refresh
                 everyone else (owner decision, Live card option C). */}
             <div className="camera-tile__title">
               <div className="camera-tile__name">{camera.name}</div>
-              <span className="camera-tile__sr">, {tileState.word}</span>
+              {/* ", Online" as ONE phrase: a language may punctuate the pause its own way. */}
+              <span className="camera-tile__sr">{t('camera.srState', { state: tileState.word })}</span>
             </div>
-            <div className="camera-tile__sub">{childName || 'Unassigned'}</div>
+            <div className="camera-tile__sub">{childName || t('camera.unassigned')}</div>
           </div>
         </div>
         {/* Every camera's chips stack in the same right-hand column, a Nightlight Camera's too (owner screenshot
             2026-11-20: its side-by-side chips did not match the others). */}
         <div className="status-row">
           {snoozedUntil && (
-            <span className="camera-tile__reading" title={`Alerts muted until ${snoozeText}`}>
+            <span className="camera-tile__reading" title={alertsMutedUntil()}>
               <BellOff size={16} className="camera-tile__reading-icon" aria-hidden="true" />
               {snoozeLabel}
             </span>

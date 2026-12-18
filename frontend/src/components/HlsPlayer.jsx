@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import StreamUnavailableNotice from './StreamUnavailableNotice.jsx';
 import { getMediaToken } from '../lib/api.js';
 import { useVideoFrameProgress } from '../lib/useVideoFrameProgress.js';
+import { useT } from '../lib/I18nContext.jsx';
 
 // The token travels as a query param (not an Authorization header) because Safari's
 // native HLS playback fetches segments itself with no way for us to attach headers. It's the
@@ -18,6 +19,7 @@ const BLANK_POSTER =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1' height='1'%3E%3Crect width='1' height='1' fill='%230a0d1c'/%3E%3C/svg%3E";
 
 export default function HlsPlayer({ mediamtxPath, active, muted = false, statusUnknown = false, frameTestId, onFrames }) {
+  const t = useT(); // first hook (#1282, phase 2b-1): the overlay's words are looked up at render, from the player's state key
   const videoRef = useRef(null);
   const hlsRef = useRef(null);
   const stateRef = useRef('idle');
@@ -197,17 +199,17 @@ export default function HlsPlayer({ mediamtxPath, active, muted = false, statusU
           {state === 'load-failed' ? (
             // Takes priority over the unknown-status notice: this one has a fix the viewer can act on.
             <div className="stream-unavailable" role="alert">
-              <span>Couldn’t load the video player. Check your connection, then reload the page.</span>
+              <span>{t('player.loadFailed')}</span>
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => window.location.reload()}>
-                Reload
+                {t('player.reload')}
               </button>
             </div>
           ) : statusUnknown ? (
             <StreamUnavailableNotice onRetry={() => setReconnectKey((k) => k + 1)} />
           ) : (
             <>
-              {state === 'connecting' && <span>Connecting…</span>}
-              {state === 'error' && <span>No signal</span>}
+              {state === 'connecting' && <span>{t('player.connecting')}</span>}
+              {state === 'error' && <span>{t('player.noSignal')}</span>}
             </>
           )}
         </div>
