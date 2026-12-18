@@ -39,6 +39,9 @@ How they differ, because that is the part that surprises people:
   all show English.
   Signed out, the order is this device's last choice, then the browser's languages, then the household's; signed in, it
   is your own, then the household's. A language that is not on the list is skipped at every step.
+  One consequence to know: on the signed-out screens an English browser beats a household default of another language,
+  because the browser's list is read first and `en-US` is a language on the list. The household default shows there only
+  on a browser whose languages are not on the list. Once someone signs in, the household default applies as above.
 - **Notifications sent to the whole household** (Pushover, ntfy and Gotify have one shared recipient) will use the
   household language; the Nightlight app's own push alerts will use each person's (planned).
 
