@@ -1,6 +1,6 @@
 # Translations: scope (issue #1282)
 
-**Status: scoping only. Nothing here is built, and nothing starts until the owner says go.** Written 2026-12-18 from a read of `dev` at 5aa4a3a3 (0.53.1). Every number below was counted on that commit; the counts are rough where it says so. Reviewed by an independent Codex pass (`gpt-6-sol`) against the code; its findings are folded in (the week-start and push-fan-out points, the tier corrections, the registry checks, the settings table shape).
+**Status: scoped, and all nine decisions below were taken on 2026-12-18 (the owner accepted every recommendation). Nothing is built, and phase 0 does not start until the owner says go.** Written 2026-12-18 from a read of `dev` at 5aa4a3a3 (0.53.1). Every number below was counted on that commit; the counts are rough where it says so. Reviewed by an independent Codex pass (`gpt-6-sol`) against the code; its findings are folded in (the week-start and push-fan-out points, the tier corrections, the registry checks, the settings table shape).
 
 ## What was asked
 
@@ -74,7 +74,7 @@ A `docs/translating.md` (how to add a language: copy `en.json`, add a registry l
 
 Language is never inferred from the timezone or a country. The default stays English, so an install that does not touch it is unchanged. The registry makes "which languages exist" a fact in one file, not folklore. Shared push channels follow the household, and that is a **documented limit**, not a silent one: a household whose two caregivers read different languages gets per-person wording on phone alerts only.
 
-## Decisions for the owner (each has a recommendation)
+## Decisions (taken 2026-12-18: every recommendation below was accepted)
 
 1. **Per user, household default, or both?** *Recommend both:* a per-user language with a household default behind it. The default also serves the shared push channels and the signed-out screens.
 2. **Helper:** in-house, as above (*recommended*), or `react-i18next`.
