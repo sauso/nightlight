@@ -96,7 +96,7 @@ for now:
 
 - **The camera discovery list and the manual camera form** (the screens inside "Add a camera") are translated now (see
   the camera settings screens, below), apart from the one-line summary of what the camera answered to a lookup, which
-  is the camera's own wording. The picture-check step is translated end to end, including the camera tile it shows (see
+  the app builds in English from what the camera reported (it moves with the code that does the lookup, later). The picture-check step is translated end to end, including the camera tile it shows (see
   the live view, below).
 - **A "couldn't load" message and the dialogs' own buttons** (the shared load-failed notice, the back link and modal
   chrome) stay English until the shared parts are moved.

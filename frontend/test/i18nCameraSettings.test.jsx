@@ -127,7 +127,7 @@ const SEAMS = [
   '[{"x":0.2,"y":0.3,"w":0.4,"h":0.5}]', '20:00–07:00', 'MQTT', 'ESPHome', '· nl-abc',
   '22.5°C', '45%', '61 bpm', '14 per minute', '120 cm', '300 lux',
   'A server message', 'Another server message', 'boom', '[{"x":0,"y":0,"w":0.25,"h":0.5}]','Found stream — H.264 1920×1080 · two-way audio · PTZ. Port & path filled in.',
-  'Recording scope stub', 'Close', '✕', 'Back to § Cameras', 'Back to § Camera', 'Back to § Settings', 'Back to § Camera settings', 'Back to Cameras',
+  'Recording scope stub', 'Close', '✕', 'Back to § Cameras', 'Back to § Camera', 'Back to § Settings', 'Back to § Camera settings',
   'Unsaved changes.', 'Unsaved changes restored.', 'They are kept on this device only until you press Save.', 'Discard changes', '●',
   'Couldn’t load this camera.', 'Check your connection, then try again.', 'Retry', 'Couldn’t load this camera’s sensors.', 'Couldn’t load this camera\'s sensors.',
   'ONVIF', 'PTZ', 'Thingino', '·',
@@ -937,6 +937,41 @@ describe('#1282 phase 2b-2: our own messages re-translate when the language arri
     expect(await screen.findByText('Select the text and copy it yourself.')).toBeInTheDocument();
     await settle(g);
     expect(await screen.findByText('Sélectionnez le texte et copiez-le vous-même.')).toBeInTheDocument();
+  });
+
+  // The next three were found by the agy review of this PR: the talk-username message was only ever set AFTER the language had
+  // arrived, the "Copied." note was never set before it, and the second of the form's own open-on-error exemptions was not driven.
+  test('★ "Enter the talk username first", set in English, becomes French', async () => {
+    const g = gated();
+    const { user } = later(formRoutes(), g, { cameras: [CAM], kids: KIDS, route: '/cameras/cam-1' });
+    await user.click(screen.getByRole('button', { name: /^Advanced/ }));
+    await user.clear(screen.getByLabelText('Talk username'));
+    await user.click(screen.getByRole('button', { name: 'Verify login' }));
+    expect(await screen.findByText('Enter the talk username first')).toBeInTheDocument();
+    await settle(g);
+    expect(await screen.findByText('Saisissez d’abord l’identifiant audio')).toBeInTheDocument();
+  });
+
+  test('★ the copy note "Copied." set in English becomes French', async () => {
+    vi.spyOn(api, 'url').mockReturnValue('http://host/snap');
+    const g = gated();
+    const { user } = later(<CribZonePicker cameraId="cam-a" zone={[{ x: 0, y: 0, w: 0.25, h: 0.5 }]} onChange={() => {}} />, g);
+    await user.click(screen.getByRole('button', { name: 'Copy / paste zone' }));
+    await user.click(screen.getByRole('button', { name: 'Copy' }));
+    expect(await screen.findByText('Copied.')).toBeInTheDocument();
+    await settle(g);
+    expect(await screen.findByText('Copié.')).toBeInTheDocument();
+  });
+
+  test('the open-on-error rule also skips the "assign this camera to a child" message in another language', async () => {
+    const { user } = await show(wrapped(formRoutes()), { kids: KIDS, route: '/setup' });
+    const advanced = screen.getByRole('button', { name: /^Advanced/ });
+    await user.click(advanced);
+    await user.type(screen.getByLabelText('Nom'), 'Spare room'); // 'cameraForm.name' is one of the stub's French words
+    await user.type(screen.getByLabelText('Camera IP address'), '192.0.2.1');
+    await user.click(screen.getByRole('button', { name: 'Add camera' }));
+    expect(await screen.findByText('Associez cette caméra à un enfant avant de continuer.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Advanced/ })).toHaveAttribute('aria-expanded', 'false');
   });
 
   test('a failed save on the sensors screen: our "Not saved." follows the language, the server\'s text stays', async () => {
