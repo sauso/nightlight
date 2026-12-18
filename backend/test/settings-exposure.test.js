@@ -31,8 +31,10 @@ before(async () => {
 
 // Every field the login screen legitimately needs. Anything else in an unauthenticated response is a
 // leak by definition, whether or not it happens to be a credential today.
+// `language` (#1282): the household language, for the signed-out screens; a registry code, never free text
+// (language-setting.test.js plants an unlisted value and checks it comes back as 'en').
 const PUBLIC = [
-  'app_name', 'accent_color', 'live_color', 'offline_color', 'font_choice', 'temp_unit', 'timezone',
+  'app_name', 'accent_color', 'live_color', 'offline_color', 'font_choice', 'temp_unit', 'timezone', 'language',
 ];
 
 // Named individually so a failure says which credential escaped, rather than just "extra key".

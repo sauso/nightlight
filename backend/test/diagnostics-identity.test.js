@@ -320,6 +320,18 @@ test('the timezone, version and runtime fields are not rewritten when a name is 
   assert.match(res.body.server_logs.join('\n'), /Child 1 slept/);
 });
 
+test('#1282 the household language: the code the app uses, and a stored value that is not a registry code as en', async () => {
+  try {
+    db.prepare("UPDATE settings SET language = ? WHERE id = 'app'").run(`${MARK}-settings-language`);
+    const res = await bundle();
+    assert.equal(res.status, 200, text(res).slice(0, 300));
+    assert.equal(res.body.settings.language, 'en');
+    assert.ok(!text(res).includes(MARK), 'the stored free text reached the bundle');
+  } finally {
+    db.prepare("UPDATE settings SET language = 'en' WHERE id = 'app'").run();
+  }
+});
+
 test('a camera whose name begins with another alias is replaced whole, not "Camera 1" plus the rest', async () => {
   insertCamera('cam-1', 'ZZ Hall');
   insertCamera('cam-2', 'Camera 1 ZZ Nursery', { sort_order: 2 });

@@ -468,8 +468,11 @@ describe('★ #1237 the TV projections: an ADMIN\'s TV, hostile values in every 
   // The fields each route may answer a TV with, typed here.
   const TV_CAMERA_KEYS = ['disabled', 'id', 'mediamtx_path', 'name', 'status'];
   const TV_STATUS_KEYS = ['ready', 'unknown'];
-  const PUBLIC_SETTINGS_KEYS = ['accent_color', 'app_name', 'font_choice', 'live_color', 'offline_color', 'temp_unit', 'timezone'];
-  const PUBLIC_USER_KEYS = ['created_at', 'first_name', 'id', 'last_name', 'mfa_enabled', 'photo', 'role', 'username'];
+  // `language` added to both by #1282. Its value is checked against the registry on the way out, so it is planted with
+  // a marker below like the private columns, and must come back as 'en' (settings) and null (user), never as the marker.
+  const PUBLIC_SETTINGS_KEYS = ['accent_color', 'app_name', 'font_choice', 'language', 'live_color', 'offline_color', 'temp_unit', 'timezone'];
+  const PUBLIC_USER_KEYS = ['created_at', 'first_name', 'id', 'language', 'last_name', 'mfa_enabled', 'photo', 'role', 'username'];
+  const plantedTooWhenPublic = (col) => col === 'language';
   const marker = (label) => `qqqqLEAK-${label}`;
   const leak = (body) => {
     const text = JSON.stringify(body);
@@ -495,14 +498,15 @@ describe('★ #1237 the TV projections: an ADMIN\'s TV, hostile values in every 
         db.prepare(`UPDATE cameras SET ${col} = ? WHERE id = ?`).run(marker(`cameras.${col}`), id);
       }
     });
-    // Settings: every column outside the public seven (and the row id).
+    // Settings: every column outside the public fields (and the row id), plus `language`.
     for (const { name: col } of db.prepare('PRAGMA table_info(settings)').all()) {
-      if (col === 'id' || PUBLIC_SETTINGS_KEYS.includes(col)) continue;
+      if (col === 'id' || (PUBLIC_SETTINGS_KEYS.includes(col) && !plantedTooWhenPublic(col))) continue;
       db.prepare(`UPDATE settings SET ${col} = ? WHERE id = 'app'`).run(marker(`settings.${col}`));
     }
-    // The admin's own row: every column outside the public user shape, except the two that let it sign in at all.
+    // The admin's own row: every column outside the public user shape (plus `language`), except the two that let it
+    // sign in at all.
     for (const { name: col } of db.prepare('PRAGMA table_info(users)').all()) {
-      if (PUBLIC_USER_KEYS.includes(col) || col === 'password_set' || col === 'disabled') continue;
+      if ((PUBLIC_USER_KEYS.includes(col) && !plantedTooWhenPublic(col)) || col === 'password_set' || col === 'disabled') continue;
       db.prepare(`UPDATE users SET ${col} = ? WHERE id = 'u-admin'`).run(marker(`users.${col}`));
     }
     db.prepare("UPDATE users SET first_name = 'Pat', photo = 'data:image/png;base64,AAAA' WHERE id = 'u-admin'").run();
@@ -541,11 +545,12 @@ describe('★ #1237 the TV projections: an ADMIN\'s TV, hostile values in every 
     assert.equal(asAdmin.body.gitSha, 'LEAK-about.gitSha', 'control: the ordinary answer carries the build fields');
   });
 
-  test('GET /api/settings: the caregiver\'s public seven, because the TV is a caregiver whatever the account is', async () => {
+  test('GET /api/settings: the caregiver\'s public fields, because the TV is a caregiver whatever the account is', async () => {
     const res = await call(`${base}/api/settings`, { token: tv.token });
     assert.equal(res.status, 200);
     assert.deepEqual(Object.keys(res.body).sort(), PUBLIC_SETTINGS_KEYS);
     assert.equal(leak(res.body), null);
+    assert.equal(res.body.language, 'en', 'the planted household language was not answered as English');
     const asAdmin = await call(`${base}/api/settings`, { token: phone.token });
     assert.ok(leak(asAdmin.body), 'control: the admin answer carries the planted admin fields');
   });
@@ -558,6 +563,7 @@ describe('★ #1237 the TV projections: an ADMIN\'s TV, hostile values in every 
     assert.equal(res.body.role, 'caregiver', "an admin account's TV is told it is an admin");
     assert.equal(res.body.kind, 'tv');
     assert.equal(leak(res.body), null);
+    assert.equal(res.body.language, null, 'the planted language was not answered as null');
     // Control: the same account's ordinary session is the admin it is, with the shape it always had.
     const asAdmin = await call(`${base}/api/auth/me`, { token: phone.token });
     assert.equal(asAdmin.body.role, 'admin');

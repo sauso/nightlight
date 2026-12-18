@@ -55,7 +55,8 @@ const DISABLED_LOGIN = { error: 'This account is disabled. Ask an admin.', code:
 const BAD_MFA_TOKEN = { error: 'Invalid verification token' };
 const INVALID_INVITE = { error: 'invite_invalid' };
 // The keys toPublicUser answers (routes/auth.js). Typed here on purpose: a widened allowlist must fail this file.
-const PUBLIC_USER_KEYS = ['id', 'username', 'role', 'first_name', 'last_name', 'created_at', 'mfa_enabled', 'photo'];
+// `language` added by #1282 (language-setting.test.js).
+const PUBLIC_USER_KEYS = ['id', 'username', 'role', 'first_name', 'last_name', 'created_at', 'mfa_enabled', 'photo', 'language'];
 
 let server;
 before(async () => { server = await mountRouterTrustingProxy('/api/auth', authRouter); });
@@ -376,16 +377,19 @@ describe('what the answers carry', () => {
 
   test('★ #1233 hostile: a marker in every users column outside the public fields never comes back from the route or the list', async () => {
     // Derived from the schema, so a column added later is planted too. Only the target's row is planted; the admin
-    // making the calls is a normal account.
+    // making the calls is a normal account. `language` is a public field but is planted as well (#1282): its value is
+    // checked against the registry on the way out, so a marker in it must come back as null, never as itself.
     const planted = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name)
-      .filter((n) => !PUBLIC_USER_KEYS.includes(n) && n !== 'disabled');
-    assert.ok(planted.includes('password_hash') && planted.includes('mfa_secret'), `the schema read found too little: ${planted}`);
+      .filter((n) => (!PUBLIC_USER_KEYS.includes(n) || n === 'language') && n !== 'disabled');
+    assert.ok(planted.includes('password_hash') && planted.includes('mfa_secret') && planted.includes('language'),
+      `the schema read found too little: ${planted}`);
     for (const name of planted) {
       db.prepare(`UPDATE users SET ${name} = ? WHERE id = 'u-carer'`).run(`leak-${name}-marker`);
     }
     const answer = await setDisabled('u-carer', true);
     assert.equal(answer.status, 200, JSON.stringify(answer.body));
     assert.deepEqual(Object.keys(answer.body).sort(), [...PUBLIC_USER_KEYS, 'disabled'].sort());
+    assert.equal(answer.body.language, null, 'a planted (unlisted) language was answered as something');
     const list = await api('GET', '/users', { token: adminToken });
     for (const [where, body] of [['PUT /users/:id/disabled', answer.body], ['GET /users', list.body]]) {
       const text = JSON.stringify(body);

@@ -17,6 +17,7 @@ import {
   generateBackupCodes, verifyAndConsumeBackupCode, backupCodesRemaining,
 } from '../lib/mfa.js';
 import { normalizePhoto } from '../lib/photo.js';
+import { knownLanguage } from '../lib/languages.js';
 import { asyncHandler } from '../lib/asyncHandler.js';
 import { createAccountThrottle } from '../lib/accountThrottle.js';
 import { isLoopbackAddress, isLoopbackExposed } from '../lib/loopbackExposure.js';
@@ -494,6 +495,12 @@ function toPublicUser(u) {
     created_at: u.created_at,
     mfa_enabled: !!u.mfa_enabled,
     photo: u.photo || null,
+    // #1282: the person's own language, or null when they have not chosen one (they follow the household's). Checked
+    // against the registry on the way OUT as well as on the way in, so a value that is not a listed language (a hand
+    // edit, a language later removed from the list) is answered as null, never as itself. Additive: an older client
+    // ignores the key. Every user object carries it (/me, /login, /login/mfa, the invite redeem, the Users list, and
+    // a TV's /me), because they are all built here.
+    language: knownLanguage(u.language),
   };
 }
 
@@ -1169,18 +1176,35 @@ router.put('/users/:id', requireAuth, requireAdmin, asyncHandler(async (req, res
   res.json(toPublicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id)));
 }));
 
-// Self-service: any logged-in user can change their own display name (first/last). The
-// username (login id) is deliberately not editable here — that stays an admin action.
+// Self-service: any logged-in user can change their own display name (first/last), photo and, since #1282, their
+// own language. The username (login id) is deliberately not editable here — that stays an admin action, and so would
+// another person's language (no route sets it in phase 0).
 router.put('/me', requireAuth, (req, res) => {
   const { first_name, last_name } = req.body || {};
   const existing = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
   if (!existing) return res.status(404).json({ error: 'User not found' });
   let photo;
   try { photo = normalizePhoto(req.body?.photo, existing.photo); } catch (e) { return res.status(400).json({ error: e.message }); }
-  db.prepare('UPDATE users SET first_name = ?, last_name = ?, photo = ? WHERE id = ?').run(
+  // #1282, the language, three cases and nothing else:
+  //   absent (undefined)  leave it. An older client that sends only its names must not reset a choice it cannot see.
+  //   null or ''          clear it: the person follows the household's language again.
+  //   a string knownLanguage accepts   store the REGISTRY's code, not what was sent ('en-GB' and ' EN ' store 'en'), so
+  //                       the column only ever holds a listed code and every reader compares one spelling.
+  // Anything else, a non-string included (an array, an object, a number: never coerced), is a 400 and NOTHING is
+  // written, names and photo included: checked here, before the one UPDATE.
+  let language = existing.language;
+  const askedLanguage = req.body?.language;
+  if (askedLanguage === null || askedLanguage === '') {
+    language = null;
+  } else if (askedLanguage !== undefined) {
+    language = knownLanguage(askedLanguage);
+    if (!language) return res.status(400).json({ error: 'That language is not available' });
+  }
+  db.prepare('UPDATE users SET first_name = ?, last_name = ?, photo = ?, language = ? WHERE id = ?').run(
     first_name !== undefined ? first_name?.trim() || null : existing.first_name,
     last_name !== undefined ? last_name?.trim() || null : existing.last_name,
     photo,
+    language,
     req.user.id
   );
   res.json(toPublicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id)));

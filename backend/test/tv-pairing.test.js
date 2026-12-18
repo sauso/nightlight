@@ -84,7 +84,8 @@ const PENDING = { status: 'pending' };
 const DENIED = { status: 'denied' };
 const SLOW_DOWN = { status: 'slow_down' };
 const TOO_MANY = { error: 'Too many attempts - please wait a few minutes and try again.' };
-const PUBLIC_USER_KEYS = ['created_at', 'first_name', 'id', 'last_name', 'mfa_enabled', 'photo', 'role', 'username'];
+// `language` added by #1282 (the TV's user object is toPublicUser's, like every other).
+const PUBLIC_USER_KEYS = ['created_at', 'first_name', 'id', 'language', 'last_name', 'mfa_enabled', 'photo', 'role', 'username'];
 const CODE_SHAPE = /^[BCDFGHJKMNPQRSTVWXYZ]{4}-[BCDFGHJKMNPQRSTVWXYZ]{4}$/;
 
 let server;

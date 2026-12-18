@@ -83,7 +83,8 @@ database and builds:
 - a reviewed "last night", so the morning-review prompt doesn't appear as a dead end for a visitor who
   cannot answer it;
 - every alert channel off and unconfigured (push, Pushover, ntfy, Gotify, MQTT), motion and sound
-  detection off, and clip retention off so nothing seeded is ever swept away.
+  detection off, and clip retention off so nothing seeded is ever swept away;
+- the household language set back to English (the guest account is recreated, so it has none of its own).
 
 Live motion sampling is also switched off in demo mode. A looped fake camera would otherwise keep
 writing "activity" into the seeded nights and distort them.

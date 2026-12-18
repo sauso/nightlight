@@ -9,6 +9,10 @@ features, patch bumps for fixes. History before 0.1.0 exists only as git history
 
 ## [Unreleased]
 
+### Added
+
+- **Groundwork for choosing a language (#1282). Nothing changes on screen yet.** The server now keeps a language for each person (not chosen by default, so you follow the household's) and one for the household (English by default), and sends them to the app: `language` on your account (`/api/auth/me` and the sign-in answer) and on `GET /api/settings`, which answers it without a sign-in for the sign-in screen. Only a language on Nightlight's list is accepted (just English for now; French is next) and anything else is refused; a stored value that is not on the list is read as "not chosen", or English for the household. Existing accounts and the household are unchanged by the upgrade, and an older version ignores both settings. Choosing a language in the app comes in a later update. See [translating.md](docs/translating.md).
+
 ## [0.53.1] - 2026-12-18
 
 ### Security
