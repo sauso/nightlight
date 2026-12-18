@@ -2,8 +2,8 @@
 
 > **Groundwork only.** Nightlight shows English everywhere today. The app can now look up its words in a language file
 > (the navigation bar, the Settings menu, the screens you see before signing in, the setup guide, the Account page, the
-> live view, the camera list, the camera settings screens, the Children tab and a child's page, a child's settings and
-> the two logs under Settings already do), and there are two
+> live view, the camera list, the camera settings screens, the Children tab and a child's page, a child's settings,
+> the two logs under Settings and the sleep detail page already do), and there are two
 > language pickers, but both stay hidden while English is the only language on the list, so nothing looks different yet.
 > The steps for adding a language are marked as planned: they start working once more screens use the word files, in
 > later updates.
@@ -142,8 +142,7 @@ morning question on the night card), a **child's settings** (add and edit, inclu
 two logs under **Settings** (camera history and recent alerts) read the word files. What stays English for now:
 
 - **The sleep screens' own words**: the sleep card on a child's page, the score words on a Children card ("Good",
-  "Great") and the spoken score ("82, Good"), and the receipt shown after the morning question is answered. They move
-  with the sleep screens.
+  "Great") and the spoken score ("82, Good"). They move with the rest of the sleep screens.
 - **Parts shared with other screens**: the "couldn't load" notice, the back button's "Back to", the dialog's close
   button, the "unsaved changes" line, the "Protected" badge on an alert, and what a sound was heard as ("Crying").
 - **Ages, durations, times and relative times** are left as they are ("5 months", "7h 12m", the clock time beside an
@@ -157,11 +156,29 @@ two logs under **Settings** (camera history and recent alerts) read the word fil
 - **A letter in a round avatar** for a child with no name yet stays the English fallback; it is hidden from screen
   readers. A child's name is the name you typed, never translated.
 
+## What the sleep detail page does not translate yet
+
+The sleep detail page (the night's summary, the timeline and its legend, the hover bubble, the room temperature and
+heart rate / breathing tracks, the Wake-ups and Room activity tabs, the temperature insight card and the "Thanks, that's
+recorded" receipt) reads the word files. What stays English for now:
+
+- **The night's score and summary sentences** (the score card, the night strip, the weekly and monthly report link, the
+  review button, "Recompute this night" and its dialog, the timelapse card) are other parts of the sleep screens, moved
+  in a later update. So are the app's night-summary sentences.
+- **The settings a night was worked out with** ("Bed cam, 19:30–07:00, Australia/Melbourne"), the label an alert's
+  sound clip carries ("Crying", "Coughing", "Talking"), and the word "Protected" on a protected clip: the app builds
+  them in English and other screens share them.
+- **The clip and picture viewers' own buttons**, the "couldn't load this night" notice and the back button's "Back to"
+  wording are shared parts, moved later. Their titles on this page ("Wake-up", "Bed transition") are translated.
+- **Times, dates, durations and units are left as they are**: the clock times, "7h 12m", "30s", "bpm" and "/min",
+  the temperature units and the dash between two times (phase 3). A sentence around one takes it as a value.
+- **Messages from the server** are shown as they arrive.
+
 ## Adding a language (planned)
 
 This does not work end to end yet: only the navigation bar, the Settings menu, the screens before sign-in, the setup
 guide, the Account page, the live view with the camera list, the camera settings screens, the children and alert
-screens read the word files so far, and no language file ships.
+screens and the sleep detail page read the word files so far, and no language file ships.
 Once more screens do, adding a language will be:
 
 1. Copy `frontend/src/locales/en.json` to `frontend/src/locales/<code>.json` and translate the phrases. Keep every

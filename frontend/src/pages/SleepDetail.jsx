@@ -27,6 +27,21 @@ import { timelineDrawingSegments } from '../lib/timelineDrawing.js';
 import { splitMorningWake } from '../lib/nightWakes.js';
 import { markerLeft, tickLabelAlign } from '../lib/timelineEdges.js';
 import SimulatedBadge from '../components/SimulatedBadge.jsx';
+import { useT } from '../lib/I18nContext.jsx';
+import { createTranslator, ENGLISH, tk } from '../lib/i18n.js';
+import { bold, boldParts } from '../lib/i18nParts.jsx';
+
+// Translations phase 2d-1 (#1282): the words on this page and ReviewReceipt are in locales/en.json under sleepDetail.* and
+// reviewReceipt.*. Three rules this file keeps, each from a defect the earlier phases found:
+//   - the HELPERS BELOW THAT RETURN WORDS (labelFor, alertLabel) take the translator as an optional last argument and answer English
+//     without one, so the tests that call them bare, and any other caller, see what they always did;
+//   - nothing that is shown later holds a finished sentence: the timeline's hover bubble keeps the SLEEP STATE (`stateName`) and
+//     words it at render, so a language that arrives while it is open still reaches it;
+//   - what stays English on purpose (phase 3 formatting: clock times, durations, units, the dash between two times; phase 4: the
+//     server's own text; and the components this page embeds that are not this PR's) is listed in docs/translating.md.
+const english = createTranslator(ENGLISH);
+// The space that separates an icon from the words after it is layout, not a word: it stays out of the word file.
+const afterIcon = (phrase) => ` ${phrase}`;
 
 // Sleep detail: a to-scale timeline of one night for a child, with the wake-ups marked, plus a date
 // picker to browse back through the retained nights (~30 days of activity_samples). Reached by tapping
@@ -72,6 +87,7 @@ const SEG_CLASS = {
 };
 
 export default function SleepDetail() {
+  const t = useT();
   const { id } = useParams();
   const navigate = useNavigate();
   const { settings } = useSettings();
@@ -182,8 +198,9 @@ export default function SleepDetail() {
       .catch((err) => { if (alive) setNightError(err?.message || 'Request failed'); });
     load();
     // Keep the live (in-progress) night fresh — only the latest night can still be changing.
-    const t = date === maxDate ? setInterval(load, 2 * 60 * 1000) : null;
-    return () => { alive = false; if (t) clearInterval(t); };
+    // (Named `poll`, not `t`: `t` is the translator of this component. Same behaviour.)
+    const poll = date === maxDate ? setInterval(load, 2 * 60 * 1000) : null;
+    return () => { alive = false; if (poll) clearInterval(poll); };
   }, [id, date, maxDate, nightRetry, settingsView]);
 
   // ⚠️ THE RECEIPT HAS TO FOLLOW YOU HERE, and this is not a nicety.
@@ -256,13 +273,14 @@ export default function SleepDetail() {
     ? new Intl.DateTimeFormat([], { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(`${dstr}T12:00:00Z`))
     : '');
 
-  const back = { to: `/children/${id}`, label: kid?.name || 'Child' };
+  // The child's name is data; "Child" is only the word for a child whose name is not known yet, so it is ours to translate.
+  const back = { to: `/children/${id}`, label: kid?.name || t('sleepDetail.childFallback') };
 
   const menu = hasMenu ? (
-    <MoreMenu label="More options for this night" menuLabel="This night" onSlot={setMenuSlot}>
+    <MoreMenu label={t('sleepDetail.menuLabel')} menuLabel={t('sleepDetail.menuTitle')} onSlot={setMenuSlot}>
       {settingsSwitch && (
         <button type="button" role="menuitem" className="more-menu__item" onClick={() => chooseSettingsView(settingsSwitch.to)}>
-          <SlidersHorizontal size={16} aria-hidden="true" /> {settingsSwitch.label}
+          <SlidersHorizontal size={16} aria-hidden="true" /> {t(settingsSwitch.labelKey)}
         </button>
       )}
     </MoreMenu>
@@ -270,7 +288,7 @@ export default function SleepDetail() {
 
   return (
     <>
-      <AppHeader title="Sleep" back={back} bandLine={band} actions={menu} />
+      <AppHeader title={t('sleepDetail.title')} back={back} bandLine={band} actions={menu} />
       <main className="app-main">
         {/* "Night of …" and the calendar button. The native date input sits invisibly over the button, so a tap opens the
             platform's own picker (min / max keep the history window the arrows used to enforce). Clicking it also asks
@@ -278,8 +296,8 @@ export default function SleepDetail() {
             focuses a field of it. */}
         <div className="sleep-title">
           <h2 className="sleep-title__text">
-            Night of {date ? fmtNightTitle(date) : '…'}
-            {night?.in_progress && <span className="sleep-live-badge">so far</span>}
+            {t('sleepDetail.nightOf', { date: date ? fmtNightTitle(date) : '…' })}
+            {night?.in_progress && <span className="sleep-live-badge">{t('sleepDetail.soFar')}</span>}
           </h2>
           {date && (
             <label className="sleep-title__cal">
@@ -287,7 +305,7 @@ export default function SleepDetail() {
               <input type="date" className="sleep-title__cal-input" value={date} min={minDate || undefined} max={maxDate || undefined}
                 onChange={(e) => e.target.value && setDate(e.target.value)}
                 onClick={(e) => { try { e.currentTarget.showPicker?.(); } catch { /* not allowed here: the native control still works */ } }}
-                aria-label="Pick a night" />
+                aria-label={t('sleepDetail.pickNight')} />
             </label>
           )}
         </div>
@@ -330,8 +348,9 @@ export default function SleepDetail() {
 
         <div className="sleep-detail__est">
           {/* The score is part of the same estimate, so the line says so whenever a score is on the page. */}
-          <Moon size={13} aria-hidden="true" /> Estimated from movement &amp; sound over the night
-          window{sheetScoreOf(night) ? ', the sleep score included' : ''} — a sleep-pattern guide, not a medical measurement.
+          <Moon size={13} aria-hidden="true" />
+          {/* Two whole sentences, not one with a piece switched on: where the score sits in the sentence is the translator's. */}
+          {afterIcon(sheetScoreOf(night) ? t('sleepDetail.estimateWithScore') : t('sleepDetail.estimate'))}
         </div>
       </main>
     </>
@@ -339,6 +358,7 @@ export default function SleepDetail() {
 }
 
 function NightBody({ night, error, onRetry, ...rest }) {
+  const t = useT();
   // "Displayable" = something worth keeping on screen beside a stale banner. A null / `no_data` answer is the
   // EMPTY result: its copy ("No sleep data for this night") cannot be verified once a refresh fails, so a
   // failure after it is a blocking `error`, the same rule as loadState (docs/design-language.md, #375). The
@@ -346,7 +366,7 @@ function NightBody({ night, error, onRetry, ...rest }) {
   const displayable = !!night && night.status !== 'no_data';
   if (!displayable) {
     if (error) return <LoadFailed what="this night" error={error} onRetry={onRetry} />;
-    if (night === undefined) return <div className="card"><div className="empty-state" style={{ padding: 20 }}>Loading night…</div></div>;
+    if (night === undefined) return <div className="card"><div className="empty-state" style={{ padding: 20 }}>{t('sleepDetail.loading')}</div></div>;
   }
   // A refresh failed but the last night is still shown: say it may be out of date, then render it as usual.
   // One fragment shape whether or not the banner is there, so NightContent keeps its state (an open clip
@@ -399,26 +419,31 @@ const savedCameraGone = (night) => night?.scoring?.problem === 'camera_deleted';
 // the menu), so this card is the explanation only and ends by saying where the switch went. Without that sentence a person
 // reading "Showing today's settings" would look for a button that is no longer under it.
 function SettingsViewLine({ night }) {
+  const t = useT();
   if (!night?.scoring_view || night.status === 'off') return null;
   const v = night.scoring_view;
   const showingSaved = v.applied === 'stored';
+  // `describeSettings` (lib/nightView.js) returns a finished English phrase ("Bed cam, 19:30–07:00, Australia/Melbourne", with "no camera"
+  // and "a camera that no longer exists" for the two cases without a name). RecomputeNight (phase 2d-2) shares it, so it stays English
+  // for now and the sentence takes it whole as {settings}.
   let text;
   if (showingSaved && savedCameraGone(night)) {
-    text = 'The camera this night was measured from no longer exists, so it can’t be worked out with those settings.';
+    text = t('sleepDetail.settingsView.cameraGone');
   } else if (showingSaved) {
-    text = `Worked out with the settings this night was saved with (${describeSettings(v.stored, v.camera_names?.stored)}), `
-      + 'using today’s detection rules.'
-      // The saved numbers came from older rules: the replay can match the settings but not the rules (plan R3).
-      + (v.algo_differs ? ' It was first worked out under earlier detection rules, so the numbers can differ from the child’s card.' : '');
+    // The saved numbers came from older rules: the replay can match the settings but not the rules (plan R3). Two whole sentences, one
+    // with the extra sentence in it, so a translator can word the pair as one.
+    const settings = describeSettings(v.stored, v.camera_names?.stored);
+    text = v.algo_differs
+      ? t('sleepDetail.settingsView.savedEarlierRules', { settings })
+      : t('sleepDetail.settingsView.saved', { settings });
   } else {
-    text = `Showing today’s settings (${describeSettings(v.current, v.camera_names?.current)}). `
-      + 'The saved summary for this night keeps the settings it was saved with.';
+    text = t('sleepDetail.settingsView.current', { settings: describeSettings(v.current, v.camera_names?.current) });
   }
   return (
     <div className="card sleep-settings-view">
       <div className="sleep-settings-view__text">{text}</div>
       {/* Its own element, so the explanation above stays one sentence that tests and readers can quote. */}
-      <div className="sleep-settings-view__text">Switch views in the ⋯ menu at the top.</div>
+      <div className="sleep-settings-view__text">{t('sleepDetail.settingsView.whereSwitch')}</div>
     </div>
   );
 }
@@ -428,8 +453,8 @@ function SettingsViewLine({ night }) {
 function settingsSwitchOf(night) {
   if (!night?.scoring_view || night.status === 'off') return null;
   return night.scoring_view.applied === 'stored'
-    ? { to: 'current', label: 'Show with today’s settings' }
-    : { to: 'auto', label: 'Show with the settings this night was saved with' };
+    ? { to: 'current', labelKey: tk('sleepDetail.settingsView.showToday') }
+    : { to: 'auto', labelKey: tk('sleepDetail.settingsView.showSaved') };
 }
 
 // The night's content plus, for the statuses that return early below, its timelapse. The card sits between the Timeline and the
@@ -450,6 +475,7 @@ function NightContent(props) {
 }
 
 function NightContentBody({ night, fmtTime, tz, tempUnit, childId, date, onAlertProtectionChange, onWakeProtectionChange }) {
+  const t = useT();
   // The wake↔alert clip currently open in the shared player (or null). Lives here so it survives a
   // 2-min live refresh of `night` without tearing the modal down mid-watch.
   const [clipFor, setClipFor] = useState(null);
@@ -461,7 +487,7 @@ function NightContentBody({ night, fmtTime, tz, tempUnit, childId, date, onAlert
     return (
       <div className="card">
         <div className="camera-tile__sub" style={{ padding: 14 }}>
-          Sleep tracking is off for this child. Turn it on in their settings to record and see nightly sleep.
+          {t('sleepDetail.off')}
         </div>
       </div>
     );
@@ -477,8 +503,7 @@ function NightContentBody({ night, fmtTime, tz, tempUnit, childId, date, onAlert
       <div className="card sleep-empty">
         <NightPendingRing surface="card" />
         <div className="camera-tile__sub">
-          No sleep data for this night — either it predates tracking, or the cameras weren’t running motion/sound
-          detection with enough coverage.
+          {t('sleepDetail.noData')}
         </div>
       </div>
     );
@@ -486,7 +511,7 @@ function NightContentBody({ night, fmtTime, tz, tempUnit, childId, date, onAlert
   if (night.status === 'no_sleep') {
     return (
       <div className="card">
-        <div className="camera-tile__sub" style={{ padding: 14 }}>No clear sleep detected in this night’s window.</div>
+        <div className="camera-tile__sub" style={{ padding: 14 }}>{t('sleepDetail.noSleep')}</div>
       </div>
     );
   }
@@ -503,9 +528,10 @@ function NightContentBody({ night, fmtTime, tz, tempUnit, childId, date, onAlert
       <div className="card">
         <div className="camera-tile__sub" style={{ padding: 14 }}>
           {night.nobody_in_bed
-            ? 'You said no one was in the bed for this night.'
-            : `No one in the bed for this night. The cameras watched the whole window `
-              + `(${night.coverage_minutes} minutes covered) and saw no one sleeping here, so there’s no sleep to report.`}
+            ? t('sleepDetail.empty.flagged')
+            // `?? ''`: the translator leaves a literal {count} in the text for a missing value, where the old template printed "undefined".
+            // A plural phrase, so the count is also what picks the form ("1 minute covered").
+            : t('sleepDetail.empty.detected', { count: night.coverage_minutes ?? '' })}
         </div>
         {/* The way into the review on an `empty` night, which otherwise returns above the `ok`-night render
             and its `ReviewNightButton`. Two jobs. A flagged night MUST stay reachable here, or the flag could
@@ -531,20 +557,22 @@ function NightContentBody({ night, fmtTime, tz, tempUnit, childId, date, onAlert
 
   // UI consistency (PR-C): the in-progress, still-asleep value sits under the label "Asleep" (below), so it says only
   // "<time>, ongoing"; it used to read "asleep since <time> (ongoing)" and repeat the word right under its own label.
+  // The plain "<time> – <time>" range (a finished night with a wake) holds no words, only two formatted times and a dash, so it is
+  // left as it was (phase 3 formats ranges); the other three have words around the times and are whole phrases.
   const range = night.in_progress
     ? night.wake_at
-      ? `${fmtTime(night.onset_at)} – awake since ${fmtTime(night.wake_at)}`
-      : `${fmtTime(night.onset_at)}, ongoing`
+      ? t('sleepDetail.range.awakeSince', { onset: fmtTime(night.onset_at), wake: fmtTime(night.wake_at) })
+      : t('sleepDetail.range.ongoing', { onset: fmtTime(night.onset_at) })
     : night.wake_at
       ? `${fmtTime(night.onset_at)} – ${fmtTime(night.wake_at)}`
-      : `from ${fmtTime(night.onset_at)} · still asleep at ${fmtTime(night.window_end)}`;
+      : t('sleepDetail.range.stillAsleep', { onset: fmtTime(night.onset_at), end: fmtTime(night.window_end) });
   const wakes = night.wakes || [];
   const visits = night.visits || [];
   const hasChildOut = visits.some((v) => v.type === 'child_out');
   const hasRoom = visits.some((v) => v.type !== 'child_out');
   const hasGap = (night.segments || []).some((s) => s.state === 'gap');
   const states = new Set((night.segments || []).map((s) => s.state));
-  const transitionTypes = new Set((night.transitions || []).map((t) => t.type));
+  const transitionTypes = new Set((night.transitions || []).map((tx) => tx.type));
   const alerts = night.alerts || [];
   const wakeClips = night.wakeClips || [];
   // #907. Absent on a server from before the field existed (and on a night with no camera): no buttons, no error.
@@ -566,22 +594,23 @@ function NightContentBody({ night, fmtTime, tz, tempUnit, childId, date, onAlert
         <div className="sleep-detail__stats">
           {/* "In bed" first, so the two times read in the order they happened. Only when the put-down
               is a real minute or more before sleep — see showsInBed for why that check is one-way. */}
-          {showsInBed(night) && <Stat label="In bed" value={fmtTime(night.in_bed_at)} />}
-          <Stat label={night.in_progress ? 'Asleep' : 'Asleep from → to'} value={range} />
+          {showsInBed(night) && <Stat label={t('sleepDetail.stat.inBed')} value={fmtTime(night.in_bed_at)} />}
+          <Stat label={night.in_progress ? t('sleepDetail.stat.asleep') : t('sleepDetail.stat.asleepFromTo')} value={range} />
           {/* #355: null means nothing was measured, so it gets the page's own empty-value dash (the one
               fmtDurAbbr returns; #355 review, Opus L6), never a made-up 0. A measured 0 still reads 0 / 0m:
               fmtDurAbbr(0) would hide it behind that dash. Since the review's amendment A a correction no
               longer nulls these, but a null from anywhere else still renders honestly. */}
-          <Stat label="Wake-ups" value={night.wake_count == null ? '—' : String(night.wake_count)} />
-          <Stat label="Longest stretch" value={night.longest_stretch_minutes == null ? '—' : night.longest_stretch_minutes === 0 ? '0m' : fmtDurAbbr(night.longest_stretch_minutes)} />
-          {partialCoverage && <Stat label="Coverage" value={`${covPct}%`} />}
+          <Stat label={t('sleepDetail.stat.wakeUps')} value={night.wake_count == null ? '—' : String(night.wake_count)} />
+          <Stat label={t('sleepDetail.stat.longestStretch')} value={night.longest_stretch_minutes == null ? '—' : night.longest_stretch_minutes === 0 ? '0m' : fmtDurAbbr(night.longest_stretch_minutes)} />
+          {partialCoverage && <Stat label={t('sleepDetail.stat.coverage')} value={`${covPct}%`} />}
         </div>
       </div>}
       <div className="sleep-detail__tools">
         <RefinedTimes night={night} fmtTime={fmtTime} />
         {night.analysis_camera_name && (
           <div className="sleep-detail__source">
-            Measured from <strong>{night.analysis_camera_name}</strong>
+            {/* The camera's name is data, in bold wherever the translator puts it in the sentence. */}
+            {boldParts(t('sleepDetail.measuredFrom', { camera: bold(night.analysis_camera_name) }))}
           </div>
         )}
         <FaultyMicNote night={night} />
@@ -589,18 +618,18 @@ function NightContentBody({ night, fmtTime, tz, tempUnit, childId, date, onAlert
       </div>
 
       <div className="card">
-        <div className="sleep-card-title">Timeline</div>
+        <div className="sleep-card-title">{t('sleepDetail.timeline.title')}</div>
         <Timeline night={night} fmtTime={fmtTime} tz={tz} tempUnit={tempUnit} />
         <div className="sleep-legend">
-          {states.has('asleep') && <span><i className="sleep-legend__sw sleep-seg--asleep" aria-hidden="true" /> Asleep</span>}
-          {states.has('stir') && <span><i className="sleep-legend__sw sleep-seg--stir" aria-hidden="true" /> Stirring</span>}
-          {states.has('wake') && <span><i className="sleep-legend__sw sleep-seg--wake" aria-hidden="true" /> Awake</span>}
-          {(states.has('awake') || states.has('settling')) && <span><i className="sleep-legend__sw sleep-seg--awake" aria-hidden="true" /> Before/after sleep</span>}
-          {hasGap && <span><i className="sleep-legend__sw sleep-seg--gap" aria-hidden="true" /> No data</span>}
-          {hasRoom && <span><i className="sleep-legend__sw sleep-legend__sw--visit" aria-hidden="true" /> Movement outside the bed</span>}
-          {hasChildOut && <span><i className="sleep-legend__sw sleep-legend__sw--out" aria-hidden="true" /> Out of bed</span>}
-          {transitionTypes.has('into_bed') && <span><i className="sleep-tl__tx sleep-tl__tx--in" aria-hidden="true" style={{ position: 'static', display: 'inline-block', transform: 'none', margin: '0 4px 1px 0', verticalAlign: 'middle' }} /> Got into bed</span>}
-          {transitionTypes.has('out_of_bed') && <span><i className="sleep-tl__tx sleep-tl__tx--out" aria-hidden="true" style={{ position: 'static', display: 'inline-block', transform: 'none', margin: '0 4px 0 0', verticalAlign: 'middle' }} /> Got out of bed</span>}
+          {states.has('asleep') && <span><i className="sleep-legend__sw sleep-seg--asleep" aria-hidden="true" />{afterIcon(t('sleepDetail.legend.asleep'))}</span>}
+          {states.has('stir') && <span><i className="sleep-legend__sw sleep-seg--stir" aria-hidden="true" />{afterIcon(t('sleepDetail.legend.stirring'))}</span>}
+          {states.has('wake') && <span><i className="sleep-legend__sw sleep-seg--wake" aria-hidden="true" />{afterIcon(t('sleepDetail.legend.awake'))}</span>}
+          {(states.has('awake') || states.has('settling')) && <span><i className="sleep-legend__sw sleep-seg--awake" aria-hidden="true" />{afterIcon(t('sleepDetail.legend.beforeAfterSleep'))}</span>}
+          {hasGap && <span><i className="sleep-legend__sw sleep-seg--gap" aria-hidden="true" />{afterIcon(t('sleepDetail.legend.noData'))}</span>}
+          {hasRoom && <span><i className="sleep-legend__sw sleep-legend__sw--visit" aria-hidden="true" />{afterIcon(t('sleepDetail.movementOutside'))}</span>}
+          {hasChildOut && <span><i className="sleep-legend__sw sleep-legend__sw--out" aria-hidden="true" />{afterIcon(t('sleepDetail.outOfBed'))}</span>}
+          {transitionTypes.has('into_bed') && <span><i className="sleep-tl__tx sleep-tl__tx--in" aria-hidden="true" style={{ position: 'static', display: 'inline-block', transform: 'none', margin: '0 4px 1px 0', verticalAlign: 'middle' }} />{afterIcon(t('sleepDetail.gotIntoBed'))}</span>}
+          {transitionTypes.has('out_of_bed') && <span><i className="sleep-tl__tx sleep-tl__tx--out" aria-hidden="true" style={{ position: 'static', display: 'inline-block', transform: 'none', margin: '0 4px 0 0', verticalAlign: 'middle' }} />{afterIcon(t('sleepDetail.gotOutOfBed'))}</span>}
         </div>
         <ClimateTrack night={night} startMs={utcMs(night.display_start || night.window_start)} endMs={utcMs(night.display_end || night.window_end)} tempUnit={tempUnit} />
         <VitalsTracks night={night} startMs={utcMs(night.display_start || night.window_start)} endMs={utcMs(night.display_end || night.window_end)} />
@@ -626,16 +655,16 @@ function NightContentBody({ night, fmtTime, tz, tempUnit, childId, date, onAlert
         }} />}
       {frameFor && (
         <ImagePreviewModal
-          title={`Bed transition · ${fmtTime(frameFor.at)}`}
+          title={t('sleepDetail.frame.modalTitle', { time: fmtTime(frameFor.at) })}
           imagePath={`/cameras/bed-transitions/${frameFor.id}/snapshot`}
-          meta={`${frameFor.type === 'out_of_bed' ? 'Got out of bed' : 'Got into bed'} · the frame the camera saved when it decided this`}
+          meta={frameFor.type === 'out_of_bed' ? t('sleepDetail.frame.metaOut') : t('sleepDetail.frame.metaIn')}
           onClose={() => setFrameFor(null)}
         />
       )}
       {wakeClip && (
         <WakeClipPlayerModal
           clip={wakeClip}
-          title={`Wake-up · ${fmtTime(wakeClip.started_at)}`}
+          title={t('sleepDetail.wakeClip.modalTitle', { time: fmtTime(wakeClip.started_at) })}
           onClose={() => setWakeClip(null)}
           onProtectedChange={(clipId, value) => {
             setWakeClip((prev) => prev && ({ ...prev, protected: value }));
@@ -648,6 +677,7 @@ function NightContentBody({ night, fmtTime, tz, tempUnit, childId, date, onAlert
 }
 
 function NightEventTabs({ wakes: allWakes, wakeCount, visits, alerts, wakeClips, frames, fmtTime, onPlay, onPlayWake, onShowFrame, morningWakeAt }) {
+  const t = useT();
   // The tab says N wake-ups and the summary says `wake_count`, so both must come from the same rows: the server's standalone
   // morning-wake row is listed with "Up for the day", not counted (see splitMorningWake). The old card counted every row.
   const { counted: wakes, morning } = splitMorningWake(allWakes, wakeCount);
@@ -676,20 +706,21 @@ function NightEventTabs({ wakes: allWakes, wakeCount, visits, alerts, wakeClips,
   };
   return (
     <div className="card sleep-events">
-      <div className="sleep-events__tabs seg-track seg-track--tabs" role="tablist" aria-label="Night events">
+      <div className="sleep-events__tabs seg-track seg-track--tabs" role="tablist" aria-label={t('sleepDetail.tabs.label')}>
         {tabs.map((tab, index) => (
           <button key={tab} type="button" role="tab" id={tabId(tab)}
             aria-controls={panelId(tab)} aria-selected={selected === tab}
             className={`seg-track__btn${selected === tab ? ' seg-track__btn--active' : ''}`}
             tabIndex={selected === tab ? 0 : -1} onClick={() => setSelected(tab)}
             onKeyDown={(event) => chooseFromKey(event, index)}>
-            {tab === 'wakes' ? `Wake-ups · ${wakes.length}` : `Room activity · ${visits.length}`}
+            {/* `number`, not `count`: this is a label with a figure after it ("Wake-ups · 1"), not a counted noun, so it is one phrase. */}
+            {tab === 'wakes' ? t('sleepDetail.tabs.wakeUps', { number: wakes.length }) : t('sleepDetail.tabs.roomActivity', { number: visits.length })}
           </button>
         ))}
       </div>
       <div role="tabpanel" id={panelId('wakes')} aria-labelledby={tabId('wakes')} hidden={selected !== 'wakes'}>
         {wakes.length === 0 ? (
-            <div className="camera-tile__sub sleep-events__empty">No wake-ups counted (a stir under 5 minutes doesn’t count).</div>
+            <div className="camera-tile__sub sleep-events__empty">{t('sleepDetail.tabs.noWakeUps')}</div>
           ) : (
             <ul className="sleep-wakes">
               {wakes.map((w, i) => (
@@ -716,7 +747,7 @@ function NightEventTabs({ wakes: allWakes, wakeCount, visits, alerts, wakeClips,
                   fmtTime={fmtTime} onPlay={onPlay} onPlayWake={onPlayWake} />
               </ul>
             )}
-            {!morning && morningWakeAt && <div className="sleep-events__morning"><span><Sunrise size={16} aria-hidden="true" /> Up for the day</span><time>{fmtTime(morningWakeAt)}</time></div>}
+            {!morning && morningWakeAt && <div className="sleep-events__morning"><span><Sunrise size={16} aria-hidden="true" />{afterIcon(t('sleepDetail.upForTheDay'))}</span><time>{fmtTime(morningWakeAt)}</time></div>}
           </>
         )}
       </div>
@@ -727,14 +758,15 @@ function NightEventTabs({ wakes: allWakes, wakeCount, visits, alerts, wakeClips,
                 {/* ONE short line: the kind every plain row stands for (the dot is the same teal as the timeline's ring), and the button that
                     opens the full explanation, unchanged. The rows themselves no longer repeat "Movement outside the bed" as a chip. */}
                 <div className="sleep-events__explain">
-                  <span className="sleep-events__caption"><i className="sleep-visit-dot" aria-hidden="true" /> Movement outside the bed</span>
+                  <span className="sleep-events__caption"><i className="sleep-visit-dot" aria-hidden="true" />{afterIcon(t('sleepDetail.movementOutside'))}</span>
                   <button type="button" className="sleep-events__what" aria-expanded={explainOpen} aria-controls={explainOpen ? explainId : undefined}
-                    onClick={() => setExplainOpen((o) => !o)}>What is this?</button>
+                    onClick={() => setExplainOpen((o) => !o)}>{t('sleepDetail.tabs.whatIsThis')}</button>
                 </div>
-                {explainOpen && <div id={explainId} className="camera-tile__sub sleep-events__explain-text">Movement the camera saw away from the bed. Before a child settles and after they get up it&rsquo;s them; in between, it could be them or someone else — the camera can&rsquo;t tell who.{frames.length > 0 && ' Where the camera saved a frame when it decided the bed was entered or left, the row opens to show it. Older nights have none.'}</div>}
+                {/* Two whole texts (the second carries the extra sentence about saved frames), so a translator words each as one. */}
+                {explainOpen && <div id={explainId} className="camera-tile__sub sleep-events__explain-text">{frames.length > 0 ? t('sleepDetail.tabs.explainWithFrames') : t('sleepDetail.tabs.explain')}</div>}
               </>
             )}
-            {visits.length === 0 ? <div className="camera-tile__sub sleep-events__empty">No room activity recorded.</div> : (
+            {visits.length === 0 ? <div className="camera-tile__sub sleep-events__empty">{t('sleepDetail.tabs.noRoomActivity')}</div> : (
               <ul className="sleep-wakes">
                 {/* A live update may insert a row before an open one; time and type keep its state with that row. */}
                 {visits.map((v) => (
@@ -757,23 +789,24 @@ function NightEventTabs({ wakes: allWakes, wakeCount, visits, alerts, wakeClips,
 // so a wake is expandable when it has EITHER an alert or a clip.
 // `morningAt` marks the morning-wake row: it reads "Up for the day" with the time the child got up, instead of a range and a length.
 function WakeItem({ wake, hits, clip, fmtTime, onPlay, onPlayWake, morningAt }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const expandable = hits.length > 0 || !!clip;
   const head = (
     <>
       {morningAt
-        ? <span className="sleep-wakes__time sleep-events__morning-label"><Sunrise size={16} aria-hidden="true" /> Up for the day</span>
+        ? <span className="sleep-wakes__time sleep-events__morning-label"><Sunrise size={16} aria-hidden="true" />{afterIcon(t('sleepDetail.upForTheDay'))}</span>
         : <span className="sleep-wakes__time">{fmtTime(wake.start_at)} – {fmtTime(wake.end_at)}</span>}
       <span className="sleep-wakes__headright">
         <span className="sleep-wakes__dur">{morningAt ? fmtTime(morningAt) : fmtDur(wake.minutes)}</span>
         {hits.length > 0 && (
           <span className="sleep-wakes__badge">
-            <Zap size={11} aria-hidden="true" />{hits.length} alert{hits.length === 1 ? '' : 's'}
+            <Zap size={11} aria-hidden="true" />{t('sleepDetail.wake.alerts', { count: hits.length })}
           </span>
         )}
         {clip && (
-          <span className="sleep-wakes__badge" title="Recorded automatically — this wake did not raise an alert">
-            <Video size={11} aria-hidden="true" />clip
+          <span className="sleep-wakes__badge" title={t('sleepDetail.wake.clipTitle')}>
+            <Video size={11} aria-hidden="true" />{t('sleepDetail.wake.clip')}
           </span>
         )}
         {!!clip?.protected && <ProtectedBadge />}
@@ -812,6 +845,7 @@ function WakeItem({ wake, hits, clip, fmtTime, onPlay, onPlayWake, morningAt }) 
 // `.sleep-wakes__head--visit` rules). The only wrap left is INSIDE the time cell, for a viewer away from home whose two
 // times each carry a zone suffix and cannot fit; the time wraps there rather than being cut or pushing the page sideways.
 export function VisitItem({ visit, frames, fmtTime, onShowFrame }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const expandable = frames.length > 0;
   const isOut = visit.type === 'child_out';
@@ -821,12 +855,14 @@ export function VisitItem({ visit, frames, fmtTime, onShowFrame }) {
         {/* The common kind is a dot with the full wording as its name and title (a screen reader still hears "Movement outside the bed" on
             every row, and a pointer shows it), and only the less common "Out of bed" keeps a chip. One line per row: the long chip made every
             row wrap on a phone and put the time on a line of its own. */}
-        {!isOut && <span className="sleep-visit-dot" role="img" aria-label="Movement outside the bed" title="Movement outside the bed" />}
+        {!isOut && <span className="sleep-visit-dot" role="img" aria-label={t('sleepDetail.movementOutside')} title={t('sleepDetail.movementOutside')} />}
         {isOut && <span className="sleep-visit-dot sleep-visit-dot--out" aria-hidden="true" />}
         {fmtTime(visit.start_at)}{visit.minutes > 1 ? ` – ${fmtTime(visit.end_at)}` : ''}
       </span>
       <span className="sleep-visit-right">
-        {isOut && <span className="sleep-visit-tag sleep-visit-tag--out">Out<span className="sleep-visit-tag__more"> of bed</span></span>}
+        {/* ONE phrase in two parts: the CSS hides the second on a narrow phone (so the row fits 320px) and the tag reads "Out". A translation
+            words them as a pair ("Out" + " of bed"); the second part starts with the space that joins them, as the English always did. */}
+        {isOut && <span className="sleep-visit-tag sleep-visit-tag--out">{t('sleepDetail.visit.out')}<span className="sleep-visit-tag__more">{t('sleepDetail.visit.outMore')}</span></span>}
         <span className={`sleep-wakes__dur ${isOut ? 'sleep-wakes__dur--out' : 'sleep-wakes__dur--visit'}`}>{fmtDur(visit.minutes)}</span>
         {expandable && <ChevronDown size={16} className={`sleep-wakes__chev${open ? ' is-open' : ''}`} aria-hidden="true" />}
       </span>
@@ -845,16 +881,17 @@ export function VisitItem({ visit, frames, fmtTime, onShowFrame }) {
       {open && expandable && (
         <ul className="sleep-wakes__alerts">
           {frames.map((f) => {
-            const what = f.type === 'out_of_bed' ? 'Got out of bed' : 'Got into bed';
+            const isOutFrame = f.type === 'out_of_bed';
             return (
               <li key={f.id} className="sleep-wakes__alert">
+                {/* Whole phrases for each of the two, not the label lower-cased inside a sentence: lower-casing is English's rule. */}
                 <button type="button" className="sleep-wakes__thumbwrap" onClick={() => onShowFrame(f)}
-                  aria-label={`Show the frame from ${fmtTime(f.at)} (${what.toLowerCase()})`}>
+                  aria-label={isOutFrame ? t('sleepDetail.frame.showOut', { time: fmtTime(f.at) }) : t('sleepDetail.frame.showIn', { time: fmtTime(f.at) })}>
                   <img className="sleep-wakes__thumb sleep-wakes__thumb--frame" src={api.url(`/cameras/bed-transitions/${f.id}/snapshot`)} alt="" loading="lazy" />
                 </button>
                 <div className="sleep-wakes__alert-body">
-                  <span className="sleep-wakes__alert-label">{what}</span>
-                  <span className="sleep-wakes__alert-meta">{fmtTime(f.at)} · the frame the camera saved when it decided this</span>
+                  <span className="sleep-wakes__alert-label">{isOutFrame ? t('sleepDetail.gotOutOfBed') : t('sleepDetail.gotIntoBed')}</span>
+                  <span className="sleep-wakes__alert-meta">{t('sleepDetail.frame.rowMeta', { time: fmtTime(f.at) })}</span>
                 </div>
               </li>
             );
@@ -869,6 +906,7 @@ export function VisitItem({ visit, frames, fmtTime, onShowFrame }) {
 // type icon) + label + time/camera/detail; when a clip was recorded (clip_status === 'ready') the
 // thumbnail becomes a play button that opens the same clip player used in the alert feed.
 function AlertRow({ a, fmtTime, onPlay }) {
+  const t = useT();
   const hasClip = a.clip_status === 'ready';
   // Same rule as the alert lists (#1159): only a sound alert shows what the clip's audio was heard to be. The alert query
   // returns the stored label on any row, so the type check lives here, as it does in AlertList and RecentAlerts.
@@ -882,7 +920,7 @@ function AlertRow({ a, fmtTime, onPlay }) {
     <li className="sleep-wakes__alert">
       {hasClip ? (
         <button type="button" className="sleep-wakes__thumbwrap" onClick={() => onPlay(a)}
-          aria-label={`Play clip from ${a.camera_name || 'camera'}`}>
+          aria-label={a.camera_name ? t('sleepDetail.alert.playClip', { camera: a.camera_name }) : t('sleepDetail.alert.playClipNoName')}>
           {thumb}
           <span className="sleep-wakes__play" aria-hidden="true"><Play size={13} fill="currentColor" /></span>
         </button>
@@ -890,7 +928,7 @@ function AlertRow({ a, fmtTime, onPlay }) {
         <span className="sleep-wakes__thumbwrap">{thumb}</span>
       )}
       <div className="sleep-wakes__alert-body">
-        <span className="sleep-wakes__alert-label">{alertLabel(a.type)}{a.clip_status === 'pending' ? ' · recording…' : ''}{hasClip && !!a.protected && <ProtectedBadge />}{heard && <span className="clip-protected-badge">{heard}</span>}</span>
+        <span className="sleep-wakes__alert-label">{a.clip_status === 'pending' ? t('sleepDetail.alert.labelRecording', { label: alertLabel(a.type, t) }) : alertLabel(a.type, t)}{hasClip && !!a.protected && <ProtectedBadge />}{heard && <span className="clip-protected-badge">{heard}</span>}</span>
         <span className="sleep-wakes__alert-meta">
           {fmtTime(a.created_at)}{a.camera_name ? ` · ${a.camera_name}` : ''}{a.detail ? ` · ${a.detail}` : ''}
         </span>
@@ -916,11 +954,12 @@ function Stat({ label, value }) {
 // parent corrected, the count stays the detector's own (over the span it worked out, see applyCorrection), so the line
 // is about the microphone during that night, not about the corrected times shown: the wording claims no span.
 function FaultyMicNote({ night }) {
+  const t = useT();
   const minutes = night.sound_discounted_minutes;
   if (!(typeof minutes === 'number' && minutes > 0)) return null;
   return (
     <div className="sleep-detail__source">
-      The microphone looked faulty for {fmtDurBig(minutes)}, so its sound was not counted as awake time. Movement still was.
+      {t('sleepDetail.faultyMic', { duration: fmtDurBig(minutes) })}
     </div>
   );
 }
@@ -930,23 +969,26 @@ function FaultyMicNote({ night }) {
 // methods can still be compared each morning now that the better one is the default. Older nights
 // (computed before the promotion) have no *_algo values and simply show nothing.
 function RefinedTimes({ night, fmtTime }) {
+  const t = useT();
   const onsetDiff = night.onset_at_algo && night.onset_at_algo !== night.onset_at;
   const wakeDiff = night.wake_at_algo && night.wake_at_algo !== night.wake_at;
   if (!onsetDiff && !wakeDiff) return null;
   return (
     <div className="sleep-refined">
-      <span className="sleep-refined__label"><DoorOpen size={13} aria-hidden="true" /> Movement-only estimate</span>
+      <span className="sleep-refined__label"><DoorOpen size={13} aria-hidden="true" />{afterIcon(t('sleepDetail.refined.label'))}</span>
       {onsetDiff && (
         <span className="sleep-refined__item">
-          Asleep <span className="sleep-refined__old">{fmtTime(night.onset_at_algo)}</span><b>{fmtTime(night.onset_at)}</b>
+          {/* A word, then two times (the algorithm's struck through, then the one shown): a label before values, not a sentence, so the
+              trailing space the English always had is the layout between them and stays in the code. */}
+          {`${t('sleepDetail.refined.asleep')} `}<span className="sleep-refined__old">{fmtTime(night.onset_at_algo)}</span><b>{fmtTime(night.onset_at)}</b>
         </span>
       )}
       {wakeDiff && (
         <span className="sleep-refined__item">
-          Woke <span className="sleep-refined__old">{fmtTime(night.wake_at_algo)}</span><b>{night.wake_at ? fmtTime(night.wake_at) : '—'}</b>
+          {`${t('sleepDetail.refined.woke')} `}<span className="sleep-refined__old">{fmtTime(night.wake_at_algo)}</span><b>{night.wake_at ? fmtTime(night.wake_at) : '—'}</b>
         </span>
       )}
-      <span className="sleep-refined__note">The times above use bed entry/exit detection. Struck through is what movement &amp; sound alone would have reported.</span>
+      <span className="sleep-refined__note">{t('sleepDetail.refined.note')}</span>
     </div>
   );
 }
@@ -966,6 +1008,7 @@ const VITALS_GAP_MS = 10 * 60000;
 // The to-scale bar: each segment positioned by its share of the window, plus hour tick labels and
 // onset/wake markers so the wake-ups read against a real time axis.
 function Timeline({ night, fmtTime, tz, tempUnit }) {
+  const t = useT();
   // The bar spans the night that was actually SLEPT, which can start before the configured window — see
   // display_start in sleepAnalysis. Falls back to the window for an older payload that has neither.
   const startMs = utcMs(night.display_start || night.window_start);
@@ -1043,7 +1086,9 @@ function Timeline({ night, fmtTime, tz, tempUnit }) {
     if (rect.width <= 0) return;
     const f = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
     const ms = startMs + f * totalMs;
-    setHover({ pct: f * 100, time: fmtMs(ms), status: labelFor(stateAt(ms)), temp: tempAt(ms), hr: vitalAt(ms, 'hr'), rr: vitalAt(ms, 'rr') });
+    // `stateName`, not the word for it: the bubble is state, and a finished English word kept in state would not follow a language
+    // that arrives while the bubble is open (it is worded where it is drawn, below).
+    setHover({ pct: f * 100, time: fmtMs(ms), stateName: stateAt(ms), temp: tempAt(ms), hr: vitalAt(ms, 'hr'), rr: vitalAt(ms, 'rr') });
   }
 
   useLayoutEffect(() => {
@@ -1088,9 +1133,9 @@ function Timeline({ night, fmtTime, tz, tempUnit }) {
   // Bed entry/exit transitions — clamp to [0,100] since the morning exit can land just past the window
   // end (the shadow-wake lookahead), and drop any that fall well outside the bar.
   const transitions = (night.transitions || [])
-    .map((t) => ({ ...t, pct: pctOf(t.at, startMs, totalMs) }))
-    .filter((t) => t.pct != null && t.pct >= -1 && t.pct <= 101)
-    .map((t) => ({ ...t, pct: Math.max(0, Math.min(100, t.pct)) }));
+    .map((tx) => ({ ...tx, pct: pctOf(tx.at, startMs, totalMs) }))
+    .filter((tx) => tx.pct != null && tx.pct >= -1 && tx.pct <= 101)
+    .map((tx) => ({ ...tx, pct: Math.max(0, Math.min(100, tx.pct)) }));
 
   return (
     <div className="sleep-tl">
@@ -1098,10 +1143,10 @@ function Timeline({ night, fmtTime, tz, tempUnit }) {
           instants; the round markers below are spans, which is why the wording differs. */}
       {transitions.length > 0 && (
         <div className="sleep-tl__txs">
-          {transitions.map((t, i) => (
-            <span key={i} className={`sleep-tl__tx ${t.type === 'into_bed' ? 'sleep-tl__tx--in' : 'sleep-tl__tx--out'}`}
-              style={{ left: markerLeft(t.pct, TX_HALF_PX) }}
-              title={`${t.type === 'into_bed' ? 'Got into bed' : 'Got out of bed'} · ${fmtTime(t.at)}`} />
+          {transitions.map((tx, i) => (
+            <span key={i} className={`sleep-tl__tx ${tx.type === 'into_bed' ? 'sleep-tl__tx--in' : 'sleep-tl__tx--out'}`}
+              style={{ left: markerLeft(tx.pct, TX_HALF_PX) }}
+              title={tx.type === 'into_bed' ? t('sleepDetail.timeline.intoBedAt', { time: fmtTime(tx.at) }) : t('sleepDetail.timeline.outOfBedAt', { time: fmtTime(tx.at) })} />
           ))}
         </div>
       )}
@@ -1125,7 +1170,7 @@ function Timeline({ night, fmtTime, tz, tempUnit }) {
             {visits.map((v, i) => (
               <span key={i} className={`sleep-tl__visit${v.type === 'child_out' ? ' sleep-tl__visit--out' : ''}`}
                 style={{ left: markerLeft(pctOf(v.start_at, startMs, totalMs), VISIT_HALF_PX) }}
-                title={`${v.type === 'child_out' ? 'Out of bed' : 'Movement outside the bed'} · ${fmtTime(v.start_at)}`} />
+                title={v.type === 'child_out' ? t('sleepDetail.timeline.visitOutAt', { time: fmtTime(v.start_at) }) : t('sleepDetail.timeline.visitMovementAt', { time: fmtTime(v.start_at) })} />
             ))}
           </div>
         )}
@@ -1136,12 +1181,12 @@ function Timeline({ night, fmtTime, tz, tempUnit }) {
           ))}
           {onsetPct != null && <span className="sleep-tl__mark" style={{ left: `${onsetPct}%` }} />}
           {wakePct != null && <span className="sleep-tl__mark" style={{ left: `${wakePct}%` }} />}
-          {nowPct != null && <span className="sleep-tl__now" style={{ left: `${nowPct}%` }} title="as of now" />}
+          {nowPct != null && <span className="sleep-tl__now" style={{ left: `${nowPct}%` }} title={t('sleepDetail.timeline.asOfNow')} />}
         </div>
         {hover && (
           <div className="sleep-tl__tip" ref={tipRef} style={{ left: tipLeft == null ? `${hover.pct}%` : `${tipLeft}px` }} aria-hidden="true">
             <span className="sleep-tl__tip-time">{hover.time}</span>
-            <span className="sleep-tl__tip-status">{hover.status}</span>
+            <span className="sleep-tl__tip-status">{labelFor(hover.stateName, t)}</span>
             {hover.temp && <span className="sleep-tl__tip-temp"><Thermometer size={11} aria-hidden="true" />{hover.temp}</span>}
             {hover.hr != null && <span className="sleep-tl__tip-hr"><HeartPulse size={11} aria-hidden="true" />{hover.hr} bpm</span>}
             {hover.rr != null && <span className="sleep-tl__tip-rr"><Wind size={11} aria-hidden="true" />{hover.rr}/min</span>}
@@ -1160,7 +1205,7 @@ function Timeline({ night, fmtTime, tz, tempUnit }) {
         {/* Live: label the ends the bar really has (it starts at display_start, which can be earlier than the configured window,
             and ends now), not the window's configured ends. */}
         <span>{fmtTime(live ? (night.display_start || night.window_start) : night.window_start)}</span>
-        <span>{live ? `Now, ${fmtTime(night.as_of)}` : fmtTime(night.window_end)}</span>
+        <span>{live ? t('sleepDetail.timeline.now', { time: fmtTime(night.as_of) }) : fmtTime(night.window_end)}</span>
       </div>
     </div>
   );
@@ -1239,6 +1284,7 @@ function LineTrack({ points, startMs, endMs, color, icon, label, caption, format
 // Room temperature across the same time axis, so you can read a wake against how warm the room was. Temperature is stored in
 // Celsius; converted to the user's unit here. Draws nothing when the child's cameras have no sensor (or too few readings).
 function ClimateTrack({ night, startMs, endMs, tempUnit }) {
+  const t = useT();
   const climate = night.climate;
   const series = (climate?.series || []).filter((p) => p.temperature != null);
   if (series.length < 2) return null;
@@ -1246,15 +1292,17 @@ function ClimateTrack({ night, startMs, endMs, tempUnit }) {
   const conv = (c) => (toF ? (c * 9) / 5 + 32 : c);
   const unit = `°${tempUnit || 'C'}`;
   const fmt1 = (c) => conv(c).toFixed(1);
-  const caption = [`avg ${fmt1(climate.temp_avg)}${unit}`];
+  // The caption is up to three parts joined with " · " (phase 3 decides how a list is joined); each part that holds a word is its own
+  // phrase, with the formatted figure and unit as the placeholder.
+  const caption = [t('sleepDetail.climate.avg', { value: `${fmt1(climate.temp_avg)}${unit}` })];
   if (climate.temp_min != null && climate.temp_max != null) caption.push(`${fmt1(climate.temp_min)}–${fmt1(climate.temp_max)}${unit}`);
-  if (climate.humidity_avg != null) caption.push(`${climate.humidity_avg}% humidity`);
+  if (climate.humidity_avg != null) caption.push(t('sleepDetail.climate.humidity', { percent: climate.humidity_avg }));
 
   return (
     <LineTrack
       points={series.map((p) => ({ ms: utcMs(p.t), v: conv(p.temperature) }))}
       startMs={startMs} endMs={endMs} color="var(--sleep-temp)"
-      icon={<Thermometer size={13} aria-hidden="true" />} label="Room temperature" caption={caption.join(' · ')}
+      icon={<Thermometer size={13} aria-hidden="true" />} label={t('sleepDetail.climate.label')} caption={caption.join(' · ')}
       format={(v) => `${v.toFixed(1)}${unit}`}
     />
   );
@@ -1268,6 +1316,7 @@ function ClimateTrack({ night, startMs, endMs, tempUnit }) {
 // line but is not in the average. ⚠️ A SENSOR ESTIMATE, not a medical measurement: the sleep page says so under the tracks, and
 // nothing here is coloured as a warning.
 function VitalsTracks({ night, startMs, endMs }) {
+  const t = useT();
   const vitals = night.vitals;
   const series = vitals?.series;
   if (!Array.isArray(series)) return null;
@@ -1284,7 +1333,8 @@ function VitalsTracks({ night, startMs, endMs }) {
   // display span but none between onset and wake, so the track draws and its caption used to be blank) the range of the
   // drawn points, "71–103 bpm", without "avg": there is no average over the time asleep to quote.
   const captionOf = (s, unit, points) => {
-    if (s) return `avg ${s.avg}${unit} · ${s.min}–${s.max}`;
+    // The unit stays as it was (phase 3), inside the figure; "avg" is the word.
+    if (s) return t('sleepDetail.vitals.captionAvg', { avg: `${s.avg}${unit}`, min: `${s.min}`, max: `${s.max}` });
     const vs = points.map((p) => Math.round(p.v));
     return `${Math.min(...vs)}–${Math.max(...vs)}${unit}`;
   };
@@ -1292,16 +1342,16 @@ function VitalsTracks({ night, startMs, endMs }) {
     <>
       {showHr && (
         <LineTrack points={hr} startMs={startMs} endMs={endMs} color="var(--sleep-hr)" height={36} gapMs={VITALS_GAP_MS} labelsFromData
-          className="sleep-climate--hr" icon={<HeartPulse size={13} aria-hidden="true" />} label="Heart rate"
+          className="sleep-climate--hr" icon={<HeartPulse size={13} aria-hidden="true" />} label={t('sleepDetail.vitals.heartRate')}
           caption={captionOf(vitals.hr, ' bpm', hr)} format={(v) => String(Math.round(v))} />
       )}
       {showRr && (
         <LineTrack points={rr} startMs={startMs} endMs={endMs} color="var(--sleep-rr)" height={36} gapMs={VITALS_GAP_MS} labelsFromData
-          className={`sleep-climate--rr${showHr ? ' sleep-climate--next' : ''}`} icon={<Wind size={13} aria-hidden="true" />} label="Breathing"
+          className={`sleep-climate--rr${showHr ? ' sleep-climate--next' : ''}`} icon={<Wind size={13} aria-hidden="true" />} label={t('sleepDetail.vitals.breathing')}
           caption={captionOf(vitals.rr, '/min', rr)} format={(v) => String(Math.round(v))} />
       )}
       <div className="sleep-vitals__note">
-        Sensor estimates from the radar, not for medical use.
+        {t('sleepDetail.vitals.note')}
         {/* Only when a used minute came from a camera running invented bench data (the server adds the flag then and only then). */}
         {vitals.simulated === true && <> <SimulatedBadge /></>}
       </div>
@@ -1309,7 +1359,7 @@ function VitalsTracks({ night, startMs, endMs }) {
       {(hasHole(hr) || hasHole(rr)) && (
         <div className="sleep-vitals__legend">
           <svg width="22" height="6" viewBox="0 0 22 6" aria-hidden="true"><path d="M0 3 L22 3" stroke="currentColor" strokeWidth="1.5" strokeDasharray="3 3" fill="none" /></svg>
-          <span>Estimated: no data was available</span>
+          <span>{t('sleepDetail.vitals.estimated')}</span>
         </div>
       )}
     </>
@@ -1320,6 +1370,7 @@ function VitalsTracks({ night, startMs, endMs }) {
 // (not per night). Only renders something meaningful once there are enough tracked nights; otherwise it
 // nudges to keep tracking (or stays hidden when tracking is off / there's no sensor data at all).
 function SleepInsights({ childId, tempUnit, childName }) {
+  const t = useT();
   const [ins, setIns] = useState(undefined); // undefined = loading
 
   useEffect(() => {
@@ -1334,18 +1385,22 @@ function SleepInsights({ childId, tempUnit, childName }) {
 
   const toF = tempUnit === 'F';
   const unit = `°${tempUnit || 'C'}`;
-  const t = (c) => (c == null ? '' : `${(toF ? (c * 9) / 5 + 32 : c).toFixed(1)}${unit}`);
-  const name = childName || 'this child';
+  const tempLabel = (c) => (c == null ? '' : `${(toF ? (c * 9) / 5 + 32 : c).toFixed(1)}${unit}`);
+  // The child's name is data; "this child" is the stand-in when it is not known, and a phrase of its own (it sits inside sentences
+  // that take {name} whole, so a language can word it as it needs).
+  const name = childName || t('sleepDetail.insights.thisChild');
+  // The title is the same on every state of the card; a Sparkles icon, a space, the words.
+  const title = <div className="sleep-insight__title"><Sparkles size={15} aria-hidden="true" />{afterIcon(t('sleepDetail.insights.title'))}</div>;
 
   if (ins.status === 'insufficient') {
     // Don't show the card at all until there's at least one tracked night — nothing useful to say yet.
     if (!ins.nights_analyzed) return null;
     return (
       <div className="card sleep-insight">
-        <div className="sleep-insight__title"><Sparkles size={15} aria-hidden="true" /> Sleep &amp; room temperature</div>
+        {title}
         <div className="sleep-insight__body">
-          Collecting nights — after about {ins.min_nights} tracked nights this will compare {name}’s wake-ups on
-          warmer vs cooler nights. {ins.nights_analyzed} so far.
+          {/* `?? ''` (here and below): the translator leaves a literal {placeholder} for a missing value, where the JSX printed nothing. */}
+          {t('sleepDetail.insights.collecting', { count: ins.min_nights ?? '', name, done: ins.nights_analyzed ?? '' })}
         </div>
       </div>
     );
@@ -1362,10 +1417,9 @@ function SleepInsights({ childId, tempUnit, childName }) {
     const need = ins.min_group_nights;
     return (
       <div className="card sleep-insight">
-        <div className="sleep-insight__title"><Sparkles size={15} aria-hidden="true" /> Sleep &amp; room temperature</div>
+        {title}
         <div className="sleep-insight__body">
-          Not enough nights yet to compare {name}’s wake-ups on warmer vs cooler nights. It needs {need} of each:
-          so far {cool?.nights ?? 0} cooler and {warm?.nights ?? 0} warmer.
+          {t('sleepDetail.insights.notEnough', { name, need: need ?? '', cooler: cool?.nights ?? 0, warmer: warm?.nights ?? 0 })}
         </div>
       </div>
     );
@@ -1376,44 +1430,50 @@ function SleepInsights({ childId, tempUnit, childName }) {
   if (ins.verdict === 'unstable') {
     return (
       <div className="card sleep-insight">
-        <div className="sleep-insight__title"><Sparkles size={15} aria-hidden="true" /> Sleep &amp; room temperature</div>
+        {title}
         <div className="sleep-insight__body">
-          There is a hint that warmer nights go with {ins.direction === 'fewer' ? 'fewer' : 'more'} wake-ups for {name}, but it does not hold up if a single night is left out, so it is not reported as a pattern yet.
+          {ins.direction === 'fewer' ? t('sleepDetail.insights.unstableFewer', { name }) : t('sleepDetail.insights.unstableMore', { name })}
         </div>
-        <div className="sleep-insight__foot">Based on {ins.nights_analyzed} tracked nights ({cool?.nights ?? 0} cooler, {warm?.nights ?? 0} warmer).</div>
+        <div className="sleep-insight__foot">{t('sleepDetail.insights.foot', { count: ins.nights_analyzed ?? '', cooler: cool?.nights ?? 0, warmer: warm?.nights ?? 0 })}</div>
       </div>
     );
   }
 
   let headline;
-  if (ins.verdict === 'warm_more_wakes') headline = `Warmer nights tend to mean more wake-ups for ${name}.`;
-  else if (ins.verdict === 'warm_fewer_wakes') headline = `Warmer nights actually saw fewer wake-ups for ${name}.`;
-  else if (ins.verdict === 'flat') headline = `Room temperature barely changed across these nights, so there’s no clear link to report yet.`;
-  else headline = `No clear link between room temperature and ${name}’s wake-ups over these ${ins.nights_analyzed} nights.`;
+  if (ins.verdict === 'warm_more_wakes') headline = t('sleepDetail.insights.warmMore', { name });
+  else if (ins.verdict === 'warm_fewer_wakes') headline = t('sleepDetail.insights.warmFewer', { name });
+  else if (ins.verdict === 'flat') headline = t('sleepDetail.insights.flat');
+  else headline = t('sleepDetail.insights.noLink', { name, count: ins.nights_analyzed ?? '' });
+
+  // One column of the comparison. Its words are the heading, "{avg} wake-ups avg" and "{duration} asleep · {count} night(s)".
+  // `?? ''` on the average keeps what the JSX did for a missing one (nothing before " wake-ups avg").
+  const column = (group, heading, warmClass) => (
+    <div className="sleep-insight__col">
+      <div className={`sleep-insight__col-h${warmClass}`}><Thermometer size={13} aria-hidden="true" />{afterIcon(heading)}</div>
+      <div className="sleep-insight__temp">{tempLabel(group.avg_temp)}</div>
+      <div className="sleep-insight__metric">{t('sleepDetail.insights.avgWakes', { avg: group.avg_wakes ?? '' })}</div>
+      <div className="sleep-insight__sub">{t('sleepDetail.insights.asleepNights', { duration: fmtDur(group.avg_asleep_minutes), count: group.nights ?? '' })}</div>
+    </div>
+  );
 
   return (
     <div className="card sleep-insight">
-      <div className="sleep-insight__title"><Sparkles size={15} aria-hidden="true" /> Sleep &amp; room temperature</div>
+      {title}
       <div className="sleep-insight__headline">{headline}</div>
       {warm && cool && ins.verdict !== 'flat' && (
         <div className="sleep-insight__cmp">
-          <div className="sleep-insight__col">
-            <div className="sleep-insight__col-h"><Thermometer size={13} aria-hidden="true" /> Cooler nights</div>
-            <div className="sleep-insight__temp">{t(cool.avg_temp)}</div>
-            <div className="sleep-insight__metric">{cool.avg_wakes} wake-ups avg</div>
-            <div className="sleep-insight__sub">{fmtDur(cool.avg_asleep_minutes)} asleep · {cool.nights} night{cool.nights === 1 ? '' : 's'}</div>
-          </div>
-          <div className="sleep-insight__col">
-            <div className="sleep-insight__col-h sleep-insight__col-h--warm"><Thermometer size={13} aria-hidden="true" /> Warmer nights</div>
-            <div className="sleep-insight__temp">{t(warm.avg_temp)}</div>
-            <div className="sleep-insight__metric">{warm.avg_wakes} wake-ups avg</div>
-            <div className="sleep-insight__sub">{fmtDur(warm.avg_asleep_minutes)} asleep · {warm.nights} night{warm.nights === 1 ? '' : 's'}</div>
-          </div>
+          {column(cool, t('sleepDetail.insights.coolerNights'), '')}
+          {column(warm, t('sleepDetail.insights.warmerNights'), ' sleep-insight__col-h--warm')}
         </div>
       )}
+      {/* ⚠️ The two sentences sit side by side with NOTHING between them, exactly as the JSX has always drawn them (its line break
+          after the humidity expression swallowed the space), so an English install reads "...4 warmer).A pattern, not a cause". A
+          missing space is a defect to fix on its own, not as a side effect of moving the words (reported in the PR of phase 2d-1). */}
       <div className="sleep-insight__foot">
-        Based on {ins.nights_analyzed} tracked nights ({cool?.nights ?? 0} cooler, {warm?.nights ?? 0} warmer).{ins.overall?.avg_humidity != null ? ` ${ins.overall.avg_humidity}% avg humidity.` : ''}
-        A pattern, not a cause — lots of things affect sleep.
+        {ins.overall?.avg_humidity != null
+          ? t('sleepDetail.insights.footHumidity', { count: ins.nights_analyzed ?? '', cooler: cool?.nights ?? 0, warmer: warm?.nights ?? 0, percent: ins.overall.avg_humidity })
+          : t('sleepDetail.insights.foot', { count: ins.nights_analyzed ?? '', cooler: cool?.nights ?? 0, warmer: warm?.nights ?? 0 })}
+        {t('sleepDetail.insights.pattern')}
       </div>
     </div>
   );
@@ -1425,13 +1485,14 @@ export const utcMs = (s) => new Date(String(s).replace(' ', 'T') + 'Z').getTime(
 // The automatic clip recorded at the start of a wake. Deliberately reads as a recording, not an alert:
 // nothing was sent to anyone's phone, it was captured so there is something to look at in the morning.
 function WakeClipRow({ clip, fmtTime, onPlay }) {
+  const t = useT();
   return (
     <li className="sleep-wakes__alert">
       <button
         type="button"
         className="sleep-wakes__thumbwrap"
         onClick={() => onPlay(clip)}
-        aria-label="Play the clip recorded at the start of this wake"
+        aria-label={t('sleepDetail.wakeClip.play')}
       >
         <img className="sleep-wakes__thumb" src={api.url(`/recordings/${clip.id}/thumb`)} alt="" loading="lazy" />
         <Play size={14} className="sleep-wakes__play" aria-hidden="true" />
@@ -1439,12 +1500,14 @@ function WakeClipRow({ clip, fmtTime, onPlay }) {
       <div className="sleep-wakes__alert-main">
         <div className="sleep-wakes__alert-title">
           <Video size={13} className="sleep-wakes__alert-ico" aria-hidden="true" />
-          Recorded at the start of this wake
+          {t('sleepDetail.wakeClip.title')}
           {!!clip.protected && <ProtectedBadge />}
         </div>
         <div className="sleep-wakes__alert-sub">
-          {fmtTime(clip.started_at)}
-          {clip.duration_s ? ` · ${clip.duration_s}s` : ''} · no alert was sent
+          {/* The length keeps its "s" (a unit: phase 3) and goes in whole; a clip with none has a phrase without it. */}
+          {clip.duration_s
+            ? t('sleepDetail.wakeClip.subLength', { time: fmtTime(clip.started_at), length: `${clip.duration_s}s` })
+            : t('sleepDetail.wakeClip.sub', { time: fmtTime(clip.started_at) })}
         </div>
       </div>
     </li>
@@ -1498,14 +1561,17 @@ export function alertsInRange(alerts, startAt, endAt) {
     return t >= s && t <= e;
   });
 }
-export const alertLabel = (type) => (type === 'sound' ? 'Sound' : type === 'motion' ? 'Motion' : type || 'Alert');
+// `t` is optional and defaults to English, so a caller that has no translator (the tests that call this bare) gets what it always did.
+// A type this page has no word for (the server's own) is shown as it came.
+export const alertLabel = (type, t = english) => (type === 'sound' ? t('sleepDetail.alert.sound') : type === 'motion' ? t('sleepDetail.alert.motion') : type || t('sleepDetail.alert.generic'));
 function AlertTypeIcon({ type }) {
   const Icon = type === 'sound' ? AudioLines : Zap;
   return <Icon size={13} className="sleep-wakes__alert-ico" aria-hidden="true" />;
 }
 
 export const pctOf = (s, startMs, totalMs) => (s ? ((utcMs(s) - startMs) / totalMs) * 100 : null);
-export const labelFor = (state) => (state === 'asleep' ? 'asleep' : state === 'stir' ? 'stirring' : state === 'wake' ? 'awake' : state === 'gap' ? 'no data' : 'before/after sleep');
+// The timeline bubble's word for a sleep state (lower case: it sits under the time). `t` optional, English without it, as above.
+export const labelFor = (state, t = english) => (state === 'asleep' ? t('sleepDetail.state.asleep') : state === 'stir' ? t('sleepDetail.state.stirring') : state === 'wake' ? t('sleepDetail.state.awake') : state === 'gap' ? t('sleepDetail.state.noData') : t('sleepDetail.state.beforeAfterSleep'));
 export function shortHour(ms, tz) {
   const s = new Intl.DateTimeFormat([], { timeZone: tz, hour: 'numeric', hour12: true }).format(new Date(ms));
   return s.replace(/\s?AM/i, 'a').replace(/\s?PM/i, 'p');
