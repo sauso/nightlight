@@ -29,10 +29,16 @@ const SRC = 'src';
 const LOCALES = join(SRC, 'locales');
 
 // Block comments, then line comments. A line comment is `//` at the start of a line or after whitespace, which leaves the
-// `//` inside a URL string ("https://...") alone. A string that really contains " //" would lose the rest of its line and the
-// guard would then call a key unused: loud, and fixed by rewording, never silent.
+// `//` inside a URL string ("https://...") alone.
+//
+// A block comment opens at `/*` only when the character before it is not a quote, a word character, `/` or a backslash. Found
+// in the review of PR #1302: App.jsx has `path="/*"`, whose `/*` started a "comment" that swallowed everything up to the NEXT
+// `*/`, hiding every `t('...')` in between, so a typo'd key there would not have been reported missing (silent). A real
+// comment follows whitespace, `{`, `;`, `)` or a line start, never a quote.
+// Known limit: a string that really contains " //" loses the rest of its line, which hides a LATER call on that line too (a
+// missing key there goes unreported, an unused one is reported). Nothing in the tree does it; word such a string differently.
 export function stripComments(source) {
-  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
+  return source.replace(/(^|[^'"`\\\w/])\/\*[\s\S]*?\*\//g, '$1').replace(/(^|\s)\/\/.*$/gm, '$1');
 }
 
 const CALL = /\b(?:t|tk)\(\s*(['"`])([^'"`$\\\n]+?)\1/g;
@@ -177,6 +183,16 @@ describe('#1282 the key guard catches what it claims to (fixtures)', () => {
       "const url = 'https://example.com'; t('real.key'); // trailing t('trailing.comment')",
     ].join('\n');
     expect([...scanSource([{ name: 'x.jsx', text }]).used]).toEqual(['real.key']);
+  });
+
+  test('a "/*" inside a string (a route path, a glob) does not start a comment that hides real calls', () => {
+    const text = [
+      "<Route path=\"/*\" element={<Shell />} />",
+      "<p>{t('after.route.path')}</p>",
+      "const files = import.meta.glob('./locales/*.json'); t('after.glob');",
+      "{/* a real comment, closed here */} t('after.comment');",
+    ].join('\n');
+    expect([...scanSource([{ name: 'x.jsx', text }]).used].sort()).toEqual(['after.comment', 'after.glob', 'after.route.path']);
   });
 
   test('a key called with a count is recognised as plural', () => {
