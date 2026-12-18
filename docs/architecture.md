@@ -1206,11 +1206,12 @@ The forms not yet covered are listed in `docs/design-language.md` (§6, Forms wi
 
 ## Languages (#1282, groundwork only)
 
-`backend/src/lib/languages.js` and `frontend/src/lib/i18n.js`: phase 0 of the translation work
-(`planning/translations-scope.md`). **Nothing on screen changes yet**: nothing calls
-`t()`, there is no picker and `<html lang>` is still `en`. What exists is the list of languages, the rule that reads a
-language value, two settings and the API fields that carry them. The guide for translators is
-[translating.md](translating.md).
+`backend/src/lib/languages.js`, `frontend/src/lib/i18n.js` and `frontend/src/lib/I18nContext.jsx`: phases 0 to 1b of the
+translation work (`planning/translations-scope.md`). **Nothing on screen changes yet**: only English is listed, so the two
+pickers stay hidden and every screen shows English. What exists is the list of languages, the rule that reads a language
+value, two settings and the API fields that carry them, a provider that picks the language and loads its words, and
+`t()` on the navigation bar, the Settings menu and the screens before sign-in (sign-in, first-run, the invite page, "can't
+reach the server"). The guide for translators is [translating.md](translating.md).
 
 **The registry.** `backend/src/locales/languages.json` and `frontend/src/locales/languages.json`, one entry per language:
 `code`, `name` (in its own language), `status` (`complete` or `partial`), `dir` (`ltr` or `rtl`), `pdf` (boolean) and
@@ -1233,13 +1234,13 @@ through to the next step), so a column or a device can never make the app use a 
 | Written by | the person, `PUT /api/auth/me` `{ language }`: absent keeps it, `null` or `''` clears it, a code is stored as the registry's own spelling (`en-GB` stores `en`); anything else, a non-string included, is `400 { "error": "That language is not available" }` and nothing in the request is saved. No route sets another person's language | an admin, `PUT /api/settings` `{ language }`: absent keeps it, a code is stored as the registry's spelling; anything else (`null` and `''` too) is the same `400` and nothing is saved |
 | Read by | every user object (`/me`, `/login`, `/login/mfa`, the invite redeem, the Users list, a TV's `/me`) as `language`; `null` when unset **or not in the registry** | `GET /api/settings`, to anyone, signed in or not (it is in `PUBLIC_FIELDS`, for the signed-out screens), and the diagnostics bundle, as `language`; `en` when the stored value is not in the registry |
 
-The order a screen will use from phase 1 (`resolveLanguage` in `lib/i18n.js`): signed in, the person's language, then the
+The order the screens use (`resolveLanguage` in `lib/i18n.js`, read by the provider in `lib/I18nContext.jsx`): signed in, the person's language, then the
 household's, then English; signed out, this device's last choice (`localStorage` key `nightlight_language`, checked on
 every read), then the browser's languages in order, then the household's, then English. A language is never inferred from
 a timezone or a country. The server's `resolveLanguage` (person, household, English) is for the per-recipient alert text of
 a later phase; nothing calls it yet.
 
-**The word files.** `frontend/src/locales/<code>.json`, flat keys. English (`en.json`, empty in phase 0) is bundled;
+**The word files.** `frontend/src/locales/<code>.json`, flat keys. English (`en.json`) is bundled;
 every other file is a lazy chunk from `import.meta.glob`, a map fixed at build time, and `loadMessages` looks a code up in
 it only after the registry has accepted it, so no path is ever built from input. A missing phrase, an empty one or a
 missing plural category falls back to English, and a key in no file shows as the key itself.

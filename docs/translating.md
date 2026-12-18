@@ -1,9 +1,10 @@
 # Translating Nightlight
 
 > **Groundwork only.** Nightlight shows English everywhere today. The app can now look up its words in a language file
-> (the navigation bar and the Settings menu already do), and there are two language pickers, but both stay hidden while
-> English is the only language on the list, so nothing looks different yet. The steps for adding a language are marked as
-> planned: they start working once more screens use the word files, in later updates.
+> (the navigation bar, the Settings menu and the screens you see before signing in already do), and there are two
+> language pickers, but both stay hidden while English is the only language on the list, so nothing looks different yet.
+> The steps for adding a language are marked as planned: they start working once more screens use the word files, in
+> later updates.
 
 The plan, step by step, is in [planning/translations-scope.md](../planning/translations-scope.md). The documentation
 itself stays in English.
@@ -15,7 +16,9 @@ app. Each has a picker in the app, shown only when the list below has more than 
 
 - **Settings → Account → Language** is yours. Its first choice, "Same as the household", clears your own and follows
   the household again. It saves as soon as you change it, and the language is remembered on this device for the
-  sign-in screen. If the save fails you see the error and nothing changes.
+  sign-in screen. If the save fails you see the error and nothing changes. Choosing "Same as the household" makes this
+  device **forget** the language it remembered: you have just said you have no language of your own, and a kept one would
+  keep showing the sign-in screen in a language you opted out of.
 - **Settings → General → Default language** is the household's, for admins only. It also saves as soon as you change
   it. It is not part of that page's **Save changes** button: the other settings still wait for the button, this one
   does not.
@@ -31,8 +34,9 @@ How they differ, because that is the part that surprises people:
   The household always has one.
 - **The household language is the one used before anyone signs in**, on the sign-in, invite and first-run screens,
   because nobody is known yet. A device also remembers the last language chosen on it for those screens, so a shared
-  tablet shows the previous person's choice until someone signs in. The sign-in, invite and first-run screens do not use
-  the word files yet (planned), so for now nothing on screen reads that remembered choice.
+  tablet shows the previous person's choice until someone signs in. The sign-in, invite, first-run and "can't reach the
+  server" screens read the word files, so they follow that order (below); until a second language is on the list they
+  all show English.
   Signed out, the order is this device's last choice, then the browser's languages, then the household's; signed in, it
   is your own, then the household's. A language that is not on the list is skipped at every step.
 - **Notifications sent to the whole household** (Pushover, ntfy and Gotify have one shared recipient) will use the
@@ -63,10 +67,30 @@ Today it lists English only. French is next, from a contributor who reads and ma
 | `pdf` | Whether the weekly and monthly PDF report can print the language. The report's font covers Western European languages (French, Spanish, German, Portuguese, Italian, Dutch, the Scandinavian languages) but not, for example, Polish, Greek, Cyrillic, Arabic or Chinese. A language with `false` will get its PDF report in English, with a note (planned). |
 | `maintainer` | Who keeps the language up to date. A language without a named maintainer for a year is removed from the list. |
 
+## What the screens before sign-in do not translate yet
+
+These screens (sign-in and its code step, the first-run setup, the caregiver invite page and "can't reach the server")
+read the word files. Some text on or around them stays English for now, and none of it is a surprise to the code:
+
+- **"Can't reach the server" stays English on a cold start.** A language other than English is a word file fetched from
+  the server, and this screen is shown because the server did not answer. It reads the translation only if the language
+  has loaded on this device already (in the same visit, or because the browser kept the file from an earlier one, which
+  it may but need not). A device that has never loaded the language shows English there, and nothing retries.
+- **Error text stays English until a later update.** A wrong password, a taken username or a refused invite is worded by
+  the server (or, for a photo that cannot be read, by the app itself in `frontend/src/lib/imageResize.js` and
+  `frontend/src/lib/api.js`) and shown as it arrives. The app's own invite messages ("too many attempts", "just a
+  moment") are translated.
+- **The setup guide's bodies stay English until the next phase.** The step counter, the titles and the buttons of the
+  guide are translated, but not the screens inside it, so with a second language listed a translated title would sit over
+  an English body. The first-run welcome and account form are fully translated.
+- **The TV pairing page embeds the sign-in form.** The form is translated; the page around it (`PairTv`) is not yet.
+- **The photo picker's two labels ("Add photo", "Change photo") are translated everywhere it is used**, including on
+  Account, the child's and users' settings and the setup guide, whose own text is not translated yet.
+
 ## Adding a language (planned)
 
-This does not work end to end yet: only the navigation bar and the Settings menu read the word files so far, and no
-language file ships. Once more screens do, adding a language will be:
+This does not work end to end yet: only the navigation bar, the Settings menu and the screens before sign-in read the
+word files so far, and no language file ships. Once more screens do, adding a language will be:
 
 1. Copy `frontend/src/locales/en.json` to `frontend/src/locales/<code>.json` and translate the phrases. Keep every
    `{placeholder}` exactly as it is in English.
@@ -97,7 +121,13 @@ For contributors changing the app, not translators. New text a person reads in t
 5. A label that sits in a list of data (a tab bar, a row list) stores its key with `tk('nav.live')` and is looked up
    with `t(item.labelKey)` where it is drawn. `tk` does nothing at run time; it lets the key test see the key. Do not
    build a key from other text (`` t(`nav.${name}`) ``): the test cannot see it and refuses it.
-6. Run the frontend tests. `i18nKeys.test.js` fails on a key that is used but not in `en.json`, one that is in
+6. A message you keep in state (an error, a status) holds its key, or `{ text }` for text that came from the server,
+   and calls `t()` where it is shown. A finished sentence in state stays in the language of the moment it was set, and
+   a word file that finishes loading later never reaches it.
+7. Markup inside a sentence ("Your username is **sam**") is not put in the phrase. Wrap the value in `MARKER` on both
+   sides, call `t()` with that, and cut the result with `splitAround` (both in `lib/i18n.js`); the bold lands on exactly
+   the value wherever a translator puts it. `AcceptInvite.jsx` does this for the username.
+8. Run the frontend tests. `i18nKeys.test.js` fails on a key that is used but not in `en.json`, one that is in
    `en.json` but unused, and a computed key.
 
 Not covered by a test: a string typed straight into the screen. Reviewers look for those. Date and time wording,
