@@ -9,8 +9,8 @@ import SwitchRow from './SwitchRow.jsx';
 import SimulatedBadge from './SimulatedBadge.jsx';
 import { useT } from '../lib/I18nContext.jsx';
 
-// #1282 phase 2a: this file's own words go through t(). What stays English here, on purpose: CameraDiscovery's and CameraForm's
-// text (their own phase, 2b), SimulatedBadge, and everything the server or the probe says (err.message), shown as it arrived.
+// #1282 phase 2a: this file's own words go through t(). What stays English here, on purpose: everything the server or the probe says
+// (err.message), shown as it arrived. (CameraDiscovery, CameraForm and SimulatedBadge were English here until phase 2b-2.)
 
 // Adding a camera, as separate cards (#950): the search, one card per camera it found, then, for the one the
 // person picks, a card that asks only for the camera's login, and last a card for adding by hand. Used by the

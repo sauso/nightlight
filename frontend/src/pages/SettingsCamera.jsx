@@ -4,7 +4,9 @@ import { useLater } from '../lib/useLater.js';
 import { useSettings } from '../lib/SettingsContext.jsx';
 import AppHeader from '../components/AppHeader.jsx';
 import SwitchRow from '../components/SwitchRow.jsx';
+import { useT } from '../lib/I18nContext.jsx';
 
+// Words (#1282, phase 2b-2): `settingsCamera.*`. The server's own error text (the `error` state) is shown as it came (phase 4).
 // Camera controls — global camera behaviour that isn't per-camera: the PTZ step size (moved here out
 // of General), the offline-camera push alert and the long-silence alert (#552). Save-on-submit, same pattern
 // as SettingsGeneral; the settings PUT leaves any field we don't send untouched, so this page only owns
@@ -13,9 +15,10 @@ import SwitchRow from '../components/SwitchRow.jsx';
 // The fallbacks below (12, 5, on, 60) are the server's defaults (db.js), shown only for the moment before the
 // settings arrive; docs/camera-controls.md quotes the same numbers.
 export default function SettingsCamera() {
+  const t = useT(); // first hook
   const { settings, refresh } = useSettings();
   const [form, setForm] = useState(settings);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(''); // the server's own text (err.message), shown as it came: no sentence of ours is kept in state
   const [saved, setSaved] = useState(false);
   const later = useLater(); // blanks the "Saved" tick; cancelled when the page goes away (#855)
   const [busy, setBusy] = useState(false);
@@ -54,15 +57,15 @@ export default function SettingsCamera() {
 
   return (
     <>
-      <AppHeader title="Camera controls" back={{ to: '/settings/camera-recording', label: 'Camera settings' }} />
+      <AppHeader title={t('settingsCamera.title')} back={{ to: '/settings/camera-recording', label: t('settingsCamera.backLabel') }} />
       <main className="app-main">
         {error && <div className="error-banner">{error}</div>}
-        {saved && <div className="saved-banner">Saved ✓</div>}
+        {saved && <div className="saved-banner">{t('settingsCamera.saved')}</div>}
 
         <form className="camera-controls" onSubmit={save}>
           <div className="card">
             <div className="field" style={{ marginBottom: 0 }}>
-              <h3 className="card-heading"><label htmlFor="ptz-step">PTZ step size</label></h3>
+              <h3 className="card-heading"><label htmlFor="ptz-step">{t('settingsCamera.ptzStep')}</label></h3>
               <input
                 id="ptz-step"
                 type="number"
@@ -72,25 +75,20 @@ export default function SettingsCamera() {
                 onChange={(e) => setForm({ ...form, ptz_step: e.target.value })}
               />
               <div className="camera-tile__sub">
-                How far a camera moves per tap of the pan/tilt controls. Larger = bigger jumps.
-                Only affects cameras that support precise (RelativeMove) positioning; others move a
-                fixed amount. The right value depends on the camera — around 12 suits the common
-                Sonoff pan/tilt cameras.
+                {t('settingsCamera.ptzStepHint')}
               </div>
             </div>
           </div>
 
           <div className="card">
-            <SwitchRow heading id="offline-alerts" label="Notify when a camera goes offline"
+            <SwitchRow heading id="offline-alerts" label={t('settingsCamera.offlineAlert')}
               checked={offlineOn} disabled={busy}
               onChange={(e) => setForm({ ...form, camera_offline_alert_enabled: e.target.checked })}>
-                  Send a push notification if a camera stops delivering video for longer than the
-                  threshold below, and another when it comes back. Uses whichever push channels you've
-                  set up (Firebase, Pushover, ntfy, Gotify).
+              {t('settingsCamera.offlineAlertNote')}
             </SwitchRow>
 
             <div className="field" style={{ marginTop: 14, marginBottom: 0 }}>
-              <label htmlFor="offline-mins">Offline for longer than (minutes)</label>
+              <label htmlFor="offline-mins">{t('settingsCamera.offlineMinutes')}</label>
               <input
                 id="offline-mins"
                 type="number"
@@ -101,8 +99,7 @@ export default function SettingsCamera() {
                 onChange={(e) => setForm({ ...form, camera_offline_alert_minutes: e.target.value })}
               />
               <div className="camera-tile__sub">
-                A brief blip that recovers on its own won't alert — only an outage that lasts at least
-                this long. One notification per outage.
+                {t('settingsCamera.offlineMinutesHint')}
               </div>
             </div>
           </div>
@@ -110,19 +107,14 @@ export default function SettingsCamera() {
           {/* #552. Who receives it is stated here, not only in the docs, because it differs by channel and the
               difference is the part people get wrong: only the app's own push can leave someone out. */}
           <div className="card">
-            <SwitchRow heading id="silence-alerts" label="Notify admins when a camera's alerts stay silenced for a long time"
+            <SwitchRow heading id="silence-alerts" label={t('settingsCamera.silenceAlert')}
               checked={silenceOn} disabled={busy}
               onChange={(e) => setForm({ ...form, snooze_alert_enabled: e.target.checked })}>
-                  Anyone signed in can silence a camera's alerts from its tile. Admins get one notification
-                  when a camera's alerts are kept silenced, on and off, for longer than the time below. In the
-                  Nightlight app (Firebase) it goes to admins only, not to the person who set the silence.
-                  Pushover, ntfy and Gotify can't send to one person, so everyone on those receives it too,
-                  including whoever set the silence. It names no one: the camera's tile and Camera history show
-                  who set each silence.
+              {t('settingsCamera.silenceAlertNote')}
             </SwitchRow>
 
             <div className="field" style={{ marginTop: 14, marginBottom: 0 }}>
-              <label htmlFor="silence-mins">Silenced for longer than (minutes)</label>
+              <label htmlFor="silence-mins">{t('settingsCamera.silenceMinutes')}</label>
               <input
                 id="silence-mins"
                 type="number"
@@ -133,16 +125,14 @@ export default function SettingsCamera() {
                 onChange={(e) => setForm({ ...form, snooze_alert_minutes: e.target.value })}
               />
               <div className="camera-tile__sub">
-                Silences set within 30 minutes of the last one ending count as one, and those short gaps
-                count toward the time too, so renewing a silence keeps adding up. One notification per
-                silence, sent as soon as a silence takes it past this time.
+                {t('settingsCamera.silenceMinutesHint')}
               </div>
             </div>
           </div>
 
           <div className="form-actions">
             <button className="btn btn-primary" type="submit" disabled={busy}>
-              {busy ? 'Saving…' : 'Save changes'}
+              {busy ? t('settingsCamera.saving') : t('settingsCamera.saveChanges')}
             </button>
           </div>
         </form>

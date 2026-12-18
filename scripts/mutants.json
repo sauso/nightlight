@@ -16603,7 +16603,7 @@
   {
     "label": "#383 CameraSettings: Back and the landing go to the retired /family again",
     "file": "frontend/src/components/CameraForm.jsx",
-    "find": "const back = location.state?.from || { to: '/cameras', label: 'Cameras' };",
+    "find": "const back = location.state?.from || { to: '/cameras', label: t('nav.cameras') };",
     "replace": "const back = { to: '/family', label: 'Family' };",
     "expect": "killed",
     "tests": ["cameraSettings.test.jsx"],
@@ -16612,8 +16612,8 @@
   {
     "label": "#383 CameraSettings: the landing ignores where the page was opened from",
     "file": "frontend/src/components/CameraForm.jsx",
-    "find": "const back = location.state?.from || { to: '/cameras', label: 'Cameras' };",
-    "replace": "const back = { to: '/cameras', label: 'Cameras' };",
+    "find": "const back = location.state?.from || { to: '/cameras', label: t('nav.cameras') };",
+    "replace": "const back = { to: '/cameras', label: t('nav.cameras') };",
     "expect": "killed",
     "tests": ["cameraSettings.test.jsx"],
     "namePattern": "opened from a child"

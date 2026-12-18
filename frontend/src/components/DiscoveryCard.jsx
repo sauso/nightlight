@@ -12,9 +12,11 @@ import { useT } from '../lib/I18nContext.jsx';
 // screen-reader line "Looking for {noun}" cuts its noun from `resultsLabel` ("Cameras found" -> "cameras"), which only works while
 // that label is English and ends in " found"; the caller's phase gives it a real `searchingFor`-style prop. Until then another
 // language reads that one line with the label as given.
+// Phase 2b-2 (#1282): `noun` is that prop. A caller that has translated its label passes the noun in its own words ("cameras"),
+// and the cut from `resultsLabel` is only the fallback for a caller that has not (the ESPHome and MQTT lists, phase 2f).
 export default function DiscoveryCard({ scanPath, autoStart = false, title, subtitle, idleLabel,
   help, manualLabel, onAddManually, loading = false, full = false, limitNote,
-  resultsLabel, describe, selectedId, onPick, ResultIcon = Cpu, children }) {
+  resultsLabel, noun, describe, selectedId, onPick, ResultIcon = Cpu, children }) {
   const t = useT();
   const { scan, error, seconds, start } = useDiscoveryScan(scanPath, autoStart);
   const candidates = scan?.candidates || [];
@@ -30,7 +32,7 @@ export default function DiscoveryCard({ scanPath, autoStart = false, title, subt
           : scan?.done || error ? t('discovery.searchAgain') : idleLabel}
       </button>
       {/* Announce the start once; the visible countdown should not interrupt speech every second. */}
-      {searching && <span className="find-card__sr" role="status">{t('discovery.lookingFor', { noun: nounOf(resultsLabel) })}</span>}
+      {searching && <span className="find-card__sr" role="status">{t('discovery.lookingFor', { noun: noun ?? nounOf(resultsLabel) })}</span>}
       {searching && <div className="find-card__progress" aria-hidden="true"><span style={{ width: `${Math.max(0, (30 - seconds) / 30) * 100}%` }} /></div>}
       {!scan && !error && <p className="find-card__note">{t('discovery.note')}</p>}
       {error && <p className="find-card__error" role="alert">{error}</p>}

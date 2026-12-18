@@ -1,6 +1,8 @@
 // What the screens need to know about a Nightlight Camera's own sensors (the server half is
 // backend/src/lib/nightlightCamera.js and cameraSensors.js; the plan and limits are in docs/cameras.md).
 
+import { tk } from './i18n.js';
+
 export const SENSOR_SOURCE = 'nightlight-api';
 export const SENSOR_GROUPS = ['climate', 'radar', 'light', 'pad'];
 
@@ -36,12 +38,14 @@ export function usesEsphomeClimate(camera) {
     && (Number.isInteger(camera?.climate_esphome_temp) || Number.isInteger(camera?.climate_esphome_humidity));
 }
 
-// The words for a poll status the server reports (cameraSensors.js liveSensors).
-export const STATUS_TEXT = {
-  ok: 'Connected',
-  connecting: 'Connecting…',
-  offline: 'Camera not answering',
-  login_failed: 'Sensor login failed',
-  wrong_device: 'A different device answers at this address',
-  off: 'Off',
+// The words for a poll status the server reports (cameraSensors.js liveSensors), as KEYS (#1282, phase 2b-2): the Sensors screen
+// looks the phrase up with t() where it draws it. It was STATUS_TEXT, a map of finished English words; that screen is its only
+// reader, so it became keys here rather than a second table.
+export const STATUS_KEYS = {
+  ok: tk('nightlightCamera.status.ok'),
+  connecting: tk('nightlightCamera.status.connecting'),
+  offline: tk('nightlightCamera.status.offline'),
+  login_failed: tk('nightlightCamera.status.loginFailed'),
+  wrong_device: tk('nightlightCamera.status.wrongDevice'),
+  off: tk('nightlightCamera.status.off'),
 };

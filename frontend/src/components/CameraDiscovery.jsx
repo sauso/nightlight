@@ -1,13 +1,16 @@
 import { Video } from 'lucide-react';
 import DiscoveryCard from './DiscoveryCard.jsx';
+import { useT } from '../lib/I18nContext.jsx';
 
-const HELP = 'No cameras found. Discovery needs Nightlight on the same network segment as the cameras (host networking, or a network with its own address); the default Docker bridge and cameras on another VLAN are not visible unless the router relays mDNS. You can always add a camera manually.';
-
+// Words (#1282, phase 2b-2): `cameraDiscovery.*`. The three chips ("Nightlight", "Thingino", "ONVIF") are product and protocol
+// names, not words, and stay as they are. `noun` is the word "cameras" in "Looking for cameras", given to the card in its own
+// right (it used to be cut out of the English results label, which cannot work in another language).
 export default function CameraDiscovery({ onPick, autoStart = false, selectedId = null, onAddManually, children = null }) {
-  return <DiscoveryCard scanPath="/cameras/discover" autoStart={autoStart} title="Find cameras"
-    subtitle="Cameras on your network" idleLabel="Find cameras on my network" help={HELP}
-    manualLabel="Add a camera manually" onAddManually={onAddManually}
-    resultsLabel="Cameras found" ResultIcon={Video} selectedId={selectedId} onPick={onPick}
+  const t = useT(); // first hook
+  return <DiscoveryCard scanPath="/cameras/discover" autoStart={autoStart} title={t('cameraDiscovery.title')}
+    subtitle={t('cameraDiscovery.subtitle')} idleLabel={t('cameraDiscovery.idleLabel')} help={t('cameraDiscovery.help')}
+    manualLabel={t('cameraDiscovery.manualLabel')} onAddManually={onAddManually}
+    resultsLabel={t('cameraDiscovery.resultsLabel')} noun={t('cameraDiscovery.noun')} ResultIcon={Video} selectedId={selectedId} onPick={onPick}
     describe={(candidate) => ({
       name: candidate.name,
       line: candidate.ip,
