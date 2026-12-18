@@ -9,6 +9,12 @@ features, patch bumps for fixes. History before 0.1.0 exists only as git history
 
 ## [Unreleased]
 
+## [0.53.1] - 2026-12-18
+
+### Security
+
+- **A library the server depends on, `semver`, is updated from 7.8.5 to 7.8.6.** The new version fixes a regular-expression slowdown (ReDoS) in how it reads version ranges (GitHub Dependabot alert 31, medium). It is a dependency of another library, so only the lock file changes. Nothing to configure and no behaviour change.
+
 ## [0.53.0] - 2026-12-16
 
 ### Added
