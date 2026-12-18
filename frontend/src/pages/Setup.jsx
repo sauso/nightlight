@@ -13,6 +13,9 @@ import TailscaleCard from '../components/TailscaleCard.jsx';
 import SetupCaregivers from '../components/SetupCaregivers.jsx';
 import AvatarEditor from '../components/AvatarEditor.jsx';
 import { CHILD_COLORS } from '../lib/childColors.js';
+import { useT } from '../lib/I18nContext.jsx';
+import { tk } from '../lib/i18n.js';
+import { messageText, fromServer } from '../lib/i18nParts.jsx';
 
 // The guide starts at "Add your child". The Welcome screen, with the steps, now comes BEFORE the first admin account is created
 // (FirstRun.jsx, owner 2026-11-06), so it is not a step here. The server still stores `welcome` as the first activeStep of a new
@@ -23,10 +26,15 @@ const normalChrome = (status) => ['legacy_completed', 'completed'].includes(stat
 const publish = (state) => window.dispatchEvent(new CustomEvent('setup-state-changed', { detail: state }));
 
 export default function Setup() {
+  const t = useT(); // first hook: the early returns below must not change which hooks run
   const navigate = useNavigate();
   const { kids, cameras, loaded: camerasLoaded, error: camerasError, refresh } = useCameras();
   const [setup, setSetup] = useState(null);
   const [step, setStep] = useState('children');
+  // What the banner says, as a MESSAGE and not a finished sentence (#1282, phase 2a): { key, params } for this page's own words,
+  // { text } for what the server or an error object said, '' for none. The words are looked up where the banner is drawn
+  // (messageText below), so a language that finishes loading after the message was set still reaches it. Writing
+  // setError('a sentence') here would freeze the sentence in the language of that moment.
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [childName, setChildName] = useState('');
@@ -63,7 +71,7 @@ export default function Setup() {
       // `welcome` (a new installation's stored first step) and anything unknown open on the first real step.
       setStep(STEPS.includes(next) ? next : 'children');
     } catch (err) {
-      if (mounted.current) setError(err.message);
+      if (mounted.current) setError(fromServer(err.message));
     }
   }, []);
 
@@ -101,8 +109,8 @@ export default function Setup() {
     } catch (err) {
       if (err.status === 409) {
         await load();
-        setError('Setup changed in another tab. The latest step is shown.');
-      } else setError(err.message);
+        setError({ key: tk('setup.error.changedInAnotherTab') });
+      } else setError(fromServer(err.message));
       return false;
     } finally { setBusy(false); }
   }
@@ -121,7 +129,7 @@ export default function Setup() {
       setSelectedChild(child.id);
       await refresh();
       await move('camera');
-    } catch (err) { setError(err.message); }
+    } catch (err) { setError(fromServer(err.message)); }
     finally { setBusy(false); }
   }
 
@@ -130,7 +138,7 @@ export default function Setup() {
     event.target.value = '';
     if (!file) return;
     setError('');
-    try { setChildPhoto(await fileToAvatarDataUrl(file)); } catch (err) { setError(err.message); }
+    try { setChildPhoto(await fileToAvatarDataUrl(file)); } catch (err) { setError(fromServer(err.message)); }
   }
 
   async function addedCamera(camera) {
@@ -147,7 +155,7 @@ export default function Setup() {
       if (!mounted.current || stepRef.current !== 'monitor_test') return;
       testRef.current = result.testId;
       setTestId(result.testId);
-    } catch (err) { setError(err.message); }
+    } catch (err) { setError(fromServer(err.message)); }
     finally { setBusy(false); }
   }
 
@@ -161,7 +169,7 @@ export default function Setup() {
       setVerified(true);
       setLimited(false);
       setTestId(null);
-    } catch (err) { if (mounted.current) setError(`${err.message} Try the picture check again.`); }
+    } catch (err) { if (mounted.current) setError({ key: tk('setup.error.checkFailed'), params: { message: err.message } }); }
     finally { if (mounted.current) setTesting(false); }
   }
 
@@ -177,23 +185,24 @@ export default function Setup() {
         // WHY: proof lives in server memory and may expire while this review page stays open.
         setVerified(false);
         setLimited(false);
-        setError('The picture check has expired. Run it again, or continue with limited setup.');
-      } else setError(err.data?.missing?.length ? 'Complete the missing setup steps, or continue with limited setup.' : err.message);
+        setError({ key: tk('setup.error.checkExpired') });
+      } else setError(err.data?.missing?.length ? { key: tk('setup.error.missingSteps') } : fromServer(err.message));
     } finally { setBusy(false); }
   }
 
   // WHY: until the status is known we cannot tell a finished setup (app chrome) from a wizard in progress.
   // The neutral header keeps a way back to Settings if the read hangs or fails (found in the #947 review).
+  const errorText = messageText(t, error);
   if (!setup) return <>
-    <AppHeader title="Setup" back={{ to: '/settings', label: 'Settings' }} />
-    <SetupStepShell step="review" terminal error={error} onRetry={load}>{!error && 'Loading setup…'}</SetupStepShell>
+    <AppHeader title={t('setup.pageTitle')} back={{ to: '/settings', label: t('settings.title') }} />
+    <SetupStepShell step="review" terminal error={errorText} onRetry={load}>{!error && t('setup.loading')}</SetupStepShell>
   </>;
   // WHY: the provider fetches children and cameras beside setup. An empty list before
   // that fetch settles is not evidence that the household has no children or cameras.
   if (!camerasLoaded || camerasError) return <>
-    {normalChrome(setup.status) && <AppHeader title="Setup" back={{ to: '/settings', label: 'Settings' }} />}
+    {normalChrome(setup.status) && <AppHeader title={t('setup.pageTitle')} back={{ to: '/settings', label: t('settings.title') }} />}
     <SetupStepShell step={normalChrome(setup.status) ? 'review' : step} terminal={normalChrome(setup.status)} onExit={normalChrome(setup.status) ? null : saveAndExit}>
-      {camerasError ? <div className="error-banner" role="alert">Could not load children and cameras: {camerasError} <button className="btn" type="button" onClick={refresh}>Try again</button></div> : 'Loading children and cameras…'}
+      {camerasError ? <div className="error-banner" role="alert">{t('setup.camerasLoadFailed', { error: camerasError })} <button className="btn" type="button" onClick={refresh}>{t('setup.tryAgain')}</button></div> : t('setup.loadingChildrenCameras')}
     </SetupStepShell>
   </>;
   const assigned = cameras.filter((camera) => camera.child_id && !camera.disabled);
@@ -204,52 +213,55 @@ export default function Setup() {
     ? null : () => move(terminal(setup.status) ? 'review' : STEPS[STEPS.indexOf(step) - 1]);
   const canFinishFull = verified || setup.readiness.ready;
   const reviewChild = kids.find((item) => item.id === selectedChild);
+  // The button labels are looked up here, at render, so a language that arrives late reaches them (SetupStepShell draws `label` as given).
   const primary = step === 'children' ? kids.length
-      ? { label: 'Continue', disabled: !selectedChild, onClick: () => move('camera') }
-      : { label: busy ? 'Adding…' : 'Continue', disabled: !childName.trim(), form: 'setup-child-form' }
-    : step === 'camera' && assigned.length ? { label: 'Check picture', disabled: !selectedCamera, onClick: () => move('monitor_test') }
-    : step === 'monitor_test' && verified ? { label: 'Continue', onClick: () => move(terminal(setup.status) ? 'review' : 'caregivers') }
-    : step === 'caregivers' ? { label: caregiversAdded ? 'Continue' : 'Skip for now', onClick: () => move('remote') }
-    : step === 'remote' ? { label: remoteReady ? 'Continue' : 'Maybe later', onClick: () => move('review') }
+      ? { label: t('setup.continue'), disabled: !selectedChild, onClick: () => move('camera') }
+      : { label: busy ? t('setup.adding') : t('setup.continue'), disabled: !childName.trim(), form: 'setup-child-form' }
+    : step === 'camera' && assigned.length ? { label: t('setup.checkPicture'), disabled: !selectedCamera, onClick: () => move('monitor_test') }
+    : step === 'monitor_test' && verified ? { label: t('setup.continue'), onClick: () => move(terminal(setup.status) ? 'review' : 'caregivers') }
+    : step === 'caregivers' ? { label: caregiversAdded ? t('setup.continue') : t('setup.skipForNow'), onClick: () => move('remote') }
+    : step === 'remote' ? { label: remoteReady ? t('setup.continue') : t('setup.maybeLater'), onClick: () => move('review') }
     : step === 'review' && setup.status === 'completed'
-      ? { label: 'Open my monitor', onClick: () => navigate('/') }
+      ? { label: t('setup.openMonitor'), onClick: () => navigate('/') }
       : step === 'review' && canFinishFull
-      ? { label: 'Open my monitor', onClick: finish }
+      ? { label: t('setup.openMonitor'), onClick: finish }
       : step === 'review' && !canFinishFull && limited && !reviewOnly && setup.status !== 'completed_limited'
-        ? { label: 'Finish with limited setup', onClick: finish }
+        ? { label: t('setup.finishLimited'), onClick: finish }
         : null;
 
   return (
     <>
-    {normalChrome(setup.status) && <AppHeader title="Setup" back={{ to: '/settings', label: 'Settings' }} />}
-    <SetupStepShell step={step} error={error} busy={busy} onBack={back} onExit={normalChrome(setup.status) ? null : saveAndExit} onRetry={load} primary={primary} terminal={normalChrome(setup.status)} subtitle={step === 'review' && canFinishFull && reviewChild ? `Nightlight is ready to monitor ${reviewChild.name}.` : undefined}>
+    {normalChrome(setup.status) && <AppHeader title={t('setup.pageTitle')} back={{ to: '/settings', label: t('settings.title') }} />}
+    <SetupStepShell step={step} error={errorText} busy={busy} onBack={back} onExit={normalChrome(setup.status) ? null : saveAndExit} onRetry={load} primary={primary} terminal={normalChrome(setup.status)} subtitle={step === 'review' && canFinishFull && reviewChild ? t('setup.review.readyFor', { name: reviewChild.name }) : undefined}>
       {step === 'children' && <>
         {kids.length > 0 && <>
-          <p>Choose the child who will use this camera.</p>
-          <div className="field"><label htmlFor="setup-child">Child</label>
+          <p>{t('setup.children.choose')}</p>
+          <div className="field"><label htmlFor="setup-child">{t('setup.children.child')}</label>
             <select id="setup-child" value={selectedChild} onChange={(event) => setSelectedChild(event.target.value)}>
               {kids.map((child) => <option key={child.id} value={child.id}>{child.name}</option>)}
             </select></div>
         </>}
         {kids.length === 0 && <form id="setup-child-form" onSubmit={addChild}>
-          <p>Add the first child to group their camera and alerts.</p>
+          <p>{t('setup.children.addFirst')}</p>
           <div className="setup-caregivers__photo">
             {/* The disc previews the colour the child really gets. The wizard sends no colour, so the server default is stored
                 (`#F5D9A8`, which childColorId maps to yellow); the new-child form's default is the same yellow, so the preview
                 matches rather than showing the brand accent. Display only: the POST body below stays without a colour. */}
+            {/* The 'Child' fallback only feeds the avatar's initial (a decorative, aria-hidden letter), so it is left as it was:
+                it is not a phrase anyone reads. Same for 'Caregiver' in SetupCaregivers. */}
             <AvatarEditor name={childName.trim() || 'Child'} src={childPhoto} color={CHILD_COLORS[0].stored} size={64} onChange={pickChildPhoto} />
-            {childPhoto && <button type="button" className="icon-btn" onClick={() => setChildPhoto(null)}>Remove</button>}
+            {childPhoto && <button type="button" className="icon-btn" onClick={() => setChildPhoto(null)}>{t('setup.remove')}</button>}
           </div>
-          <div className="field"><label htmlFor="setup-child-name">Child's name</label>
+          <div className="field"><label htmlFor="setup-child-name">{t('setup.children.name')}</label>
             <input id="setup-child-name" required value={childName} onChange={(event) => setChildName(event.target.value)} /></div>
-          <div className="field"><label htmlFor="setup-child-birthday">Date of birth (optional)</label>
+          <div className="field"><label htmlFor="setup-child-birthday">{t('setup.children.birthday')}</label>
             <input id="setup-child-birthday" type="date" value={birthday} onChange={(event) => setBirthday(event.target.value)} /></div>
         </form>}
       </>}
       {step === 'camera' && <>
         {assigned.length > 0 && <>
-          <p>Choose an assigned camera, or add another one below.</p>
-          <div className="field"><label htmlFor="setup-camera">Camera</label>
+          <p>{t('setup.camera.choose')}</p>
+          <div className="field"><label htmlFor="setup-camera">{t('setup.camera.label')}</label>
             <select id="setup-camera" value={selectedCamera} onChange={(event) => setSelectedCamera(event.target.value)}>
               {assigned.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select></div>
@@ -257,18 +269,19 @@ export default function Setup() {
         <AddCameraFlow autoStart initialChildId={selectedChild || kids[0]?.id} onCreated={addedCamera} />
       </>}
       {step === 'monitor_test' && <>
-        <p>This checks whether video frames reach this browser. It does not measure the server or guarantee the camera will stay available.</p>
-        <div className="field"><label htmlFor="setup-test-camera">Camera to check</label>
+        <p>{t('setup.test.intro')}</p>
+        <div className="field"><label htmlFor="setup-test-camera">{t('setup.test.cameraToCheck')}</label>
           <select id="setup-test-camera" value={selectedCamera} onChange={(event) => { testRef.current = null; setTestId(null); setSelectedCamera(event.target.value); }}>
             {assigned.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select></div>
-        <button className="btn btn-primary" type="button" disabled={busy || !camera} onClick={startTest}>Run picture check</button>
+        <button className="btn btn-primary" type="button" disabled={busy || !camera} onClick={startTest}>{t('setup.runPictureCheck')}</button>
+        {/* The CameraTile is another area's component (phase 2b): its own words stay English until then. */}
         {testId && camera && <div className="setup-player"><CameraTile key={camera.id} camera={camera} frameTestId={testId} onFrames={onFrames} /></div>}
-        {testId && !verified && <p role="status">Waiting for the picture to move in this browser…</p>}
-        {verified && <p role="status">Picture check passed on this browser.</p>}
+        {testId && !verified && <p role="status">{t('setup.test.waiting')}</p>}
+        {verified && <p role="status">{t('setup.test.passed')}</p>}
         {!verified && <>
-          <p>If the camera connects but shows no picture, check its stream path and login in Cameras, then try again.</p>
-          <button className="btn btn-secondary" type="button" disabled={busy} onClick={() => { setLimited(true); move(terminal(setup.status) ? 'review' : 'caregivers'); }}>Continue with limited setup</button>
+          <p>{t('setup.test.noPicture')}</p>
+          <button className="btn btn-secondary" type="button" disabled={busy} onClick={() => { setLimited(true); move(terminal(setup.status) ? 'review' : 'caregivers'); }}>{t('setup.continueLimited')}</button>
         </>}
       </>}
       {step === 'caregivers' && <>
@@ -278,16 +291,18 @@ export default function Setup() {
         <TailscaleCard compact onReady={setRemoteReady} />
       </>}
       {step === 'review' && <>
-        <p>{verified ? 'The picture moved in this browser.' : 'You can return to the picture check at any time.'}</p>
-        <div className="card setup-summary"><div>Child <strong>{reviewChild?.name || (setup.readiness.hasChild ? 'Added' : 'Still needed')}</strong></div>
-          <div>Camera <strong>{camera?.name || (setup.readiness.cameraAssigned ? 'Assigned' : 'Still needed')}</strong></div></div>
-        {setup.status === 'completed' && <p>Setup is complete.</p>}
+        <p>{verified ? t('setup.review.pictureMoved') : t('setup.review.returnToCheck')}</p>
+        {/* A label and a value (the label is a word, not half a sentence), so each is its own phrase. */}
+        <div className="card setup-summary"><div>{t('setup.children.child')} <strong>{reviewChild?.name || (setup.readiness.hasChild ? t('setup.review.added') : t('setup.review.stillNeeded'))}</strong></div>
+          <div>{t('setup.camera.label')} <strong>{camera?.name || (setup.readiness.cameraAssigned ? t('setup.review.assigned') : t('setup.review.stillNeeded'))}</strong></div></div>
+        {setup.status === 'completed' && <p>{t('setup.review.complete')}</p>}
         {setup.status !== 'completed' && <>
-          <p>Child: {setup.readiness.hasChild ? 'added' : 'still needed'}. Camera: {setup.readiness.cameraAssigned ? 'assigned' : 'still needed'}.</p>
+          {/* Two whole sentences, one per fact, never "Child: " + a state word + ". " (a language may order or inflect them differently). */}
+          <p>{setup.readiness.hasChild ? t('setup.review.childAdded') : t('setup.review.childNeeded')} {setup.readiness.cameraAssigned ? t('setup.review.cameraAssigned') : t('setup.review.cameraNeeded')}</p>
           {!canFinishFull && !limited && !reviewOnly && setup.status !== 'completed_limited' &&
-            <button className="btn btn-secondary" type="button" onClick={() => setLimited(true)}>Continue with limited setup</button>}
+            <button className="btn btn-secondary" type="button" onClick={() => setLimited(true)}>{t('setup.continueLimited')}</button>}
         </>}
-        <button className="btn btn-secondary" type="button" onClick={() => move('monitor_test')}>Run picture check</button>
+        <button className="btn btn-secondary" type="button" onClick={() => move('monitor_test')}>{t('setup.runPictureCheck')}</button>
       </>}
     </SetupStepShell>
     </>

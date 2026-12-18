@@ -2,9 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { useCameras } from '../lib/CamerasContext.jsx';
 import { useDemoStatus } from '../lib/demoStatus.js';
 import { useTailscale } from '../lib/useTailscale.js';
-import { blockerMessage, videoTestMessage } from '../lib/tailscaleCopy.js';
+import { blockerKey, videoTestMessage } from '../lib/tailscaleCopy.js';
 import { probeLowLatency } from '../lib/webrtcProbe.js';
 import { copyText } from '../lib/copyText.js';
+import { useT } from '../lib/I18nContext.jsx';
+import { tk } from '../lib/i18n.js';
+import { bold, boldParts } from '../lib/i18nParts.jsx';
 import LoadFailed from './LoadFailed.jsx';
 import Modal from './Modal.jsx';
 import ModalActions from './ModalActions.jsx';
@@ -19,6 +22,16 @@ function breakAtDots(text) {
   return text.split('.').flatMap((part, i, all) => (i < all.length - 1 ? [part, '.', <wbr key={i} />] : [part]));
 }
 const NAME = /^[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+
+// #1282 phase 2a. The Advanced card's four confirmations as DATA: keys (tk), looked up with t() where the dialog is drawn,
+// so the table never holds a finished English sentence. An unknown value falls back to 'disable', as the nested ternaries
+// it replaces did (their last branch was "Turn off Tailscale?").
+const CONFIRM_WORDS = {
+  reset: { title: tk('tailscale.confirm.reset.title'), body: tk('tailscale.confirm.reset.body'), action: tk('tailscale.confirm.reset.action') },
+  logout: { title: tk('tailscale.confirm.logout.title'), body: tk('tailscale.confirm.logout.body'), action: tk('tailscale.confirm.logout.action') },
+  'serve-disable': { title: tk('tailscale.confirm.serveDisable.title'), body: tk('tailscale.confirm.serveDisable.body'), action: tk('tailscale.confirm.serveDisable.action') },
+  disable: { title: tk('tailscale.confirm.disable.title'), body: tk('tailscale.confirm.disable.body'), action: tk('tailscale.confirm.disable.action') },
+};
 
 // These values are shown as clickable destinations and as QR data. Never let an API error
 // supply a script URL or an unvetted host to either route.
@@ -35,6 +48,7 @@ function secureAddress(name) {
 }
 
 export default function TailscaleCard({ compact = false, publicHostSet = false, onReady }) {
+  const t = useT();
   const { view, loading, error, busy, consentUrl, load, act, setEnabled, lostConnection } = useTailscale();
   const demo = useDemoStatus();
   const readOnly = demo !== null;
@@ -110,8 +124,9 @@ export default function TailscaleCard({ compact = false, publicHostSet = false, 
   // the owner: Advanced -> Reset puts the card back to "Sign in with Tailscale". The address, Copy and Open stay, since people
   // on the home network can still use it.
   const connectedLine = lostConnection
-    ? <div className="form-warning" role="status"><strong>Tailscale isn't connected right now.</strong> This is usually a network problem and fixes itself. If it doesn't come back in a few minutes, or you removed this device from your Tailscale account, open Advanced, use Reset this device's Tailscale identity, then sign in again.</div>
-    : <p role="status">Connected to your Tailscale account.</p>;
+    // The bold lead is a value inside ONE translated sentence (bold/boldParts), so a language can word and order the whole thing.
+    ? <div className="form-warning" role="status">{boldParts(t('tailscale.lostConnection', { lead: bold(t('tailscale.lostConnectionLead')) }))}</div>
+    : <p role="status">{t('tailscale.connected')}</p>;
   const disabled = busy || readOnly;
   const button = (label, onClick, primary = true, extraDisabled = false) =>
     <button type="button" className={`btn ${primary ? 'btn-primary' : 'btn-secondary'}`} data-tailscale-primary={primary ? '' : undefined}
@@ -119,48 +134,51 @@ export default function TailscaleCard({ compact = false, publicHostSet = false, 
 
   let content;
   if (!view) {
-    content = loading ? <p>Loading…</p> : <LoadFailed what="Tailscale details" onRetry={readOnly ? undefined : load} />;
+    // `what` is a noun phrase inside LoadFailed's own English sentence ("Couldn't load {what}. Check your connection..."), and
+    // LoadFailed is shared by a dozen screens that move in other phases. Translating only the noun would put a translated word in
+    // an English sentence, so both stay English until LoadFailed itself moves (listed in docs/translating.md).
+    content = loading ? <p>{t('tailscale.loading')}</p> : <LoadFailed what="Tailscale details" onRetry={readOnly ? undefined : load} />;
   } else if (!view.enabled || view.state === 'off') {
     content = <>
-      <p role="status">Use Tailscale to watch your cameras away from home, with no router changes. It stays private to your Tailscale account.</p>
-      <ul><li>No port forwarding or public address.</li><li>Everyone who watches away from home installs the Tailscale app and joins your network.</li><li>Watching at home works either way.</li></ul>
-      {publicHostSet && <p>Your own-domain setup is working and stays as it is.</p>}
-      {view.blocker ? <><p>{blockerMessage(view.blocker)}</p>{view.blocker === 'host_network' && <a href={NETWORK_DOCS} target="_blank" rel="noreferrer">How to do this</a>}</>
-        : button('Turn on Tailscale', () => setEnabled(true))}
+      <p role="status">{t('tailscale.pitch')}</p>
+      <ul><li>{t('tailscale.bullet.noPortForwarding')}</li><li>{t('tailscale.bullet.installApp')}</li><li>{t('tailscale.bullet.homeWorks')}</li></ul>
+      {publicHostSet && <p>{t('tailscale.ownDomain')}</p>}
+      {view.blocker ? <><p>{t(blockerKey(view.blocker))}</p>{view.blocker === 'host_network' && <a href={NETWORK_DOCS} target="_blank" rel="noreferrer">{t('tailscale.howTo')}</a>}</>
+        : button(t('tailscale.turnOn'), () => setEnabled(true))}
     </>;
   } else if (view.state === 'error') {
-    content = <><p role="status">Tailscale stopped. Watching at home still works.</p>{button('Retry', () => setEnabled(true))}</>;
+    content = <><p role="status">{t('tailscale.stopped')}</p>{button(t('tailscale.retry'), () => setEnabled(true))}</>;
   } else if (view.state === 'starting') {
-    content = <><p role="status">Starting Tailscale…</p>{button('Retry', load)}</>;
+    content = <><p role="status">{t('tailscale.starting')}</p>{button(t('tailscale.retry'), load)}</>;
   } else if (view.state === 'needs-sign-in') {
     content = <>
-      <h3>Sign in to Tailscale</h3>
-      {view.last_error === 'timeout' && <p role="status">Sign-in expired. Sign in again.</p>}
+      <h3>{t('tailscale.signIn.heading')}</h3>
+      {view.last_error === 'timeout' && <p role="status">{t('tailscale.signIn.expired')}</p>}
       {!login ? <>
-        <div className="field"><label htmlFor="tailscale-name">Device name</label><input id="tailscale-name" value={name} maxLength={63}
+        <div className="field"><label htmlFor="tailscale-name">{t('tailscale.deviceName')}</label><input id="tailscale-name" value={name} maxLength={63}
           pattern="[a-z][a-z0-9-]*[a-z0-9]|[a-z]" onChange={(event) => setName(event.target.value)} disabled={disabled} />
-          <p className="tailscale-hint">This becomes part of your address. Keep it neutral: Tailscale lists device names publicly when it issues certificates, so don't use family or child names.</p></div>
-        {button('Sign in with Tailscale', signIn, true, !NAME.test(name))}
+          <p className="tailscale-hint">{t('tailscale.deviceNameHint')}</p></div>
+        {button(t('tailscale.signIn.button'), signIn, true, !NAME.test(name))}
       </> : <>
-        <p>Open the link and approve Nightlight. You can also scan the code with your phone.</p>
-        {readOnly ? <span className="btn btn-primary" aria-disabled="true">Open Tailscale sign-in</span>
-          : <a className="btn btn-primary" data-tailscale-primary href={login} target="_blank" rel="noreferrer">Open Tailscale sign-in</a>}
-        <QrCode value={login} label="Scan to sign in to Tailscale" />
-        <p role="status">Waiting for you to approve…</p>
-        {button('Cancel', () => setEnabled(false), false)}
+        <p>{t('tailscale.signIn.openLink')}</p>
+        {readOnly ? <span className="btn btn-primary" aria-disabled="true">{t('tailscale.signIn.openSignIn')}</span>
+          : <a className="btn btn-primary" data-tailscale-primary href={login} target="_blank" rel="noreferrer">{t('tailscale.signIn.openSignIn')}</a>}
+        <QrCode value={login} label={t('tailscale.signIn.scan')} />
+        <p role="status">{t('tailscale.signIn.waiting')}</p>
+        {button(t('tailscale.cancel'), () => setEnabled(false), false)}
       </>}
     </>;
   } else if (view.state === 'connected' && !view.serve?.enabled) {
     content = <>
       {connectedLine}
       {consentUrl ? <>
-        <p>Tailscale needs you to approve HTTPS for your account first.</p>
-        {consent && (readOnly ? <span className="btn btn-secondary" aria-disabled="true">Open Tailscale approval</span>
-          : <a className="btn btn-secondary" href={consent} target="_blank" rel="noreferrer">Open Tailscale approval</a>)}
-        {button('Try again', () => act('serve-enable'))}
+        <p>{t('tailscale.consent.needed')}</p>
+        {consent && (readOnly ? <span className="btn btn-secondary" aria-disabled="true">{t('tailscale.consent.open')}</span>
+          : <a className="btn btn-secondary" href={consent} target="_blank" rel="noreferrer">{t('tailscale.consent.open')}</a>)}
+        {button(t('tailscale.tryAgain'), () => act('serve-enable'))}
       </> : <>
-        <p>Next, turn on the secure address. Phones open Nightlight over HTTPS, which two-way talk needs.</p>
-        {button('Turn on the secure address', () => act('serve-enable'))}
+        <p>{t('tailscale.secure.next')}</p>
+        {button(t('tailscale.secure.turnOn'), () => act('serve-enable'))}
       </>}
     </>;
   } else if (view.state === 'connected') {
@@ -168,55 +186,55 @@ export default function TailscaleCard({ compact = false, publicHostSet = false, 
       {connectedLine}
       {/* #962: the exact test, not the server's guess: this page was opened on the device's own .ts.net name. The server's
           `client.via` cannot tell a tunnel peer from a same-host caller, so it only drives the softer advanced-card wording. */}
-      {originIsTailnet && !lostConnection && <p role="status">You're viewing Nightlight through Tailscale right now.</p>}
-      <h3>Your secure address</h3>
+      {originIsTailnet && !lostConnection && <p role="status">{t('tailscale.viewingNow')}</p>}
+      <h3>{t('tailscale.address.heading')}</h3>
       {address ? <>
         <p className="tailscale-address">{breakAtDots(address)}</p>
-        <div className="tailscale-actions"><button className="btn btn-secondary" type="button" disabled={disabled} onClick={() => copyAddress(address)}>Copy</button>
-          {readOnly ? <span className="btn btn-primary" aria-disabled="true">Open</span>
-            : <a className={`btn ${view.video_address_pending ? 'btn-secondary' : 'btn-primary'}`} data-tailscale-primary={view.video_address_pending ? undefined : ''} href={address} target="_blank" rel="noreferrer">Open</a>}</div>
-        {copied === 'copied' && <p role="status">Address copied.</p>}
-        {copied === 'manual' && <p role="status">Couldn't copy. Select the address above and copy it.</p>}
-        <QrCode value={address} label="Scan to open on your phone" />
-      </> : <><p>Waiting for your secure address…</p>{button('Retry', load)}</>}
-      <h3>Add someone</h3>
-      <ol><li>Install Tailscale on their phone or computer.</li><li>Invite them to your Tailscale network, or share this device with them from the Tailscale admin console.</li><li>Open the address above and sign in with their Nightlight account.</li></ol>
-      <p>Joining Tailscale doesn't replace a Nightlight account. Add caregivers in Settings → Users.</p>
+        <div className="tailscale-actions"><button className="btn btn-secondary" type="button" disabled={disabled} onClick={() => copyAddress(address)}>{t('tailscale.address.copy')}</button>
+          {readOnly ? <span className="btn btn-primary" aria-disabled="true">{t('tailscale.address.open')}</span>
+            : <a className={`btn ${view.video_address_pending ? 'btn-secondary' : 'btn-primary'}`} data-tailscale-primary={view.video_address_pending ? undefined : ''} href={address} target="_blank" rel="noreferrer">{t('tailscale.address.open')}</a>}</div>
+        {copied === 'copied' && <p role="status">{t('tailscale.address.copied')}</p>}
+        {copied === 'manual' && <p role="status">{t('tailscale.address.copyFailed')}</p>}
+        <QrCode value={address} label={t('tailscale.address.scan')} />
+      </> : <><p>{t('tailscale.address.waiting')}</p>{button(t('tailscale.retry'), load)}</>}
+      <h3>{t('tailscale.addSomeone.heading')}</h3>
+      <ol><li>{t('tailscale.addSomeone.step1')}</li><li>{t('tailscale.addSomeone.step2')}</li><li>{t('tailscale.addSomeone.step3')}</li></ol>
+      <p>{t('tailscale.addSomeone.note')}</p>
       {/* Codex review of #978 (verified): pending=false is also what the server says before it has found the address, so it is not proof of ready. Claim nothing until there is an update to report. */}
-      {view.video_address_pending && <p role="status">Low latency video: updating. Viewers reconnect once.</p>}
-      {view.video_address_pending && button('Apply now', () => act('apply-video-address'))}
-      <h3>Check it works</h3>
-      {!camera && <p>No camera is running yet, so there is nothing to test. Add or start a camera first.</p>}
-      <button className="btn btn-secondary" type="button" disabled={disabled || testing || !camera} onClick={testVideo}>{testing ? 'Testing…' : 'Test video'}</button>
-      {probe && <p role="status">{videoTestMessage(probe, originIsTailnet)}</p>}
+      {view.video_address_pending && <p role="status">{t('tailscale.videoUpdating')}</p>}
+      {view.video_address_pending && button(t('tailscale.applyNow'), () => act('apply-video-address'))}
+      <h3>{t('tailscale.check.heading')}</h3>
+      {!camera && <p>{t('tailscale.check.noCamera')}</p>}
+      <button className="btn btn-secondary" type="button" disabled={disabled || testing || !camera} onClick={testVideo}>{testing ? t('tailscale.check.testing') : t('tailscale.check.test')}</button>
+      {probe && <p role="status">{videoTestMessage(probe, originIsTailnet, t)}</p>}
     </>;
   }
 
-  return <section ref={region} className={compact ? 'tailscale-card tailscale-card--compact' : 'card tailscale-card'} aria-label="Watch from anywhere">
-    {!compact && <div className="tailscale-card__heading"><h2 className="card-title">Watch from anywhere</h2><span className="status-badge status-badge--highlight">Recommended</span></div>}
-    {compact && <span className="status-badge status-badge--highlight">Recommended</span>}
-    {error && view && !confirm && <div className="error-banner" role="alert">{error} {button('Retry', load, false)}</div>}
+  // The dialog's words: one entry of CONFIRM_WORDS (keys), looked up here at render.
+  const words = confirm ? CONFIRM_WORDS[confirm] ?? CONFIRM_WORDS.disable : null;
+  // `error` is the sentence useTailscale.js kept in state (its own words, English; see lib/tailscaleCopy.js errorMessage).
+  return <section ref={region} className={compact ? 'tailscale-card tailscale-card--compact' : 'card tailscale-card'} aria-label={t('tailscale.title')}>
+    {!compact && <div className="tailscale-card__heading"><h2 className="card-title">{t('tailscale.title')}</h2><span className="status-badge status-badge--highlight">{t('tailscale.recommended')}</span></div>}
+    {compact && <span className="status-badge status-badge--highlight">{t('tailscale.recommended')}</span>}
+    {error && view && !confirm && <div className="error-banner" role="alert">{error} {button(t('tailscale.retry'), load, false)}</div>}
     {content}
-    {view && <details className="tailscale-advanced"><summary className="disclosure-row">Advanced</summary>
-      <form onSubmit={rename}><div className="field"><label htmlFor="tailscale-rename">Rename this device</label>
+    {view && <details className="tailscale-advanced"><summary className="disclosure-row">{t('tailscale.advanced')}</summary>
+      <form onSubmit={rename}><div className="field"><label htmlFor="tailscale-rename">{t('tailscale.rename.label')}</label>
         <input id="tailscale-rename" value={name} maxLength={63} onChange={(event) => setName(event.target.value)} disabled={disabled || !view.enabled} /></div>
-        <button type="submit" className="btn btn-secondary" disabled={disabled || !view.enabled || !NAME.test(name) || name === currentName}>Save</button></form>
-      <button type="button" className="btn btn-secondary" disabled={disabled || !view.serve?.enabled} onClick={() => setConfirm('serve-disable')}>Turn off the secure address</button>
-      <button type="button" className="btn btn-secondary" disabled={disabled || !view.enabled} onClick={() => setConfirm('logout')}>Log out of Tailscale</button>
-      <button type="button" className="btn btn-danger" disabled={disabled} onClick={() => setConfirm('reset')}>Reset this device's Tailscale identity</button>
-      <button type="button" className="btn btn-danger" disabled={disabled || !view.enabled} onClick={() => setConfirm('disable')}>Turn off Tailscale</button>
+        <button type="submit" className="btn btn-secondary" disabled={disabled || !view.enabled || !NAME.test(name) || name === currentName}>{t('tailscale.rename.save')}</button></form>
+      <button type="button" className="btn btn-secondary" disabled={disabled || !view.serve?.enabled} onClick={() => setConfirm('serve-disable')}>{t('tailscale.turnOffSecure')}</button>
+      <button type="button" className="btn btn-secondary" disabled={disabled || !view.enabled} onClick={() => setConfirm('logout')}>{t('tailscale.logOut')}</button>
+      <button type="button" className="btn btn-danger" disabled={disabled} onClick={() => setConfirm('reset')}>{t('tailscale.resetIdentity')}</button>
+      <button type="button" className="btn btn-danger" disabled={disabled || !view.enabled} onClick={() => setConfirm('disable')}>{t('tailscale.turnOff')}</button>
     </details>}
-    {readOnly && <p>This demo is read-only, so changes are disabled.</p>}
-    {confirm && <Modal title={confirm === 'reset' ? 'Reset this device’s Tailscale identity?' : confirm === 'logout' ? 'Log out of Tailscale?' : confirm === 'serve-disable' ? 'Turn off the secure address?' : 'Turn off Tailscale?'} error={error} onClose={() => setConfirm(null)}>
-      <p>{confirm === 'reset' ? 'Use this for a copied installation. This device will rejoin Tailscale as a new one, and viewers will need its new address.'
-        : confirm === 'logout' ? 'Viewers will lose this Tailscale connection until you sign in again.'
-          : confirm === 'serve-disable' ? 'The secure address will stop working until you turn it on again.'
-            : 'Viewers will lose this Tailscale connection. Watching at home still works.'}</p>
-      {originIsTailnet && <p>You are viewing this page through Tailscale, so it will stop loading until Tailscale is set up again. Open Nightlight from your home network to do that.</p>}
+    {readOnly && <p>{t('tailscale.demoReadOnly')}</p>}
+    {confirm && <Modal title={t(words.title)} error={error} onClose={() => setConfirm(null)}>
+      <p>{t(words.body)}</p>
+      {originIsTailnet && <p>{t('tailscale.confirm.viewingNote')}</p>}
       <ModalActions>
-        <button className="btn btn-secondary" type="button" onClick={() => setConfirm(null)}>Cancel</button>
+        <button className="btn btn-secondary" type="button" onClick={() => setConfirm(null)}>{t('tailscale.cancel')}</button>
         <button className="btn btn-danger" type="button" disabled={disabled} onClick={async () => { const done = confirm === 'disable' ? await setEnabled(false) : await act(confirm); if (done) setConfirm(null); }}>
-          {confirm === 'reset' ? 'Reset identity' : confirm === 'logout' ? 'Log out' : confirm === 'serve-disable' ? 'Turn off address' : 'Turn off'}
+          {t(words.action)}
         </button>
       </ModalActions>
     </Modal>}

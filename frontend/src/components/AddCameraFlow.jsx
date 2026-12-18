@@ -7,6 +7,10 @@ import CameraDiscovery from './CameraDiscovery.jsx';
 import CameraForm from './CameraForm.jsx';
 import SwitchRow from './SwitchRow.jsx';
 import SimulatedBadge from './SimulatedBadge.jsx';
+import { useT } from '../lib/I18nContext.jsx';
+
+// #1282 phase 2a: this file's own words go through t(). What stays English here, on purpose: CameraDiscovery's and CameraForm's
+// text (their own phase, 2b), SimulatedBadge, and everything the server or the probe says (err.message), shown as it arrived.
 
 // Adding a camera, as separate cards (#950): the search, one card per camera it found, then, for the one the
 // person picks, a card that asks only for the camera's login, and last a card for adding by hand. Used by the
@@ -25,6 +29,7 @@ import SimulatedBadge from './SimulatedBadge.jsx';
 const LOGIN_PROBLEM = /incorrect|rejected|locked|lock the camera|wrong attempts|not ?authori[sz]ed|unauthori[sz]ed|requires authori[sz]ation|authentication|auth failed/i;
 
 export default function AddCameraFlow({ initialChildId = '', onCreated, autoStart = false }) {
+  const t = useT();
   const [selected, setSelected] = useState(null);
   const [manualOpen, setManualOpen] = useState(false);
   // What "Advanced settings" hands to the manual card's full form: the address, the name and the typed username.
@@ -54,8 +59,8 @@ export default function AddCameraFlow({ initialChildId = '', onCreated, autoStar
       <section className="camera-manual" ref={manualRef}>
         <button type="button" className="camera-manual__trigger" aria-expanded={manualOpen} onClick={() => setManualOpen((open) => !open)}>
           <span className="camera-manual__text">
-            <strong>Add a camera manually</strong>
-            <span>Enter an RTSP or ONVIF address</span>
+            <strong>{t('addCamera.manualTitle')}</strong>
+            <span>{t('addCamera.manualSub')}</span>
           </span>
           <span className="camera-manual__side">
             <ChevronRight size={18} className={manualOpen ? 'is-open' : ''} aria-hidden="true" />
@@ -73,6 +78,7 @@ export default function AddCameraFlow({ initialChildId = '', onCreated, autoStar
 }
 
 function ConnectCard({ candidate, initialChildId, onCreated, onAdvanced }) {
+  const t = useT();
   const { kids, refresh } = useCameras();
   const [name, setName] = useState(candidate.name);
   const [username, setUsername] = useState('');
@@ -161,59 +167,59 @@ function ConnectCard({ candidate, initialChildId, onCreated, onAdvanced }) {
   const advanced = () => onAdvanced({ host: candidate.ip, port: candidate.rtspPort, name: name.trim() || candidate.name, username });
 
   return (
-    <form className="card camera-connect" aria-label={`Connect ${candidate.name}`}
+    <form className="card camera-connect" aria-label={t('addCamera.connect', { name: candidate.name })}
       onSubmit={(event) => { event.preventDefault(); submit(false); }}>
-      <h2 className="camera-connect__title">Connect {candidate.name}</h2>
+      <h2 className="camera-connect__title">{t('addCamera.connect', { name: candidate.name })}</h2>
       <p className="camera-connect__address">{candidate.ip}</p>
       <div className="field">
-        <label htmlFor="connect-name">Name</label>
+        <label htmlFor="connect-name">{t('addCamera.name')}</label>
         <input id="connect-name" value={name} onChange={(event) => setName(event.target.value)} required disabled={busy} />
       </div>
       <div className="camera-connect__credentials">
         <div className="field">
-          <label htmlFor="connect-user">Username</label>
+          <label htmlFor="connect-user">{t('addCamera.username')}</label>
           <input id="connect-user" value={username} onChange={loginChanged(setUsername)} disabled={busy}
             autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
         </div>
         <div className="field">
-          <label htmlFor="connect-pass">Password</label>
+          <label htmlFor="connect-pass">{t('addCamera.password')}</label>
           <input id="connect-pass" type="password" value={password} onChange={loginChanged(setPassword)} disabled={busy}
             autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
         </div>
       </div>
       {askChild && <div className="field">
-        <label htmlFor="connect-child">Child</label>
+        <label htmlFor="connect-child">{t('addCamera.child')}</label>
         <select id="connect-child" value={chosenChild} onChange={(event) => setChosenChild(event.target.value)} disabled={busy}>
-          <option value="">Unassigned</option>
+          <option value="">{t('addCamera.unassigned')}</option>
           {kids.map((child) => <option key={child.id} value={child.id}>{child.name}</option>)}
         </select>
       </div>}
       {offer && (
-        <div className="camera-connect__nightlight" role="group" aria-label="Nightlight Camera detected">
+        <div className="camera-connect__nightlight" role="group" aria-label={t('addCamera.nightlightDetected')}>
           <p className="camera-connect__nightlight-title">
-            Nightlight Camera detected {offer.simulated && <SimulatedBadge />}
+            {t('addCamera.nightlightDetected')} {offer.simulated && <SimulatedBadge />}
           </p>
-          <SwitchRow label="Use its room sensors" checked={useSensors} disabled={busy}
-            sub="Temperature, humidity, presence and more, read from the camera every few seconds. You can change this later."
+          <SwitchRow label={t('addCamera.useSensors')} checked={useSensors} disabled={busy}
+            sub={t('addCamera.useSensorsSub')}
             onChange={(event) => setUseSensors(event.target.checked)} />
         </div>
       )}
       {error && <div className="camera-connect__error" role="alert">
         <AlertTriangle size={17} aria-hidden="true" />
         <div>{error}
-          {canEnterDetails && <div><button type="button" className="linkbtn" onClick={advanced}>Enter the stream details yourself</button></div>}
+          {canEnterDetails && <div><button type="button" className="linkbtn" onClick={advanced}>{t('addCamera.enterDetails')}</button></div>}
         </div>
       </div>}
       {confirmMsg && <div className="camera-connect__confirm" role="alert">
         <AlertTriangle size={17} aria-hidden="true" />
         <div><div>{confirmMsg}</div>
-          <div className="camera-tile__sub">Check the login, or if the camera is just switched off right now, save it anyway.</div>
+          <div className="camera-tile__sub">{t('addCamera.confirmHint')}</div>
         </div>
       </div>}
       <div className="camera-connect__actions">
-        <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? 'Adding...' : 'Add camera'}</button>
-        {confirmMsg && <button className="btn" type="button" disabled={busy} onClick={() => submit(true)}>Save anyway</button>}
-        <button className="linkbtn camera-connect__advanced" type="button" onClick={advanced}>Advanced settings</button>
+        <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? t('addCamera.adding') : t('addCamera.add')}</button>
+        {confirmMsg && <button className="btn" type="button" disabled={busy} onClick={() => submit(true)}>{t('addCamera.saveAnyway')}</button>}
+        <button className="linkbtn camera-connect__advanced" type="button" onClick={advanced}>{t('addCamera.advanced')}</button>
       </div>
     </form>
   );

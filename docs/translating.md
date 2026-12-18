@@ -1,7 +1,8 @@
 # Translating Nightlight
 
 > **Groundwork only.** Nightlight shows English everywhere today. The app can now look up its words in a language file
-> (the navigation bar, the Settings menu and the screens you see before signing in already do), and there are two
+> (the navigation bar, the Settings menu, the screens you see before signing in, the setup guide and the Account page
+> already do), and there are two
 > language pickers, but both stay hidden while English is the only language on the list, so nothing looks different yet.
 > The steps for adding a language are marked as planned: they start working once more screens use the word files, in
 > later updates.
@@ -83,17 +84,35 @@ read the word files. Some text on or around them stays English for now, and none
   the server (or, for a photo that cannot be read, by the app itself in `frontend/src/lib/imageResize.js` and
   `frontend/src/lib/api.js`) and shown as it arrives. The app's own invite messages ("too many attempts", "just a
   moment") are translated.
-- **The setup guide's bodies stay English until the next phase.** The step counter, the titles and the buttons of the
-  guide are translated, but not the screens inside it, so with a second language listed a translated title would sit over
-  an English body. The first-run welcome and account form are fully translated.
 - **The TV pairing page embeds the sign-in form.** The form is translated; the page around it (`PairTv`) is not yet.
 - **The photo picker's two labels ("Add photo", "Change photo") are translated everywhere it is used**, including on
-  Account, the child's and users' settings and the setup guide, whose own text is not translated yet.
+  Account, the child's and users' settings and the setup guide.
+
+## What the setup guide and the Account page do not translate yet
+
+The setup guide (every step, its buttons and its messages) and **Settings → Account** (profile, password, theme,
+notifications, sign-in sessions and two-step sign-in) read the word files. Their short list of exceptions, all English
+for now:
+
+- **The camera picture-check step and the camera discovery and manual forms** (the screens inside "Add a camera") are
+  translated in a later update. The step's own title, buttons and messages are translated; the camera tile and the
+  forms it shows are not.
+- **A "couldn't load" message and the dialogs' own buttons** (the shared load-failed notice, the back link and modal
+  chrome) stay English until the shared parts are moved.
+- **Error text** worded by the server, or by the app's request code, is shown as it arrives. Tailscale's own error line
+  (from the Tailscale card's data hook) and the note shown when revoking a TV sign-in on the Users page also stay
+  English. The camera-discovery card's labels passed in by the screen that uses it, and the noun in "Looking for ...",
+  come from that screen's English.
+- **Dates, times and numbers are left as they are**, such as the "active 5 minutes ago" wording on a session, the dates
+  on an invite and the time a TV was last seen. These are phase 3 (relative-time wording and date formats).
+- **A letter shown in a round avatar**, when a child or person has no name yet, stays the English fallback; it is
+  hidden from screen readers.
 
 ## Adding a language (planned)
 
-This does not work end to end yet: only the navigation bar, the Settings menu and the screens before sign-in read the
-word files so far, and no language file ships. Once more screens do, adding a language will be:
+This does not work end to end yet: only the navigation bar, the Settings menu, the screens before sign-in, the setup
+guide and the Account page read the word files so far, and no language file ships. Once more screens do, adding a
+language will be:
 
 1. Copy `frontend/src/locales/en.json` to `frontend/src/locales/<code>.json` and translate the phrases. Keep every
    `{placeholder}` exactly as it is in English.
@@ -126,10 +145,12 @@ For contributors changing the app, not translators. New text a person reads in t
    build a key from other text (`` t(`nav.${name}`) ``): the test cannot see it and refuses it.
 6. A message you keep in state (an error, a status) holds its key, or `{ text }` for text that came from the server,
    and calls `t()` where it is shown. A finished sentence in state stays in the language of the moment it was set, and
-   a word file that finishes loading later never reaches it.
+   a word file that finishes loading later never reaches it. `messageText(t, message)` in `lib/i18nParts.jsx` turns
+   either shape into the text, and `fromServer(text)` wraps server text.
 7. Markup inside a sentence ("Your username is **sam**") is not put in the phrase. Wrap the value in `MARKER` on both
    sides, call `t()` with that, and cut the result with `splitAround` (both in `lib/i18n.js`); the bold lands on exactly
-   the value wherever a translator puts it. `AcceptInvite.jsx` does this for the username.
+   the value wherever a translator puts it. `AcceptInvite.jsx` does this for the username; `bold()` and `boldParts()`
+   in `lib/i18nParts.jsx` do the wrapping and the cutting.
 8. Run the frontend tests. `i18nKeys.test.js` fails on a key that is used but not in `en.json`, one that is in
    `en.json` but unused, and a computed key.
 

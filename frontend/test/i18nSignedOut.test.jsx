@@ -26,6 +26,7 @@ import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest';
 import { screen, waitFor, act, fireEvent } from '@testing-library/react';
 import { Routes, Route } from 'react-router-dom';
 import { renderAs, ADMIN } from './helpers/render.jsx';
+import { MARKED, markedWordsFor, unmarked } from './helpers/i18nWalk.jsx';
 import Login from '../src/pages/Login.jsx';
 import AcceptInvite from '../src/pages/AcceptInvite.jsx';
 import FirstRun from '../src/components/FirstRun.jsx';
@@ -107,35 +108,12 @@ function native() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// "Every phrase": a language whose every phrase for these screens is the English one behind a marker. Anything that reaches the
-// screen WITHOUT the marker did not come from the words: a string typed into JSX, a concatenated piece, a hard-coded label.
-// The marker is also what makes a half-translated sentence ("Welcome, Robin." + a plain tail) show up.
+// "Every phrase": a language whose every phrase for these screens is the English one behind a marker. The walker itself lives in
+// helpers/i18nWalk.jsx (moved there in phase 2a so the later areas reuse it); what stays here is which keys are THESE screens'.
+// The allowed-unmarked DATA there includes the avatar's initial ('Y': the stand-in name 'You' only feeds aria-hidden initials,
+// left alone on purpose).
 const AREAS = /^(login|unreachable|firstRun|invite|setup|changeServer|avatar)\./;
-const MARKED = '§ ';
-const markedWords = Object.fromEntries(Object.entries(ENGLISH).filter(([key]) => AREAS.test(key)).map(([key, value]) => [
-  key,
-  typeof value === 'string'
-    ? MARKED + value
-    : { one: MARKED + value.one, many: MARKED + value.other, other: MARKED + value.other },
-]));
-// What is allowed to be unmarked: the app's own name (data from settings, and the wordmark: a brand), a person's name or
-// username (data), the avatar's initial (the stand-in name 'You' only feeds aria-hidden initials, left alone on purpose), and
-// text that came from the server (not translated until phase 4: its own tests say so).
-const DATA = new Set(['Nightlight', 'robin', 'boom', 'Nacho', 'Y']);
-
-function unmarked(container = document.body) {
-  const found = [];
-  const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const text = node.textContent.trim();
-    if (text && !text.startsWith(MARKED.trim()) && !DATA.has(text)) found.push(text);
-  }
-  for (const el of container.querySelectorAll('[aria-label]')) {
-    const label = el.getAttribute('aria-label');
-    if (!label.startsWith(MARKED.trim()) && !DATA.has(label)) found.push(`aria-label: ${label}`);
-  }
-  return found;
-}
+const markedWords = markedWordsFor(AREAS);
 
 const allWords = (ui, props = {}) => wrapped(ui, { files: files(markedWords), ...props });
 

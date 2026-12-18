@@ -2,11 +2,20 @@ import { Check, ChevronRight, Cpu, Wifi } from 'lucide-react';
 // "Cameras found" -> "cameras": the noun for the one-time screen-reader announcement ("Looking for cameras").
 const nounOf = (label) => label.replace(/ found$/i, '').toLowerCase();
 import useDiscoveryScan from '../lib/useDiscoveryScan.js';
+import { useT } from '../lib/I18nContext.jsx';
 
 // #1076: one scan surface keeps camera and ESPHome states and keyboard semantics in step.
+//
+// #1282 phase 2a: the card's OWN words (Search again, the countdown, the "up to 30 seconds" note, Added / Not added) go through
+// t(). The words its callers pass in as props (title, subtitle, idleLabel, help, manualLabel, limitNote, resultsLabel and what
+// `describe` returns) are the callers' own, and stay English until their phase (cameras: 2b; ESPHome: 2f). Known seam: the
+// screen-reader line "Looking for {noun}" cuts its noun from `resultsLabel` ("Cameras found" -> "cameras"), which only works while
+// that label is English and ends in " found"; the caller's phase gives it a real `searchingFor`-style prop. Until then another
+// language reads that one line with the label as given.
 export default function DiscoveryCard({ scanPath, autoStart = false, title, subtitle, idleLabel,
   help, manualLabel, onAddManually, loading = false, full = false, limitNote,
   resultsLabel, describe, selectedId, onPick, ResultIcon = Cpu, children }) {
+  const t = useT();
   const { scan, error, seconds, start } = useDiscoveryScan(scanPath, autoStart);
   const candidates = scan?.candidates || [];
   const searching = !!scan && !scan.done && !error;
@@ -17,13 +26,13 @@ export default function DiscoveryCard({ scanPath, autoStart = false, title, subt
         <div><h2>{title}</h2><p>{subtitle}</p></div>
       </div>
       <button type="button" className="find-card__action" onClick={start} disabled={searching}>
-        {searching ? <><span className="find-card__busy-dot" aria-hidden="true" />Looking… {seconds} s</>
-          : scan?.done || error ? 'Search again' : idleLabel}
+        {searching ? <><span className="find-card__busy-dot" aria-hidden="true" />{t('discovery.looking', { seconds })}</>
+          : scan?.done || error ? t('discovery.searchAgain') : idleLabel}
       </button>
       {/* Announce the start once; the visible countdown should not interrupt speech every second. */}
-      {searching && <span className="find-card__sr" role="status">Looking for {nounOf(resultsLabel)}</span>}
+      {searching && <span className="find-card__sr" role="status">{t('discovery.lookingFor', { noun: nounOf(resultsLabel) })}</span>}
       {searching && <div className="find-card__progress" aria-hidden="true"><span style={{ width: `${Math.max(0, (30 - seconds) / 30) * 100}%` }} /></div>}
-      {!scan && !error && <p className="find-card__note">A search takes up to 30 seconds.</p>}
+      {!scan && !error && <p className="find-card__note">{t('discovery.note')}</p>}
       {error && <p className="find-card__error" role="alert">{error}</p>}
       {scan?.done && candidates.length === 0 && !error && <>
         <p className="find-card__note">{help}</p>
@@ -47,8 +56,8 @@ export default function DiscoveryCard({ scanPath, autoStart = false, title, subt
               </span>
               <span className="find-card__side">
                 {chips.map((chip) => <span className="find-card__chip" key={chip.text}>{chip.icon && <chip.icon size={12} aria-hidden="true" />}{chip.text}</span>)}
-                {added ? <span className="find-card__availability"><Check size={16} aria-hidden="true" />Added</span>
-                  : full ? <span className="find-card__availability">Not added</span>
+                {added ? <span className="find-card__availability"><Check size={16} aria-hidden="true" />{t('discovery.added')}</span>
+                  : full ? <span className="find-card__availability">{t('discovery.notAdded')}</span>
                     : !loading && <ChevronRight size={18} aria-hidden="true" />}
               </span>
             </button>

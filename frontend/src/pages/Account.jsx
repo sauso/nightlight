@@ -14,12 +14,23 @@ import { useLater } from '../lib/useLater.js';
 import SessionLines from '../components/SessionLines.jsx';
 import { revokeNote } from '../lib/tvSessions.js';
 import { useT, useLanguage, languageLabel } from '../lib/I18nContext.jsx';
+import { tk } from '../lib/i18n.js';
+import { messageText, fromServer, boldParts, bold } from '../lib/i18nParts.jsx';
 
+// KEYS, not words (tk): this list is built once, and the words are looked up with t() where the buttons are drawn.
 const THEME_OPTIONS = [
-  { value: 'light', label: 'Light', Icon: Sun },
-  { value: 'dark', label: 'Dark', Icon: Moon },
-  { value: 'system', label: 'System', Icon: Monitor },
+  { value: 'light', labelKey: tk('account.theme.light'), Icon: Sun },
+  { value: 'dark', labelKey: tk('account.theme.dark'), Icon: Moon },
+  { value: 'system', labelKey: tk('account.theme.system'), Icon: Monitor },
 ];
+
+// The two roles the app has, written out (not built with a template) so the key guard sees both keys: the same function as in
+// Settings.jsx. Any other value is shown as it came.
+function roleWord(role, t) {
+  if (role === 'admin') return t('role.admin');
+  if (role === 'caregiver') return t('role.caregiver');
+  return String(role);
+}
 import {
   notificationsSupported,
   notificationsEnabled,
@@ -40,7 +51,11 @@ function timeAgo(iso) {
   return `${Math.floor(hours / 24)}d ago`;
 }
 
+// Words (#1282): the Language card moved in phase 1a, the rest of the page in phase 2a. What stays as it arrived: `error` and
+// `passwordError` when they carry the server's message (shown as it came until phase 4), the sessions' device names, and
+// "just now" / "5m ago" in timeAgo, which is relative-time wording and moves with the date and time work (phase 3).
 export default function Account() {
+  const t = useT(); // first hook
   const { user, logout, refresh } = useAuth();
   const [sessions, setSessions] = useState([]);
   const [error, setError] = useState('');
@@ -90,12 +105,10 @@ export default function Account() {
     setTheme(value); // per-device; applies immediately (see lib/theme.js)
   }
 
-  // #1282, phase 1a. ONLY the Language card below is translated on this page; the rest of Account moves onto t() in phase 2.
-  // It saves the moment it is changed (like the theme, unlike the name and password forms), through the provider's
-  // setLanguage, which owns the order: save first, and only after the server agrees do the words, the device's remembered
-  // choice and the auth user change. A failed save therefore leaves the picker and the words on the old language and shows
-  // the error here. '' is "Same as the household" and is sent as null (the server clears the person's own choice).
-  const t = useT();
+  // #1282, phase 1a: the Language card. It saves the moment it is changed (like the theme, unlike the name and password forms),
+  // through the provider's setLanguage, which owns the order: save first, and only after the server agrees do the words, the
+  // device's remembered choice and the auth user change. A failed save therefore leaves the picker and the words on the old
+  // language and shows the error here. '' is "Same as the household" and is sent as null (the server clears the person's own choice).
   const { languages, chosen, setLanguage } = useLanguage();
   const [languageBusy, setLanguageBusy] = useState(false);
   async function chooseLanguage(value) {
@@ -136,6 +149,7 @@ export default function Account() {
   const [busy, setBusy] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
   const [passwordForm, setPasswordForm] = useState(BLANK_PASSWORD_FORM);
+  // A message, not a sentence (lib/i18nParts.jsx): { key } for our own "passwords don't match", { text } for the server's.
   const [passwordError, setPasswordError] = useState('');
   const [passwordSaved, setPasswordSaved] = useState(false);
   // Notifications (per-device, native app only).
@@ -177,7 +191,7 @@ export default function Account() {
     e.preventDefault();
     setPasswordError('');
     if (passwordForm.new_password !== passwordForm.confirm_password) {
-      setPasswordError("New passwords don't match");
+      setPasswordError({ key: tk('account.password.mismatch') });
       return;
     }
     setBusy(true);
@@ -191,7 +205,7 @@ export default function Account() {
       setPasswordSaved(true);
       later(() => setPasswordSaved(false), 2500);
     } catch (err) {
-      setPasswordError(err.message);
+      setPasswordError(fromServer(err.message));
     } finally {
       setBusy(false);
     }
@@ -202,6 +216,10 @@ export default function Account() {
   // The current session keeps its browser confirm() (its own test pins it) with the sentence added; any other session asks in a
   // dialog, but only when the sentence applies (a TV is in the list): without one, ending another device stays one tap, as it was.
   const [revoking, setRevoking] = useState(null);
+  // The sentence about TVs, in the person's language. revokeNote (lib/tvSessions.js) still decides WHETHER it applies and still
+  // returns its English constant for Settings -> Users; this page asks it only that question and words the answer itself.
+  // account.sessions.tvNote must stay the same English as REVOKE_TV_NOTE (the confirm's own test pins the English).
+  const tvNote = (s) => (revokeNote(s, sessions) ? t('account.sessions.tvNote') : null);
   function askToTerminate(s) {
     if (!s.is_current && revokeNote(s, sessions)) { setRevoking(s); return; }
     terminateSession(s);
@@ -209,8 +227,10 @@ export default function Account() {
 
   async function terminateSession(s) {
     if (s.is_current) {
-      const note = revokeNote(s, sessions);
-      if (!confirm(`This will sign you out of this device too.${note ? ` ${note}` : ''} Continue?`)) return;
+      // The browser's own confirm(), kept as it was (a modal instead is a separate change). Two whole sentences, with and without
+      // the TV note, so the note is never glued in as a piece. t() is read at the click, so it is the current language's.
+      const note = tvNote(s);
+      if (!confirm(note ? t('account.confirmSignOutHereNote', { note }) : t('account.confirmSignOutHere'))) return;
     }
     try {
       await api.del(`/auth/sessions/${s.id}`);
@@ -226,7 +246,7 @@ export default function Account() {
 
   return (
     <>
-      <AppHeader title={displayName(user || {})} back={{ to: '/settings', label: 'Settings' }} />
+      <AppHeader title={displayName(user || {})} back={{ to: '/settings', label: t('settings.title') }} />
       <main className="app-main">
         {error && <div className="error-banner">{error}</div>}
 
@@ -236,16 +256,16 @@ export default function Account() {
               <AvatarEditor name={[nameForm.first_name, nameForm.last_name].filter(Boolean).join(' ') || user?.username} src={user?.photo} size={64} onChange={onPhoto} />
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontWeight: 600 }}>{user?.username}</div>
-                <div className="camera-tile__sub" style={{ textTransform: 'capitalize' }}>{user?.role}</div>
+                <div className="camera-tile__sub" style={{ textTransform: 'capitalize' }}>{user?.role && roleWord(user.role, t)}</div>
                 {(photoStatus || user?.photo) && (
                   <div style={{ display: 'flex', gap: 12, marginTop: 4 }}>
                     {photoStatus && (
                       <span className="camera-tile__sub" style={{ color: 'var(--accent-text)' }}>
-                        {photoStatus === 'saving' ? 'Saving…' : 'Saved ✓'}
+                        {photoStatus === 'saving' ? t('account.saving') : t('account.saved')}
                       </span>
                     )}
                     {user?.photo && (
-                      <button type="button" className="icon-btn" style={{ padding: 0 }} onClick={() => savePhoto(null)}>Remove</button>
+                      <button type="button" className="icon-btn" style={{ padding: 0 }} onClick={() => savePhoto(null)}>{t('account.remove')}</button>
                     )}
                   </div>
                 )}
@@ -253,37 +273,37 @@ export default function Account() {
             </div>
             <div className="onvif-box__row">
               <div className="field" style={{ marginBottom: 10 }}>
-                <label htmlFor="first-name">First name</label>
+                <label htmlFor="first-name">{t('account.firstName')}</label>
                 <input id="first-name" value={nameForm.first_name}
-                  onChange={(e) => setNameForm({ ...nameForm, first_name: e.target.value })} placeholder="First" />
+                  onChange={(e) => setNameForm({ ...nameForm, first_name: e.target.value })} placeholder={t('account.firstPlaceholder')} />
               </div>
               <div className="field" style={{ marginBottom: 10 }}>
-                <label htmlFor="last-name">Last name</label>
+                <label htmlFor="last-name">{t('account.lastName')}</label>
                 <input id="last-name" value={nameForm.last_name}
-                  onChange={(e) => setNameForm({ ...nameForm, last_name: e.target.value })} placeholder="Last" />
+                  onChange={(e) => setNameForm({ ...nameForm, last_name: e.target.value })} placeholder={t('account.lastPlaceholder')} />
               </div>
             </div>
             <button className="btn btn-secondary" type="submit" disabled={nameBusy}>
-              {nameBusy ? 'Saving…' : nameSaved ? 'Saved ✓' : 'Save name'}
+              {nameBusy ? t('account.saving') : nameSaved ? t('account.saved') : t('account.saveName')}
             </button>
           </form>
           {/* Change-password lives in the identity card, right under Save name — same tile as the rest
               of "who I am". type="button" so it opens the modal without submitting the name form. */}
-          {passwordSaved && <div className="saved-banner" style={{ marginTop: 12 }}>Password updated ✓</div>}
+          {passwordSaved && <div className="saved-banner" style={{ marginTop: 12 }}>{t('account.passwordUpdated')}</div>}
           <button
             type="button"
             className="btn btn-peri"
             style={{ marginTop: 12 }}
             onClick={() => { setPasswordForm(BLANK_PASSWORD_FORM); setPasswordError(''); setChangingPassword(true); }}
           >
-            Change my password
+            {t('account.changePassword')}
           </button>
         </div>
 
         <div className="card" style={{ marginBottom: 14 }}>
-          <h2 className="card-heading">Appearance</h2>
-          <div className="seg-track" role="group" aria-label="Theme">
-            {THEME_OPTIONS.map(({ value, label, Icon }) => (
+          <h2 className="card-heading">{t('account.appearance')}</h2>
+          <div className="seg-track" role="group" aria-label={t('account.theme.label')}>
+            {THEME_OPTIONS.map(({ value, labelKey, Icon }) => (
               <button
                 key={value}
                 type="button"
@@ -292,12 +312,12 @@ export default function Account() {
                 onClick={() => chooseTheme(value)}
               >
                 <Icon size={18} aria-hidden="true" />
-                {label}
+                {t(labelKey)}
               </button>
             ))}
           </div>
           <div className="camera-tile__sub" style={{ marginTop: 8 }}>
-            Applies to this device only. System follows your phone's light / dark setting.
+            {t('account.theme.help')}
           </div>
         </div>
 
@@ -330,28 +350,25 @@ export default function Account() {
         {notificationsSupported() && (
           <>
             <div className="card" style={{ marginBottom: 14 }}>
-              <h2 className="card-heading">Notifications</h2>
+              <h2 className="card-heading">{t('account.notifications.heading')}</h2>
               {serverPush && !serverPush.configured ? (
                 <div className="camera-tile__sub" style={{ padding: 12 }}>
-                  Notifications aren't set up on this server yet. An admin needs to add a Firebase
-                  project — see <strong>docs/notifications.md</strong>.
+                  {/* The file name is shown as it is written in the docs, in bold, inside ONE translated sentence. */}
+                  {boldParts(t('account.notifications.notConfigured', { doc: bold('docs/notifications.md') }))}
                 </div>
               ) : serverPush && !serverPush.push_enabled ? (
                 <div className="camera-tile__sub" style={{ padding: 12 }}>
-                  Push notifications are set up but not enabled on this server yet. An admin can turn
-                  them on under <strong>Settings → Integrations → Push notifications</strong>.
+                  {boldParts(t('account.notifications.notEnabled', { where: bold(t('account.notifications.where')) }))}
                 </div>
               ) : (
                 <>
-                  <SwitchRow label="Send motion alerts to this device" checked={notifEnabled}
+                  <SwitchRow label={t('account.notifications.motionAlerts')} checked={notifEnabled}
                     disabled={notifBusy || !serverPush}
                     onChange={(e) => toggleNotifications(e.target.checked)} />
+                  {/* #384: this switch applies at once; the name and password forms on this page wait for their own Save. The note
+                      says so in its last two sentences. */}
                   <div className="camera-tile__sub" style={{ padding: '0 12px 12px' }}>
-                    Get a push notification when a camera with motion detection sees movement, even
-                    when the app is closed. Turning this on asks for notification permission.
-                    {/* #384: this switch applies at once; the name and password forms on this page wait for their own Save. */}
-                    {' '}It applies to this device only, as soon as you change it. The name and password
-                    forms on this page are saved with their own buttons.
+                    {t('account.notifications.note')}
                   </div>
                 </>
               )}
@@ -360,38 +377,39 @@ export default function Account() {
         )}
 
         <div className="card" style={{ marginBottom: 14 }}>
-          <h2 className="card-heading">Signed in on</h2>
+          <h2 className="card-heading">{t('account.sessions.heading')}</h2>
           {sessions.map((s) => (
             <div className="list-row" key={s.id}>
               <div className="list-row__main">
-                <SessionLines session={s} activeText={`Active ${timeAgo(s.last_seen_at)}`} />
+                {/* timeAgo's "just now" / "5m ago" stay as they are (relative time is phase 3); the sentence around it is translated. */}
+                <SessionLines session={s} activeText={t('account.sessions.active', { when: timeAgo(s.last_seen_at) })} />
               </div>
               <button className="icon-btn" onClick={() => askToTerminate(s)}>
-                {s.kind === 'tv' ? 'Disconnect' : 'Sign out'}
+                {s.kind === 'tv' ? t('account.sessions.disconnect') : t('account.signOut')}
               </button>
             </div>
           ))}
         </div>
 
-        <button className="btn btn-danger" onClick={logout}>Sign out</button>
+        <button className="btn btn-danger" onClick={logout}>{t('account.signOut')}</button>
       </main>
 
       {revoking && (
-        <Modal title="Sign out this device?" onClose={() => setRevoking(null)}>
-          <p>{revoking.device} will have to sign in again. {revokeNote(revoking, sessions)}</p>
+        <Modal title={t('account.revoke.title')} onClose={() => setRevoking(null)}>
+          <p>{t('account.revoke.body', { device: revoking.device, note: tvNote(revoking) ?? '' })}</p>
           <ModalActions>
-            <button className="btn btn-secondary" type="button" onClick={() => setRevoking(null)}>Cancel</button>
-            <button className="btn btn-danger" type="button" onClick={() => { const s = revoking; setRevoking(null); terminateSession(s); }}>Sign out</button>
+            <button className="btn btn-secondary" type="button" onClick={() => setRevoking(null)}>{t('account.cancel')}</button>
+            <button className="btn btn-danger" type="button" onClick={() => { const s = revoking; setRevoking(null); terminateSession(s); }}>{t('account.signOut')}</button>
           </ModalActions>
         </Modal>
       )}
 
       {changingPassword && (
-        <Modal title="Change my password" onClose={() => setChangingPassword(false)}>
+        <Modal title={t('account.changePassword')} onClose={() => setChangingPassword(false)}>
           <form onSubmit={changeOwnPassword}>
-            {passwordError && <div className="error-banner">{passwordError}</div>}
+            {passwordError && <div className="error-banner">{messageText(t, passwordError)}</div>}
             <div className="field">
-              <label htmlFor="current-password">Current password</label>
+              <label htmlFor="current-password">{t('account.password.current')}</label>
               <input
                 id="current-password"
                 type="password"
@@ -402,7 +420,7 @@ export default function Account() {
               />
             </div>
             <div className="field">
-              <label htmlFor="new-own-password">New password</label>
+              <label htmlFor="new-own-password">{t('account.password.new')}</label>
               <input
                 id="new-own-password"
                 type="password"
@@ -413,7 +431,7 @@ export default function Account() {
               />
             </div>
             <div className="field">
-              <label htmlFor="confirm-own-password">Confirm new password</label>
+              <label htmlFor="confirm-own-password">{t('account.password.confirm')}</label>
               <input
                 id="confirm-own-password"
                 type="password"
@@ -425,7 +443,7 @@ export default function Account() {
             </div>
             <ModalActions>
               <button className="btn btn-primary" type="submit" disabled={busy}>
-                {busy ? 'Saving…' : 'Update password'}
+                {busy ? t('account.saving') : t('account.password.update')}
               </button>
             </ModalActions>
           </form>
