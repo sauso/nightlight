@@ -5,21 +5,34 @@ import { ageLabel } from '../lib/age.js';
 import { fmtDur } from '../lib/duration.js';
 import { useLiveSleep } from '../lib/useLiveSleep.js';
 import { scoreOf, scoreLabel, bandOf, bandWord } from '../lib/sleepScoreText.js';
+import { useT } from '../lib/I18nContext.jsx';
 
+// Words (#1282, phase 2c): every phrase here reads from the word files. LEFT ENGLISH, on purpose, because each is formatting or a
+// shared helper that belongs to another phase: the child's age ("5 months", lib/age.js: phase 3), the duration ("8h 12m",
+// lib/duration.js: phase 3), and the band word and the spoken score ("Good", "82, Good": lib/sleepScoreText.js, shared with the
+// sleep screens, phase 2d). Each sits inside a sentence of ours as a {placeholder}.
 export default function ChildListCard({ child, cameraCount, onOpen }) {
+  const t = useT();
   const data = useLiveSleep(child.id, { refreshMs: null });
   const age = ageLabel(child.birthday);
-  const meta = `${cameraCount} camera${cameraCount === 1 ? '' : 's'}${age ? ` · ${age}` : ''}`;
+  // The camera count is a plural phrase, and the age joins it through a phrase of its own, so a language can order and join them.
+  const cameras = t('childList.cameras', { count: cameraCount });
+  const meta = age ? t('childList.metaWithAge', { cameras, age }) : cameras;
   const night = data?.scope === 'off' ? null : data?.night;
   // Children list sleep: a missing duration cannot truthfully become a nightly total.
   const hasSleep = night?.status === 'ok' && night.asleep_minutes != null;
   const tonight = data?.scope === 'tonight' || night?.in_progress;
-  const caption = tonight ? 'Tonight so far' : 'Last night';
-  const duration = hasSleep ? `${fmtDur(night.asleep_minutes)} asleep` : '';
+  const caption = tonight ? t('childList.tonightSoFar') : t('childList.lastNight');
+  const duration = hasSleep ? t('childList.asleep', { duration: fmtDur(night.asleep_minutes) }) : '';
   const score = hasSleep && !tonight ? scoreOf(night) : null;
-  const word = score ? (score.early_estimate ? 'Early' : bandWord(score)) : null;
+  const word = score ? (score.early_estimate ? t('childList.early') : bandWord(score)) : null;
+  // `child.name ?? ''`: the translator leaves a literal {name} in the text when the value is missing, where the old template
+  // printed "undefined"; a child always has a name, so this is only the guard the lesson of 2a asks for.
+  const name = child.name ?? '';
   const label = hasSleep
-    ? `${child.name}, ${meta}, ${caption} ${duration}${score ? `, Sleep score ${scoreLabel(score)}` : ''}`
+    ? (score
+      ? t('childList.labelWithScore', { name, meta, caption, duration, score: scoreLabel(score) })
+      : t('childList.label', { name, meta, caption, duration }))
     : undefined;
 
   // No ring on the card (owner, 2026-11-15): the child's colour is drawn around the PHOTO only, by Avatar.

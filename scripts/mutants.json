@@ -14290,8 +14290,8 @@
   {
     "label": "W5 role UI M16: the tracking switch stays enabled for a caregiver",
     "file": "frontend/src/pages/ChildSettings.jsx",
-    "find": "<SwitchRow label=\"Track sleep\" checked={form.track_sleep} disabled={!isAdmin}",
-    "replace": "<SwitchRow label=\"Track sleep\" checked={form.track_sleep} disabled={false}",
+    "find": "<SwitchRow label={t('childSettings.trackSleep')} checked={form.track_sleep} disabled={!isAdmin}",
+    "replace": "<SwitchRow label={t('childSettings.trackSleep')} checked={form.track_sleep} disabled={false}",
     "expect": "killed",
     "tests": ["childSettings.test.jsx"],
     "namePattern": "shown but disabled"
@@ -14645,8 +14645,8 @@
   {
     "label": "#552 PR2 M21: Camera history says \"by null\" on a system row",
     "file": "frontend/src/components/EventLog.jsx",
-    "find": "ev.actor_username ? `by ${ev.actor_username}` : null",
-    "replace": "`by ${ev.actor_username}`",
+    "find": "ev.actor_username ? t('eventLog.by', { user: ev.actor_username }) : null",
+    "replace": "t('eventLog.by', { user: ev.actor_username })",
     "expect": "killed",
     "tests": [
       "twoFactorAndEvents.test.jsx"
@@ -15824,8 +15824,8 @@
   {
     "label": "#655 UI: Currently measured from is re-derived from the stored choice instead of the server's answer",
     "file": "frontend/src/pages/ChildSettings.jsx",
-    "find": "<>Currently measured from <strong>{kid.primary_camera.name}</strong>.</>",
-    "replace": "<>Currently measured from <strong>{assignedCams.find((c) => c.id === storedPrimary)?.name || kid.primary_camera.name}</strong>.</>",
+    "find": "{ name: bold(kid.primary_camera.name) }",
+    "replace": "{ name: bold(assignedCams.find((c) => c.id === storedPrimary)?.name || kid.primary_camera.name) }",
     "expect": "killed",
     "tests": ["childSettings.test.jsx"],
     "namePattern": "names the camera the SERVER resolved"
@@ -18335,7 +18335,7 @@
   {
     "label": "#540 ChildSettings: the Remove dialog stops asking \"Are you sure?\"",
     "file": "frontend/src/pages/ChildSettings.jsx",
-    "find": "<strong>Are you sure?</strong>",
+    "find": "<strong>{t('childSettings.remove.sure')}</strong>",
     "replace": "<strong>Done?</strong>",
     "expect": "killed",
     "tests": ["childSettings.test.jsx"]
@@ -18343,7 +18343,7 @@
   {
     "label": "#540 ChildSettings: the Remove dialog drops the activity-history line",
     "file": "frontend/src/pages/ChildSettings.jsx",
-    "find": "            <li>the activity history their cameras recorded</li>\n",
+    "find": "            <li>{t('childSettings.remove.activity')}</li>\n",
     "replace": "",
     "expect": "killed",
     "tests": ["childSettings.test.jsx"]
@@ -18351,7 +18351,7 @@
   {
     "label": "#540 ChildSettings: the Remove dialog drops the snapshot-photos line",
     "file": "frontend/src/pages/ChildSettings.jsx",
-    "find": "            <li>bed transitions and their snapshot photos</li>\n",
+    "find": "            <li>{t('childSettings.remove.transitions')}</li>\n",
     "replace": "",
     "expect": "killed",
     "tests": ["childSettings.test.jsx"]

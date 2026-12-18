@@ -19,12 +19,19 @@ import ReportLink from '../components/ReportLink.jsx';
 import MorningReviewCard from '../components/MorningReviewCard.jsx';
 import { useSettings } from '../lib/SettingsContext.jsx';
 import { ageLabel } from '../lib/age.js';
+import { useT } from '../lib/I18nContext.jsx';
 
 // A child's hub: ONE night card (identity, last night's sleep, the morning question), then their camera, alerts and recordings.
 // The avatar opens the photo (or Child settings when there is none) and the gear opens Child settings (name / birthday /
 // colour / photo). Alerts are filtered to this child's cameras client-side via each event's camera_id.
+//
+// Words (#1282, phase 2c): this page's own phrases read from the word files. LEFT ENGLISH, each for a reason that belongs to another
+// phase: the child's age beside the name ("5 months", lib/age.js: phase 3), the clock times in the morning question (phase 3), the
+// "couldn't load" notices (LoadFailed, shared: phase 2g) and the sleep card, recordings, sensor history and report link (their own
+// phases), and a failed alerts request's message, which is the server's (phase 4).
 
 export default function ChildDetail() {
+  const t = useT();
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -76,6 +83,8 @@ export default function ChildDetail() {
       setAlertsError('');
     } catch (err) {
       // The last feed stays on screen (stale); the message says so and offers Retry.
+      // 'Request failed' (when the error has no message at all) stays English with the shared LoadFailed notice that draws it: both
+      // move to words together in phase 2g (found by the reviews of #1310; two mutation-catalogue entries anchor on this line).
       setAlertsError(err?.message || 'Request failed');
     }
   }
@@ -85,8 +94,9 @@ export default function ChildDetail() {
     // against an empty set and report a successful "no alerts" that was never true.
     if (!camerasLoaded) return undefined;
     loadAlerts();
-    const t = setInterval(loadAlerts, 15000);
-    return () => clearInterval(t);
+    // `poll`, not `t`: the translator is `t` in this component.
+    const poll = setInterval(loadAlerts, 15000);
+    return () => clearInterval(poll);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, cameras.length, camerasLoaded]);
 
@@ -102,12 +112,12 @@ export default function ChildDetail() {
     const missing = loadState({ loaded: camerasLoaded, error: camerasError, count: 0 });
     return (
       <>
-        <AppHeader title="Child" back={{ to: '/children', label: 'Children' }} />
+        <AppHeader title={t('childDetail.title')} back={{ to: '/children', label: t('nav.children') }} />
         <main className="app-main">
           {missing === 'error' && <LoadFailed what="this child" error={camerasError} onRetry={refreshCameras} />}
-          {missing === 'loading' && <div className="empty-state">Loading…</div>}
+          {missing === 'loading' && <div className="empty-state">{t('childDetail.loading')}</div>}
           {missing === 'empty' && (
-            <div className="empty-state">We couldn’t find this child. Go back to Children and pick one from the list.</div>
+            <div className="empty-state">{t('childDetail.notFound')}</div>
           )}
         </main>
       </>
@@ -118,7 +128,7 @@ export default function ChildDetail() {
 
   return (
     <>
-      <AppHeader title={kid.name} back={{ to: '/children', label: 'Children' }} />
+      <AppHeader title={kid.name} back={{ to: '/children', label: t('nav.children') }} />
       {/* ★ LAYOUT (UI refresh PR D). The DOM is the PHONE order, which is also the reading and tab order: night card, camera,
           recent alerts, recordings, sensor history. From 1024px the same elements are placed in two columns by
           CSS grid (index.css, `.child-page`), alerts under the night card and everything else in the other column, as drawn.
@@ -139,7 +149,8 @@ export default function ChildDetail() {
               type="button"
               className="night__avatar-btn"
               onClick={() => (kid.photo ? setPhotoOpen(true) : navigate(`/children/${id}/edit`))}
-              aria-label={kid.photo ? `View ${kid.name}'s photo` : `Add a photo for ${kid.name}`}
+              // `?? ''`: the translator leaves a literal {name} when the value is missing; a child always has a name (guard only).
+              aria-label={kid.photo ? t('childDetail.viewPhoto', { name: kid.name ?? '' }) : t('childDetail.addPhoto', { name: kid.name ?? '' })}
             >
               {/* `surface="night"`: this card is the same navy in both themes, so the photo's colour ring (a plain 3px
                   box-shadow around the photo, no gap: Avatar.jsx) takes the `-night` shade, not the themed shade the list and edit
@@ -153,7 +164,7 @@ export default function ChildDetail() {
               <span className="night__name">{kid.name}</span>
               {age && <span className="night__age">{age}</span>}
             </div>
-            <button type="button" className="night__settings" onClick={() => navigate(`/children/${id}/edit`)} aria-label={`Settings for ${kid.name}`}>
+            <button type="button" className="night__settings" onClick={() => navigate(`/children/${id}/edit`)} aria-label={t('childDetail.settingsFor', { name: kid.name ?? '' })}>
               <Settings size={20} aria-hidden="true" />
             </button>
           </div>
@@ -184,9 +195,7 @@ export default function ChildDetail() {
               screen where the control is not there for them. */}
           {childCams.length === 0 && (
             <div className="card child-page__nocam">
-              {isAdmin
-                ? 'No cameras assigned yet — assign one from the Cameras tab.'
-                : 'No cameras assigned yet — an admin can assign one from the Cameras tab.'}
+              {isAdmin ? t('childDetail.noCamerasAdmin') : t('childDetail.noCamerasCaregiver')}
             </div>
           )}
         </div>
@@ -195,15 +204,15 @@ export default function ChildDetail() {
           {alertsState === 'ready' || alertsState === 'stale' ? (
             <>
               {alertsState === 'stale' && <LoadFailed what="alerts" error={alertsError} onRetry={loadAlerts} stale />}
-              <AlertList key={id} alerts={alerts} onChanged={loadAlerts} title="Recent alerts" previewCount={3} />
+              <AlertList key={id} alerts={alerts} onChanged={loadAlerts} title={t('childDetail.recentAlerts')} previewCount={3} />
             </>
           ) : (
             <div className="card alert-list">
-              <div className="card-title alert-list__title"><Bell size={16} aria-hidden="true" /><span>Recent alerts</span></div>
+              <div className="card-title alert-list__title"><Bell size={16} aria-hidden="true" /><span>{t('childDetail.recentAlerts')}</span></div>
               <div className="alert-list__body">
-                {alertsState === 'loading' && <div className="camera-tile__sub">Loading…</div>}
+                {alertsState === 'loading' && <div className="camera-tile__sub">{t('childDetail.loading')}</div>}
                 {alertsState === 'error' && <LoadFailed what="alerts" error={alertsError} onRetry={loadAlerts} />}
-                {alertsState === 'empty' && <div className="camera-tile__sub">No alerts for {kid.name} yet.</div>}
+                {alertsState === 'empty' && <div className="camera-tile__sub">{t('childDetail.noAlerts', { name: kid.name ?? '' })}</div>}
               </div>
             </div>
           )}

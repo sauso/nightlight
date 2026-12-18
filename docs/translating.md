@@ -2,7 +2,8 @@
 
 > **Groundwork only.** Nightlight shows English everywhere today. The app can now look up its words in a language file
 > (the navigation bar, the Settings menu, the screens you see before signing in, the setup guide, the Account page, the
-> live view, the camera list and the camera settings screens already do), and there are two
+> live view, the camera list, the camera settings screens, the Children tab and a child's page, a child's settings and
+> the two logs under Settings already do), and there are two
 > language pickers, but both stay hidden while English is the only language on the list, so nothing looks different yet.
 > The steps for adding a language are marked as planned: they start working once more screens use the word files, in
 > later updates.
@@ -114,8 +115,9 @@ The Live page (the camera tiles, the three-state audio button, the camera sheet,
 drag-to-reorder announcements and the empty states), the two video players' own words, the **Cameras** page and the
 "Camera not connecting?" report box read the word files. What stays English for now:
 
-- **The tile shown on a child's page** is translated in a later update. So is the back button's own "Back to" wording:
-  the label it shows after it (Live, Cameras) is translated.
+- **The back button's own "Back to" wording** is translated in a later update: the label it shows after it (Live,
+  Cameras, Children) is translated. The tile on a child's page is translated (see the children and alert screens,
+  below).
 - **The camera settings screens are translated**: the camera form (including Advanced and the sign-in checks), the bed
   area picker and its paste box, the Nightlight Camera sensors screen, Camera controls, the Camera and recording menu,
   and the camera discovery list. What stays English on them: the rest of the detection settings (Motion detection,
@@ -133,10 +135,33 @@ drag-to-reorder announcements and the empty states), the two video players' own 
   and the time a silence ends (phase 3). A sentence around one takes it as a value.
 - **The native app's own prompts** (the background-audio notification, the permission dialogs) are the native app's.
 
+## What the children and alert screens do not translate yet
+
+The **Children** tab and its cards, a **child's page** (the child's camera tile, the Recent alerts card and the
+morning question on the night card), a **child's settings** (add and edit, including the Remove child dialog) and the
+two logs under **Settings** (camera history and recent alerts) read the word files. What stays English for now:
+
+- **The sleep screens' own words**: the sleep card on a child's page, the score words on a Children card ("Good",
+  "Great") and the spoken score ("82, Good"), and the receipt shown after the morning question is answered. They move
+  with the sleep screens.
+- **Parts shared with other screens**: the "couldn't load" notice, the back button's "Back to", the dialog's close
+  button, the "unsaved changes" line, the "Protected" badge on an alert, and what a sound was heard as ("Crying").
+- **Ages, durations, times and relative times** are left as they are ("5 months", "7h 12m", the clock time beside an
+  alert, "3m ago" in the logs). A sentence around one takes it as a value. These are the date and number
+  formatting update.
+- **Text that comes from the server**: an alert's own detail line, and why a save or a clear was refused (also the two-word
+  "Request failed" a child's page shows when a request fails with no message at all: it sits inside the shared "couldn't
+  load" notice and moves with it). The example
+  in the sleep report hint ("asleep 8h12, 2 wakes, up 06:47") describes the notification the server sends, which is
+  worded by the server.
+- **A letter in a round avatar** for a child with no name yet stays the English fallback; it is hidden from screen
+  readers. A child's name is the name you typed, never translated.
+
 ## Adding a language (planned)
 
 This does not work end to end yet: only the navigation bar, the Settings menu, the screens before sign-in, the setup
-guide, the Account page, the live view with the camera list and the camera settings screens read the word files so far, and no language file ships.
+guide, the Account page, the live view with the camera list, the camera settings screens, the children and alert
+screens read the word files so far, and no language file ships.
 Once more screens do, adding a language will be:
 
 1. Copy `frontend/src/locales/en.json` to `frontend/src/locales/<code>.json` and translate the phrases. Keep every

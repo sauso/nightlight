@@ -14,6 +14,26 @@ import { loadDraft, clearDraft } from '../lib/formDraft.js';
 import { useDraftKey, useFormDraft } from '../lib/useFormDraft.js';
 import { fileToAvatarDataUrl } from '../lib/imageResize.js';
 import { CHILD_COLORS, childColorId } from '../lib/childColors.js';
+import { useT } from '../lib/I18nContext.jsx';
+import { tk, splitAround } from '../lib/i18n.js';
+import { bold, boldParts } from '../lib/i18nParts.jsx';
+
+// Words (#1282, phase 2c): every phrase on this screen reads from the word files. LEFT ENGLISH, each for a reason that belongs to
+// another phase or to a shared piece: the "unsaved changes" notice (UnsavedNotice, shared with the other forms), the Remove dialog's
+// close button (Modal, shared: phase 2g), the letter drawn in the avatar of a child with no name yet ('Child': hidden from screen
+// readers), a failed save's message (the server's, or the photo reader's own in lib/imageResize.js: phase 4), and the sentence's
+// example "8h12, 2 wakes, up 06:47", which describes the server's notification text (phase 5).
+
+// The six colour names are DATA in lib/childColors.js (also read by Setup), so the screen keeps a map from the colour's id to the key
+// of its name and looks it up where the swatch is drawn. A colour this build has no key for falls back to the name in the data.
+const COLOUR_NAME_KEYS = {
+  yellow: tk('childSettings.colour.yellow'),
+  green: tk('childSettings.colour.green'),
+  blue: tk('childSettings.colour.blue'),
+  pink: tk('childSettings.colour.pink'),
+  orange: tk('childSettings.colour.orange'),
+  violet: tk('childSettings.colour.violet'),
+};
 
 // The colour a new child starts with, and what a child whose record carries no colour field at all is shown as. The STORED
 // value stays the picker's own hex (lib/childColors.js): the server and the database are unchanged; only how it is drawn became
@@ -48,6 +68,7 @@ const NEW_CHILD = {
 };
 
 export default function ChildSettings() {
+  const t = useT();
   const { id } = useParams();
   const isNew = !id || id === 'new';
   const navigate = useNavigate();
@@ -83,7 +104,10 @@ export default function ChildSettings() {
     return () => { mountedRef.current = false; clearTimeout(photoTimerRef.current); };
   }, []);
 
-  const back = location.state?.from || { to: '/children', label: 'Children' };
+  // The fallback label is looked up at render, not stored. A label that ARRIVES in router state (`location.state.from`, set by the
+  // screen that linked here) is that screen's own finished text; nothing links here with one today (the child page and the Children
+  // tab go without state), so this fallback is what a person sees.
+  const back = location.state?.from || { to: '/children', label: t('nav.children') };
 
   useEffect(() => {
     if (isNew || initedRef.current || !kid) return;
@@ -221,48 +245,48 @@ export default function ChildSettings() {
 
   return (
     <>
-      <AppHeader title={isNew ? 'Add child' : (kid?.name || 'Child')} back={back} />
+      <AppHeader title={isNew ? t('childSettings.addChild') : (kid?.name || t('childSettings.childTitle'))} back={back} />
       <main className="app-main">
         {isNew && !isAdmin ? (
           // No form at all: the server refuses a caregiver's add, so a form here would only let someone
           // type a child in and then be told no.
-          <div className="empty-state">Only an admin can add a child. Ask an admin to add them.</div>
+          <div className="empty-state">{t('childSettings.adminOnlyAdd')}</div>
         ) : !isNew && !kid ? (
-          <div className="empty-state">Loading…</div>
+          <div className="empty-state">{t('childSettings.loading')}</div>
         ) : (
           <form onSubmit={save}>
             {error && <div className="error-banner">{error}</div>}
             {unsaved && <UnsavedNotice restored={restored} onDiscard={discardDraft} />}
 
             <div className="card">
-              <h2 className="card-heading">Profile</h2>
+              <h2 className="card-heading">{t('childSettings.profile')}</h2>
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, marginBottom: 18 }}>
                 <AvatarEditor name={form.name || 'Child'} src={form.photo} color={form.color} size={88} onChange={onPhoto} />
                 {form.photo && (
                   <button type="button" className="icon-btn" onClick={removePhoto}>
-                    Remove
+                    {t('childSettings.removePhoto')}
                   </button>
                 )}
                 {photoStatus && (
                   <div className="camera-tile__sub" style={{ color: 'var(--accent-text)' }}>
-                    {photoStatus === 'saving' ? 'Saving photo…' : 'Photo saved ✓'}
+                    {photoStatus === 'saving' ? t('childSettings.photoSaving') : t('childSettings.photoSaved')}
                   </div>
                 )}
               </div>
 
               <div className="field">
-                <label htmlFor="child-name">Name</label>
+                <label htmlFor="child-name">{t('childSettings.name')}</label>
                 <input id="child-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  required placeholder="e.g. Alex" />
+                  required placeholder={t('childSettings.namePlaceholder')} />
               </div>
 
               <div className="field">
-                <label htmlFor="child-bday">Birthday (optional)</label>
+                <label htmlFor="child-bday">{t('childSettings.birthday')}</label>
                 <input id="child-bday" type="date" value={form.birthday} onChange={(e) => setForm({ ...form, birthday: e.target.value })} />
               </div>
 
               <div className="field">
-                <label id="child-colour-label">Colour</label>
+                <label id="child-colour-label">{t('childSettings.colour')}</label>
                 {/* The swatches show the same theme-aware shades the avatar and the cards are drawn in. The one marked is the
                     one the stored colour MEANS (childColorId: a legacy or custom hex marks its nearest swatch), and merely
                     opening and saving never rewrites `form.color`: it only changes when a swatch is pressed, and then to
@@ -275,7 +299,7 @@ export default function ChildSettings() {
                     hex we map (a legacy row), which is drawn as no colour everywhere, so the picker must say so too. The stored
                     value is still not rewritten until a button is pressed. */}
                 <div role="group" aria-labelledby="child-colour-label" style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                  <button type="button" aria-label="No colour" aria-pressed={noColour}
+                  <button type="button" aria-label={t('childSettings.noColour')} aria-pressed={noColour}
                     onClick={() => setForm({ ...form, color: '' })}
                     style={{
                       width: 44, height: 44, padding: 0, background: 'none', border: 'none', cursor: 'pointer',
@@ -292,7 +316,7 @@ export default function ChildSettings() {
                   {CHILD_COLORS.map((c) => {
                     const selected = childColorId(form.color) === c.id;
                     return (
-                      <button key={c.id} type="button" aria-label={c.name} aria-pressed={selected}
+                      <button key={c.id} type="button" aria-label={COLOUR_NAME_KEYS[c.id] ? t(COLOUR_NAME_KEYS[c.id]) : c.name} aria-pressed={selected}
                         onClick={() => setForm({ ...form, color: c.stored })}
                         style={{
                           width: 44, height: 44, padding: 0, background: 'none', border: 'none', cursor: 'pointer',
@@ -310,7 +334,7 @@ export default function ChildSettings() {
                   })}
                 </div>
                 <div className="camera-tile__sub" style={{ marginTop: 6 }}>
-                  The ring around this child's photo, and the colour of their initials when no photo is set. "No colour" leaves the photo plain.
+                  {t('childSettings.colourHelp')}
                 </div>
               </div>
             </div>
@@ -318,64 +342,62 @@ export default function ChildSettings() {
                 card like the settings screens elsewhere. "Profile" and "Sleep" are new words; no field moved between them and
                 nothing about saving changed (still one form, one Save). */}
             <div className="card">
-              <h2 className="card-heading">Sleep</h2>
+              <h2 className="card-heading">{t('childSettings.sleep')}</h2>
               <div className="field">
-                <SwitchRow label="Track sleep" checked={form.track_sleep} disabled={!isAdmin}
+                <SwitchRow label={t('childSettings.trackSleep')} checked={form.track_sleep} disabled={!isAdmin}
                   onChange={(e) => setForm({ ...form, track_sleep: e.target.checked })} />
                 {!isAdmin && (
                   <div className="camera-tile__sub" style={{ marginTop: 6 }}>
-                    Only an admin can change sleep tracking, the bedtime window and the sleep camera.
+                    {t('childSettings.trackSleepAdminOnly')}
                   </div>
                 )}
                 <div className="camera-tile__sub" style={{ marginTop: 6 }}>
-                  Estimate this child's nightly sleep from their cameras' movement &amp; sound. Wake-ups are
-                  also recorded (without alerting you)
-                  {isAdmin ? (
-                    <> — length and retention are under <Link to="/settings/recording">Settings › Camera and recording › Recording</Link>.</>
-                  ) : (
-                    <> — an admin can change their length and retention.</>
-                  )}
+                  {/* ONE sentence per role. The admin's has the link to the recording settings INSIDE it (the link text is a phrase
+                      of its own, wrapped in the marker and cut out again), so a language can word the sentence around it; the
+                      caregiver's has no link. A translation that dropped the link still shows the sentence. */}
+                  {isAdmin
+                    ? splitAround(t('childSettings.trackSleepHelpAdmin', { link: bold(t('childSettings.recordingLink')) })).map((part, index) => (
+                      part.marked ? <Link key={index} to="/settings/recording">{part.text}</Link> : part.text
+                    ))
+                    : t('childSettings.trackSleepHelpCaregiver')}
                 </div>
                 {form.track_sleep && (
                   <>
                     <div style={{ marginTop: 12 }}>
-                      <SwitchRow label="Hold alerts until asleep" checked={form.hold_alerts_until_asleep} disabled={!isAdmin}
+                      <SwitchRow label={t('childSettings.holdAlerts')} checked={form.hold_alerts_until_asleep} disabled={!isAdmin}
                         onChange={(e) => setForm({ ...form, hold_alerts_until_asleep: e.target.checked })} />
                       <div className="camera-tile__sub" style={{ marginTop: 6 }}>
-                        Hold this child's motion and sound alerts until sleep is detected. Outside the sleep window,
-                        the hold has no time limit; an evening crying spell or daytime nap may be silent. Inside the
-                        window, alerts resume after 45 minutes from the first held alert even without detected sleep.
-                        Held alerts are not sent later. Camera-offline alerts are never held. Not a safety device. Off by default.
-                        {!isAdmin && ' Only an admin can change this setting.'}
+                        {/* The caregiver's note is part of the SAME phrase (a second sentence in its own key), not a string joined on. */}
+                        {isAdmin ? t('childSettings.holdAlertsHelp') : t('childSettings.holdAlertsHelpCaregiver')}
                       </div>
                     </div>
                     <div style={{ display: 'flex', gap: 12, marginTop: 12 }}>
                       <div style={{ flex: 1 }}>
-                        <label htmlFor="child-bed">Bedtime</label>
+                        <label htmlFor="child-bed">{t('childSettings.bedtime')}</label>
                         <input id="child-bed" type="time" value={form.sleep_window_start} disabled={!isAdmin}
                           onChange={(e) => setForm({ ...form, sleep_window_start: e.target.value })} />
                       </div>
                       <div style={{ flex: 1 }}>
-                        <label htmlFor="child-wake">Wake time</label>
+                        <label htmlFor="child-wake">{t('childSettings.wakeTime')}</label>
                         <input id="child-wake" type="time" value={form.sleep_window_end} disabled={!isAdmin}
                           onChange={(e) => setForm({ ...form, sleep_window_end: e.target.value })} />
                       </div>
                     </div>
                     <div className="camera-tile__sub" style={{ marginTop: 6 }}>
-                      The overnight window looked at for this child (it can run past midnight).
+                      {t('childSettings.windowHelp')}
                     </div>
                     {showCameraPicker && (
                       <div style={{ marginTop: 12 }}>
-                        <label htmlFor="child-sleep-camera">Camera used for this child's sleep</label>
+                        <label htmlFor="child-sleep-camera">{t('childSettings.sleepCamera')}</label>
                         <select id="child-sleep-camera" value={form.primary_camera_id} disabled={!isAdmin}
                           onChange={(e) => setForm({ ...form, primary_camera_id: e.target.value })}>
-                          <option value="">Automatic (first enabled camera in tile order)</option>
+                          <option value="">{t('childSettings.cameraAutomatic')}</option>
                           {assignedCams.map((c) => (
-                            <option key={c.id} value={c.id}>{c.disabled ? `${c.name} (turned off)` : c.name}</option>
+                            <option key={c.id} value={c.id}>{c.disabled ? t('childSettings.cameraOff', { name: c.name ?? '' }) : c.name}</option>
                           ))}
                           {missingPrimary && (
                             <option value={missingPrimary}>
-                              {(cameras || []).find((c) => c.id === missingPrimary)?.name || 'A removed camera'} (unavailable)
+                              {t('childSettings.cameraUnavailable', { name: (cameras || []).find((c) => c.id === missingPrimary)?.name || t('childSettings.removedCamera') })}
                             </option>
                           )}
                         </select>
@@ -384,20 +406,20 @@ export default function ChildSettings() {
                             off or gone, and then the automatic rule applies. */}
                         <div className="camera-tile__sub" style={{ marginTop: 6 }}>
                           {kid?.primary_camera ? (
-                            <>Currently measured from <strong>{kid.primary_camera.name}</strong>.</>
+                            // The camera's name is bold INSIDE the sentence (bold/boldParts); bold() reads a missing name as empty.
+                            <>{boldParts(t('childSettings.measuredFrom', { name: bold(kid.primary_camera.name) }))}</>
                           ) : (
-                            <>No camera of this child is turned on, so nothing is measured right now.</>
+                            <>{t('childSettings.measuredNone')}</>
                           )}
+                          {/* Each of these is a whole sentence of its own; the single spaces between them are separators, as they
+                              were in the English text. */}
                           {storedPrimary && kid?.primary_camera?.id !== storedPrimary && (
-                            <> The chosen camera is turned off or no longer assigned, so the automatic choice is used until it is back.</>
+                            <>{' '}{t('childSettings.measuredChosenOff')}</>
                           )}
                           {/* Same facts as README "What a change affects". NOT "saved summaries keep their numbers":
                               last night's summary is re-scored for ~3h after the wake time, and a review correction
                               or an admin's Recompute re-scores a night (#655 review). */}
-                          {' '}A change applies whenever a night is next worked out. A night's detail page always
-                          uses the new camera. A saved summary stays as saved, except that last night's can still
-                          be updated for a few hours after the wake time, and a review correction or a Recompute
-                          works a night out again.
+                          {' '}{t('childSettings.cameraChange')}
                         </div>
                       </div>
                     )}
@@ -405,34 +427,30 @@ export default function ChildSettings() {
                         only hides the score: while it is off the server leaves the score out of this child's nights,
                         and the nights themselves, the report and the baseline are untouched. */}
                     <div style={{ marginTop: 16 }}>
-                      <SwitchRow label="Show sleep score" checked={form.show_sleep_score} disabled={!isAdmin}
+                      <SwitchRow label={t('childSettings.showScore')} checked={form.show_sleep_score} disabled={!isAdmin}
                         onChange={(e) => setForm({ ...form, show_sleep_score: e.target.checked })} />
                       <div className="camera-tile__sub" style={{ marginTop: 6 }}>
-                        A score from 0 to 100 for each night, on this child's card and sleep page. Off hides it for
-                        everyone; the nights are still tracked the same way. On by default.
-                        {!isAdmin && ' Only an admin can change this setting.'}
+                        {isAdmin ? t('childSettings.showScoreHelp') : t('childSettings.showScoreHelpCaregiver')}
                       </div>
                     </div>
                     {/* The nightly report (#397, #398). Both are admin-only like the rest of this block, and both are
                         per child: what leaves the house is decided for each child on their own. The second switch is
                         meaningless while the first is off, so it is disabled then rather than hidden. */}
                     <div style={{ marginTop: 16 }}>
-                      <SwitchRow label="Send this child's sleep report" checked={form.sleep_report_enabled} disabled={!isAdmin}
+                      <SwitchRow label={t('childSettings.sendReport')} checked={form.sleep_report_enabled} disabled={!isAdmin}
                         onChange={(e) => setForm({ ...form, sleep_report_enabled: e.target.checked })} />
                       <div className="camera-tile__sub" style={{ marginTop: 6 }}>
-                        Each morning, a notification such as "asleep 8h12, 2 wakes, up 06:47" goes to every
-                        notification service that is turned on in Settings. On by default.
+                        {t('childSettings.sendReportHelp')}
                       </div>
-                      <SwitchRow label="Show this child's name in the report" checked={form.sleep_report_show_name}
+                      <SwitchRow label={t('childSettings.reportName')} checked={form.sleep_report_show_name}
                         disabled={!isAdmin || !form.sleep_report_enabled}
                         onChange={(e) => setForm({ ...form, sleep_report_show_name: e.target.checked })} />
                       <div className="camera-tile__sub" style={{ marginTop: 6 }}>
-                        Off says "a child" instead, in the title and in the text. The notification still passes
-                        through the service you use (Google, Pushover, ntfy or Gotify). On by default.
+                        {t('childSettings.reportNameHelp')}
                       </div>
                       {!isAdmin && (
                         <div className="camera-tile__sub" style={{ marginTop: 6 }}>
-                          Only an admin can change what the sleep report sends.
+                          {t('childSettings.reportAdminOnly')}
                         </div>
                       )}
                     </div>
@@ -443,7 +461,7 @@ export default function ChildSettings() {
 
             <div className="form-actions">
               <button className="btn btn-primary" type="submit" disabled={busy}>
-                {busy ? 'Saving…' : isNew ? 'Add child' : 'Save changes'}
+                {busy ? t('childSettings.saving') : isNew ? t('childSettings.addChild') : t('childSettings.saveChanges')}
               </button>
             </div>
 
@@ -457,7 +475,7 @@ export default function ChildSettings() {
             {!isNew && isAdmin && kid && (
               <div className="form-actions" style={{ marginTop: 10 }}>
                 <button className="btn btn-danger" type="button" onClick={() => { setRemoveError(''); setRemoving(true); }}>
-                  Remove child
+                  {t('childSettings.removeChild')}
                 </button>
               </div>
             )}
@@ -466,32 +484,32 @@ export default function ChildSettings() {
       </main>
 
       {removing && (
-        <Modal title="Remove child" placement="top" error={removeError} onClose={() => (removeBusy ? null : setRemoving(false))}>
+        <Modal title={t('childSettings.removeChild')} placement="top" error={removeError} onClose={() => (removeBusy ? null : setRemoving(false))}>
           {/* #540: removing a child deletes EVERYTHING recorded for them, files included. The list is the
               contract with lib/entityPurge.js: if the server starts deleting (or keeping) something else,
               change both. "Are you sure?" is a sentence in the dialog, not a browser confirm(). */}
           <p style={{ marginTop: 0 }}>
-            <strong>This will permanently delete everything for {kid?.name}.</strong> That includes:
+            {/* Two whole sentences, the first one bold; the space between them is a separator, as it was. `kid?.name ?? ''`: the
+                translator leaves a literal {name} when the value is missing, and the old text printed nothing there. */}
+            <strong>{t('childSettings.remove.warning', { name: kid?.name ?? '' })}</strong>{' '}{t('childSettings.remove.includes')}
           </p>
           <ul style={{ margin: '0 0 12px', paddingLeft: 20 }}>
-            <li>sleep nights and morning reviews, with their notes</li>
-            <li>bed transitions and their snapshot photos</li>
-            <li>the activity history their cameras recorded</li>
-            <li>recordings, wake clips and timelapses, including the video files</li>
-            <li>heart rate and other readings from their ESPHome sensors</li>
-            <li>their profile, photo and sleep settings</li>
+            <li>{t('childSettings.remove.nights')}</li>
+            <li>{t('childSettings.remove.transitions')}</li>
+            <li>{t('childSettings.remove.activity')}</li>
+            <li>{t('childSettings.remove.recordings')}</li>
+            <li>{t('childSettings.remove.sensors')}</li>
+            <li>{t('childSettings.remove.profile')}</li>
           </ul>
           {/* #719 review: "everything for this child" must be true, and alerts are the camera's, not the child's
               (lib/entityPurge.js keeps them), so the dialog says so. */}
           <p>
-            Their cameras are kept and become unassigned. Alert clips and photos from those cameras belong to the
-            camera, so they are kept until their retention removes them (or the camera is removed). This can't be
-            undone. <strong>Are you sure?</strong>
+            {t('childSettings.remove.kept')}{' '}<strong>{t('childSettings.remove.sure')}</strong>
           </p>
           <ModalActions>
-            <button className="btn btn-secondary" type="button" onClick={() => setRemoving(false)} disabled={removeBusy}>Cancel</button>
+            <button className="btn btn-secondary" type="button" onClick={() => setRemoving(false)} disabled={removeBusy}>{t('childSettings.cancel')}</button>
             <button className="btn btn-danger" type="button" onClick={confirmRemove} disabled={removeBusy}>
-              {removeBusy ? 'Removing…' : 'Remove'}
+              {removeBusy ? t('childSettings.removing') : t('childSettings.remove.confirm')}
             </button>
           </ModalActions>
         </Modal>
