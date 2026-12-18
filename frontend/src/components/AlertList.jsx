@@ -6,6 +6,8 @@ import { useHomeTime } from '../lib/useHomeTime.js';
 import ClipPlayerModal from './ClipPlayerModal.jsx';
 import { ProtectedBadge } from './ClipProtection.jsx';
 import { audioLabelText } from '../lib/audioLabel.js';
+import { useT } from '../lib/I18nContext.jsx';
+import { tk } from '../lib/i18n.js';
 
 // A child's "Recent alerts" card (UI refresh PR D, the approved design): one row per alert with a snapshot thumbnail, the kind
 // (icon + word) and the CLOCK TIME it happened, in the home timezone. It used to say "3h ago"; a parent reading the page
@@ -20,14 +22,20 @@ import { audioLabelText } from '../lib/audioLabel.js';
 // `previewCount` (the child page passes 3) shows only the newest few and adds a "See all alerts" row that expands the rest in
 // place. There is no alerts page to go to ("/alerts" redirects to Children), and the page already fetches the newest 20, so
 // expanding is the whole of "all": nothing new is requested. The row is only offered when there IS more to show.
+//
+// Words (#1282, phase 2c): the kind's word is a KEY here (tk), looked up where the row is drawn; a kind this build does not know is
+// shown as the server named it. LEFT ENGLISH: the "Protected" badge (ClipProtection.jsx, shared with the clip pages, phase 2e), what
+// a sound was heard as ("Crying", lib/audioLabel.js, also read by the clip and sleep screens), the alert's own detail line (from
+// the server, phase 4), and the clock times (phase 3; they come from useHomeTime).
 const TYPE = {
-  motion: { label: 'Motion', Icon: Zap },
-  sound: { label: 'Sound', Icon: AudioLines },
+  motion: { labelKey: tk('alerts.type.motion'), Icon: Zap },
+  sound: { labelKey: tk('alerts.type.sound'), Icon: AudioLines },
 };
 const parseUtc = (s) => new Date(String(s).replace(' ', 'T') + 'Z');
 const EARLIER_DAY = { weekday: 'short', day: 'numeric', month: 'short' };
 
 export default function AlertList({ alerts, onChanged, title, previewCount = Infinity }) {
+  const t = useT();
   const [clipFor, setClipFor] = useState(null); // the alert whose clip is open in the player
   const [protection, setProtection] = useState({});
   const [showAll, setShowAll] = useState(false);
@@ -52,8 +60,9 @@ export default function AlertList({ alerts, onChanged, title, previewCount = Inf
           <div className="card-title alert-list__title"><Bell size={16} aria-hidden="true" /><span>{title}</span></div>
         )}
         {shown.map((ev) => {
-          const t = TYPE[ev.type] || { label: ev.type, Icon: Zap };
-          const Icon = t.Icon;
+          // `kind`, not `t`: the translator is `t` in this component.
+          const kind = TYPE[ev.type] || { label: ev.type, Icon: Zap };
+          const Icon = kind.Icon;
           const when = parseUtc(ev.created_at);
           // A null or unparsable timestamp must not throw (toISOString on an Invalid Date is a RangeError, which would blank the
           // whole page): the row is drawn without a time instead.
@@ -75,11 +84,11 @@ export default function AlertList({ alerts, onChanged, title, previewCount = Inf
               <span className="alert-item__body">
                 <span className="alert-item__name">
                   <Icon size={16} className="alert-item__ico" aria-hidden="true" />
-                  <span className="alert-item__nametext">{t.label}</span>
+                  <span className="alert-item__nametext">{kind.labelKey ? t(kind.labelKey) : kind.label}</span>
                   {audioLabel && <span className="clip-protected-badge">{audioLabel}</span>}
                   {clipPending && (
-                    <span className="rec-badge" title="Recording clip…">
-                      <span className="rec-dot" aria-hidden="true" />REC
+                    <span className="rec-badge" title={t('alerts.recordingClip')}>
+                      <span className="rec-dot" aria-hidden="true" />{t('alerts.rec')}
                     </span>
                   )}
                   {hasClip && !!(protection[ev.id] ?? ev.protected) && <ProtectedBadge />}
@@ -98,7 +107,7 @@ export default function AlertList({ alerts, onChanged, title, previewCount = Inf
           );
           return hasClip ? (
             <button key={ev.id} type="button" className="alert-item alert-item--btn" title={ev.camera_name} onClick={() => setClipFor(ev)}
-              aria-label={`Play clip from ${ev.camera_name}`}>
+              aria-label={t('alerts.playClip', { camera: ev.camera_name ?? '' })}>
               {content}
             </button>
           ) : (
@@ -107,7 +116,7 @@ export default function AlertList({ alerts, onChanged, title, previewCount = Inf
         })}
         {hasMore && (
           <button type="button" className="alert-list__more" aria-expanded={showAll} onClick={() => setShowAll((v) => !v)}>
-            {showAll ? 'Show fewer' : 'See all alerts'}
+            {showAll ? t('alerts.showFewer') : t('alerts.seeAll')}
           </button>
         )}
       </div>

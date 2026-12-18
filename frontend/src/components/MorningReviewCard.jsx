@@ -5,6 +5,9 @@ import { api } from '../lib/api.js';
 import { useSettings } from '../lib/SettingsContext.jsx';
 import { confirmWakeBody } from '../lib/reviewConfirm.js';
 import ReviewReceipt from './ReviewReceipt.jsx';
+import { useT } from '../lib/I18nContext.jsx';
+import { tk } from '../lib/i18n.js';
+import { messageText, fromServer } from '../lib/i18nParts.jsx';
 
 // "Up at 6:20 AM. Is that right?" — the question that turns a morning's recollection into data, and afterwards the
 // receipt that says it landed. It lives INSIDE the child page's night card (design, 2026-11-12), under the headline, so the
@@ -27,7 +30,12 @@ import ReviewReceipt from './ReviewReceipt.jsx';
 // drawn ONLY when the server's answer is about that same night: while tonight is in progress (null) there is no row at all, and a
 // receipt from the previous night never sits under "Tonight · so far" (the server answers about the last completed night whatever
 // the card shows). Omitted (undefined), the card behaves as before, for any other caller.
+//
+// Words (#1282, phase 2c): the question, the buttons and the failure line read from the word files. LEFT ENGLISH: the receipt
+// (ReviewReceipt.jsx, shared with the night screens, phase 2d), the clock time inside the question (`fmtTime`, handed in by the
+// child page, phase 3) and the server's own failure text.
 export default function MorningReviewCard({ childId, fmtTime, forNight }) {
+  const t = useT();
   const navigate = useNavigate();
   // ⚠️ NOTHING THAT SENDS A TIME WORKS UNTIL THE REAL TIMEZONE HAS ARRIVED (#512, same rule as NightReview.jsx). Until
   // /settings resolves `tz` is the placeholder 'UTC', so a time read in it and saved would be a wrong time stored as the
@@ -105,7 +113,9 @@ export default function MorningReviewCard({ childId, fmtTime, forNight }) {
         setCard({ state: 'done', night_date: card.night_date, true_wake_at: data.computed.wake_at, nobody_in_bed: false });
       }
     } catch (e) {
-      setError(e?.message || 'Could not save');
+      // Our own fallback is a KEY (it stays on screen, so a language that loads later must reach it); a reason the server or the
+      // request code gave is shown as it came ({ text }, English until phase 4). An empty message counts as none, as it did.
+      setError(fromServer(e?.message) || { key: tk('morningReview.couldNotSave') });
     } finally {
       inFlight.current = false;
       setBusy(false);
@@ -141,30 +151,30 @@ export default function MorningReviewCard({ childId, fmtTime, forNight }) {
   return (
     <div className="night__review">
       {/* A 44px hit area around a 16px icon, top right of the question, where the old card kept it. */}
-      <button type="button" className="night__review-dismiss" onClick={dismiss} aria-label="Dismiss">
+      <button type="button" className="night__review-dismiss" onClick={dismiss} aria-label={t('morningReview.dismiss')}>
         <X size={16} aria-hidden="true" />
       </button>
       {hasWake ? (
         <>
-          {settingsLoaded && <div className="night__review-q">Up at {fmtTime(card.wake_at)}. Is that right?</div>}
+          {settingsLoaded && <div className="night__review-q">{t('morningReview.question', { time: fmtTime(card.wake_at) })}</div>}
           <div className="night__review-actions">
             <button type="button" className="btn night__review-yes" disabled={busy || !settingsLoaded} onClick={confirm}>
-              {busy ? 'Saving…' : 'That’s right'}
+              {busy ? t('morningReview.saving') : t('morningReview.thatsRight')}
             </button>
             <button type="button" className="btn night__review-no" disabled={busy || !settingsLoaded} onClick={open}>
-              Not quite
+              {t('morningReview.notQuite')}
             </button>
           </div>
         </>
       ) : (
         <>
-          <div className="night__review-q">Was last night right? Tap to check the times.</div>
+          <div className="night__review-q">{t('morningReview.checkQuestion')}</div>
           <div className="night__review-actions">
-            <button type="button" className="btn night__review-no" onClick={open}>Check the times</button>
+            <button type="button" className="btn night__review-no" onClick={open}>{t('morningReview.checkTimes')}</button>
           </div>
         </>
       )}
-      {error && <div className="night__review-err" role="alert">{error}</div>}
+      {error && <div className="night__review-err" role="alert">{messageText(t, error)}</div>}
     </div>
   );
 }
