@@ -14623,8 +14623,8 @@
   {
     "label": "#552 PR2 M19: the tile says \"by null\" when the server sent no name",
     "file": "frontend/src/components/CameraTile.jsx",
-    "find": "const snoozeText = snoozedBy ? `${snoozeLabel} by ${snoozedBy}` : snoozeLabel;",
-    "replace": "const snoozeText = `${snoozeLabel} by ${snoozedBy}`;",
+    "find": "const mutedUntil = () => (snoozedBy",
+    "replace": "const mutedUntil = () => (true",
     "expect": "killed",
     "tests": [
       "liveMonitor.test.jsx"
@@ -14634,8 +14634,8 @@
   {
     "label": "#552 PR2 M20: the un-mute button no longer names who silenced the camera",
     "file": "frontend/src/components/CameraTile.jsx",
-    "find": "Muted until {snoozeText} · tap to un-mute",
-    "replace": "Muted until {snoozeLabel} · tap to un-mute",
+    "find": "? t('camera.mutedUntilBy', { time: snoozeLabel, user: snoozedBy })",
+    "replace": "? t('camera.mutedUntil', { time: snoozeLabel })",
     "expect": "killed",
     "tests": [
       "liveMonitor.test.jsx"
@@ -16621,8 +16621,8 @@
   {
     "label": "#380 LiveMonitor: a caregiver is told to add a camera again",
     "file": "frontend/src/components/LiveMonitor.jsx",
-    "find": ": 'No cameras yet. Ask an administrator to add or enable a camera.'",
-    "replace": ": 'No cameras yet. Add one from the Cameras tab to start watching.'",
+    "find": ": t('live.emptyCaregiver')",
+    "replace": ": t('live.emptyAdmin')",
     "expect": "killed",
     "tests": ["liveMonitor.test.jsx"],
     "namePattern": "#380 a caregiver is NOT sent"
@@ -16630,8 +16630,8 @@
   {
     "label": "#380 LiveMonitor: an admin is no longer told to add one",
     "file": "frontend/src/components/LiveMonitor.jsx",
-    "find": "? 'No cameras yet. Add one from the Cameras tab to start watching.'",
-    "replace": "? 'No cameras yet. Ask an administrator to add or enable a camera.'",
+    "find": "{isAdmin ? t('live.emptyAdmin')",
+    "replace": "{isAdmin ? t('live.emptyCaregiver')",
     "expect": "killed",
     "tests": ["liveMonitor.test.jsx"],
     "namePattern": "#380 an admin is told"
@@ -16882,8 +16882,8 @@
   {
     "label": "#381 Cameras: the label is not tied to the select",
     "file": "frontend/src/pages/Cameras.jsx",
-    "find": "<label htmlFor={`assign-${cam.id}`}>Assigned to</label>",
-    "replace": "<label data-x=\"1\">Assigned to</label>",
+    "find": "<label htmlFor={`assign-${cam.id}`}>{t('cameras.assignedTo')}</label>",
+    "replace": "<label data-x=\"1\">{t('cameras.assignedTo')}</label>",
     "expect": "killed",
     "tests": ["cameras.test.jsx"],
     "namePattern": "label is tied to ITS OWN select"
@@ -21638,8 +21638,8 @@
   {
     "label": "#694 review W3+W5 (a pair): the `cancelled` check moved after the body read AND the cleanup no longer resets resourceUrl, so a run cancelled mid-read DELETEs twice",
     "file": "frontend/src/components/WhepPlayer.jsx",
-    "find": "        if (cancelled) {\n          if (resourceUrl) deleteWhepSession(resourceUrl);\n          return;\n        }\n        const answerSdp = await res.text();\n        await pc.setRemoteDescription({ type: 'answer', sdp: answerSdp });\n      } catch (err) {\n        if (!cancelled) {\n          setState('error');\n          setErrorMsg(err.message || 'Could not connect to camera');\n          if (!everConnectedRef.current) onFirstConnectFailed?.();\n        }\n      }\n    }\n\n    connect();\n\n    return () => {\n      cancelled = true;\n      clearTimeout(firstConnectTimeoutId);\n      if (pcRef.current) {\n        pcRef.current.close();\n        pcRef.current = null;\n      }\n      if (resourceUrl) {\n        deleteWhepSession(resourceUrl);\n        resourceUrl = null;\n      }",
-    "replace": "        const answerSdp = await res.text();\n        if (cancelled) {\n          if (resourceUrl) deleteWhepSession(resourceUrl);\n          return;\n        }\n        await pc.setRemoteDescription({ type: 'answer', sdp: answerSdp });\n      } catch (err) {\n        if (!cancelled) {\n          setState('error');\n          setErrorMsg(err.message || 'Could not connect to camera');\n          if (!everConnectedRef.current) onFirstConnectFailed?.();\n        }\n      }\n    }\n\n    connect();\n\n    return () => {\n      cancelled = true;\n      clearTimeout(firstConnectTimeoutId);\n      if (pcRef.current) {\n        pcRef.current.close();\n        pcRef.current = null;\n      }\n      if (resourceUrl) {\n        deleteWhepSession(resourceUrl);\n      }",
+    "find": "        if (cancelled) {\n          if (resourceUrl) deleteWhepSession(resourceUrl);\n          return;\n        }\n        const answerSdp = await res.text();\n        await pc.setRemoteDescription({ type: 'answer', sdp: answerSdp });\n      } catch (err) {\n        if (!cancelled) {\n          setState('error');\n          setErrorMsg(\n            err.streamStatus != null\n              ? { key: tk('player.streamUnavailable'), params: { status: err.streamStatus } }\n              : fromServer(err.message) || { key: tk('player.couldNotConnect') },\n          );\n          if (!everConnectedRef.current) onFirstConnectFailed?.();\n        }\n      }\n    }\n\n    connect();\n\n    return () => {\n      cancelled = true;\n      clearTimeout(firstConnectTimeoutId);\n      if (pcRef.current) {\n        pcRef.current.close();\n        pcRef.current = null;\n      }\n      if (resourceUrl) {\n        deleteWhepSession(resourceUrl);\n        resourceUrl = null;\n      }",
+    "replace": "        const answerSdp = await res.text();\n        if (cancelled) {\n          if (resourceUrl) deleteWhepSession(resourceUrl);\n          return;\n        }\n        await pc.setRemoteDescription({ type: 'answer', sdp: answerSdp });\n      } catch (err) {\n        if (!cancelled) {\n          setState('error');\n          setErrorMsg(\n            err.streamStatus != null\n              ? { key: tk('player.streamUnavailable'), params: { status: err.streamStatus } }\n              : fromServer(err.message) || { key: tk('player.couldNotConnect') },\n          );\n          if (!everConnectedRef.current) onFirstConnectFailed?.();\n        }\n      }\n    }\n\n    connect();\n\n    return () => {\n      cancelled = true;\n      clearTimeout(firstConnectTimeoutId);\n      if (pcRef.current) {\n        pcRef.current.close();\n        pcRef.current = null;\n      }\n      if (resourceUrl) {\n        deleteWhepSession(resourceUrl);\n      }",
     "expect": "killed",
     "tests": ["whepPlayer.test.jsx"],
     "namePattern": "while the answer body is being read",
