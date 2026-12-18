@@ -84,10 +84,11 @@ export function resolveLanguage(input, registry = REGISTRY) {
 // The language last chosen on this device, or null. Validated on EVERY read, not only when it was written: storage is
 // per origin and outlives versions, so it can hold a code from a build that listed a language this one does not, or
 // anything a person typed into the browser's tools. Storage that is blocked (some private modes throw on access) reads
-// as nothing chosen.
-export function getDeviceLanguage({ storage = globalThis.localStorage, registry = REGISTRY } = {}) {
+// as nothing chosen. The default storage is looked up INSIDE the try, not in a parameter default: in a browser that blocks
+// storage, merely reading `localStorage` throws, and a default runs before the try (found by the 2026-12-18 code review).
+export function getDeviceLanguage({ storage, registry = REGISTRY } = {}) {
   try {
-    return knownLanguage(storage.getItem(DEVICE_LANGUAGE_KEY), registry);
+    return knownLanguage((storage ?? globalThis.localStorage).getItem(DEVICE_LANGUAGE_KEY), registry);
   } catch {
     return null;
   }
@@ -96,11 +97,12 @@ export function getDeviceLanguage({ storage = globalThis.localStorage, registry 
 // Remember (or, with anything not in the registry, forget) the language for this device's signed-out screens. Stores the
 // registry's own code, as the server does. Returns what was stored, or null. A storage that refuses the write (full,
 // blocked) just means the choice is not remembered on this device.
-export function setDeviceLanguage(code, { storage = globalThis.localStorage, registry = REGISTRY } = {}) {
+export function setDeviceLanguage(code, { storage, registry = REGISTRY } = {}) {
   const language = knownLanguage(code, registry);
   try {
-    if (language) storage.setItem(DEVICE_LANGUAGE_KEY, language);
-    else storage.removeItem(DEVICE_LANGUAGE_KEY);
+    const store = storage ?? globalThis.localStorage; // inside the try, for the same reason as getDeviceLanguage
+    if (language) store.setItem(DEVICE_LANGUAGE_KEY, language);
+    else store.removeItem(DEVICE_LANGUAGE_KEY);
   } catch {
     return null;
   }
@@ -172,8 +174,9 @@ function interpolate(phrase, params) {
 //   1. the active language's phrase (its own plural category for `count`);
 //   2. else the ENGLISH phrase (English's category for `count`): a missing key, an empty one or a missing plural
 //      category falls back to English, so a language still being translated ('partial') shows English for the rest;
-//   3. else the key itself. Never an empty string and never undefined: a key that is in no file shows as its name,
-//      which a person reports and a test finds. (No console warning in this phase.)
+//   3. else the key itself. A MISSING key never comes out as an empty string or undefined: it shows as its name, which
+//      a person reports and a test finds. (No console warning in this phase.) What a phrase says is what it says: a caller
+//      who passes an empty value for a placeholder gets the phrase with that part empty.
 export function createTranslator(messages, { language = DEFAULT_LANGUAGE, fallback = EN } = {}) {
   const active = isPlainObject(messages) ? messages : {};
   const english = isPlainObject(fallback) ? fallback : {};

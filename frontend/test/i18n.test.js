@@ -144,6 +144,19 @@ describe('#1282 device storage', () => {
     expect(setDeviceLanguage('xx', { storage: blocked })).toBeNull();
   });
 
+  // Found by the 2026-12-18 code review: a browser that blocks storage throws on merely READING globalThis.localStorage,
+  // and the default used to be evaluated before the try, so both helpers threw.
+  test('#1282 a browser whose localStorage getter itself throws reads as nothing chosen and a write answers null', () => {
+    const real = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw new DOMException('Blocked storage', 'SecurityError'); } });
+    try {
+      expect(getDeviceLanguage()).toBeNull();
+      expect(setDeviceLanguage('en')).toBeNull();
+    } finally {
+      Object.defineProperty(globalThis, 'localStorage', real);
+    }
+  });
+
   test('#1282 by default it is this browser\'s localStorage, under nightlight_language', () => {
     localStorage.removeItem('nightlight_language');
     expect(setDeviceLanguage('en')).toBe('en');
