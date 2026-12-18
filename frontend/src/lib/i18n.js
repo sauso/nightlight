@@ -4,9 +4,9 @@
 // placeholders and plurals, and Intl.PluralRules already knows every language's plural categories. No ICU message
 // format, no namespaces, no detection plugins. If a language ever needs more than this, revisit it then.
 //
-// NOT MOUNTED ANYWHERE IN PHASE 0. Nothing calls t() yet, there is no picker, and <html lang> is untouched: phase 1
-// mounts a provider over this file and moves the first screens onto it. What is here is the part every later phase
-// relies on, tested on its own (frontend/test/i18n.test.js).
+// PHASE 0 BUILT THIS FILE ALONE; PHASE 1A MOUNTED IT. I18nContext.jsx wraps it in a provider (which language, when to load
+// it, <html lang>) and the first screens (navigation, the Settings hub) call t() through useT(). What is here is the part
+// every phase relies on, tested on its own (frontend/test/i18n.test.js); how to add a string is in docs/translating.md.
 //
 // ONLY REGISTRY CODES, ON EVERY READ. A language value comes from the server (a person's or the household's setting),
 // from this device's storage, or from the browser. Each goes through knownLanguage, the same rule as the server's
@@ -188,3 +188,10 @@ export function createTranslator(messages, { language = DEFAULT_LANGUAGE, fallba
     return phrase === undefined ? String(key) : interpolate(phrase, values);
   };
 }
+
+// A no-op marker for a key that is stored in DATA (an array of tabs or rows) and translated later, where it is shown:
+//   const TABS = [{ to: '/', labelKey: tk('nav.live') }];   ...   t(tab.labelKey)
+// It returns its argument and nothing else. It exists so the key guard (test/i18nKeys.test.js) can SEE the key: the guard
+// scans the source for t('...') and tk('...') literals, and a key assembled at run time (t(`nav.${name}`)) is invisible
+// to it, so that form is not allowed. Phase 1a.
+export const tk = (key) => key;

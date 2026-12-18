@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './lib/AuthContext.jsx';
 import { SettingsProvider } from './lib/SettingsContext.jsx';
+import { I18nProvider } from './lib/I18nContext.jsx';
 import { CamerasProvider } from './lib/CamerasContext.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import { isNativeApp, isTelevision, hasActiveBackgroundAudio, syncTailscaleEndpoint, saveNativeSession } from './lib/nativeBridge.js';
@@ -421,7 +422,13 @@ export default function App() {
           settings, so this nesting has no cycle. */}
       <AuthProvider>
         <SettingsProvider>
-          <Shell />
+          {/* #1282 (translations phase 1a): which language the words are in. INSIDE SettingsProvider (it reads the household's
+              language from there and the person's from AuthProvider) and around Shell, so every screen can call useT().
+              ErrorBoundary and ServerSwitchPrompt stay outside it, in English, so a failure in this provider can still show
+              the error screen. The provider never throws and shows English until a language has loaded (I18nContext.jsx). */}
+          <I18nProvider>
+            <Shell />
+          </I18nProvider>
         </SettingsProvider>
       </AuthProvider>
       {/* #559: asks before an alert or link moves the app to another server. Outside AuthProvider and Shell on

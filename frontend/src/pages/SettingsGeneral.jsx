@@ -9,6 +9,9 @@ import { loadDraft } from '../lib/formDraft.js';
 import { useDraftKey, useFormDraft } from '../lib/useFormDraft.js';
 import { useSettingsDraft } from '../lib/useSettingsDraft.js';
 import UpdatePastNights from '../components/UpdatePastNights.jsx';
+import { useAuth } from '../lib/AuthContext.jsx';
+import { useT, useLanguage, languageLabel } from '../lib/I18nContext.jsx';
+import { DEFAULT_LANGUAGE } from '../lib/i18n.js';
 
 // The fields this screen edits: what Save sends, and what a reload-surviving draft may store (#377). All plain
 // strings, no secrets on this page.
@@ -77,6 +80,33 @@ export default function SettingsGeneral() {
       setError(err.message);
     } finally {
       setBusy(false);
+    }
+  }
+
+  // #1282, phase 1a: the household's DEFAULT language (the one used before anyone signs in, and by anyone who has not chosen
+  // their own). ONLY this card is translated on this page; the rest moves onto t() in phase 2.
+  //
+  // ⚠️ NOT part of the settings draft above, on purpose. This screen's Save sends exactly DRAFT_FIELDS (a test pins the three
+  // keys), and a language change that waited for Save would be one more thing to lose in a reload. It saves the moment it is
+  // changed, like the on-demand switch on the Recording page: it sends `{ language }` ONLY (the route keeps every field that is
+  // left out, see routes/settings.js) and commits the response, so it neither needs nor touches the form's unsaved edits.
+  const t = useT();
+  const { languages } = useLanguage();
+  const { user } = useAuth() || {};
+  const [languageBusy, setLanguageBusy] = useState(false);
+  const [languageError, setLanguageError] = useState('');
+  async function chooseHouseholdLanguage(code) {
+    setLanguageBusy(true);
+    setLanguageError('');
+    try {
+      const response = await api.put('/settings', { language: code });
+      if (response && typeof response === 'object') commit(response);
+      else await refresh();
+    } catch (err) {
+      // The select is controlled by settings.language, which has not changed: it still shows the old language.
+      setLanguageError(err.message);
+    } finally {
+      setLanguageBusy(false);
     }
   }
 
@@ -150,6 +180,31 @@ export default function SettingsGeneral() {
               </button>
             </div>
           </div>
+
+          {/* Admins only (a caregiver cannot reach this page, but the control must not depend on that alone), and hidden while the
+              registry lists ONE language: nothing to choose, nothing visible changes until a second one is added. It sits inside the
+              form only for the layout; a select never submits it, and its change handler saves on its own. */}
+          {user?.role === 'admin' && languages.length > 1 && (
+            <div className="card">
+              <h2 className="card-heading">{t('settings.general.language.heading')}</h2>
+              {languageError && <div className="error-banner">{languageError}</div>}
+              <div className="field" style={{ marginBottom: 0 }}>
+                <select
+                  aria-label={t('settings.general.language.heading')}
+                  value={settings.language ?? DEFAULT_LANGUAGE}
+                  disabled={languageBusy}
+                  onChange={(e) => chooseHouseholdLanguage(e.target.value)}
+                >
+                  {languages.map((entry) => (
+                    <option key={entry.code} value={entry.code}>{languageLabel(entry, t)}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="camera-tile__sub" style={{ marginTop: 8 }}>
+                {t('settings.general.language.help')}
+              </div>
+            </div>
+          )}
 
           {/* A card like the two above it, so it sits ABOVE Save changes: Save belongs to the settings on this page, and
               this card runs its own action (every control in it is type="button", so it can never submit this form). */}

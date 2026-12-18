@@ -45,6 +45,12 @@ you teach the test to create a row in it. A fix gets a regression test you have 
   is what people get wrong, and a table beats prose for it.
 - Changing a **settings path or a control's label** means grepping `docs/` and `README.md` for the old
   wording. A doc that names a screen that no longer exists is worse than no doc.
+- **New user-facing text in the web app goes through `t()` into `frontend/src/locales/en.json`**
+  (`const t = useT()`, then `t('area.name')`; a label kept in a list of data is marked `tk('area.name')` and looked
+  up with `t()` where it is drawn), not typed into the JSX (#1282). `frontend/test/i18nKeys.test.js` fails on a key
+  used but missing, a key left unused, and a key built at run time. It cannot see a string typed straight into
+  JSX, so that stays a review rule. Screens not yet moved over keep their English until their phase (see
+  `planning/translations-scope.md`); do not move one as a side effect of another change. How: `docs/translating.md`.
 
 **Comments** carry the **why**, in the code, beside the code — and where a number or a rule came from a
 measurement or an incident, they say which. `sleepAnalysis.js` is the reference: it is still readable

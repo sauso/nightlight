@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { MoreHorizontal } from 'lucide-react';
+import { useT } from '../lib/I18nContext.jsx';
 
 // The "⋯" (more) menu in a page header: one button that opens a small list of actions. Built for the sleep page (UI
 // refresh PR E), where "Recompute this night" and "Show with today's settings" moved out of the night card. The repo had
@@ -23,7 +24,14 @@ import { MoreHorizontal } from 'lucide-react';
 // The close-on-focus-out listens on the DOCUMENT's focusin, not on the button's blur: Safari does not focus a <button>
 // when it is clicked, so a blur-based close fires with no `relatedTarget` on the press that is about to choose an item,
 // hides the panel under the pointer, and the click never lands.
-export default function MoreMenu({ label = 'More options', menuLabel = 'Options', className = '', onSlot, children }) {
+//
+// The two default labels are translated (#1282, phase 1a). They cannot be default PARAMETERS any more (a default cannot call
+// a hook), so they are `??` below. One difference from a default parameter, which only fills in `undefined`: `??` also
+// fills in `null`. No caller passes null, and a null label would have rendered an unlabelled button.
+export default function MoreMenu({ label, menuLabel, className = '', onSlot, children }) {
+  const t = useT();
+  const buttonLabel = label ?? t('moreMenu.label');
+  const panelLabel = menuLabel ?? t('moreMenu.menuLabel');
   const [open, setOpen] = useState(false);
   const wrapRef = useRef(null);
   const buttonRef = useRef(null);
@@ -97,12 +105,12 @@ export default function MoreMenu({ label = 'More options', menuLabel = 'Options'
 
   return (
     <div className={`more-menu${className ? ` ${className}` : ''}`} ref={wrapRef}>
-      <button type="button" ref={buttonRef} className="more-menu__btn" aria-label={label}
+      <button type="button" ref={buttonRef} className="more-menu__btn" aria-label={buttonLabel}
         aria-haspopup="menu" aria-expanded={open} aria-controls={panelId}
         onClick={() => setOpen((o) => !o)}>
         <MoreHorizontal size={22} aria-hidden="true" />
       </button>
-      <div ref={panelRef} id={panelId} className="more-menu__panel" role="menu" aria-label={menuLabel} hidden={!open}>
+      <div ref={panelRef} id={panelId} className="more-menu__panel" role="menu" aria-label={panelLabel} hidden={!open}>
         {children}
         <div ref={onSlot} className="more-menu__slot" />
       </div>
