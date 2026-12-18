@@ -115,7 +115,7 @@ const SEAMS = [
   'Couldn’t load this child.', 'Couldn’t load alerts.', 'Couldn’t refresh alerts. Showing what we had.', 'Couldn’t load children.',
   'Couldn’t refresh children. Showing what we had.', 'Check your connection, then try again.', 'Retry',
   'Unsaved changes.', 'Unsaved changes restored.', 'They are kept on this device only until you press Save.', 'Discard changes', '●',
-  'Protected', 'Crying', 'Good', 'Great', 'Fair', '82', '60', '·', '2 cameras',
+  'Protected', 'Crying', 'Good', 'Great', 'Fair', '82', '60', '·',
 ];
 // The times beside an alert and a log row are formatted by the home-time helpers and "3m ago" by the log (phase 3): read them off the page.
 const timesOnPage = () => [...document.querySelectorAll('time')].flatMap((el) => [el.textContent.trim(), el.getAttribute('title')]).filter(Boolean);
@@ -259,6 +259,14 @@ describe('#1282 phase 2c: ★ every phrase of the child\'s camera tile comes fro
     expect(document.querySelector('.child-cam__state')).toHaveTextContent(`${M}· ${M}Disabled`);
     expect(screen.queryByRole('button', { name: `${M}Watch live` })).toBeNull();
     expect(document.querySelector('.child-cam__detect')).toBeNull();
+    expect(check().join(' | ')).toBe('');
+  });
+
+  test('the other two halves of the detection line ("Motion off", "Sound on") are looked up too', async () => {
+    // Found by the agy review: only motion-on / sound-off was ever drawn, so the other two phrases could be typed back in as English
+    // inside the marked outer phrase without any test noticing.
+    await tile({ ...CAM_ON, detect_motion_enabled: 0, detect_sound_enabled: 1 });
+    expect(document.querySelector('.child-cam__detect')).toHaveTextContent(`${M}${M}Motion off · ${M}Sound on`);
     expect(check().join(' | ')).toBe('');
   });
 
@@ -436,6 +444,17 @@ describe('#1282 phase 2c: ★ every phrase of the two logs comes from the words'
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: `${M}Clear log` }));
     expect(await screen.findByRole('status')).toHaveTextContent(`${M}Recent alerts cleared. Protected alerts are kept.`);
     expect(screen.getByText(`${M}No alerts yet. When a camera with motion detection enabled sees sustained movement, it shows up here.`)).toBeInTheDocument();
+    expect(check().join(' | ')).toBe('');
+  });
+
+  test('recent alerts: a clear that is under way says "Clearing…" in words', async () => {
+    // Found by the agy review: this branch of the clear button was never drawn (EventLog's twin was).
+    mockGet({ '/cameras/alerts': [] });
+    vi.spyOn(api, 'del').mockImplementation(() => new Promise(() => {}));
+    const { user } = await show(allWords(<RecentAlerts />));
+    await user.click(await screen.findByRole('button', { name: `${M}Clear log` }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: `${M}Clear log` }));
+    expect(await screen.findByRole('button', { name: `${M}Clearing…` })).toBeDisabled();
     expect(check().join(' | ')).toBe('');
   });
 

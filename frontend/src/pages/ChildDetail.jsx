@@ -83,6 +83,8 @@ export default function ChildDetail() {
       setAlertsError('');
     } catch (err) {
       // The last feed stays on screen (stale); the message says so and offers Retry.
+      // 'Request failed' (when the error has no message at all) stays English with the shared LoadFailed notice that draws it: both
+      // move to words together in phase 2g (found by the reviews of #1310; two mutation-catalogue entries anchor on this line).
       setAlertsError(err?.message || 'Request failed');
     }
   }

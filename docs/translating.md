@@ -149,7 +149,9 @@ two logs under **Settings** (camera history and recent alerts) read the word fil
 - **Ages, durations, times and relative times** are left as they are ("5 months", "7h 12m", the clock time beside an
   alert, "3m ago" in the logs). A sentence around one takes it as a value. These are the date and number
   formatting update.
-- **Text that comes from the server**: an alert's own detail line, and why a save or a clear was refused. The example
+- **Text that comes from the server**: an alert's own detail line, and why a save or a clear was refused (also the two-word
+  "Request failed" a child's page shows when a request fails with no message at all: it sits inside the shared "couldn't
+  load" notice and moves with it). The example
   in the sleep report hint ("asleep 8h12, 2 wakes, up 06:47") describes the notification the server sends, which is
   worded by the server.
 - **A letter in a round avatar** for a child with no name yet stays the English fallback; it is hidden from screen
