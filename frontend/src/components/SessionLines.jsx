@@ -15,7 +15,9 @@ export default function SessionLines({ session, activeText }) {
   if (!isTvSession(session)) {
     return (
       <>
-        <div className="list-row__title">{session.is_current ? t('sessions.currentDevice', { device: session.device }) : session.device}</div>
+        {/* `?? ''`: t() leaves a placeholder whose value is null or undefined as the literal `{device}`, where the JSX this replaced
+            printed nothing for a session with no device string (a row from an older server). Found by the 2a review. */}
+        <div className="list-row__title">{session.is_current ? t('sessions.currentDevice', { device: session.device ?? '' }) : session.device}</div>
         <div className="camera-tile__sub">{activeText}</div>
       </>
     );

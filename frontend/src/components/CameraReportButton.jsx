@@ -3,6 +3,17 @@ import { FileText, ExternalLink } from 'lucide-react';
 import { api, SLOW_REQUEST_TIMEOUT_MS } from '../lib/api.js';
 import { useLater } from '../lib/useLater.js';
 import { isNativeApp, hasFileExport, saveToDownloads, saveTextFile } from '../lib/nativeBridge.js';
+import { useT } from '../lib/I18nContext.jsx';
+import { tk, splitAround } from '../lib/i18n.js';
+import { bold, messageText, fromServer } from '../lib/i18nParts.jsx';
+
+// Words (#1282, phase 2b-1): `cameraReport.*`. The two failures this component throws ITSELF and catches a few lines later are
+// carried as a key on the Error (`keyed`), not as an English sentence, and what is KEPT in state (the error line, the "saved"
+// line) is a { key } or { text } message resolved where it is drawn, so a language that arrives late still reaches it.
+// What stays English on purpose: the prefilled GitHub issue below (the project's maintainers read it, whatever language the
+// person using the app has), and a server or browser error message, shown as it came (phase 4).
+// `noteKey`, not `key`: an Error from the request code could carry any property, and only ours may be taken for a phrase.
+const keyed = (key) => Object.assign(new Error(key), { noteKey: key });
 
 // Where to send an unsupported-camera report. Title/body prefilled so the attachment + the one thing
 // we always need (make/model) aren't forgotten.
@@ -22,9 +33,10 @@ const ISSUE_URL =
 // user can attach to a GitHub issue so support can be added. Nothing is uploaded from here — the file
 // stays on their device (same review-before-sharing model as the diagnostics bundle).
 export default function CameraReportButton({ payload }) {
+  const t = useT(); // first hook
   const [state, setState] = useState('idle'); // 'idle' | 'busy' | 'done'
-  const [error, setError] = useState('');
-  const [savedMsg, setSavedMsg] = useState('');
+  const [error, setError] = useState(''); // a message ({ key } or { text }), '' = none
+  const [savedMsg, setSavedMsg] = useState(''); // a message ({ key }), '' = none
   const busyRef = useRef(false);
   const later = useLater(); // the idle reset after a report; cancelled if the button goes away first (#855)
 
@@ -41,14 +53,14 @@ export default function CameraReportButton({ payload }) {
       let msg = '';
       if (isNativeApp()) {
         if (!hasFileExport()) {
-          throw new Error('This version of the app can’t export files. Update to the latest app version and try again.');
+          throw keyed(tk('cameraReport.cannotExport'));
         }
         if (await saveToDownloads(filename, text, 'application/json')) {
-          msg = 'Saved to your Downloads folder.';
+          msg = { key: tk('cameraReport.savedDownloads') };
         } else if (await saveTextFile(filename, text)) {
-          msg = 'Shared — pick "Save to Files" to keep a copy.';
+          msg = { key: tk('cameraReport.shared') };
         } else {
-          throw new Error("Couldn't save the file on this device.");
+          throw keyed(tk('cameraReport.saveFailed'));
         }
       } else {
         const blob = new Blob([text], { type: 'application/json' });
@@ -65,28 +77,33 @@ export default function CameraReportButton({ payload }) {
       setState('done');
       later(() => { setState('idle'); setSavedMsg(''); busyRef.current = false; }, 4000);
     } catch (err) {
-      setError(err.message || 'Failed to build the report');
+      // Our own two thrown failures carry a key; anything else is the server's or the browser's message, shown as it came.
+      setError(err.noteKey ? { key: err.noteKey } : fromServer(err.message) || { key: tk('cameraReport.failed') });
       setState('idle');
       busyRef.current = false;
     }
   }
 
-  const label = state === 'busy' ? 'Building report…' : state === 'done' ? 'Downloaded ✓' : 'Generate camera report';
+  const label = state === 'busy' ? t('cameraReport.building') : state === 'done' ? t('cameraReport.downloaded') : t('cameraReport.generate');
+
+  // The hint is ONE sentence with a bold phrase and a link inside it, so a language can word and order all of it. The two parts
+  // that are marked are told apart by their own text (each is a phrase of its own), not by position: a language may put the link
+  // before the bold words. A translation that dropped one of them still shows the sentence, without that part.
+  const redacted = t('cameraReport.passwordsRedacted');
+  const privately = t('cameraReport.reportPrivately');
+  const hint = splitAround(t('cameraReport.hint', { redacted: bold(redacted), link: bold(privately) })).map((part, index) => {
+    if (!part.marked) return part.text;
+    if (part.text === privately) {
+      return <a key={index} href="https://github.com/sauso/nightlight/blob/main/SECURITY.md" target="_blank" rel="noreferrer">{part.text}</a>;
+    }
+    return <strong key={index}>{part.text}</strong>;
+  });
 
   return (
     <div className="onvif-box" style={{ marginTop: 12 }}>
-      <div className="onvif-box__title">Camera not connecting?</div>
-      <p className="onvif-box__hint">
-        Generate a diagnostic report and attach it to a GitHub issue so support can be added for this
-        camera. It captures the stream's codecs and any ONVIF details, with{' '}
-        <strong>passwords redacted</strong> — the file stays on your device, so open and check it
-        before you post it anywhere. If it still contains something sensitive,{' '}
-        <a href="https://github.com/sauso/nightlight/blob/main/SECURITY.md" target="_blank" rel="noreferrer">
-          report it privately
-        </a>{' '}
-        instead.
-      </p>
-      {error && <div className="onvif-box__err">{error}</div>}
+      <div className="onvif-box__title">{t('cameraReport.title')}</div>
+      <p className="onvif-box__hint">{hint}</p>
+      {error && <div className="onvif-box__err">{messageText(t, error)}</div>}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
         <button type="button" className="btn btn-peri" onClick={build} disabled={state !== 'idle'}>
           <FileText size={16} aria-hidden="true" />
@@ -94,10 +111,10 @@ export default function CameraReportButton({ payload }) {
         </button>
         <a className="btn btn-secondary" href={ISSUE_URL} target="_blank" rel="noreferrer">
           <ExternalLink size={16} aria-hidden="true" />
-          Report an issue
+          {t('cameraReport.reportIssue')}
         </a>
       </div>
-      {savedMsg && <div className="onvif-box__ok" style={{ marginTop: 8 }}>{savedMsg}</div>}
+      {savedMsg && <div className="onvif-box__ok" style={{ marginTop: 8 }}>{messageText(t, savedMsg)}</div>}
     </div>
   );
 }
