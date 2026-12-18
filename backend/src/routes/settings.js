@@ -10,6 +10,7 @@ import { clipStorageStats, sweepClips } from '../lib/clipStorage.js';
 import { wakeClipStats } from '../lib/recordings.js';
 import { previewClipRetention } from '../lib/clipRetentionPreview.js';
 import { rewritePastNights, undoRewrite, latestRewrite } from '../lib/sleepRewrite.js';
+import { knownLanguage, DEFAULT_LANGUAGE } from '../lib/languages.js';
 
 const router = Router();
 
@@ -40,6 +41,9 @@ const PUBLIC_FIELDS = [
   'font_choice',
   'temp_unit',
   'timezone',
+  // #1282: the household's language. Public because the signed-out screens (sign-in, invite, first-run setup) need it
+  // before anyone is known; it is a registry code, never free text, and answer() below checks it on the way out.
+  'language',
 ];
 
 // Additionally returned to an ADMIN. These are the non-secret config values the admin settings forms
@@ -77,6 +81,16 @@ function pick(row, fields) {
   return out;
 }
 
+// pick(), plus the read-side check on the one field whose stored value must be a registry code (#1282): a language
+// that is not in the registry (a hand edit, a restored backup, a language later removed from the list) is answered as
+// English, the household default every install starts with, never as itself. Every answer of this router that carries
+// settings goes through here, so a GET and a PUT reply cannot disagree.
+function answer(row, fields) {
+  const out = pick(row, fields);
+  if ('language' in out) out.language = knownLanguage(out.language) ?? DEFAULT_LANGUAGE;
+  return out;
+}
+
 // Public: the login screen (pre-authentication) also needs the app name/colors. optionalAuth attaches
 // req.user when a valid token is present without rejecting when it isn't, so one route can serve both.
 router.get('/', optionalAuth, (req, res) => {
@@ -91,7 +105,7 @@ router.get('/', optionalAuth, (req, res) => {
   // read must be own-property-only. Every route that varies a response SHAPE by role goes through
   // that one function so the copies cannot drift.
   const fields = isAdminRequest(req) ? ADMIN_FIELDS : PUBLIC_FIELDS;
-  res.json(pick(getSettings(), fields));
+  res.json(answer(getSettings(), fields));
 });
 
 // Admin-only: MQTT broker config for the Settings page form. The password itself is
@@ -239,7 +253,7 @@ router.put('/', requireAuth, requireAdmin, (req, res) => {
     ondemand_enabled, ondemand_pre_roll_s, ondemand_max_duration_s,
     wake_clips_enabled, wake_clip_seconds, wake_clip_retention_days, classify_alert_audio,
     camera_offline_alert_enabled, camera_offline_alert_minutes,
-    snooze_alert_enabled, snooze_alert_minutes,
+    snooze_alert_enabled, snooze_alert_minutes, language,
   } = req.body || {};
 
   if (app_name !== undefined && !app_name.trim()) {
@@ -262,6 +276,16 @@ router.put('/', requireAuth, requireAdmin, (req, res) => {
   }
   if (temp_unit !== undefined && !VALID_TEMP_UNITS.includes(temp_unit)) {
     return res.status(400).json({ error: 'Temperature unit must be C or F' });
+  }
+  // #1282: the household language. Absent = keep the stored one (written out below, never `language || 'en'`, which
+  // would reset a household's language on every save from a form or an older client that does not send it). Present =
+  // a code knownLanguage accepts, stored as the REGISTRY's code ('en-GB' stores 'en'); anything else, including null,
+  // '' and any non-string, is a 400 and nothing is saved. Unlike a person's own language (PUT /api/auth/me) it cannot
+  // be cleared: the column is NOT NULL and a household always has a language.
+  let languageVal = existing.language;
+  if (language !== undefined) {
+    languageVal = knownLanguage(language);
+    if (!languageVal) return res.status(400).json({ error: 'That language is not available' });
   }
   let ptzStepVal = existing.ptz_step;
   if (ptz_step !== undefined) {
@@ -459,7 +483,8 @@ router.put('/', requireAuth, requireAdmin, (req, res) => {
          camera_offline_alert_enabled = ?, camera_offline_alert_minutes = ?,
          snooze_alert_enabled = ?, snooze_alert_minutes = ?,
          ondemand_enabled = ?, ondemand_pre_roll_s = ?, ondemand_max_duration_s = ?,
-         wake_clips_enabled = ?, wake_clip_seconds = ?, wake_clip_retention_days = ?, classify_alert_audio = ?
+         wake_clips_enabled = ?, wake_clip_seconds = ?, wake_clip_retention_days = ?, classify_alert_audio = ?,
+         language = ?
      WHERE id = ?`
   ).run(
     app_name?.trim() || existing.app_name,
@@ -493,6 +518,7 @@ router.put('/', requireAuth, requireAdmin, (req, res) => {
     wakeSeconds,
     wakeRetentionDays,
     classifyAlertAudio,
+    languageVal,
     'app'
   );
   refreshMqttConnection();
@@ -520,7 +546,7 @@ router.put('/', requireAuth, requireAdmin, (req, res) => {
   // tokens to the admin's browser on every save. Same class as GHSA-qffc-965c-x74m, much less severe
   // because it needs an admin session, and closed here rather than left as the one path still spraying
   // credentials into a page.
-  res.json(pick(getSettings(), ADMIN_FIELDS));
+  res.json(answer(getSettings(), ADMIN_FIELDS));
 });
 
 export default router;

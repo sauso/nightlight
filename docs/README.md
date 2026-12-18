@@ -40,6 +40,7 @@ after the next release to `main`; until then, the link opens a plain new issue.
 - [Environment reference](readme-reference.md) — development-only audio model override
 - [Design language](design-language.md) — UI conventions
 - [Mutation testing](mutation-testing.md) — contributor test reference
+- [Translating Nightlight](translating.md) — the list of languages and the two language settings (groundwork only: no language picker yet)
 - [Demo mode](demo-mode.md) — public read-only demo deployments
 - [Security reporting](../SECURITY.md) — report vulnerabilities privately
 

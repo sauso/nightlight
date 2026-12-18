@@ -26953,7 +26953,7 @@
     "replace": "u.role AS role",
     "expect": "killed",
     "tests": ["tv-session.test.js"],
-    "namePattern": "EFFECTIVE role caregiver|public seven|as a caregiver of kind tv",
+    "namePattern": "EFFECTIVE role caregiver|caregiver's public fields|as a caregiver of kind tv",
     "note": "The role is forced in sessionWithUser, so /me, /settings (optionalAuth) and verifyToken all see it; the projection fixture's account is an admin."
   },
   {
@@ -27610,5 +27610,104 @@
       "sleep-empty-in-progress.test.js"
     ],
     "namePattern": "the line is exactly half the FULL window"
+  },
+  {
+    "label": "#1282 language: knownLanguage accepts any well-formed code, listed or not",
+    "file": "backend/src/lib/languages.js",
+    "find": "    if (registry.some((entry) => entry.code === candidate)) return candidate;",
+    "replace": "    return candidate;",
+    "expect": "killed",
+    "tests": ["language-registry.test.js"],
+    "namePattern": "a well-formed code that is not listed is null"
+  },
+  {
+    "label": "#1282 language: knownLanguage no longer drops a region ('fr-CA' no longer finds 'fr')",
+    "file": "backend/src/lib/languages.js",
+    "find": "    for (let n = subtags.length; n >= 1; n -= 1) candidates.push(subtags.slice(0, n).join('-'));",
+    "replace": "    for (let n = subtags.length; n >= subtags.length; n -= 1) candidates.push(subtags.slice(0, n).join('-'));",
+    "expect": "killed",
+    "tests": ["language-registry.test.js"],
+    "namePattern": "the region is dropped only when the exact code is not listed"
+  },
+  {
+    "label": "#1282 language: resolveLanguage puts the household before the person",
+    "file": "backend/src/lib/languages.js",
+    "find": "  return knownLanguage(user, registry) ?? knownLanguage(household, registry) ?? DEFAULT_LANGUAGE;",
+    "replace": "  return knownLanguage(household, registry) ?? knownLanguage(user, registry) ?? DEFAULT_LANGUAGE;",
+    "expect": "killed",
+    "tests": ["language-registry.test.js"],
+    "namePattern": "own choice wins|English wins over a French household"
+  },
+  {
+    "label": "#1282 language: PUT /me stores a language that is not in the registry",
+    "file": "backend/src/routes/auth.js",
+    "find": "    if (!language) return res.status(400).json({ error: 'That language is not available' });",
+    "replace": "    if (!language) language = askedLanguage;",
+    "expect": "killed",
+    "tests": ["language-setting.test.js"],
+    "namePattern": "me refuses an unknown code"
+  },
+  {
+    "label": "#1282 language: PUT /me without `language` clears the stored one (an older client resets it)",
+    "file": "backend/src/routes/auth.js",
+    "find": "  let language = existing.language;",
+    "replace": "  let language = null;",
+    "expect": "killed",
+    "tests": ["language-setting.test.js"],
+    "namePattern": "me omitted: an older client"
+  },
+  {
+    "label": "#1282 language: user objects answer the stored language unchecked",
+    "file": "backend/src/routes/auth.js",
+    "find": "    language: knownLanguage(u.language),",
+    "replace": "    language: u.language ?? null,",
+    "expect": "killed",
+    "tests": ["language-setting.test.js"],
+    "namePattern": "planted in the column, is answered as null everywhere"
+  },
+  {
+    "label": "#1282 language: PUT /settings stores a language that is not in the registry",
+    "file": "backend/src/routes/settings.js",
+    "find": "    if (!languageVal) return res.status(400).json({ error: 'That language is not available' });",
+    "replace": "    if (!languageVal) languageVal = language;",
+    "expect": "killed",
+    "tests": ["language-setting.test.js"],
+    "namePattern": "PUT refuses an unknown code"
+  },
+  {
+    "label": "#1282 language: PUT /settings without `language` resets the household to en",
+    "file": "backend/src/routes/settings.js",
+    "find": "  let languageVal = existing.language;",
+    "replace": "  let languageVal = 'en';",
+    "expect": "killed",
+    "tests": ["language-setting.test.js"],
+    "namePattern": "PUT omitted"
+  },
+  {
+    "label": "#1282 language: GET /settings leaves the household language out of the public fields",
+    "file": "backend/src/routes/settings.js",
+    "find": "  'language',",
+    "replace": "  // 'language',",
+    "expect": "killed",
+    "tests": ["language-setting.test.js"],
+    "namePattern": "GET without a token carries"
+  },
+  {
+    "label": "#1282 language: GET /settings answers the stored household language unchecked",
+    "file": "backend/src/routes/settings.js",
+    "find": "  if ('language' in out) out.language = knownLanguage(out.language) ?? DEFAULT_LANGUAGE;",
+    "replace": "  if ('language' in out) out.language = out.language;",
+    "expect": "killed",
+    "tests": ["language-setting.test.js"],
+    "namePattern": "planted in the column is answered as en"
+  },
+  {
+    "label": "#1282 language: t() has no English fallback (a missing key shows its name)",
+    "file": "frontend/src/lib/i18n.js",
+    "find": "    const phrase = phraseIn(active, key, activeRules, values) ?? phraseIn(english, key, englishRules, values);",
+    "replace": "    const phrase = phraseIn(active, key, activeRules, values);",
+    "expect": "killed",
+    "tests": ["i18n.test.js"],
+    "namePattern": "falls back to the English phrase"
   }
 ]

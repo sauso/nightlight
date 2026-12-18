@@ -172,6 +172,9 @@ export async function seedDemo(clock = () => new Date()) {
                        'sleep_nights', 'bed_transitions', 'sensor_readings', 'camera_events')`
     ).run();
 
+    // The settings row is UPDATED, not recreated (the guest user below is recreated), so every column a visitor or an
+    // earlier build could have changed is reset here by name. `language` (#1282) is one: without it a household
+    // language would survive a reseed, and every later visitor would get it.
     db.prepare(
       `UPDATE settings SET
          timezone = ?, mqtt_enabled = 0, mqtt_host = NULL, mqtt_port = NULL,
@@ -182,7 +185,8 @@ export async function seedDemo(clock = () => new Date()) {
          gotify_server_url = NULL, gotify_app_token = NULL, public_base_url = NULL,
          clip_retention_days = 0, clip_retention_max_gb = 0,
          wake_clip_retention_days = 0, wake_clips_enabled = 0,
-         camera_offline_alert_enabled = 0, sleep_report_alert_enabled = 0
+         camera_offline_alert_enabled = 0, sleep_report_alert_enabled = 0,
+         language = 'en'
        WHERE id = 'app'`
     ).run(timezone);
 

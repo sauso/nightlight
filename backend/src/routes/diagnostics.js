@@ -17,6 +17,7 @@ import { pushoverConfigured, pushoverEnabled } from '../lib/pushover.js';
 import { findCredentialLeak } from '../lib/urlCredentials.js';
 import { createIdentityRedactor } from '../lib/identityRedaction.js';
 import { asyncHandler } from '../lib/asyncHandler.js';
+import { knownLanguage, DEFAULT_LANGUAGE } from '../lib/languages.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -217,6 +218,9 @@ router.get('/', requireAuth, requireAdmin, asyncHandler(async (req, res) => {
         timezone: settings.timezone,
         font_choice: settings.font_choice,
         temp_unit: settings.temp_unit,
+        // #1282: the household language the app actually uses, mapped as GET /api/settings maps it (a value not in the
+        // registry reads 'en'), so the bundle never carries free text from that column.
+        language: knownLanguage(settings.language) ?? DEFAULT_LANGUAGE,
         ptz_step: settings.ptz_step,
         accent_color: settings.accent_color,
         live_color: settings.live_color,

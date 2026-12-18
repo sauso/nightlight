@@ -37,6 +37,9 @@ before(async () => {
   router.post('/api/setup/monitor-tests/:id/confirm', record('setup-confirm'));
   router.post('/api/setup/complete', record('setup-complete'));
   router.put('/api/auth/me/password', record('change-password'));
+  // #1282: PUT /me now also sets a person's language. Not on the allowlist: every demo visitor signs in as the same
+  // guest, so one visitor's language would become the next one's.
+  router.put('/api/auth/me', record('put-me'));
   router.delete('/api/cameras/cam-1', record('delete-cam'));
   router.put('/api/settings', record('put-settings'));
   router.get('/api/diagnostics', record('diagnostics'));
@@ -173,6 +176,15 @@ describe('demoGuard — DEMO_MODE=true, mutation allowlist', () => {
     const res = await call(`${server.url}/api/auth/me/password`, { method: 'PUT' });
     assert.equal(res.status, 403);
     assert.equal(hits['change-password'], undefined);
+  });
+
+  // A GUARD, not a regression test: PUT /me was already an unlisted mutation before #1282. Kept because adding it to
+  // MUTATION_ALLOWLIST (say, "let visitors try the language setting") would let one visitor set the shared guest's
+  // language for everyone after them, and that must fail here.
+  test('#1282 PUT /api/auth/me (names, photo, language) is blocked, handler never invoked', async () => {
+    const res = await call(`${server.url}/api/auth/me`, { method: 'PUT', body: { language: 'en' } });
+    assert.equal(res.status, 403);
+    assert.equal(hits['put-me'], undefined);
   });
 
   test('a generic DELETE elsewhere in the app is blocked, handler never invoked', async () => {

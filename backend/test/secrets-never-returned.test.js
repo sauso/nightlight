@@ -425,7 +425,8 @@ describe('every API response, for every role', () => {
     const PASSWORD = 'correct-horse-battery';
     // What toPublicUser answers with. A field added to a user object must be a decision: this is the
     // object that sits next to the password hash and the TOTP secret in the row it is built from.
-    const PUBLIC_USER_KEYS = ['created_at', 'first_name', 'id', 'last_name', 'mfa_enabled', 'photo', 'role', 'username'];
+    // `language` added by #1282: a registry code or null, checked on the way out (language-setting.test.js).
+    const PUBLIC_USER_KEYS = ['created_at', 'first_name', 'id', 'language', 'last_name', 'mfa_enabled', 'photo', 'role', 'username'];
     let mfaSecret;
     let backupCodes;
     const userRow = (id) => db.prepare('SELECT * FROM users WHERE id = ?').get(id);
