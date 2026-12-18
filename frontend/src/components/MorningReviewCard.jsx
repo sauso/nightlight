@@ -31,8 +31,8 @@ import { messageText, fromServer } from '../lib/i18nParts.jsx';
 // receipt from the previous night never sits under "Tonight · so far" (the server answers about the last completed night whatever
 // the card shows). Omitted (undefined), the card behaves as before, for any other caller.
 //
-// Words (#1282, phase 2c): the question, the buttons and the failure line read from the word files. LEFT ENGLISH: the receipt
-// (ReviewReceipt.jsx, shared with the night screens, phase 2d), the clock time inside the question (`fmtTime`, handed in by the
+// Words (#1282, phase 2c): the question, the buttons and the failure line read from the word files. The receipt
+// (ReviewReceipt.jsx, shared with the night screens) was left English here and reads the word files since phase 2d-1. LEFT ENGLISH: the clock time inside the question (`fmtTime`, handed in by the
 // child page, phase 3) and the server's own failure text.
 export default function MorningReviewCard({ childId, fmtTime, forNight }) {
   const t = useT();

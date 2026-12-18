@@ -172,7 +172,8 @@ recorded" receipt) reads the word files. What stays English for now:
   wording are shared parts, moved later. Their titles on this page ("Wake-up", "Bed transition") are translated.
 - **Times, dates, durations and units are left as they are**: the clock times, "7h 12m", "30s", "bpm" and "/min",
   the temperature units and the dash between two times (phase 3). A sentence around one takes it as a value.
-- **Messages from the server** are shown as they arrive.
+- **Messages from the server** are shown as they arrive, and so is the two-word "Request failed" the page shows when a
+  request fails with no message at all: it sits inside the shared "couldn't load" notice and moves with it.
 
 ## Adding a language (planned)
 

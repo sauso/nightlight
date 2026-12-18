@@ -633,6 +633,33 @@ describe('#1282 phase 2d-1: a missing value is shown as nothing, never as a lite
     noBraces();
   });
 
+  test('★ a count of exactly one reads in the singular in all four insight phrases, and a missing count leaves no braces', async () => {
+    // Found by the agy review: the four singular ("one") forms were only ever rendered through a loose regex or not at all, so the
+    // plural could have been typed back in, and two `?? ''` guards on the night count had no test that reaches them.
+    const one = [
+      [{ status: 'insufficient', nights_analyzed: 1, min_nights: 1 },
+        `${M}Collecting nights — after about 1 tracked night this will compare Child B’s wake-ups on warmer vs cooler nights. 1 so far.`],
+      [{ ...INSIGHTS, verdict: 'warm_more_wakes', nights_analyzed: 1 }, `${M}Based on 1 tracked night (1 cooler, 4 warmer).`],
+      [{ ...INSIGHTS, verdict: 'warm_more_wakes', nights_analyzed: 1, overall: { avg_humidity: 48 } },
+        `${M}Based on 1 tracked night (1 cooler, 4 warmer). 48% avg humidity.`],
+      [{ ...INSIGHTS, verdict: 'none', nights_analyzed: 1 }, `${M}No clear link between room temperature and Child B’s wake-ups over this 1 night.`],
+    ];
+    for (const [insights, sentence] of one) {
+      const rendered = await page({ night: BASE, insights });
+      expect(document.querySelector('.sleep-insight').textContent, sentence).toContain(sentence);
+      rendered.unmount();
+    }
+    // The footers of the "hint" and the humidity line with NO night count at all: nothing like `{count}` may show.
+    for (const insights of [
+      { ...INSIGHTS, verdict: 'unstable', direction: 'fewer', nights_analyzed: undefined },
+      { ...INSIGHTS, verdict: 'warm_more_wakes', nights_analyzed: undefined, overall: { avg_humidity: 48 } },
+    ]) {
+      const rendered = await page({ night: BASE, insights, wrap: allWords });
+      noBraces();
+      rendered.unmount();
+    }
+  });
+
   test('★ the insight card with figures the server left out', async () => {
     const first = await page({ night: BASE, insights: { status: 'insufficient', nights_analyzed: 3 }, wrap: allWords });
     expect(document.querySelector('.sleep-insight__body')).toHaveTextContent(/after about tracked nights? this will compare Child B’s wake-ups on warmer vs cooler nights\. 3 so far\./);
