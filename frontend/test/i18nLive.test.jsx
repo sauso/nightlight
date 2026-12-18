@@ -373,8 +373,14 @@ describe('#1282 phase 2b-1: ★ every phrase of the live monitor comes from the 
 
     const second = await show(FR_ADMIN, allWords(<LiveMonitor />), { cameras: [] });
     expect(screen.getByText(`${M}No cameras yet. Add one from the Cameras tab to start watching.`)).toBeInTheDocument();
-    // The theme toggle in the Live header was the one phrase of the header still English.
-    expect(screen.getByRole('button', { name: /^§ Switch to (dark|light) mode$/ })).toBeInTheDocument();
+    // The theme toggle in the Live header was the one phrase of the header still English. BOTH directions are looked up: the device
+    // starts dark (so the button offers light), and one click flips it (found by the agy review: only one direction was ever drawn,
+    // so the other could have been typed in as English without a test noticing). The second click puts the device back as it was,
+    // because the choice is kept in a module variable that outlives the test.
+    expect(screen.getByRole('button', { name: `${M}Switch to light mode` })).toBeInTheDocument();
+    await second.user.click(screen.getByRole('button', { name: `${M}Switch to light mode` }));
+    expect(screen.getByRole('button', { name: `${M}Switch to dark mode` })).toBeInTheDocument();
+    await second.user.click(screen.getByRole('button', { name: `${M}Switch to dark mode` }));
     expect(check()).toEqual([]);
     second.unmount();
 
@@ -402,6 +408,24 @@ describe('#1282 phase 2b-1: ★ every phrase of the live monitor comes from the 
     expect(await screen.findByRole('alert')).toHaveTextContent('This move cannot be saved.');
     expect(screen.getByRole('button', { name: `${M}Dismiss` })).toBeInTheDocument();
     expect(check()).toEqual([]);
+  });
+
+  test('dragAnnouncements: every announcement is looked up in the words, not just the two the keyboard test happens to reach', () => {
+    // Found by the agy review: the keyboard drag above reaches only "picked up"-less moves and the instructions, so a start, a stop or
+    // a cancel typed back in as English would have passed. The stub language marks every phrase; one that is not marked fails.
+    const marked = createTranslator(markedWords, { language: 'xx' });
+    const { announcements, screenReaderInstructions } = dragAnnouncements(marked, [{ id: 'a', name: 'Camera A' }, { id: 'b', name: 'Camera B' }]);
+    const spoken = [
+      announcements.onDragStart({ active: { id: 'a' } }),
+      announcements.onDragOver({ active: { id: 'a' }, over: { id: 'b' } }),
+      announcements.onDragEnd({ active: { id: 'a' }, over: { id: 'b' } }),
+      announcements.onDragEnd({ active: { id: 'a' }, over: null }),
+      announcements.onDragCancel({ active: { id: 'a' } }),
+      screenReaderInstructions.draggable,
+    ];
+    for (const line of spoken) expect(line.startsWith(MARKED)).toBe(true);
+    // Five different phrases among the six lines: a move is worded the same whether dnd-kit reports it while dragging or at the drop.
+    expect(new Set(spoken).size).toBe(spoken.length - 1);
   });
 
   test('dragAnnouncements: the four announcements, and a camera that is not on screen reads as an empty name, never "{name}"', async () => {

@@ -1,8 +1,8 @@
 # Translating Nightlight
 
 > **Groundwork only.** Nightlight shows English everywhere today. The app can now look up its words in a language file
-> (the navigation bar, the Settings menu, the screens you see before signing in, the setup guide and the Account page
-> already do), and there are two
+> (the navigation bar, the Settings menu, the screens you see before signing in, the setup guide, the Account page, the
+> live view and the camera list already do), and there are two
 > language pickers, but both stay hidden while English is the only language on the list, so nothing looks different yet.
 > The steps for adding a language are marked as planned: they start working once more screens use the word files, in
 > later updates.
