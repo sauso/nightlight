@@ -27709,5 +27709,41 @@
     "expect": "killed",
     "tests": ["i18n.test.js"],
     "namePattern": "falls back to the English phrase"
+  },
+  {
+    "label": "#1282 provider: resolution order swapped (the household's language before the person's)",
+    "file": "frontend/src/lib/I18nContext.jsx",
+    "find": "{ signedIn, user: chosen, household: settings?.language, device, browser: browsers }",
+    "replace": "{ signedIn, user: settings?.language, household: chosen, device, browser: browsers }",
+    "expect": "killed",
+    "tests": ["i18nContext.test.jsx"],
+    "namePattern": "provider order"
+  },
+  {
+    "label": "#1282 provider: the signed-out screens use the signed-in order (the browser's languages are skipped)",
+    "file": "frontend/src/lib/I18nContext.jsx",
+    "find": "  const signedIn = !!user;",
+    "replace": "  const signedIn = true;",
+    "expect": "killed",
+    "tests": ["i18nContext.test.jsx"],
+    "namePattern": "signed-out path"
+  },
+  {
+    "label": "#1282 provider: <html lang> is never set",
+    "file": "frontend/src/lib/I18nContext.jsx",
+    "find": "    root.setAttribute('lang', view.language);",
+    "replace": "    void view.language;",
+    "expect": "killed",
+    "tests": ["i18nContext.test.jsx"],
+    "namePattern": "html lang"
+  },
+  {
+    "label": "#1282 provider: with no provider useT() answers the key, not the English words",
+    "file": "frontend/src/lib/I18nContext.jsx",
+    "find": "const TranslatorContext = createContext(ENGLISH_T);",
+    "replace": "const TranslatorContext = createContext((key) => key);",
+    "expect": "killed",
+    "tests": ["i18nContext.test.jsx"],
+    "namePattern": "the navigation bar reads exactly as it always has|the Settings hub reads exactly as it always has"
   }
 ]

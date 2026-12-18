@@ -1,16 +1,24 @@
 # Translating Nightlight
 
-> **Groundwork only.** Nightlight shows English everywhere today, and there is no way to choose a language in the app
-> yet. This page describes the pieces the translation work builds on. The steps for adding a language are marked as
-> planned: they start working once the screens use the word files, in a later update.
+> **Groundwork only.** Nightlight shows English everywhere today. The app can now look up its words in a language file
+> (the navigation bar and the Settings menu already do), and there are two language pickers, but both stay hidden while
+> English is the only language on the list, so nothing looks different yet. The steps for adding a language are marked as
+> planned: they start working once more screens use the word files, in later updates.
 
 The plan, step by step, is in [planning/translations-scope.md](../planning/translations-scope.md). The documentation
 itself stays in English.
 
 ## The two language settings
 
-Nightlight keeps a language for each person and one for the household. Neither has a control in the app yet; the server
-stores them and sends them to the app, ready for the screens that will use them.
+Nightlight keeps a language for each person and one for the household. The server stores them and sends them to the
+app. Each has a picker in the app, shown only when the list below has more than one language:
+
+- **Settings → Account → Language** is yours. Its first choice, "Same as the household", clears your own and follows
+  the household again. It saves as soon as you change it, and the language is remembered on this device for the
+  sign-in screen. If the save fails you see the error and nothing changes.
+- **Settings → General → Default language** is the household's, for admins only. It also saves as soon as you change
+  it. It is not part of that page's **Save changes** button: the other settings still wait for the button, this one
+  does not.
 
 | Setting | Default | Values | Who changes it |
 | --- | --- | --- | --- |
@@ -22,8 +30,11 @@ How they differ, because that is the part that surprises people:
 - **Your language can be cleared; the household language cannot.** Clearing yours means you follow the household again.
   The household always has one.
 - **The household language is the one used before anyone signs in**, on the sign-in, invite and first-run screens,
-  because nobody is known yet. Once the screens use it, a device will also remember the last language chosen on it for
-  those screens, so a shared tablet shows the previous person's choice until someone signs in (planned).
+  because nobody is known yet. A device also remembers the last language chosen on it for those screens, so a shared
+  tablet shows the previous person's choice until someone signs in. The sign-in, invite and first-run screens do not use
+  the word files yet (planned), so for now nothing on screen reads that remembered choice.
+  Signed out, the order is this device's last choice, then the browser's languages, then the household's; signed in, it
+  is your own, then the household's. A language that is not on the list is skipped at every step.
 - **Notifications sent to the whole household** (Pushover, ntfy and Gotify have one shared recipient) will use the
   household language; the Nightlight app's own push alerts will use each person's (planned).
 
@@ -54,8 +65,8 @@ Today it lists English only. French is next, from a contributor who reads and ma
 
 ## Adding a language (planned)
 
-This does not work yet: nothing on screen reads the word files until the next phase. When it does, adding a language
-will be:
+This does not work end to end yet: only the navigation bar and the Settings menu read the word files so far, and no
+language file ships. Once more screens do, adding a language will be:
 
 1. Copy `frontend/src/locales/en.json` to `frontend/src/locales/<code>.json` and translate the phrases. Keep every
    `{placeholder}` exactly as it is in English.
@@ -65,3 +76,29 @@ will be:
 Phrases that include a count list one version per plural form your language uses, by the names
 `Intl.PluralRules` gives them: English has `one` and `other`, Polish `one`, `few`, `many` and `other`, Arabic six. A
 missing phrase, or a missing plural form, shows in English rather than as a blank.
+
+The tests that guard a language file (`frontend/test/i18nKeys.test.js`) also fail when a translation has a key English
+does not, loses or invents a `{placeholder}`, or lacks a plural form its language needs; a language marked `complete`
+must also have every key. A `partial` one may leave keys out.
+
+## Adding a string
+
+For contributors changing the app, not translators. New text a person reads in the web app goes into
+`frontend/src/locales/en.json` and is shown with `t()`; it is not typed into the screen.
+
+1. Add the English phrase to `frontend/src/locales/en.json` under a flat, dotted key named by area and meaning:
+   `settings.hub.general.label`, `nav.live`. Keep the keys in alphabetical order.
+2. In the component, `const t = useT();` (from `lib/I18nContext.jsx`) and write `t('settings.hub.general.label')`.
+   A screen rendered with no provider (most tests) shows English.
+3. A value that varies goes in a `{placeholder}`: `"{role} · Account"` with `t('settings.hub.accountSub', { role })`.
+   Never join pieces of a sentence in code; a language may need a different order.
+4. A count uses plural forms: the phrase is an object, `{ "one": "{count} night", "other": "{count} nights" }`, and
+   the call passes `count`.
+5. A label that sits in a list of data (a tab bar, a row list) stores its key with `tk('nav.live')` and is looked up
+   with `t(item.labelKey)` where it is drawn. `tk` does nothing at run time; it lets the key test see the key. Do not
+   build a key from other text (`` t(`nav.${name}`) ``): the test cannot see it and refuses it.
+6. Run the frontend tests. `i18nKeys.test.js` fails on a key that is used but not in `en.json`, one that is in
+   `en.json` but unused, and a computed key.
+
+Not covered by a test: a string typed straight into the screen. Reviewers look for those. Date and time wording,
+weekday and month names, and messages from the server are later phases and are not translated yet.

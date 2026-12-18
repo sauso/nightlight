@@ -13,6 +13,7 @@ import { fileToAvatarDataUrl } from '../lib/imageResize.js';
 import { useLater } from '../lib/useLater.js';
 import SessionLines from '../components/SessionLines.jsx';
 import { revokeNote } from '../lib/tvSessions.js';
+import { useT, useLanguage, languageLabel } from '../lib/I18nContext.jsx';
 
 const THEME_OPTIONS = [
   { value: 'light', label: 'Light', Icon: Sun },
@@ -87,6 +88,26 @@ export default function Account() {
   function chooseTheme(value) {
     setThemeState(value);
     setTheme(value); // per-device; applies immediately (see lib/theme.js)
+  }
+
+  // #1282, phase 1a. ONLY the Language card below is translated on this page; the rest of Account moves onto t() in phase 2.
+  // It saves the moment it is changed (like the theme, unlike the name and password forms), through the provider's
+  // setLanguage, which owns the order: save first, and only after the server agrees do the words, the device's remembered
+  // choice and the auth user change. A failed save therefore leaves the picker and the words on the old language and shows
+  // the error here. '' is "Same as the household" and is sent as null (the server clears the person's own choice).
+  const t = useT();
+  const { languages, chosen, setLanguage } = useLanguage();
+  const [languageBusy, setLanguageBusy] = useState(false);
+  async function chooseLanguage(value) {
+    setError('');
+    setLanguageBusy(true);
+    try {
+      await setLanguage(value || null);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      if (mountedRef.current) setLanguageBusy(false);
+    }
   }
 
   // Display name (first/last) — self-service; the username/login id stays admin-managed.
@@ -279,6 +300,30 @@ export default function Account() {
             Applies to this device only. System follows your phone's light / dark setting.
           </div>
         </div>
+
+        {/* Hidden while the registry lists ONE language: there is nothing to choose, and this release must change nothing a
+            person can see until a second language is added to the list (docs/translating.md). */}
+        {languages.length > 1 && (
+          <div className="card" style={{ marginBottom: 14 }}>
+            <h2 className="card-heading">{t('account.language.heading')}</h2>
+            <div className="field" style={{ marginBottom: 0 }}>
+              <select
+                aria-label={t('account.language.heading')}
+                value={chosen ?? ''}
+                disabled={languageBusy}
+                onChange={(e) => chooseLanguage(e.target.value)}
+              >
+                <option value="">{t('account.language.sameAsHousehold')}</option>
+                {languages.map((entry) => (
+                  <option key={entry.code} value={entry.code}>{languageLabel(entry, t)}</option>
+                ))}
+              </select>
+            </div>
+            <div className="camera-tile__sub" style={{ marginTop: 8 }}>
+              {t('account.language.help')}
+            </div>
+          </div>
+        )}
 
         <TwoFactorSection />
 
