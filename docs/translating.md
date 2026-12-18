@@ -2,7 +2,7 @@
 
 > **Groundwork only.** Nightlight shows English everywhere today. The app can now look up its words in a language file
 > (the navigation bar, the Settings menu, the screens you see before signing in, the setup guide, the Account page, the
-> live view and the camera list already do), and there are two
+> live view, the camera list and the camera settings screens already do), and there are two
 > language pickers, but both stay hidden while English is the only language on the list, so nothing looks different yet.
 > The steps for adding a language are marked as planned: they start working once more screens use the word files, in
 > later updates.
@@ -94,15 +94,15 @@ The setup guide (every step, its buttons and its messages) and **Settings → Ac
 notifications, sign-in sessions and two-step sign-in) read the word files. Their short list of exceptions, all English
 for now:
 
-- **The camera discovery list and the manual camera form** (the screens inside "Add a camera") are translated in a later
-  update. The picture-check step is translated end to end, including the camera tile it shows (see the live view,
-  below).
+- **The camera discovery list and the manual camera form** (the screens inside "Add a camera") are translated now (see
+  the camera settings screens, below), apart from the one-line summary of what the camera answered to a lookup, which
+  the app builds in English from what the camera reported (it moves with the code that does the lookup, later). The picture-check step is translated end to end, including the camera tile it shows (see
+  the live view, below).
 - **A "couldn't load" message and the dialogs' own buttons** (the shared load-failed notice, the back link and modal
   chrome) stay English until the shared parts are moved.
 - **Error text** worded by the server, or by the app's request code, is shown as it arrives. Tailscale's own error line
   (from the Tailscale card's data hook) and the note shown when revoking a TV sign-in on the Users page also stay
-  English. The camera-discovery card's labels passed in by the screen that uses it, and the noun in "Looking for ...",
-  come from that screen's English.
+  English.
 - **Dates, times and numbers are left as they are**, such as the "active 5 minutes ago" wording on a session, the dates
   on an invite and the time a TV was last seen. These are phase 3 (relative-time wording and date formats).
 - **A letter shown in a round avatar**, when a child or person has no name yet, stays the English fallback; it is
@@ -114,9 +114,14 @@ The Live page (the camera tiles, the three-state audio button, the camera sheet,
 drag-to-reorder announcements and the empty states), the two video players' own words, the **Cameras** page and the
 "Camera not connecting?" report box read the word files. What stays English for now:
 
-- **The camera settings screens** (the camera form, the crib zone picker, the sensor and detection settings) and the
-  tile shown on a child's page are translated in later updates. So is the back button's own "Back to" wording: the label
-  it shows after it (Live, Cameras) is translated.
+- **The tile shown on a child's page** is translated in a later update. So is the back button's own "Back to" wording:
+  the label it shows after it (Live, Cameras) is translated.
+- **The camera settings screens are translated**: the camera form (including Advanced and the sign-in checks), the bed
+  area picker and its paste box, the Nightlight Camera sensors screen, Camera controls, the Camera and recording menu,
+  and the camera discovery list. What stays English on them: the rest of the detection settings (Motion detection,
+  Sound detection, Alert schedule) and the recording scope panel, the "unsaved changes" notice, the one-line summary
+  of what a camera answered to a lookup, and the product names on them ("MQTT", "ESPHome", "Thingino"). Examples in
+  an empty field (an address, a path) are examples, not words.
 - **A "couldn't load" notice and the Remove camera dialog** (shared with the camera settings screen) stay English until
   the shared parts are moved.
 - **Messages from the server, the browser or the microphone code** are shown as they arrive: why a recording, a reboot or
@@ -131,7 +136,7 @@ drag-to-reorder announcements and the empty states), the two video players' own 
 ## Adding a language (planned)
 
 This does not work end to end yet: only the navigation bar, the Settings menu, the screens before sign-in, the setup
-guide, the Account page and the live view with the camera list read the word files so far, and no language file ships.
+guide, the Account page, the live view with the camera list and the camera settings screens read the word files so far, and no language file ships.
 Once more screens do, adding a language will be:
 
 1. Copy `frontend/src/locales/en.json` to `frontend/src/locales/<code>.json` and translate the phrases. Keep every

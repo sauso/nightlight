@@ -18,7 +18,29 @@ import { loadState } from '../lib/loadState.js';
 import LoadFailed from '../components/LoadFailed.jsx';
 import NotFound from '../pages/NotFound.jsx';
 import { probeCamera, buildCameraPayload } from '../lib/cameraConnect.js';
-import { TITLES as DETECTION_TITLES } from '../pages/DetectionSettings.jsx';
+import { useT } from '../lib/I18nContext.jsx';
+import { tk } from '../lib/i18n.js';
+import { bold, boldParts, messageText, fromServer } from '../lib/i18nParts.jsx';
+
+// Words (#1282, phase 2b-2): `cameraForm.*`. What stays English on purpose, and why:
+//   - the ONVIF probe's one-line result ("Found stream — H.264 1920×1080 · two-way audio ... Port & path filled in."): probeCamera
+//     (lib/cameraConnect.js) builds it from a codec, a size and five optional facts, which is more combinations than whole
+//     sentences; it is protocol data for the most part, and a finished sentence that never changes language. Listed in the PR.
+//   - everything the server or the browser said (err.message): shown as it came, until phase 4.
+//   - UnsavedNotice, RemoveCameraDialog, LoadFailed, NotFound and BackLink (shared with other screens: phases 2g and later), and
+//     RecordingScopePanel (phase 2e).
+//   - `minToHHMM` and the schedule range built from it (a time: phase 3), and the names MQTT and ESPHome.
+// The two messages the form raises ITSELF are kept in state as a KEY, never as the finished sentence: a language that finishes
+// loading after the message was set must still reach it (messageText resolves it where it is drawn).
+
+// The link on the "detection change was not saved" banner, one WHOLE sentence per screen ("Open Motion detection"), not "Open " plus
+// the screen's title: DetectionSettings' TITLES (phase 2e) are English until then, and a translator words "Open {title}" in their own
+// order. The kinds are exactly TITLES' keys; a kind with no entry here shows no link, as one with no title did.
+const OPEN_DETECTION = {
+  motion: tk('cameraForm.openMotion'),
+  sound: tk('cameraForm.openSound'),
+  schedule: tk('cameraForm.openSchedule'),
+};
 
 const minToHHMM = (m) => `${String(Math.floor((m || 0) / 60)).padStart(2, '0')}:${String((m || 0) % 60).padStart(2, '0')}`;
 
@@ -48,8 +70,11 @@ const draftTouchesAdvanced = (draft, base) => !!draft
 // The two messages the form raises ITSELF about a field that is NOT inside Advanced (the IP is in Camera, the child in
 // Assigned to). They arrive through `pageError` like a server message, but opening Advanced for them would jump the
 // layout under the person for no reason (Codex review of #1080), so the open-on-error rule below skips them.
-const IP_FIRST_ERROR = 'Enter the camera IP first';
-const CHILD_FIRST_ERROR = 'Assign this camera to a child before continuing setup.';
+// Messages ({ key }), compared BY IDENTITY below: the same object is what gets stored, so a language change cannot make the
+// comparison miss, which it would if the finished (translated) sentence were what was kept and compared.
+const IP_FIRST_ERROR = { key: tk('cameraForm.error.ipFirst') };
+const CHILD_FIRST_ERROR = { key: tk('cameraForm.error.childFirst') };
+const TALK_USER_FIRST_ERROR = { key: tk('cameraForm.error.talkUsernameFirst') };
 
 // Per-camera settings as a routed screen (replaces the old edit modal). /cameras/new adds a
 // camera; /cameras/:id edits one. Only connection/identity fields live here — motion, sound and
@@ -59,6 +84,7 @@ const CHILD_FIRST_ERROR = 'Assign this camera to a child before continuing setup
 // one by default. The Add camera screen embeds this form too (as its manual card) and a camera may be left
 // unassigned there, as it always could; AddCameraFlow turns the requirement off when it has no child to offer (#950).
 export default function CameraForm({ onCreated, initialChildId = '', embedded = false, prefill, requireChild = embedded }) {
+  const t = useT(); // first hook, before every early return below
   const { id } = useParams();
   const isNew = !id || id === 'new';
   const { user } = useAuth();
@@ -103,8 +129,8 @@ export default function CameraForm({ onCreated, initialChildId = '', embedded = 
   const [advancedOpen, setAdvancedOpen] = useState(() => draftTouchesAdvanced(restoredDraft, EMPTY_FORM) || (isNew && !restoredDraft?.rtsp_path));
   const [talkVerifyBusy, setTalkVerifyBusy] = useState(false);
   const [talkVerifyMsg, setTalkVerifyMsg] = useState(null);
-  const [pageError, setPageError] = useState('');
-  const [confirmMsg, setConfirmMsg] = useState('');
+  const [pageError, setPageError] = useState(''); // a message ({ key } or { text }), '' = none
+  const [confirmMsg, setConfirmMsg] = useState(''); // the server's own text (the stream test's refusal), '' = none
   const [removing, setRemoving] = useState(false);
   const [removeBusy, setRemoveBusy] = useState(false);
   // Set once this camera has been deleted, so the render that follows the list refresh (just before we
@@ -120,7 +146,9 @@ export default function CameraForm({ onCreated, initialChildId = '', embedded = 
   // '/family' (a retired route that redirects to Children), so a camera opened from the Cameras tab
   // landed on Children after saving, while the header link (which honours location.state.from) said
   // otherwise. Same shape as ChildSettings; the fallback is the Cameras tab, this page's real parent.
-  const back = location.state?.from || { to: '/cameras', label: 'Cameras' };
+  // The label is a finished word handed to the header's back link and stored in router state by the navigations below, as the
+  // Cameras page does: it is the word now showing, and the next screen reads it as it was stored (BackLink's own wording is 2g).
+  const back = location.state?.from || { to: '/cameras', label: t('nav.cameras') };
 
   // Initialise the form once the camera has loaded (edit), or immediately (add).
   useEffect(() => {
@@ -214,7 +242,7 @@ export default function CameraForm({ onCreated, initialChildId = '', embedded = 
       // username, which the server reads as "turn talk-back off" (Codex review of #1080).
       if (r.caps.backchannel_supported === 'yes' && r.caps.backchannel_verified === false) setAdvancedOpen(true);
     } catch (err) {
-      setPageError(err.message);
+      setPageError(fromServer(err.message));
     } finally {
       setOnvifBusy(false);
     }
@@ -222,16 +250,18 @@ export default function CameraForm({ onCreated, initialChildId = '', embedded = 
 
   async function verifyTalk() {
     const host = form.rtsp_host.trim();
-    if (!host) { setTalkVerifyMsg({ ok: false, text: 'Enter the camera IP first' }); return; }
-    if (!form.talk_username.trim()) { setTalkVerifyMsg({ ok: false, text: 'Enter the talk username first' }); return; }
+    // The result is kept as a message ({ key, params } or { text }), resolved where it is drawn, like pageError.
+    if (!host) { setTalkVerifyMsg({ ok: false, message: IP_FIRST_ERROR }); return; }
+    if (!form.talk_username.trim()) { setTalkVerifyMsg({ ok: false, message: TALK_USER_FIRST_ERROR }); return; }
     setTalkVerifyBusy(true); setTalkVerifyMsg(null);
     try {
       const r = await api.post('/cameras/verify-talk', {
         host, username: form.talk_username.trim(), password: form.talk_password || undefined, id: isNew ? undefined : id,
       }, { timeoutMs: SLOW_REQUEST_TIMEOUT_MS });
-      setTalkVerifyMsg({ ok: true, text: `Talk login works${r.codec ? ` — ${r.codec}` : ''}` });
+      // Two whole sentences, not "Talk login works" plus a tail. r.codec is checked right here, so the placeholder is never empty.
+      setTalkVerifyMsg({ ok: true, message: r.codec ? { key: tk('cameraForm.talkWorksCodec'), params: { codec: r.codec } } : { key: tk('cameraForm.talkWorks') } });
     } catch (err) {
-      setTalkVerifyMsg({ ok: false, text: err.message });
+      setTalkVerifyMsg({ ok: false, message: fromServer(err.message) });
     } finally {
       setTalkVerifyBusy(false);
     }
@@ -290,7 +320,7 @@ export default function CameraForm({ onCreated, initialChildId = '', embedded = 
       else navigate(isNew ? `/cameras/${saved.id}` : back.to, { state: { from: back } });
     } catch (err) {
       if (err.data?.needsConfirm) setConfirmMsg(err.message);
-      else setPageError(err.message);
+      else setPageError(fromServer(err.message));
     } finally {
       setBusy(false);
     }
@@ -317,7 +347,8 @@ export default function CameraForm({ onCreated, initialChildId = '', embedded = 
     }
   }
 
-  const detFrom = { state: { from: { to: `/cameras/${id}`, label: 'Camera' } } };
+  // The detection and climate screens' back link reads this label from router state (stored as the word now showing, see `back`).
+  const detFrom = { state: { from: { to: `/cameras/${id}`, label: t('cameraForm.title') } } };
 
   // The queue that backs the three detection screens (and the camera tile's quick toggles) lives
   // outside any one screen (issue #444), so a write that fails after the user has already navigated
@@ -336,7 +367,7 @@ export default function CameraForm({ onCreated, initialChildId = '', embedded = 
   if (missing === 'error') {
     return (
       <>
-        <AppHeader title="Camera" back={back} />
+        <AppHeader title={t('cameraForm.title')} back={back} />
         <main className="app-main"><LoadFailed what="this camera" error={camerasError} onRetry={refresh} /></main>
       </>
     );
@@ -350,12 +381,12 @@ export default function CameraForm({ onCreated, initialChildId = '', embedded = 
           Add camera or while loading) and only for an admin: the route is admin-only already, and the role is checked
           here the way the Cameras list does, so the item never depends on the route guard alone. The dialog it opens
           is the same one the Cameras list uses, so both screens warn about the same deletion. */}
-      {!embedded && <AppHeader title={isNew ? 'Add camera' : (cam?.name || 'Camera')} back={back}
+      {!embedded && <AppHeader title={isNew ? t('cameraForm.addCamera') : (cam?.name || t('cameraForm.title'))} back={back}
         actions={!isNew && cam && user?.role === 'admin' ? (
-          <MoreMenu label="More options for this camera" menuLabel="Camera">
+          <MoreMenu label={t('cameraForm.moreOptions')} menuLabel={t('cameraForm.menuLabel')}>
             <button type="button" role="menuitem" className="more-menu__item dev-card__delete"
               onClick={() => { setRemoveError(''); setRemoving(true); }}>
-              <Trash2 size={16} aria-hidden="true" />Remove camera
+              <Trash2 size={16} aria-hidden="true" />{t('cameraForm.removeCamera')}
             </button>
           </MoreMenu>
         ) : null} />}
@@ -364,77 +395,76 @@ export default function CameraForm({ onCreated, initialChildId = '', embedded = 
           // A sibling of <form> below, never a descendant of it — see the comment on `detSave` above.
           <div className="error-banner" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
             <span>
-              Your last detection change for this camera wasn't saved.
-              {detSave.kind && DETECTION_TITLES[detSave.kind] && (
-                <> <Link to={`/cameras/${id}/${detSave.kind}`}>Open {DETECTION_TITLES[detSave.kind]}</Link></>
+              {t('cameraForm.detectionNotSaved')}
+              {detSave.kind && Object.hasOwn(OPEN_DETECTION, detSave.kind) && (
+                <> <Link to={`/cameras/${id}/${detSave.kind}`}>{t(OPEN_DETECTION[detSave.kind])}</Link></>
               )}
             </span>
-            <button type="button" className="btn btn-sm btn-secondary" onClick={() => retry(id)}>Retry</button>
+            <button type="button" className="btn btn-sm btn-secondary" onClick={() => retry(id)}>{t('cameraForm.retry')}</button>
           </div>
         )}
         {!isNew && !cam ? (
-          <div className="empty-state">Loading…</div>
+          <div className="empty-state">{t('cameraForm.loading')}</div>
         ) : (
           <form onSubmit={save}>
             {unsaved && (
               <UnsavedNotice restored={restored} onDiscard={discardDraft}
-                note={restored ? 'Passwords are never kept on the device, so type them again.' : ''} />
+                note={restored ? t('cameraForm.passwordsNotKept') : ''} />
             )}
             {/* Four groups instead of one 15-field scroll (#1076). Every field, id, label (bar the two shortened ones),
                 validation and request is what it was; only the grouping and the order changed. */}
-            <div className="section-title">Camera</div>
+            <div className="section-title">{t('cameraForm.section.camera')}</div>
             <div className="card camera-form__card">
               <div className="field">
-                <label htmlFor="cam-name">Name</label>
+                <label htmlFor="cam-name">{t('cameraForm.name')}</label>
                 <input id="cam-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  required placeholder="e.g. Nursery cam" />
+                  required placeholder={t('cameraForm.namePlaceholder')} />
               </div>
 
               <div className="camera-form__pair camera-form__pair--host">
                 <div className="field">
-                  <label htmlFor="cam-host">Camera IP address</label>
+                  <label htmlFor="cam-host">{t('cameraForm.host')}</label>
                   <input id="cam-host" value={form.rtsp_host} onChange={(e) => setForm({ ...form, rtsp_host: e.target.value })}
                     required placeholder="192.168.1.50" />
                 </div>
                 <div className="field">
-                  <label htmlFor="cam-port">RTSP port</label>
+                  <label htmlFor="cam-port">{t('cameraForm.rtspPort')}</label>
                   <input id="cam-port" value={form.rtsp_port} onChange={(e) => setForm({ ...form, rtsp_port: e.target.value })} placeholder="554" />
                 </div>
               </div>
 
               <div className="camera-form__pair camera-form__pair--login">
                 <div className="field">
-                  <label htmlFor="cam-user">Username</label>
+                  <label htmlFor="cam-user">{t('cameraForm.username')}</label>
                   <input id="cam-user" value={form.rtsp_username} onChange={(e) => setForm({ ...form, rtsp_username: e.target.value })}
                     autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
                 </div>
                 <div className="field">
-                  <label htmlFor="cam-pass">Password</label>
+                  <label htmlFor="cam-pass">{t('cameraForm.password')}</label>
                   <input id="cam-pass" type="password" value={form.rtsp_password}
                     onChange={(e) => setForm({ ...form, rtsp_password: e.target.value })}
                     autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false}
-                    placeholder={!isNew && caps.rtsp_has_password ? '•••••• (unchanged)' : ''} />
+                    placeholder={!isNew && caps.rtsp_has_password ? t('cameraForm.passwordUnchanged') : ''} />
                 </div>
               </div>
 
               <div className="camera-form__onvif">
                 <button type="button" className="btn btn-peri camera-form__fetch" onClick={fetchFromOnvif} disabled={onvifBusy}>
-                  {onvifBusy ? 'Fetching…' : <><RotateCcw size={16} aria-hidden="true" />Fetch from ONVIF</>}
+                  {onvifBusy ? t('cameraForm.fetching') : <><RotateCcw size={16} aria-hidden="true" />{t('cameraForm.fetchOnvif')}</>}
                 </button>
                 <p className="camera-form__hint">
-                  Optional: fetch the stream port, path and capabilities (two-way audio, PTZ) over ONVIF using
-                  the IP and login above. Most cameras don't need a login for this; if yours does, fill it in first.
+                  {t('cameraForm.onvifHint')}
                 </p>
                 {onvifMsg && <div className="onvif-box__ok">{onvifMsg}</div>}
               </div>
             </div>
 
-            <div className="section-title">Assigned to</div>
+            <div className="section-title">{t('cameraForm.section.assigned')}</div>
             <div className="card camera-form__card">
               <div className="field camera-form__last-field">
-                <label htmlFor="cam-child">Child (optional)</label>
+                <label htmlFor="cam-child">{t('cameraForm.child')}</label>
                 <select id="cam-child" value={form.child_id} onChange={(e) => setForm({ ...form, child_id: e.target.value })}>
-                  <option value="">Unassigned</option>
+                  <option value="">{t('cameraForm.unassigned')}</option>
                   {children.map((child) => <option key={child.id} value={child.id}>{child.name}</option>)}
                 </select>
               </div>
@@ -444,32 +474,32 @@ export default function CameraForm({ onCreated, initialChildId = '', embedded = 
                 CURRENT setting and carries the same back-link state (`detFrom`) the old rows did. */}
             {!isNew && cam && (
               <>
-                <div className="section-title">Detection</div>
+                <div className="section-title">{t('cameraForm.section.detection')}</div>
                 <div className="card camera-form__nav-card">
-                  <NavRow Icon={Zap} label="Motion detection" value={cam.detect_motion_enabled ? 'On' : 'Off'}
+                  <NavRow Icon={Zap} label={t('cameraForm.motionDetection')} value={cam.detect_motion_enabled ? t('cameraForm.on') : t('cameraForm.off')}
                     onClick={() => navigate(`/cameras/${id}/motion`, detFrom)} />
-                  <NavRow Icon={AudioLines} label="Sound detection" value={cam.detect_sound_enabled ? 'On' : 'Off'}
+                  <NavRow Icon={AudioLines} label={t('cameraForm.soundDetection')} value={cam.detect_sound_enabled ? t('cameraForm.on') : t('cameraForm.off')}
                     onClick={() => navigate(`/cameras/${id}/sound`, detFrom)} />
-                  <NavRow Icon={Clock} label="Alert schedule"
-                    value={cam.detect_schedule_enabled ? `${minToHHMM(cam.detect_start)}–${minToHHMM(cam.detect_end)}` : 'Always'}
+                  <NavRow Icon={Clock} label={t('cameraForm.alertSchedule')}
+                    value={cam.detect_schedule_enabled ? `${minToHHMM(cam.detect_start)}–${minToHHMM(cam.detect_end)}` : t('cameraForm.always')}
                     onClick={() => navigate(`/cameras/${id}/schedule`, detFrom)} />
                 </div>
                 {/* Where this camera's room temperature and humidity come from (its MQTT topic, or ESPHome sensors). Its own
                     screen, saved instantly, so it does not touch this form's draft or Save. */}
-                <div className="section-title">Room climate</div>
+                <div className="section-title">{t('cameraForm.section.climate')}</div>
                 <div className="card camera-form__nav-card">
-                  <NavRow Icon={Thermometer} label="Temperature and humidity" sub="From MQTT or an ESPHome sensor"
-                    value={cam.climate_off === 1 ? 'Off' : cam.climate_esphome_temp != null || cam.climate_esphome_humidity != null ? 'ESPHome' : cam.mqtt_topic ? 'MQTT' : 'Not set'}
+                  <NavRow Icon={Thermometer} label={t('cameraForm.tempHumidity')} sub={t('cameraForm.climateSub')}
+                    value={cam.climate_off === 1 ? t('cameraForm.off') : cam.climate_esphome_temp != null || cam.climate_esphome_humidity != null ? 'ESPHome' : cam.mqtt_topic ? 'MQTT' : t('cameraForm.notSet')}
                     onClick={() => navigate(`/cameras/${id}/climate`, detFrom)} />
                 </div>
                 {/* Only for a camera that is a Nightlight Camera: recorded when its sensors were switched on, or found by the
                     one background check below. Its own screen, like the detection rows. */}
                 {(cam.nlcam_device_id || nlDetected) && (
                   <>
-                    <div className="section-title">Nightlight Camera</div>
+                    <div className="section-title">{t('cameraForm.section.nightlightCamera')}</div>
                     <div className="card camera-form__nav-card">
-                      <NavRow Icon={Activity} label="Sensors" sub="Room temperature, radar, light and bed pad"
-                        value={cam.sensor_source ? 'On' : 'Off'} onClick={() => navigate(`/cameras/${id}/nightlight`, detFrom)} />
+                      <NavRow Icon={Activity} label={t('cameraForm.sensors')} sub={t('cameraForm.sensorsSub')}
+                        value={cam.sensor_source ? t('cameraForm.on') : t('cameraForm.off')} onClick={() => navigate(`/cameras/${id}/nightlight`, detFrom)} />
                     </div>
                   </>
                 )}
@@ -483,61 +513,59 @@ export default function CameraForm({ onCreated, initialChildId = '', embedded = 
               <button type="button" className="disclosure-row" aria-expanded={advancedOpen}
                 aria-controls="camera-advanced-fields" onClick={() => setAdvancedOpen((open) => !open)}>
                 <span className="disclosure-row__text">
-                  <strong>Advanced</strong>
-                  <span>{!isNew && cam ? 'Stream paths, two-way audio, MQTT topic, recording and alerts' : 'Stream paths, two-way audio, MQTT topic'}</span>
+                  <strong>{t('cameraForm.advanced')}</strong>
+                  <span>{!isNew && cam ? t('cameraForm.advancedSubSaved') : t('cameraForm.advancedSubNew')}</span>
                 </span>
                 <ChevronDown size={18} aria-hidden="true" />
               </button>
               {advancedOpen && (
                 <div id="camera-advanced-fields" className="camera-form__advanced-fields">
                   <div className="field">
-                    <label htmlFor="cam-path">Stream path</label>
+                    <label htmlFor="cam-path">{t('cameraForm.streamPath')}</label>
                     <input id="cam-path" value={form.rtsp_path} onChange={(e) => setForm({ ...form, rtsp_path: e.target.value })}
                       placeholder="/Streaming/Channels/101" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
-                    <p className="onvif-box__hint">The main (high-quality) stream path. Filled in by the ONVIF fetch, or enter it manually.</p>
+                    <p className="onvif-box__hint">{t('cameraForm.streamPathHint')}</p>
                   </div>
 
                   <div className="field">
-                    <label htmlFor="cam-sub-path">Low-quality stream path (optional)</label>
+                    <label htmlFor="cam-sub-path">{t('cameraForm.subPath')}</label>
                     <input id="cam-sub-path" value={form.sub_rtsp_path} onChange={(e) => setForm({ ...form, sub_rtsp_path: e.target.value })}
                       autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="/Streaming/Channels/102" />
-                    <p className="onvif-box__hint">A second, lower-resolution stream that adds a "Low" quality option on the tile — it reuses the address and login above.</p>
+                    <p className="onvif-box__hint">{t('cameraForm.subPathHint')}</p>
                   </div>
 
                   {showTalk && (
                     <div className="onvif-box">
-                      <div className="onvif-box__title">Two-way audio (talk-back)</div>
+                      <div className="onvif-box__title">{t('cameraForm.talkTitle')}</div>
                       {talkOverStream ? (
+                        // ONE sentence with a bold phrase inside it: the translator words and orders all of it (the marker
+                        // pattern of CameraReportButton, via bold/boldParts), the bold lands on exactly that phrase.
                         <p className="onvif-box__hint">
-                          This camera plays talk-back over its own stream audio, so it needs <strong>no separate
-                          login</strong> — the hold-to-talk button is enabled automatically using the stream
-                          credentials above.
+                          {boldParts(t('cameraForm.talkOverStream', { noLogin: bold(t('cameraForm.noSeparateLogin')) }))}
                         </p>
                       ) : (
                         <>
                           <p className="onvif-box__hint">
-                            This camera needs its <strong>web login</strong> to enable the hold-to-talk button — for
-                            Hikvision that's the User Management account (separate from the ONVIF user). Leave the
-                            username blank to turn it off.
+                            {boldParts(t('cameraForm.talkNeedsLogin', { webLogin: bold(t('cameraForm.webLogin')) }))}
                           </p>
                           <div className="onvif-box__row">
                             <div className="field">
-                              <label htmlFor="cam-talk-user">Talk username</label>
+                              <label htmlFor="cam-talk-user">{t('cameraForm.talkUsername')}</label>
                               <input id="cam-talk-user" value={form.talk_username} onChange={(e) => setForm({ ...form, talk_username: e.target.value })}
                                 autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
                             </div>
                             <div className="field">
-                              <label htmlFor="cam-talk-pass">Talk password</label>
+                              <label htmlFor="cam-talk-pass">{t('cameraForm.talkPassword')}</label>
                               <input id="cam-talk-pass" type="password" value={form.talk_password}
                                 onChange={(e) => setForm({ ...form, talk_password: e.target.value })}
                                 autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false}
-                                placeholder={caps.talk_has_password ? '•••••• (unchanged)' : ''} />
+                                placeholder={caps.talk_has_password ? t('cameraForm.passwordUnchanged') : ''} />
                             </div>
                           </div>
                           <button type="button" className="btn btn-peri" onClick={verifyTalk} disabled={talkVerifyBusy} style={{ marginTop: 4 }}>
-                            {talkVerifyBusy ? 'Verifying…' : 'Verify login'}
+                            {talkVerifyBusy ? t('cameraForm.verifying') : t('cameraForm.verifyLogin')}
                           </button>
-                          {talkVerifyMsg && <div className={talkVerifyMsg.ok ? 'onvif-box__ok' : 'onvif-box__err'}>{talkVerifyMsg.text}</div>}
+                          {talkVerifyMsg && <div className={talkVerifyMsg.ok ? 'onvif-box__ok' : 'onvif-box__err'}>{messageText(t, talkVerifyMsg.message)}</div>}
                         </>
                       )}
                     </div>
@@ -548,9 +576,9 @@ export default function CameraForm({ onCreated, initialChildId = '', embedded = 
                       the add form. */}
                   {isNew && (
                     <div className="field">
-                      <label htmlFor="cam-mqtt-topic">MQTT topic for temp/humidity (optional)</label>
+                      <label htmlFor="cam-mqtt-topic">{t('cameraForm.mqttTopic')}</label>
                       <input id="cam-mqtt-topic" value={form.mqtt_topic} onChange={(e) => setForm({ ...form, mqtt_topic: e.target.value })}
-                        placeholder="e.g. zigbee2mqtt/Child B Room Temp" />
+                        placeholder={t('cameraForm.mqttPlaceholder')} />
                     </div>
                   )}
 
@@ -567,12 +595,13 @@ export default function CameraForm({ onCreated, initialChildId = '', embedded = 
               )}
             </div>
 
-            {pageError && <div className="error-banner" style={{ marginBottom: 12 }}>{pageError}</div>}
+            {pageError && <div className="error-banner" style={{ marginBottom: 12 }}>{messageText(t, pageError)}</div>}
             {confirmMsg && (
               <div className="form-warning">
-                <div>Couldn't reach the camera stream: {confirmMsg}</div>
+                {/* confirmMsg is the server's own text (shown as it came), inside our one whole sentence. It is truthy here. */}
+                <div>{t('cameraForm.streamUnreachable', { message: confirmMsg })}</div>
                 <div className="camera-tile__sub" style={{ marginTop: 4 }}>
-                  Check the IP, path, and login — or if the camera's just offline right now, save it anyway.
+                  {t('cameraForm.checkIpPath')}
                 </div>
               </div>
             )}
@@ -596,10 +625,10 @@ export default function CameraForm({ onCreated, initialChildId = '', embedded = 
 
             <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
               <button className="btn btn-primary" type="submit" disabled={busy}>
-                {busy ? 'Saving…' : confirmMsg ? 'Retry save' : isNew ? 'Add camera' : 'Save changes'}
+                {busy ? t('cameraForm.saving') : confirmMsg ? t('cameraForm.retrySave') : isNew ? t('cameraForm.addCamera') : t('cameraForm.saveChanges')}
               </button>
               {confirmMsg && (
-                <button className="btn" type="button" onClick={() => doSave(true)} disabled={busy}>Save anyway</button>
+                <button className="btn" type="button" onClick={() => doSave(true)} disabled={busy}>{t('cameraForm.saveAnyway')}</button>
               )}
             </div>
 
