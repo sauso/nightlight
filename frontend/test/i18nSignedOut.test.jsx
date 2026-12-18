@@ -456,6 +456,15 @@ describe('#1282 phase 1b: the signed-out order has a visible reader', () => {
     await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
     expect(screen.getByRole('status')).toHaveTextContent("Can't reach Nightlight. Trying again…");
   });
+
+  // Found in the review of PR #1303: ServerUnreachable passes `settings.app_name ?? ''`. Without the `?? ''` a server that sent no
+  // app name would print the literal "{appName}" (the translator leaves an unknown placeholder as written), where the JSX it
+  // replaced printed nothing. Nothing else covered that guard.
+  test('a server that sent no app name never prints the placeholder itself', async () => {
+    unreachable({ storage: memoryStorage(), browser: [] }, { language: 'en', app_name: undefined });
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    expect(screen.getByRole('status')).not.toHaveTextContent('{appName}');
+  });
 });
 
 // ---------------------------------------------------------------------------------------------

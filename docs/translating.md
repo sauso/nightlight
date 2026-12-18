@@ -75,7 +75,7 @@ read the word files. Some text on or around them stays English for now, and none
 - **"Can't reach the server" stays English on a cold start.** A language other than English is a word file fetched from
   the server, and this screen is shown because the server did not answer. It reads the translation only if the language
   has loaded on this device already (in the same visit, or because the browser kept the file from an earlier one, which
-  it may but need not). A device that has never loaded the language shows English there, and nothing retries.
+  it may but need not). A device that has never loaded the language shows English there, and nothing retries: the page stays English for that visit, so the sign-in form that appears once the server is back is English too, until the page is reloaded.
 - **Error text stays English until a later update.** A wrong password, a taken username or a refused invite is worded by
   the server (or, for a photo that cannot be read, by the app itself in `frontend/src/lib/imageResize.js` and
   `frontend/src/lib/api.js`) and shown as it arrives. The app's own invite messages ("too many attempts", "just a
