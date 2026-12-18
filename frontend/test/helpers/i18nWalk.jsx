@@ -46,18 +46,25 @@ export function unmarkedAttributes(container = document.body, extraData = []) {
 
 // Every text node and aria-label under `container` that does not start with the marker and is not known data.
 //
-// `splitSentences` (phase 2a, default off, so every earlier call means what it did): a sentence with bold inside it ("Add to your
+// `splitSentences` (phase 2a; default none, so every earlier call means what it did): a sentence with bold inside it ("Add to your
 // Home Screen: tap <strong>Share</strong>, then ...") reaches the page as several text nodes, and only the first carries the
-// marker. With the option on, a text node also passes when the element it sits in starts with the marker as a whole. Turn it on
-// only for a screen that has such a sentence: it cannot tell a translated tail from a typed one inside the same element.
-export function unmarked(container = document.body, extraData = [], { splitSentences = false } = {}) {
+// marker. The option is a LIST of the exact full texts (trimmed `textContent`, marker included) of the sentences that legitimately
+// arrive that way. A text node passes only when the element it sits in has exactly one of those texts. It was first "the element
+// starts with the marker", which let a typed tail pass: `HARDCODED TAIL` appended after a translated sentence in the same element
+// was never reported (found by review of the 2a commit). Now a typed tail changes the element's text, it no longer matches the
+// list, and the tail is reported. `true` is refused so that a stale call site fails loudly instead of quietly checking nothing.
+export function unmarked(container = document.body, extraData = [], { splitSentences = [] } = {}) {
+  if (!Array.isArray(splitSentences)) {
+    throw new Error('unmarked(): splitSentences must be a list of the exact sentence texts (trimmed textContent, marker included), not a flag');
+  }
   const data = new Set([...DATA, ...extraData]);
+  const sentences = new Set(splitSentences);
   const found = [];
   const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const text = node.textContent.trim();
     if (!text || text.startsWith(MARKED.trim()) || data.has(text)) continue;
-    if (splitSentences && node.parentElement?.textContent.trim().startsWith(MARKED.trim())) continue;
+    if (sentences.has(node.parentElement?.textContent.trim())) continue;
     found.push(text);
   }
   for (const el of container.querySelectorAll('[aria-label]')) {

@@ -163,6 +163,16 @@ const SEAMS = [
   // initials (aria-hidden letters, never read out).
   'Back to § Settings', 'English', 'Français', 'nacho', 'NL', 'NA', 'C', 'S', 'SA', 'R',
 ];
+// The sentences that legitimately reach the page as several text nodes (a bold word inside one phrase), pinned as the exact text of
+// the element, stub marker included. `check` passes a node only when its element's text is exactly one of these, so a typed tail
+// after a translated sentence changes the text and is reported (see the walker's own test at the end of this file).
+const SPLIT = {
+  iosInstall: '§ Add to your Home Screen: tap § Share, then § Add to Home Screen.',
+  keepSafe: '§ Keep these somewhere safe. Each one works § once if you lose your authenticator. They won\'t be shown again.',
+  notificationsNotSetUp: '§ Notifications aren\'t set up on this server yet. An admin needs to add a Firebase project — see docs/notifications.md.',
+  notificationsNotEnabled: '§ Push notifications are set up but not enabled on this server yet. An admin can turn them on under § Settings → Integrations → Push notifications.',
+  lostConnection: '§ § Tailscale isn\'t connected right now. This is usually a network problem and fixes itself. If it doesn\'t come back in a few minutes, or you removed this device from your Tailscale account, open Advanced, use Reset this device\'s Tailscale identity, then sign in again.',
+};
 const check = (extra = [], options = {}) => [...unmarked(document.body, [...SEAMS, ...extra], options), ...unmarkedAttributes(document.body, [...SEAMS, ...extra])];
 
 const refused = (status, message, data) => Object.assign(new Error(message), { status, data });
@@ -626,7 +636,7 @@ describe('#1282 phase 2a: ★ every phrase of the Tailscale card comes from the 
     const line = document.querySelector('.form-warning');
     expect(line.querySelector('strong')).toHaveTextContent(`${M}Tailscale isn't connected right now.`);
     expect(line).toHaveTextContent('open Advanced, use Reset this device\'s Tailscale identity, then sign in again.');
-    expect(check(DATA_PIECES, { splitSentences: true })).toEqual([]);
+    expect(check(DATA_PIECES, { splitSentences: [SPLIT.lostConnection] })).toEqual([]);
     first.unmount();
 
     // useTailscale keeps its own finished sentence in state (its tests assert it), so it is the one line here that is NOT translated.
@@ -703,8 +713,8 @@ describe('#1282 phase 2a: ★ every phrase of the caregiver form and the invite 
     expect(await screen.findByText(`${M}Couldn’t copy. Select the link above and copy it by hand.`)).toBeInTheDocument();
     expect(screen.getByRole('region', { name: `${M}Caregiver invite` })).toBeInTheDocument();
     expect(screen.getByRole('img', { name: `${M}Scan to open your invite` })).toBeInTheDocument();
-    // The strong "Valid until" line and the date inside it come from one phrase; the link and the host are data.
-    expect(check([link, window.location.host, 'Sam'], { splitSentences: true })).toEqual([]);
+    // The link and the host are data. The "Valid until" line needs no split-sentence entry: every text node in it carries the marker.
+    expect(check([link, window.location.host, 'Sam'])).toEqual([]);
     first.unmount();
 
     panel({ firstName: '', onRevoke: undefined });
@@ -739,7 +749,7 @@ describe('#1282 phase 2a: ★ every phrase of the banners comes from the words',
     const line = await screen.findByText(/^§ Add to your Home Screen: tap/);
     expect(line.querySelectorAll('strong')).toHaveLength(2);
     expect([...line.querySelectorAll('strong')].map((s) => s.textContent)).toEqual([`${M}Share`, `${M}Add to Home Screen`]);
-    expect(check([], { splitSentences: true })).toEqual([]);
+    expect(check([], { splitSentences: [SPLIT.iosInstall] })).toEqual([]);
   });
 });
 
@@ -857,9 +867,10 @@ describe('#1282 phase 2a: ★ every phrase of the Account page and its sections 
         expect(strongs).toEqual(status.configured ? [`${M}Settings → Integrations → Push notifications`] : ['docs/notifications.md']);
       } else {
         expect(await screen.findByLabelText(`${M}Send motion alerts to this device`)).toBeInTheDocument();
-        expect(screen.getByText(/^§ Get a push notification when a camera with motion detection sees movement/)).toBeInTheDocument();
+        // The whole note, both ends: a regex on its start let a changed ending through (a final "." turned into "!").
+        expect(screen.getByText(`${M}Get a push notification when a camera with motion detection sees movement, even when the app is closed. Turning this on asks for notification permission. It applies to this device only, as soon as you change it. The name and password forms on this page are saved with their own buttons.`)).toBeInTheDocument();
       }
-      expect(check([...ACCOUNT_DATA, 'docs/notifications.md'], { splitSentences: true })).toEqual([]);
+      expect(check([...ACCOUNT_DATA, 'docs/notifications.md'], { splitSentences: [SPLIT.notificationsNotSetUp, SPLIT.notificationsNotEnabled] })).toEqual([]);
       view.unmount();
     }
   });
@@ -987,7 +998,7 @@ describe('#1282 phase 2a: ★ every phrase of the two-factor section comes from 
     expect(await within(codes).findByText(`${M}Couldn't copy automatically. The codes are selected below: copy them by hand.`)).toBeInTheDocument();
     expect(within(codes).getByLabelText(`${M}Backup codes`)).toBeInTheDocument();
     expect(within(codes).getByRole('button', { name: `${M}I've saved them` })).toBeInTheDocument();
-    expect(check([], { splitSentences: true })).toEqual([]);
+    expect(check([], { splitSentences: [SPLIT.keepSafe] })).toEqual([]);
     vi.mocked(copyText).mockResolvedValue('copied');
     await second.user.click(within(codes).getByRole('button', { name: `${M}Copy codes` }));
     expect(await within(codes).findByRole('button', { name: `${M}Copied ✓` })).toBeInTheDocument();
@@ -1307,5 +1318,30 @@ describe('#1282 phase 2a: the helpers these screens rely on', () => {
     second.unmount();
     lines({ kind: 'tv', label: 'Living room', is_current: true, created_at: '2026-11-21 22:10:03', paired_from: 'Pixel 9' });
     await waitFor(() => expect(document.querySelector('.list-row__title')).toHaveTextContent(`${M}${M}Living room (TV) (this device)`));
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// The walker itself: `splitSentences` once let any node through whose element started with the marker, so a typed tail after a
+// translated bold sentence was never reported (review of the 2a commit; the mutant was `HARDCODED TAIL` appended in InstallPrompt).
+describe('#1282 phase 2a: the walker\'s splitSentences list is exact', () => {
+  const SENTENCE = '§ Tap § Share, then go on.';
+  const html = (tail = '') => { document.body.innerHTML = `<p>§ Tap <strong>§ Share</strong>, then go on.${tail}</p>`; };
+  afterEach(() => { document.body.innerHTML = ''; });
+
+  test('an exact listed sentence passes, and without the list its tail is reported', () => {
+    html();
+    expect(unmarked(document.body, [], { splitSentences: [SENTENCE] })).toEqual([]);
+    expect(unmarked()).toEqual([', then go on.']);
+  });
+
+  test('a typed tail changes the element\'s text, so the tail (and the pieces) are reported', () => {
+    html(' HARDCODED TAIL');
+    expect(unmarked(document.body, [], { splitSentences: [SENTENCE] })).toEqual([', then go on. HARDCODED TAIL']);
+  });
+
+  test('a flag is refused loudly, so a stale call site cannot quietly check nothing', () => {
+    html();
+    expect(() => unmarked(document.body, [], { splitSentences: true })).toThrow(/list of the exact sentence texts/);
   });
 });
