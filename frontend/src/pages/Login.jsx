@@ -8,6 +8,7 @@ import ServerUnreachable from '../components/ServerUnreachable.jsx';
 import ChangeServerLink from '../components/ChangeServerLink.jsx';
 import Logo from '../components/Logo.jsx';
 import FirstRun from '../components/FirstRun.jsx';
+import { useT } from '../lib/I18nContext.jsx';
 
 // `stayHere` (#1237 link, 2026-11-29): sign in and STAY on the page that rendered this form, instead of going to `/`. For
 // the TV approval page (pages/PairTv.jsx), which shows this form to a signed-out visitor and holds the TV's code in its
@@ -15,7 +16,14 @@ import FirstRun from '../components/FirstRun.jsx';
 // this form signs someone in (password, the two-factor step, the demo's guest sign-in), so none of them drops the
 // visitor somewhere else. Off by default: the shared /login page is unchanged. First-run setup (FirstRun) is not affected:
 // creating the first admin goes on to /setup as before.
+//
+// Words (#1282, translations phase 1b): every phrase on this screen goes through t(), in the language the provider chose for
+// a signed-OUT visitor (this device's last choice, then the browser's, then the household's). English is unchanged. What
+// stays as the server or the client wrote it: an error's own text (err.message, shown in the banner), until phase 4 gives
+// the errors codes. `placeholder="123456"` is an example of digits, not a phrase.
 export default function Login({ stayHere = false }) {
+  // First hook, before any early return below: the hook order must not depend on which screen is showing.
+  const t = useT();
   const [needsSetup, setNeedsSetup] = useState(null);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -170,12 +178,12 @@ export default function Login({ stayHere = false }) {
           <Logo size={84} glow className="auth-icon" />
           <h1>{settings.app_name}</h1>
           <p className="tagline">
-            {busy ? 'Opening the read-only demo…' : 'The read-only demo could not be opened.'}
+            {busy ? t('login.demoOpening') : t('login.demoFailed')}
           </p>
           {error && <div className="error-banner">{error}</div>}
           {error && (
             <button className="btn btn-primary" type="button" onClick={handleDemoSignIn}>
-              Try again
+              {t('login.tryAgain')}
             </button>
           )}
         </div>
@@ -193,14 +201,14 @@ export default function Login({ stayHere = false }) {
         <h1>{settings.app_name}</h1>
         <p className="tagline">
           {mfaToken
-            ? 'Enter the 6-digit code from your authenticator app.'
-            : 'Sign in to watch over the nursery.'}
+            ? t('login.mfaPrompt')
+            : t('login.tagline')}
         </p>
         {error && <div className="error-banner">{error}</div>}
         {mfaToken ? (
           <form onSubmit={handleMfaSubmit}>
             <div className="field">
-              <label htmlFor="mfa-code">Verification code</label>
+              <label htmlFor="mfa-code">{t('login.verificationCode')}</label>
               <input
                 id="mfa-code"
                 value={code}
@@ -211,20 +219,20 @@ export default function Login({ stayHere = false }) {
                 required
               />
               <div className="camera-tile__sub" style={{ marginTop: 6 }}>
-                Lost your authenticator? Enter one of your backup codes instead.
+                {t('login.backupCodeHint')}
               </div>
             </div>
             <button className="btn btn-primary" type="submit" disabled={busy}>
-              {busy ? 'Verifying…' : 'Verify'}
+              {busy ? t('login.verifying') : t('login.verify')}
             </button>
             <button className="btn btn-secondary" type="button" onClick={cancelMfa} style={{ marginTop: 8 }}>
-              Back
+              {t('login.back')}
             </button>
           </form>
         ) : (
         <form onSubmit={handleSubmit}>
           <div className="field">
-            <label htmlFor="username">Username</label>
+            <label htmlFor="username">{t('login.username')}</label>
             <input
               id="username"
               value={username}
@@ -241,7 +249,7 @@ export default function Login({ stayHere = false }) {
             />
           </div>
           <div className="field">
-            <label htmlFor="password">Password</label>
+            <label htmlFor="password">{t('login.password')}</label>
             <input
               id="password"
               type="password"
@@ -252,7 +260,7 @@ export default function Login({ stayHere = false }) {
             />
           </div>
           <button className="btn btn-primary" type="submit" disabled={busy}>
-            {busy ? 'Please wait…' : 'Sign in'}
+            {busy ? t('login.pleaseWait') : t('login.signIn')}
           </button>
         </form>
         )}

@@ -195,3 +195,29 @@ export function createTranslator(messages, { language = DEFAULT_LANGUAGE, fallba
 // scans the source for t('...') and tk('...') literals, and a key assembled at run time (t(`nav.${name}`)) is invisible
 // to it, so that form is not allowed. Phase 1a.
 export const tk = (key) => key;
+
+// MARKUP INSIDE A SENTENCE ("Your username is <strong>sam</strong>"), phase 1b. A translator writes ONE whole sentence, in
+// any word order, with a plain {username} in it, and the screen still gets its bold. The screen passes the value wrapped in
+// MARKER on both sides (t('invite.usernameLine', { username: `${MARKER}${name}${MARKER}` })) and splitAround cuts the
+// translated sentence at MARKER, so the bold lands on exactly the value wherever the translator put it. Not HTML in the
+// phrase: a word file is data from outside the app, and dangerouslySetInnerHTML on it would be an injection hole.
+//
+// MARKER is a Unicode private-use character: assigned to no script, so it is in no translator's sentence and no username by
+// accident. A value that DID contain it would shift every cut after it, so a caller strips it from the value first (stripMarker).
+export const MARKER = '';
+export const stripMarker = (value) => String(value ?? '').replaceAll(MARKER, '');
+
+// The sentence as parts in order: [{ text, marked }]. Parts at odd positions sit between two markers and are `marked`.
+//   - two markers (one value): before, the value (marked), after. A value shown twice marks both, each between its own pair.
+//   - NO marker (a translation that dropped {username}; checkLanguage in i18nKeys.test.js already flags that in CI): one
+//     part, the whole sentence, nothing marked. The sentence is shown, never blank, and nothing throws.
+//   - an UNPAIRED marker (an odd number of them: not reachable from our own call, which always writes both): nothing is
+//     marked, the markers are dropped and the sentence is shown whole. Guessing which half to bold would be worse.
+// Empty parts are kept (an empty value is a marked part with no text) so the caller can render the same shape every time.
+export function splitAround(phrase, marker = MARKER) {
+  const text = String(phrase ?? '');
+  if (!marker) return [{ text, marked: false }];
+  const pieces = text.split(marker);
+  if (pieces.length % 2 === 0) return [{ text: pieces.join(''), marked: false }];
+  return pieces.map((piece, index) => ({ text: piece, marked: index % 2 === 1 }));
+}
