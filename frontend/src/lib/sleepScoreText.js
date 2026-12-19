@@ -14,7 +14,7 @@
 // Nothing here assumes a locale, a clock format or a timezone: durations are plain minutes, and the one clock time
 // (consistency) goes through lib/homeTime.js like every other time on these screens.
 
-import { formatInZone, resolveZone, zonesDiffer, TIME } from './homeTime.js';
+import { formatInZone, resolveZone, zonesDiffer, TIME, ENGLISH_DISPLAY } from './homeTime.js';
 import { createTranslator, ENGLISH, tk } from './i18n.js';
 
 // THE WORDS (#1282, translations phase 2d-2). Every function here that returns words takes the translator as an OPTIONAL last
@@ -126,10 +126,10 @@ const oneDecimal = (v) => (typeof v === 'number' && Number.isFinite(v) ? v.toFix
 // A clock time the server sends as minutes since 12:00 noon (so an evening and the next morning sit on one line:
 // 19:30 is 450, 07:00 is 1140). It is already a WALL-CLOCK time in the timezone the night was measured in, so it is
 // printed as it is (built in UTC and formatted in UTC: no zone can move it), in the viewer's own 12 or 24 hour form.
-export function clockText(minutesSinceNoon) {
+export function clockText(minutesSinceNoon, display = ENGLISH_DISPLAY) {
   if (typeof minutesSinceNoon !== 'number' || !Number.isFinite(minutesSinceNoon)) return null;
   const d = new Date(Date.UTC(2000, 0, 1, 12, 0) + Math.round(minutesSinceNoon) * 60000);
-  return formatInZone(d, 'UTC', TIME) || null;
+  return formatInZone(d, 'UTC', TIME, false, display) || null;
 }
 
 // --- the five parts ------------------------------------------------------------------------------------------------
@@ -211,7 +211,7 @@ export const noScoreText = (reason, t) => (known(NO_SCORE, reason) ? asTranslato
 // "Show sleep score" switch being off stays silent: promising a score that will never be shown would be a lie) and has a
 // readable window end. The callers fall back to what they said before when this is null, so an older server or a night
 // without a window end changes nothing.
-export function pendingNightText(night, zone, t = english) {
+export function pendingNightText(night, zone, t = english, display = ENGLISH_DISPLAY) {
   if (!night?.in_progress) return null;
   if (!night.score || typeof night.score !== 'object') return null;
   const s = night.window_end;
@@ -221,13 +221,13 @@ export function pendingNightText(night, zone, t = english) {
   // The short zone name rides along when this device sits in another zone than the home one, like every other time of day
   // (useHomeTime): "after 7:00 AM GMT+10" says WHICH 7:00 to someone looking at the card from abroad.
   const home = resolveZone(zone);
-  const at = formatInZone(d, home, TIME, zonesDiffer(home));
+  const at = formatInZone(d, home, TIME, zonesDiffer(home), display);
   return at ? t('sleepScore.pendingAfter', { time: at }) : null;
 }
 
 // One part's own figures in human units: what was measured and, where there is one, the child's usual.
 // '' when there is nothing sensible to say (an unknown part, a missing value): the bar and its score still show.
-export function componentDetail(c, t = english) {
+export function componentDetail(c, t = english, display = ENGLISH_DISPLAY) {
   if (!c || typeof c !== 'object') return '';
   // "<figures>. Usual: <usual>." is ONE sentence per part, written twice (with and without a usual) so a translator words each as
   // a whole, not "<figures>." plus a tail we bolt on. `usual` is already formatted (a duration, a percentage, a number: phase 3).
@@ -272,9 +272,9 @@ export function componentDetail(c, t = english) {
       // Each line is a whole sentence (with and without the child's usual time); the two lines are then side by side.
       const line = (key, plainKey, usualKey) => {
         const term = terms.find((x) => x && x.key === key && x.available);
-        const at = term ? clockText(term.value) : null;
+        const at = term ? clockText(term.value, display) : null;
         if (!at) return '';
-        const u = clockText(term.usual);
+        const u = clockText(term.usual, display);
         return u ? t(usualKey, { time: at, usual: u }) : t(plainKey, { time: at });
       };
       return [

@@ -28,6 +28,8 @@ import { splitMorningWake } from '../lib/nightWakes.js';
 import { markerLeft, tickLabelAlign } from '../lib/timelineEdges.js';
 import SimulatedBadge from '../components/SimulatedBadge.jsx';
 import { useT } from '../lib/I18nContext.jsx';
+import { useDisplay } from '../lib/useHomeTime.js';
+import { dateFormatter, ENGLISH_DISPLAY } from '../lib/displayLocale.js';
 import { createTranslator, ENGLISH, tk } from '../lib/i18n.js';
 import { bold, boldParts } from '../lib/i18nParts.jsx';
 
@@ -88,6 +90,7 @@ const SEG_CLASS = {
 
 export default function SleepDetail() {
   const t = useT();
+  const display = useDisplay();
   const { id } = useParams();
   const navigate = useNavigate();
   const { settings } = useSettings();
@@ -266,11 +269,11 @@ export default function SleepDetail() {
   const fmtTime = (utc) => {
     if (!utc) return '';
     const d = new Date(String(utc).replace(' ', 'T') + 'Z');
-    return new Intl.DateTimeFormat([], { timeZone: tz, hour: 'numeric', minute: '2-digit' }).format(d);
+    return dateFormatter(display, { timeZone: tz, hour: 'numeric', minute: '2-digit' }).format(d);
   };
   // "Mon, Nov 9": the date string alone, formatted at noon UTC in UTC so no zone can move the day (see SleepNightStrip).
   const fmtNightTitle = (dstr) => (dstr
-    ? new Intl.DateTimeFormat([], { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(`${dstr}T12:00:00Z`))
+    ? dateFormatter(display, { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(`${dstr}T12:00:00Z`))
     : '');
 
   // The child's name is data; "Child" is only the word for a child whose name is not known yet, so it is ours to translate.
@@ -1008,6 +1011,7 @@ const VITALS_GAP_MS = 10 * 60000;
 // onset/wake markers so the wake-ups read against a real time axis.
 function Timeline({ night, fmtTime, tz, tempUnit }) {
   const t = useT();
+  const display = useDisplay();
   // The bar spans the night that was actually SLEPT, which can start before the configured window — see
   // display_start in sleepAnalysis. Falls back to the window for an older payload that has neither.
   const startMs = utcMs(night.display_start || night.window_start);
@@ -1076,7 +1080,7 @@ function Timeline({ night, fmtTime, tz, tempUnit }) {
     const c = best.c;
     return `${(toF ? (c * 9) / 5 + 32 : c).toFixed(1)}${tempUnitLabel}`;
   }
-  const fmtMs = (ms) => new Intl.DateTimeFormat([], { timeZone: tz, hour: 'numeric', minute: '2-digit' }).format(new Date(ms));
+  const fmtMs = (ms) => dateFormatter(display, { timeZone: tz, hour: 'numeric', minute: '2-digit' }).format(new Date(ms));
 
   function updateHover(clientX) {
     const el = barRef.current;
@@ -1085,9 +1089,9 @@ function Timeline({ night, fmtTime, tz, tempUnit }) {
     if (rect.width <= 0) return;
     const f = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
     const ms = startMs + f * totalMs;
-    // `stateName`, not the word for it: the bubble is state, and a finished English word kept in state would not follow a language
-    // that arrives while the bubble is open (it is worded where it is drawn, below).
-    setHover({ pct: f * 100, time: fmtMs(ms), stateName: stateAt(ms), temp: tempAt(ms), hr: vitalAt(ms, 'hr'), rr: vitalAt(ms, 'rr') });
+    // `stateName` and `ms`, not the finished words: the bubble is state, and a finished English word or time kept in state would not
+    // follow a language that arrives while the bubble is open (both are worded where they are drawn, below).
+    setHover({ pct: f * 100, ms, stateName: stateAt(ms), temp: tempAt(ms), hr: vitalAt(ms, 'hr'), rr: vitalAt(ms, 'rr') });
   }
 
   useLayoutEffect(() => {
@@ -1120,10 +1124,10 @@ function Timeline({ night, fmtTime, tz, tempUnit }) {
       const pct = ((ms - startMs) / totalMs) * 100;
       const onEnd = live && (pct < 1 || pct > 99);
       // #1093, Codex plan review 2026-11-17: skipped end ticks do not consume label parity.
-      out.push({ pct, label: !onEnd && eligible++ % every === 0 ? shortHour(ms, tz) : null });
+      out.push({ pct, label: !onEnd && eligible++ % every === 0 ? shortHour(ms, tz, display) : null });
     }
     return out;
-  }, [startMs, endMs, totalMs, tz, live]);
+  }, [startMs, endMs, totalMs, tz, live, display]);
 
   const onsetPct = pctOf(night.onset_at, startMs, totalMs);
   const wakePct = night.wake_at ? pctOf(night.wake_at, startMs, totalMs) : null;
@@ -1184,7 +1188,7 @@ function Timeline({ night, fmtTime, tz, tempUnit }) {
         </div>
         {hover && (
           <div className="sleep-tl__tip" ref={tipRef} style={{ left: tipLeft == null ? `${hover.pct}%` : `${tipLeft}px` }} aria-hidden="true">
-            <span className="sleep-tl__tip-time">{hover.time}</span>
+            <span className="sleep-tl__tip-time">{fmtMs(hover.ms)}</span>
             <span className="sleep-tl__tip-status">{labelFor(hover.stateName, t)}</span>
             {hover.temp && <span className="sleep-tl__tip-temp"><Thermometer size={11} aria-hidden="true" />{hover.temp}</span>}
             {hover.hr != null && <span className="sleep-tl__tip-hr"><HeartPulse size={11} aria-hidden="true" />{hover.hr} bpm</span>}
@@ -1571,7 +1575,10 @@ function AlertTypeIcon({ type }) {
 export const pctOf = (s, startMs, totalMs) => (s ? ((utcMs(s) - startMs) / totalMs) * 100 : null);
 // The timeline bubble's word for a sleep state (lower case: it sits under the time). `t` optional, English without it, as above.
 export const labelFor = (state, t = english) => (state === 'asleep' ? t('sleepDetail.state.asleep') : state === 'stir' ? t('sleepDetail.state.stirring') : state === 'wake' ? t('sleepDetail.state.awake') : state === 'gap' ? t('sleepDetail.state.noData') : t('sleepDetail.state.beforeAfterSleep'));
-export function shortHour(ms, tz) {
+// English keeps its 12-hour "9p" / "12a" (the AM/PM marks cut to a letter). Another language prints the hour in its own form: the
+// "a"/"p" shortening is English wording, and `hour12: true` would force a 12-hour clock on a browser that uses 24.
+export function shortHour(ms, tz, display = ENGLISH_DISPLAY) {
+  if (typeof display.locale === 'string') return dateFormatter(display, { timeZone: tz, hour: 'numeric' }).format(new Date(ms));
   const s = new Intl.DateTimeFormat([], { timeZone: tz, hour: 'numeric', hour12: true }).format(new Date(ms));
   return s.replace(/\s?AM/i, 'a').replace(/\s?PM/i, 'p');
 }

@@ -3,12 +3,13 @@ import { Play, Film, Trash2 } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/AuthContext.jsx';
 import { formatDayKey } from '../lib/homeTime.js';
+import { useDisplay } from '../lib/useHomeTime.js';
 import MediaPlayerModal from './MediaPlayerModal.jsx';
 import ModalActions from './ModalActions.jsx';
 import { useT } from '../lib/I18nContext.jsx';
 
 // Words (#1282, phase 2e): `timelapse.*`. What stays English on purpose: MediaPlayerModal's own buttons and the Modal's close button
-// (shared parts: phase 2g), the night's date and the clip's length beside it (phase 3: nightLabel, "42s"), and the file name a
+// (shared parts: phase 2g), the clip's length beside the date (phase 3b: "42s"; the date itself follows the language since 3a), and the file name a
 // download is saved under.
 //
 // "Timelapse" card on a NIGHT's page (pages/SleepDetail.jsx, directly under the Timeline card): the sleep timelapse of THAT
@@ -22,14 +23,15 @@ import { useT } from '../lib/I18nContext.jsx';
 // so it is already the same for every viewer and has no clock to convert. It is printed through
 // formatDayKey (#561), which builds it in UTC, so no device zone can shift it to a neighbouring day or
 // land it in a daylight-saving gap the way `new Date(date + 'T00:00:00')` (local midnight) could.
-function nightLabel(nightDate) {
-  return formatDayKey(nightDate, { weekday: 'short', day: 'numeric', month: 'short' });
+function nightLabel(nightDate, display) {
+  return formatDayKey(nightDate, { weekday: 'short', day: 'numeric', month: 'short' }, display);
 }
 
 // `nightDate` is the night's `YYYY-MM-DD`, the same key as `sleep_nights.night_date` and `timelapses.night_date`, so the
 // match below is an exact string comparison and no date maths (or timezone) is involved.
 export default function TimelapseCard({ childId, nightDate }) {
   const t = useT();
+  const display = useDisplay();
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
   // The child's whole list (no backend change: the endpoint already returns every night's row), fetched when the card mounts
@@ -67,7 +69,7 @@ export default function TimelapseCard({ childId, nightDate }) {
   const sel = list.find((row) => row && row.night_date === nightDate);
   if (!sel) return null;
   const confirming = del === 'confirm' || del === 'deleting' || del === 'error';
-  const heroMeta = `${nightLabel(sel.night_date)}${sel.duration_s ? ` · ${sel.duration_s}s` : ''}`;
+  const heroMeta = `${nightLabel(sel.night_date, display)}${sel.duration_s ? ` · ${sel.duration_s}s` : ''}`;
 
   function closePlayer() {
     setDel('');
@@ -105,7 +107,7 @@ export default function TimelapseCard({ childId, nightDate }) {
 
       {playing && (
         <MediaPlayerModal
-          title={t('timelapse.playerTitle', { night: nightLabel(sel.night_date) })}
+          title={t('timelapse.playerTitle', { night: nightLabel(sel.night_date, display) })}
           videoPath={`/timelapses/${sel.id}/video`}
           posterPath={`/timelapses/${sel.id}/thumb`}
           filename={`timelapse-${sel.night_date}.mp4`}

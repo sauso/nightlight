@@ -11,6 +11,15 @@ import SettingsUsers from '../src/pages/SettingsUsers.jsx';
 import UserSettings from '../src/pages/UserSettings.jsx';
 import * as imageResize from '../src/lib/imageResize.js';
 
+// DATES STAY ENGLISH IN THIS FILE, ON PURPOSE (translations phase 3a). This file proves the WORDS come from the word files, using a
+// stub language that is registered as 'fr'; since phase 3a a real 'fr' also prints French weekday and month names, which would turn every
+// expected "7:30 pm" into a different string and say nothing about the words. Dates follow the language in i18nDates.test.jsx and
+// displayLocale.test.js, so here the display is pinned to the English one, exactly what these screens printed before phase 3.
+vi.mock('../src/lib/displayLocale.js', async (importOriginal) => {
+  const real = await importOriginal();
+  return { ...real, displayLocale: () => real.ENGLISH_DISPLAY };
+});
+
 const M = MARKED;
 const words = markedWordsFor(/./);
 const accountWords = markedWordsFor(/^(users|userSettings)\./);

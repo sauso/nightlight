@@ -16,7 +16,8 @@
 //      the week comes from the viewer's own locale (localeWeekStart), never from a country.
 
 import { addDays } from './nightView.js';
-import { formatDayKey } from './homeTime.js';
+import { formatDayKey, ENGLISH_DISPLAY } from './homeTime.js';
+import { dateFormatter } from './displayLocale.js';
 import { bandOfValue, bandWord, clockText, minutesText, scoreLabel } from './sleepScoreText.js';
 
 // ---- the request ----------------------------------------------------------------------------------------------------
@@ -96,13 +97,13 @@ const noonUtc = (key) => {
   return new Date(Date.UTC(y, m - 1, d, 12));
 };
 const RANGE_DATE = { day: 'numeric', month: 'short', year: 'numeric' };
-export function periodTitle(kind, from, to) {
+export function periodTitle(kind, from, to, display = ENGLISH_DISPLAY) {
   if (!isCalendarDate(from) || !isCalendarDate(to)) return `${from} to ${to}`;
-  if (kind === 'month') return formatDayKey(from, { month: 'long', year: 'numeric' });
-  const f = new Intl.DateTimeFormat([], { ...RANGE_DATE, timeZone: 'UTC' });
+  if (kind === 'month') return formatDayKey(from, { month: 'long', year: 'numeric' }, display);
+  const f = dateFormatter(display, { ...RANGE_DATE, timeZone: 'UTC' });
   return typeof f.formatRange === 'function'
     ? f.formatRange(noonUtc(from), noonUtc(to))
-    : `${formatDayKey(from, RANGE_DATE)} to ${formatDayKey(to, RANGE_DATE)}`;
+    : `${formatDayKey(from, RANGE_DATE, display)} to ${formatDayKey(to, RANGE_DATE, display)}`;
 }
 
 export const periodWord = (kind) => (kind === 'month' ? 'month' : 'week');
@@ -131,13 +132,13 @@ const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const tenths = (v) => String(Math.round(v * 10) / 10);
 
 // The typical value as printed in a tile, or null when there is none (never "0", never "NaN").
-export function typicalText(key, value) {
+export function typicalText(key, value, display = ENGLISH_DISPLAY) {
   if (!isNum(value)) return null;
   switch (key) {
     case 'score': return String(Math.round(value));
     case 'wake_count': return tenths(value);
     case 'onset_clock':
-    case 'wake_clock': return clockText(value);
+    case 'wake_clock': return clockText(value, display);
     default: return minutesText(value);
   }
 }
@@ -243,20 +244,20 @@ export function chartModel(report) {
   return { mode, slots };
 }
 
-const weekdayOf = (d) => formatDayKey(d, { weekday: 'short' });
+const weekdayOf = (d, display) => formatDayKey(d, { weekday: 'short' }, display);
 const dayOf = (d) => Number(d.slice(8, 10));
 
 // What a slot prints under its bar: for a week the weekday and the day number, for a month only the day number on the first day
 // and every fifth after (31 of them would not fit at 11px on a phone); null on the others. The accessible name is separate.
-export function slotLabel(kind, date, index) {
+export function slotLabel(kind, date, index, display = ENGLISH_DISPLAY) {
   if (kind === 'month') return index % 5 === 0 ? { top: String(dayOf(date)), bottom: null } : null;
-  return { top: weekdayOf(date), bottom: String(dayOf(date)) };
+  return { top: weekdayOf(date, display), bottom: String(dayOf(date)) };
 }
 
 // A slot's accessible name. It STARTS with what the slot prints ("Mon 3"), like the sleep strip's (WCAG 2.5.3, label in name:
 // docs/design-language.md, "Accessibility floor"), then the full date and the night's figures or the reason it has none.
-export function slotName(slot) {
-  const lead = `${weekdayOf(slot.date)} ${dayOf(slot.date)}, ${formatDayKey(slot.date, { month: 'short', day: 'numeric' })}`;
+export function slotName(slot, display = ENGLISH_DISPLAY) {
+  const lead = `${weekdayOf(slot.date, display)} ${dayOf(slot.date)}, ${formatDayKey(slot.date, { month: 'short', day: 'numeric' }, display)}`;
   if (slot.kind === 'gap') return `${lead}, ${slot.words}`;
   const f = slot.figures;
   const parts = [];
@@ -388,9 +389,9 @@ export function insufficientText(kind, { counted, inPeriod }) {
 }
 
 // The line under the figures: which period the changes are against.
-export const comparedWithText = (report, kind) => (
+export const comparedWithText = (report, kind, display = ENGLISH_DISPLAY) => (
   report.previous
-    ? `Changes are against ${periodTitle(kind, report.previous.from, report.previous.to)}.`
+    ? `Changes are against ${periodTitle(kind, report.previous.from, report.previous.to, display)}.`
     : `There is no earlier ${periodWord(kind)} with saved nights to compare with.`
 );
 

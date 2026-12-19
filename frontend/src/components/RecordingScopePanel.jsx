@@ -4,6 +4,7 @@ import { useCameras } from '../lib/CamerasContext.jsx';
 import { useSettings } from '../lib/SettingsContext.jsx';
 import { describeSetup, describeReady } from '../lib/recordingScope.js';
 import { useT } from '../lib/I18nContext.jsx';
+import { useDisplay } from '../lib/useHomeTime.js';
 
 // Words (#1282, phase 2e): `scopePanel.*` for the panel's own, and `recordingScope.*` for every row (lib/recordingScope.js takes the
 // translator as its last argument). What stays English: the schedule window and zone, the time a silence ends, and a status this
@@ -20,6 +21,7 @@ import { useT } from '../lib/I18nContext.jsx';
 // says so in the second, inline: it is not a reason to blank the setup rows.
 export default function RecordingScopePanel({ cam }) {
   const t = useT();
+  const display = useDisplay();
   const { kids } = useCameras();
   const { settings } = useSettings();
   const [readiness, setReadiness] = useState(null);
@@ -48,7 +50,7 @@ export default function RecordingScopePanel({ cam }) {
   }, [check]);
 
   // The rows are built on every render with the CURRENT translator, so a language that arrives late reaches them (nothing is kept).
-  const setup = describeSetup({ cam, kids, settings }, t);
+  const setup = describeSetup({ cam, kids, settings, display }, t);
   // A failed check wins over an older success: otherwise "Check again" failing would leave the previous
   // answer on screen, looking like a fresh one, and the failure message would be unreachable.
   const ready = failed ? null : describeReady({ cam, setup, readiness }, t);

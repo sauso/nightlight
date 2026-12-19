@@ -12,6 +12,7 @@ import {
 } from '../lib/sleepScoreText.js';
 import NightPendingRing from './NightPendingRing.jsx';
 import { useT } from '../lib/I18nContext.jsx';
+import { useDisplay } from '../lib/useHomeTime.js';
 import { tk } from '../lib/i18n.js';
 
 // Words (#1282, phase 2d-2): the card and its "Why this score?" sheet read from the word files (`sleepScoreCard.*`; the score words,
@@ -28,15 +29,15 @@ const utcDate = (s) => {
   const d = new Date(`${s.replace(' ', 'T')}Z`);
   return Number.isNaN(d.getTime()) ? null : d;
 };
-const time = (s, zone) => {
+const time = (s, zone, display) => {
   const d = utcDate(s);
-  return d ? formatInZone(d, zone, TIME) : null;
+  return d ? formatInZone(d, zone, TIME, false, display) : null;
 };
 const temp = (v, unit) => measured(v) ? `${Math.round(unit === 'F' ? v * 9 / 5 + 32 : v)}°${unit === 'F' ? 'F' : 'C'}` : null;
 
 // Continuity's component.value is efficiency. The night also carries the measured wake count and
 // longest stretch, which the approved row shows together without changing the score calculation.
-function factorValue(c, night, t) {
+function factorValue(c, night, t, display) {
   switch (c.key) {
     case 'duration': return minutesText(c.value);
     case 'continuity': {
@@ -51,7 +52,7 @@ function factorValue(c, night, t) {
     case 'restlessness': return measured(c.value) ? t('sleepScoreCard.perHour', { value: c.value.toFixed(1) }) : null;
     case 'consistency': {
       const onset = Array.isArray(c.terms) ? c.terms.find((term) => term?.key === 'onset' && term.available) : null;
-      const at = onset ? clockText(onset.value) : null;
+      const at = onset ? clockText(onset.value, display) : null;
       return at ? t('sleepScoreCard.asleepAt', { time: at }) : null;
     }
     default: return null;
@@ -103,18 +104,18 @@ function factorWord(c, t) {
   return t('sleepScoreCard.factor.measuredThisNight');
 }
 
-function nightNumbers(night, score, zone, unit, t) {
+function nightNumbers(night, score, zone, unit, t, display) {
   const lines = [];
-  const inBed = showsInBed(night) ? time(night.in_bed_at, zone) : null;
-  const up = time(night.wake_at, zone);
+  const inBed = showsInBed(night) ? time(night.in_bed_at, zone, display) : null;
+  const up = time(night.wake_at, zone, display);
   const outEvent = Array.isArray(night.transitions)
     ? night.transitions.find((ev) => ev?.type === 'out_of_bed') : null;
-  const outBed = time(outEvent?.at, zone);
+  const outBed = time(outEvent?.at, zone, display);
   if (inBed) lines.push(outBed ? t('sleepScoreCard.numbers.inBedOut', { inBed, outBed }) : t('sleepScoreCard.numbers.inBed', { inBed }));
   else if (outBed) lines.push(t('sleepScoreCard.numbers.outOfBed', { outBed }));
-  const onset = time(night.onset_at, zone);
+  const onset = time(night.onset_at, zone, display);
   // No confirmed wake: the old stats row said "still asleep at <window end>", so the sheet keeps that fact.
-  const windowEnd = time(night.window_end, zone);
+  const windowEnd = time(night.window_end, zone, display);
   if (onset && up) lines.push(t('sleepScoreCard.numbers.asleepTo', { onset, up }));
   else if (onset) lines.push(windowEnd ? t('sleepScoreCard.numbers.asleepFromStill', { onset, windowEnd }) : t('sleepScoreCard.numbers.asleepFrom', { onset }));
   if (measured(night.wake_count)) {
@@ -148,6 +149,7 @@ function nightNumbers(night, score, zone, unit, t) {
 // The ring, summary and sheet follow the same response object through date and settings changes.
 export default function SleepScoreCard({ night, reviewAction = null }) {
   const t = useT();
+  const display = useDisplay();
   const [open, setOpen] = useState(false);
   const settings = useContext(SettingsContext)?.settings;
   if (!night || night.status === 'off') return null;
@@ -162,7 +164,7 @@ export default function SleepScoreCard({ night, reviewAction = null }) {
   // Tonight in progress (UI refresh PR H): a dashed ring and "Score and night summary after 7:00 AM" instead of "No score yet. The
   // night is still in progress." The so-far observations (the blurb) are unchanged. Null when there is no window end to name, or
   // the child's score switch is off (no score object): the card then says what it said before.
-  const pendingLine = !score ? pendingNightText(night, settings?.timezone, t) : null;
+  const pendingLine = !score ? pendingNightText(night, settings?.timezone, t, display) : null;
   return (
     <div className="card night sleep-score sleep-night-card">
       <div className="sleep-night-card__main">
@@ -189,14 +191,15 @@ export default function SleepScoreCard({ night, reviewAction = null }) {
 
 function ScoreBreakdown({ night, score, fromSaved, zone, unit, onClose }) {
   const t = useT();
+  const display = useDisplay();
   // Unknown keys from a newer server are skipped; known factors retain the approved order.
   const components = Array.isArray(score.components) ? score.components : [];
   const parts = ORDER.map((key) => components.find((c) => c?.key === key)).filter((c) => c && componentName(c.key, t));
   const capped = cappedText(score, t);
   const lowConfidence = lowConfidenceText(score, t);
   const end = utcDate(night.window_end);
-  const finalAt = end ? formatInZone(new Date(end.getTime() + PROVISIONAL_CHECK_HOURS * 60 * 60 * 1000), zone, TIME) : null;
-  const numbers = nightNumbers(night, score, zone, unit, t);
+  const finalAt = end ? formatInZone(new Date(end.getTime() + PROVISIONAL_CHECK_HOURS * 60 * 60 * 1000), zone, TIME, false, display) : null;
+  const numbers = nightNumbers(night, score, zone, unit, t, display);
   return (
     <Modal title={t('sleepScoreCard.why')} onClose={onClose} wide>
       <ul className="score-parts">
@@ -205,7 +208,7 @@ function ScoreBreakdown({ night, score, fromSaved, zone, unit, onClose }) {
           const band = counted ? bandOfValue(c.score) : null;
           return <li key={c.key} className="score-part">
             <div className="score-part__head"><span className="score-part__name">{componentName(c.key, t)}</span>
-              <span className="score-part__score">{counted ? factorValue(c, night, t) || t('sleepScoreCard.scoreOf100', { score: Math.round(clampFactorScore(c.score)) }) : t('sleepScoreCard.notCounted')}</span></div>
+              <span className="score-part__score">{counted ? factorValue(c, night, t, display) || t('sleepScoreCard.scoreOf100', { score: Math.round(clampFactorScore(c.score)) }) : t('sleepScoreCard.notCounted')}</span></div>
             <div className="score-part__line">
               <div className={`score-part__bar${band ? ` score-part__bar--${band}` : ' score-part__bar--empty'}`} aria-hidden="true">
                 {counted && <span style={{ width: `${clampFactorScore(c.score)}%` }} />}
@@ -214,7 +217,7 @@ function ScoreBreakdown({ night, score, fromSaved, zone, unit, onClose }) {
                   the printed number made each row wrap on a phone (owner, 11-13). It is held to 0..100. */}
               <div className="score-part__detail">{counted ? <>{factorWord(c, t)}<span className="score-part__num">{t('sleepScoreCard.outOf100', { score: Math.round(clampFactorScore(c.score)) })}</span></> : unavailableText(c.reason, t)}</div>
             </div>
-            {counted && componentDetail(c, t) && <div className="score-part__detail score-part__detail--extra">{componentDetail(c, t)}</div>}
+            {counted && componentDetail(c, t, display) && <div className="score-part__detail score-part__detail--extra">{componentDetail(c, t, display)}</div>}
             {droppedTerms(c, t).map((line) => <div key={line} className="score-part__detail score-part__detail--extra">{line}</div>)}
           </li>;
         })}

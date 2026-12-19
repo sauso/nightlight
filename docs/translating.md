@@ -11,7 +11,8 @@
 > and dialogs already do). There are two language pickers (**Settings → Account → Language** for you, **Settings →
 > General → Default language** for an admin); they show once the list holds more than one language, which it now does.
 > French (`fr`) is listed as `partial`: a machine translation of those screens that no native reader has checked yet, so
-> expect stiff or wrong phrases, and report them. Dates and numbers, notification text, PDF reports, server errors and the
+> expect stiff or wrong phrases, and report them. Weekday and month names and the date order follow the language. Times such as
+> "3m ago", durations ("7h 12m"), sizes ("1.20 GB") and decimal numbers, notification text, PDF reports, server errors and the
 > sleep summaries' sentences are still English whatever language is picked (the "do not translate yet" sections below list them).
 
 The plan, step by step, is in [planning/translations-scope.md](../planning/translations-scope.md). The documentation
@@ -78,6 +79,19 @@ French has checked every phrase; its `maintainer` field names that contributor.
 | `dir` | `ltr` (left to right) or `rtl` (right to left). Right-to-left layout is not supported yet, so listing an `rtl` language is a deliberate decision, not something to discover later. |
 | `pdf` | Whether the weekly and monthly PDF report can print the language. The report's font covers Western European languages (French, Spanish, German, Portuguese, Italian, Dutch, the Scandinavian languages) but not, for example, Polish, Greek, Cyrillic, Arabic or Chinese. A language with `false` will get its PDF report in English, with a note (planned). |
 | `maintainer` | Who keeps the language up to date. A language without a named maintainer for a year is removed from the list. |
+
+## How dates and times are written
+
+The app's language chooses the **words and the order** of a date: weekday and month names ("lundi 5 janvier") and where the day,
+month and year go. In English nothing changes: the browser's own language still decides, exactly as before.
+
+| | Follows | Why |
+| --- | --- | --- |
+| Weekday and month names, date order | The app's language. If the browser lists a variant of the same language (`fr-CA` for `fr`), that variant's conventions are used | A French screen with English weekdays is wrong. |
+| 12-hour or 24-hour clock | **The browser** | A French app on an English browser keeps "3:12 PM"; this is the person's own device setting, not a language one. |
+| First day of the week (the weekly report) | **The browser** | A reported figure depends on it, so choosing a language never moves a week boundary. |
+| Time zone | The household's timezone setting | Unchanged. |
+| The PDF report | English | Its labels are English until the PDF phase. |
 
 ## What the screens before sign-in do not translate yet
 
@@ -190,8 +204,8 @@ questions, and a camera's **Recording and alerts** panel read the word files. Wh
   shown is the app's own and is translated.
 - **Times, dates, sizes, durations and units are left as they are**: the sizes in the storage card and the clip list
   ("1.20 GB"), the day of the oldest clip in the delete question, the clip times and "12s" lengths, the schedule window and
-  its timezone, the time a silence ends, the decibel figures, "°C" and "°F", and the weekday initials and month
-  name on the date filter (phase 3). A sentence around one takes it as a value.
+  its timezone, the time a silence ends, the decibel figures, "°C" and "°F" (phase 3). The weekday initials and the month name
+  on the date filter follow the language. A sentence around one takes it as a value.
 - **Names that are not words**: the "Nightlight" choice under Detection source (the app's own name), the web address
   shown as an example in the alert image field, the timezone names in the General settings list, and the name of a
   camera or child.
@@ -222,8 +236,8 @@ and its dialog, "Update past nights", the report link and the "Protected" badge 
   and the line that explains protection read the word files. The label a sound clip carries ("Crying", "Coughing", "Talking") is translated
   on this page and on the clip management page.
 - **Times, dates, durations and units are left as they are**: the clock times, "7h 12m", "30s", "bpm" and "/min",
-  the temperature units, the dash between two times, the weekday and month names in the report, and the score as a
-  number (phase 3). A sentence around one takes it as a value. The timezone and the window in "Bed cam, 19:30–07:00,
+  the temperature units, the dash between two times, and the score as a number (phase 3). The weekday and month names in the
+  report follow the language. A sentence around one takes it as a value. The timezone and the window in "Bed cam, 19:30–07:00,
   Australia/Melbourne" are values in the same way; the sentence that joins them, and the words for a camera that is
   switched off or gone, are translated.
 - **Messages from the server** are shown as they arrive, and so is the two-word "Request failed" the sleep detail page
@@ -293,5 +307,5 @@ file and exact text; an entry that no longer matches anything fails too, so the 
 to get past the test for a sentence: translate it.
 
 Not covered by a test: English built in a plain helper and passed in as a variable, words kept in a data array and
-drawn later, and a native `confirm()`. Reviewers look for those. Date and time wording,
-weekday and month names, and messages from the server are later phases and are not translated yet.
+drawn later, and a native `confirm()`. Reviewers look for those. Relative-time wording ("3m ago"), durations, sizes, decimal numbers, and messages from the server are later
+phases and are not translated yet.
