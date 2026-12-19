@@ -20,7 +20,7 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@fontsource/inter": "5.3.1",
     "@fontsource/nunito": "5.3.1",
-    "hls.js": "^1.7.4",
+    "hls.js": "^1.7.5",
     "lucide-react": "^1.92.0",
     "pdf-lib": "1.17.1",
     "qrcode-generator": "2.0.4",
