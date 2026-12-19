@@ -7,17 +7,24 @@ import FirebaseIcon from '../components/icons/FirebaseIcon.jsx';
 import GotifyIcon from '../components/icons/GotifyIcon.jsx';
 import NtfyIcon from '../components/icons/NtfyIcon.jsx';
 import NavRow from '../components/NavRow.jsx';
+import { useT } from '../lib/I18nContext.jsx';
+import { tk } from '../lib/i18n.js';
+import { bold, boldParts } from '../lib/i18nParts.jsx';
 
 // Push notifications is now a hub, like the top-level Settings screen: one row per provider, each
 // drilling into its own config page. An alert fires to every provider that's enabled. State comes
 // from /notifications/status so each row can show On / Off / Not set up at a glance (see badgeFor).
-const BACK = { state: { from: { to: '/settings/integrations/notifications', label: 'Notifications' } } };
+//
+// Translations (#1282, phase 2f-3): provider names are brands (data, never translated); the one-line descriptions are keys
+// resolved at render (descKey), and so are the badge words (badgeFor returns a key). The "Notifications" label the provider
+// pages read from router state is built INSIDE the component (a label put in navigate() state is a finished sentence stored
+// and read later by BackLink, so it must be in the language the person has now, not the one the module loaded in).
 
 const PROVIDERS = [
-  { key: 'pushover', to: '/settings/integrations/notifications/pushover', Icon: PushoverIcon, label: 'Pushover', desc: 'Simple paid app; works on iOS. Snapshots included.' },
-  { key: 'firebase', to: '/settings/integrations/notifications/firebase', Icon: FirebaseIcon, label: 'Firebase', desc: 'Direct to the Nightlight Android app via your own project.' },
-  { key: 'gotify', to: '/settings/integrations/notifications/gotify', Icon: GotifyIcon, label: 'Gotify', desc: 'Self-hosted push server. Text alerts.' },
-  { key: 'ntfy', to: '/settings/integrations/notifications/ntfy', Icon: NtfyIcon, label: 'ntfy', desc: 'ntfy.sh or self-hosted. Snapshots included.' },
+  { key: 'pushover', to: '/settings/integrations/notifications/pushover', Icon: PushoverIcon, label: 'Pushover', descKey: tk('push.desc.pushover') },
+  { key: 'firebase', to: '/settings/integrations/notifications/firebase', Icon: FirebaseIcon, label: 'Firebase', descKey: tk('push.desc.firebase') },
+  { key: 'gotify', to: '/settings/integrations/notifications/gotify', Icon: GotifyIcon, label: 'Gotify', descKey: tk('push.desc.gotify') },
+  { key: 'ntfy', to: '/settings/integrations/notifications/ntfy', Icon: NtfyIcon, label: 'ntfy', descKey: tk('push.desc.ntfy') },
 ];
 
 // Four answers, and no row is ever blank once the status request has settled (#385). It used to return
@@ -30,15 +37,17 @@ const PROVIDERS = [
 //                   off", which this provider never was.
 //   Status unavailable  the request failed, or the server did not mention this provider: we were not
 //                   told, so the row must not claim either way.
-const UNAVAILABLE = { text: 'Status unavailable', cls: 'status-badge--off' };
+// The badge holds a KEY (resolved with t() where it is drawn), never the finished word: this object is a module constant.
+const UNAVAILABLE = { key: tk('push.badge.unavailable'), cls: 'status-badge--off' };
 function badgeFor(s) {
   if (!s) return UNAVAILABLE;
-  if (s.enabled) return { text: 'On', cls: 'status-badge--ok' };
-  if (s.configured) return { text: 'Off', cls: 'status-badge--off' };
-  return { text: 'Not set up', cls: 'status-badge--off' };
+  if (s.enabled) return { key: tk('push.badge.on'), cls: 'status-badge--ok' };
+  if (s.configured) return { key: tk('push.badge.off'), cls: 'status-badge--off' };
+  return { key: tk('push.badge.notSetUp'), cls: 'status-badge--off' };
 }
 
 export default function SettingsPush() {
+  const t = useT();
   const navigate = useNavigate();
   const [status, setStatus] = useState(null);
   const [statusFailed, setStatusFailed] = useState(false);
@@ -46,20 +55,22 @@ export default function SettingsPush() {
   // The hub stays usable if this fails (the rows are static and each page loads its own config); the
   // failure only changes what the badges say. No badge at all only while the request is in flight.
   useEffect(() => { api.get('/notifications/status').then(setStatus).catch(() => setStatusFailed(true)); }, []);
-  const badgeOf = (key) => (statusFailed ? UNAVAILABLE : status ? badgeFor(status[key]) : null);
+  const badgeOf = (key) => {
+    const badge = statusFailed ? UNAVAILABLE : status ? badgeFor(status[key]) : null;
+    return badge && { text: t(badge.key), cls: badge.cls };
+  };
+  const BACK = { state: { from: { to: '/settings/integrations/notifications', label: t('push.backNotifications') } } };
 
   return (
     <>
-      <AppHeader title="Push notifications" back={{ to: '/settings/integrations', label: 'Integrations' }} />
+      <AppHeader title={t('integrations.push')} back={{ to: '/settings/integrations', label: t('settings.hub.integrations.label') }} />
       <main className="app-main">
         <div className="page-intro">
-          Get alerted on your phone when a camera with motion or sound detection is triggered, even when
-          the app is closed. Set up one or more providers below — an alert is sent to <strong>every</strong>{' '}
-          one you enable. Detection and the in-app <strong>Recent alerts</strong> work with or without any of these.
+          {boldParts(t('push.intro', { every: bold(t('push.introEvery')), recent: bold(t('push.introRecent')) }))}
         </div>
         <div className="card" style={{ padding: 0 }}>
           {PROVIDERS.map((p) => (
-            <NavRow key={p.key} Icon={p.Icon} label={p.label} sub={p.desc} badge={badgeOf(p.key)} onClick={() => navigate(p.to, BACK)} />
+            <NavRow key={p.key} Icon={p.Icon} label={p.label} sub={t(p.descKey)} badge={badgeOf(p.key)} onClick={() => navigate(p.to, BACK)} />
           ))}
         </div>
       </main>

@@ -6,7 +6,7 @@
 > the two logs under Settings, the sleep detail page, the rest of the sleep screens, General settings, Recording settings,
 > the Motion, Sound and Alert schedule settings, Clip management, the recordings and timelapse cards, the Integrations hub,
 > the Logs page and its log and diagnostics cards, the room climate history card, MQTT and ESPHome settings,
-> a camera's Room climate settings, and Remote access already do), and there are two
+> a camera's Room climate settings, Remote access and the push notification settings already do), and there are two
 > language pickers, but both stay hidden while English is the only language on the list, so nothing looks different yet.
 > The steps for adding a language are marked as planned: they start working once more screens use the word files, in
 > later updates.
@@ -166,7 +166,12 @@ dialog included), the **Motion detection**, **Sound detection** and **Alert sche
 **Recordings** and **Timelapse** cards, the date filter on the clip list, the "Delete clip" and "Delete recording"
 questions, and a camera's **Recording and alerts** panel read the word files. What stays English for now:
 
-- **Push settings** are translated in a later update. The Integrations hub, MQTT and ESPHome settings, a camera's Room
+- **The text of the notifications themselves** is not translated yet. The push settings pages (the hub with its On, Off,
+  Not set up and Status unavailable badges, and the Pushover, Firebase, Gotify and ntfy pages, including the field help,
+  the "Send test" line and the secret fields' "Saved: ..." line) read the word files, but the title and body of an alert
+  the server sends, and the app's fallback banner words ("Camera alert", "Motion detected") and Android channel name, stay
+  English. Provider names, example values (`https://ntfy.sh`, a topic like `nightlight-alerts-x8k2`) and file names
+  (`google-services.json`) are shown as typed. The Integrations hub, MQTT and ESPHome settings, a camera's Room
   climate settings, Remote access, the Logs page and its log and diagnostics cards, and the room climate history card
   already read the word files. The server card on Logs stays English with the other shared parts. ESPHome discovery,
   MQTT discovery and the Tailscale card already read the word files; Tailscale's data hook still supplies English errors.
