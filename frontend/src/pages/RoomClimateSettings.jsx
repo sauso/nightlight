@@ -9,7 +9,7 @@ import LoadFailed from '../components/LoadFailed.jsx';
 import { loadState } from '../lib/loadState.js';
 import { useT } from '../lib/I18nContext.jsx';
 import { useDisplay } from '../lib/useHomeTime.js';
-import { formatDecimal } from '../lib/numberWords.js';
+import { formatDecimal, formatNumberText } from '../lib/numberWords.js';
 import { tk } from '../lib/i18n.js';
 import { bold, markedParts } from '../lib/i18nParts.jsx';
 
@@ -29,7 +29,7 @@ function reading(kind, value, tempUnit, display) {
   return `${formatDecimal(tempUnit === 'F' ? (value * 9) / 5 + 32 : value, 1, display)}°${tempUnit}`;
 }
 
-const optionText = (e, t) => `${e.name || t('roomClimate.sensor')} · ${e.device}${Number.isFinite(e.value) ? ` (${e.value} ${e.unit})` : ''}`;
+const optionText = (e, t, display) => `${e.name || t('roomClimate.sensor')} · ${e.device}${Number.isFinite(e.value) ? ` (${formatNumberText(e.value, display)} ${e.unit})` : ''}`;
 
 export default function RoomClimateSettings() {
   const t = useT();
@@ -132,7 +132,7 @@ export default function RoomClimateSettings() {
           onChange={(e) => send({ [`${kind}_entity`]: e.target.value === '' ? null : Number(e.target.value) })}>
           <option value="">{optional ? t('roomClimate.none') : t('roomClimate.chooseSensor')}</option>
           {gone && <option value={String(chosen)}>{t('roomClimate.gone')}</option>}
-          {list.map((e) => <option key={e.id} value={String(e.id)}>{optionText(e, t)}</option>)}
+          {list.map((e) => <option key={e.id} value={String(e.id)}>{optionText(e, t, display)}</option>)}
         </select>
         {status === 'ok' && <p className="camera-tile__sub room-climate__note" role="status">{t('roomClimate.reporting', { reading: reading(kind, info.now?.[kind], tempUnit, display) ?? '' })}</p>}
         {(status === 'waiting' || status === 'missing') && <p className="camera-tile__sub room-climate__note" role="status">{t(STATUS_WORDS[status])}</p>}

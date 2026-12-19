@@ -109,7 +109,7 @@ read the word files. Some text on or around them stays English for now, and none
   `frontend/src/lib/api.js`) and shown as it arrives. The app's own invite messages ("too many attempts", "just a
   moment") are translated.
 - **The TV monitor, the pairing screen on the TV and the phone approval page** read the word files, including the TV password form. The phone approval page embeds the translated sign-in form.
-  The approval card's "requested N minutes ago" line is translated; the TV code countdown keeps its current time formatting for the later number phase.
+  The approval card's "requested N minutes ago" line is translated; the TV code countdown keeps its MM:SS timer formatting.
 - **The crash screen ("Something went wrong") stays English on purpose.** `ErrorBoundary` sits outside the language
   provider in `App.jsx`, so that a failure in the provider itself can still show an error screen; it has words in the
   file for the day that changes, but nothing reads a language there. The server-switch prompt used to sit outside
@@ -254,7 +254,7 @@ screens, the sleep screens, the recording, detection and clip screens, the Integ
 and diagnostics cards, the room climate history card, MQTT and ESPHome settings, a camera's Room climate settings,
 Remote access, the push notification settings, the Users list and each user's settings, the About page, the TV monitor and pairing pages, and shared notices,
 dialogs and media controls read the word files so far. Notification text, PDF reports, server
-errors, native prompts, and date and number formatting remain English. A shared load notice may include an English noun
+errors, native prompts and the sleep summaries' sentences remain English. A shared load notice may include an English noun
 supplied by its caller.
 Adding a language is:
 

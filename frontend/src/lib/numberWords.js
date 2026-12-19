@@ -23,7 +23,8 @@ const separators = new Map();
 // The language's decimal separator, or null when it cannot be told or the language does not write its digits as 0-9 (then the
 // plain toFixed string is the honest answer: swapping one character in a string of other digits would mix two scripts).
 function decimalSeparator(locale) {
-  const key = Array.isArray(locale) ? locale.join(',') : String(locale);
+  // An array and a string that join to the same text are different inputs (['fr', 'en'] is valid, 'fr,en' is not), so the key says which.
+  const key = Array.isArray(locale) ? `[${locale.join(',')}]` : String(locale);
   if (separators.has(key)) return separators.get(key);
   let found = null;
   try {
@@ -38,12 +39,22 @@ function decimalSeparator(locale) {
   return found;
 }
 
-export function formatDecimal(value, digits, display = ENGLISH_DISPLAY) {
-  const fixed = value.toFixed(digits);
+// The text with the language's separator in place of the point. An unset locale is English, never the browser's default.
+function withSeparator(text, display) {
   const locale = (display || ENGLISH_DISPLAY).locale;
-  if (Array.isArray(locale) && locale.length === 0) return fixed;
+  if (locale == null || (Array.isArray(locale) && locale.length === 0)) return text;
   const sep = decimalSeparator(locale);
-  return sep && sep !== '.' ? fixed.replace('.', sep) : fixed;
+  return sep && sep !== '.' ? text.replace('.', sep) : text;
+}
+
+export function formatDecimal(value, digits, display = ENGLISH_DISPLAY) {
+  return withSeparator(value.toFixed(digits), display);
+}
+
+// A number shown at the precision it arrived with (an ESPHome sensor's live value, an average the server already rounded): no digit
+// count of ours, only the separator. `String(21.45)` stays "21.45" in English, so English is byte-identical.
+export function formatNumberText(value, display = ENGLISH_DISPLAY) {
+  return withSeparator(String(value), display);
 }
 
 // A file size as "1.20 GB" / "5 MB" / "12 KB": the unit is a phrase (French: Go, Mo, Ko), so the three thresholds and the digits live

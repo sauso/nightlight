@@ -12,9 +12,11 @@
 // THE OTHER HALF, French: "1,20 Go", "5 Mo", "12 Ko" (a no-break space before the unit), "21,5°C".
 //
 // NOT TESTED: every screen that calls these helpers. Rendered in French here: the clip list's sizes, the recording settings' storage
-// card and the room climate card's temperatures; the plain functions (`readingParts`, `cameraReadingParts`, the score detail text) are
-// called with a French display. The wiring of the rest (the sleep detail page's climate track, tooltip and insights, the ESPHome entity
-// value and export estimate, the detection settings' dB figures, the Nightlight Camera readings and the room climate setting) was
+// card, the room climate card's temperatures and the score sheet's restlessness figure; the plain functions (`readingParts`,
+// `cameraReadingParts`, the score detail text) are called with a French display. The wiring of the rest (the sleep detail page's climate
+// track, tooltip and insights, the ESPHome entity value and export estimate, the detection settings' dB figures, the Nightlight Camera
+// readings, the room climate setting and its sensor list, the recording settings' delete question, the protected rows of the clip list
+// and the tile's chips in place) was
 // edited by the same mechanical change and is READ, not rendered: a call that dropped `display` there would pass every test and print a
 // decimal point under French.
 import { describe, test, expect, vi, afterEach } from 'vitest';
@@ -23,13 +25,14 @@ import { renderAs, ADMIN } from './helpers/render.jsx';
 import { I18nProvider } from '../src/lib/I18nContext.jsx';
 import { DEVICE_LANGUAGE_KEY, createTranslator } from '../src/lib/i18n.js';
 import { displayLocale, ENGLISH_DISPLAY } from '../src/lib/displayLocale.js';
-import { formatDecimal, bytesText, megabytesText } from '../src/lib/numberWords.js';
+import { formatDecimal, formatNumberText, bytesText, megabytesText } from '../src/lib/numberWords.js';
 import { readingParts, cameraReadingParts } from '../src/components/CameraTile.jsx';
 import { componentDetail } from '../src/lib/sleepScoreText.js';
 import { api } from '../src/lib/api.js';
 import ClipManagement from '../src/pages/ClipManagement.jsx';
 import SettingsRecording from '../src/pages/SettingsRecording.jsx';
 import SensorHistoryCard from '../src/components/SensorHistoryCard.jsx';
+import SleepScoreCard from '../src/components/SleepScoreCard.jsx';
 import FR from '../src/locales/fr.json';
 
 afterEach(() => vi.restoreAllMocks());
@@ -58,6 +61,21 @@ describe('#1282 phase 3c: decimal numbers and sizes', () => {
     }
     // A language the runtime cannot format is English too (displayLocale returns the English display for it).
     expect(formatDecimal(21.5, 1, displayLocale('zz-not-a-language'))).toBe('21.5');
+  });
+
+  test('★ formatNumberText keeps the precision it was given: English is String(), French swaps only the point', () => {
+    for (const v of [0, 2, 1.4, 21.45, 48.2, -3.5, 1e-7, 123456.789]) {
+      expect(formatNumberText(v), String(v)).toBe(String(v));
+      expect(formatNumberText(v, ENGLISH_DISPLAY)).toBe(String(v));
+      expect(formatNumberText(v, FRENCH)).toBe(String(v).replace('.', ','));
+    }
+    expect(formatNumberText(2, FRENCH)).toBe('2');
+    // A display with no locale at all is English, never the browser's own default (a stray `{}` must not pick a separator).
+    expect(formatNumberText(21.5, {})).toBe('21.5');
+    expect(formatDecimal(21.5, 1, {})).toBe('21.5');
+    // A malformed locale string and an array that joins to the same text are different inputs: the first must not poison the second.
+    expect(formatDecimal(21.5, 1, { locale: 'fr,en' })).toBe('21.5');
+    expect(formatDecimal(21.5, 1, { locale: ['fr', 'en'] })).toBe('21,5');
   });
 
   test('★ the digits are toFixed\'s: French changes the decimal separator and NOTHING else', () => {
@@ -183,8 +201,26 @@ describe('#1282 phase 3c: decimal numbers and sizes', () => {
       settings: { language: 'fr', clip_pre_roll_s: 5, clip_post_roll_s: 15, clip_retention_days: 14, clip_retention_max_gb: 5 },
     });
     await waitFor(() => expect(rec.container.querySelector('.storage-readout')?.textContent).toContain(`1,20${NB}Go`));
-    expect(rec.container.querySelector('.storage-readout').textContent).not.toMatch(/\bGB\b/);
+    // An empty line reads "0 Ko" here (the clip list says "1 Ko" for a tiny file; the recording settings have always printed 0).
+    expect(rec.container.querySelector('.storage-readout').textContent).toContain(`0${NB}Ko`);
+    expect(rec.container.querySelector('.storage-readout').textContent).not.toMatch(/\bGB\b|\bKB\b/);
     rec.unmount();
+
+    // The score sheet: the restlessness figure and the child's usual, in the factor's own line.
+    vi.restoreAllMocks();
+    const part = (key, score, extra = {}) => ({ key, score, weight: 20, available: true, reason: null, value: null, usual: null, ...extra });
+    const night = {
+      status: 'ok', night_date: '2026-09-01', asleep_minutes: 600,
+      score: { score: 82, band: 'good', version: 2, provisional: false, low_confidence: false, low_confidence_reasons: [], capped_by: null, early_estimate: false, unwatched_minutes: 0, components: [part('restlessness', 100, { value: 1.5, usual: 2.5 })] },
+    };
+    const sheet = renderAs(FR_USER, <Wrapper><SleepScoreCard night={night} /></Wrapper>, { settings: { language: 'fr' } });
+    const open = await waitFor(() => { const b = sheet.container.querySelector('button'); expect(b).toBeTruthy(); return b; });
+    await sheet.user.click(open);
+    const dialog = await waitFor(() => { const d = document.querySelector('[role="dialog"]'); expect(d).toBeTruthy(); return d; });
+    expect(dialog.querySelector('.score-part__score').textContent).toMatch(/^1,5\s+min\/h$/);
+    expect(dialog.textContent).toContain('2,5');
+    expect(dialog.textContent).not.toMatch(/\b1\.5\b|\b2\.5\b/);
+    sheet.unmount();
 
     // The room climate card: the latest temperature and the range.
     vi.restoreAllMocks();
