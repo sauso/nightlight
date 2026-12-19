@@ -6,7 +6,8 @@
 > the two logs under Settings, the sleep detail page, the rest of the sleep screens, General settings, Recording settings,
 > the Motion, Sound and Alert schedule settings, Clip management, the recordings and timelapse cards, the Integrations hub,
 > the Logs page and its log and diagnostics cards, the room climate history card, MQTT and ESPHome settings,
-> a camera's Room climate settings, Remote access and the push notification settings already do), and there are two
+> a camera's Room climate settings, Remote access, the push notification settings, the About page and the shared notices
+> and dialogs already do), and there are two
 > language pickers, but both stay hidden while English is the only language on the list, so nothing looks different yet.
 > The steps for adding a language are marked as planned: they start working once more screens use the word files, in
 > later updates.
@@ -88,7 +89,11 @@ read the word files. Some text on or around them stays English for now, and none
   the server (or, for a photo that cannot be read, by the app itself in `frontend/src/lib/imageResize.js` and
   `frontend/src/lib/api.js`) and shown as it arrives. The app's own invite messages ("too many attempts", "just a
   moment") are translated.
-- **The TV pairing page embeds the sign-in form.** The form and the `PairTv` page around it read the word files; the other TV pages remain English.
+- **The TV pairing page embeds the sign-in form.** The form is translated; the page around it (`PairTv`) and the other TV pages are not yet.
+- **The crash screen ("Something went wrong") stays English on purpose.** `ErrorBoundary` sits outside the language
+  provider in `App.jsx`, so that a failure in the provider itself can still show an error screen; it has words in the
+  file for the day that changes, but nothing reads a language there. The server-switch prompt used to sit outside
+  the provider too and now sits inside it, beside the app, so its words follow the language.
 - **The photo picker's two labels ("Add photo", "Change photo") are translated everywhere it is used**, including on
   Account, the child's and users' settings and the setup guide.
 

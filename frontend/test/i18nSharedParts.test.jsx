@@ -26,9 +26,10 @@ import About from '../src/pages/About.jsx';
 import DemoBanner from '../src/components/DemoBanner.jsx';
 import ServerSwitchPrompt from '../src/components/ServerSwitchPrompt.jsx';
 import { lazyPage } from '../src/lib/lazyPage.jsx';
+import { SetupGate } from '../src/App.jsx';
 
 const M = MARKED;
-const words = markedWordsFor(/^(about|backLink|demoBanner|errorBoundary|lazyPage|loadFailed|mediaPlayer|modal|notFound|protection|removeCamera|serverCard|serverSwitch|unsaved|wakeClip|nav|settings\.)/);
+const words = markedWordsFor(/^(about|backLink|demoBanner|errorBoundary|lazyPage|loadFailed|mediaPlayer|modal|notFound|protection|removeCamera|serverCard|serverSwitch|unsaved|wakeClip|setupGate|nav|settings\.)/);
 const registry = [
   { code: 'en', name: 'English', status: 'complete', dir: 'ltr', pdf: true, maintainer: 'project' },
   { code: 'fr', name: 'Français', status: 'partial', dir: 'ltr', pdf: true, maintainer: 'test' },
@@ -53,7 +54,7 @@ const gate = () => {
   return { release, source: { '../locales/fr.json': async () => { await pending; return { default: words }; } } };
 };
 
-const AREAS = /^(about|backLink|demoBanner|errorBoundary|lazyPage|loadFailed|mediaPlayer|modal|notFound|protection|removeCamera|serverCard|serverSwitch|unsaved|wakeClip)\./;
+const AREAS = /^(about|backLink|demoBanner|errorBoundary|lazyPage|loadFailed|mediaPlayer|modal|notFound|protection|removeCamera|serverCard|serverSwitch|unsaved|wakeClip|setupGate)\./;
 const squash = (value) => String(value).replace(/\s+/g, ' ').trim();
 const seen = new Set();
 let observer;
@@ -301,14 +302,72 @@ test('shared components still show English when mounted without a provider', () 
   expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
 });
 
+// Round-1 review (agy): the test name above promised ErrorBoundary and lazyPage with no provider, and nothing mounted them.
+// App.jsx keeps ErrorBoundary OUTSIDE the language provider on purpose, so in production its fallback is always this English one.
+test('ErrorBoundary and lazyPage fallbacks draw their English words with no provider around them', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const Crash = () => { throw new Error('diagnostic'); };
+  const { unmount } = renderAs(ADMIN, <ErrorBoundary><Crash /></ErrorBoundary>);
+  expect(screen.getByRole('heading', { name: ENGLISH['errorBoundary.title'] })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: ENGLISH['errorBoundary.reload'] })).toBeInTheDocument();
+  expect(document.body.textContent).not.toContain(M);
+  unmount();
+  let release;
+  const Page = lazyPage(() => new Promise((_, reject) => { release = reject; }));
+  renderAs(ADMIN, <Page />);
+  expect(await screen.findByText(ENGLISH['lazyPage.loading'])).toBeInTheDocument();
+  await act(async () => { release(new TypeError('Failed to fetch dynamically imported module: /page')); });
+  expect(await screen.findByText(ENGLISH['lazyPage.loadFailed'])).toBeInTheDocument();
+});
+
+// Round-1 review (agy): two states the reach check passed for the wrong reason (another phrase starts with the same words).
+test('the demo banner without a restart link and a wake clip without a length use their own phrases', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue({ demo: { endsAt: new Date(Date.now() - 1000).toISOString() } });
+  const banner = open(<DemoBanner />);
+  await ready(fill('demoBanner.ended'));
+  expect(screen.getByRole('complementary', { name: fill('demoBanner.status') }).textContent).toBe(`${fill('demoBanner.ended')}·${fill('demoBanner.getNightlight')}`);
+  banner.unmount();
+  open(<WakeClipPlayerModal clip={{ id: 2, child_name: 'a child', protected: false }} onClose={() => {}} />);
+  await ready(fill('wakeClip.recordedAutomatically'));
+  expect(document.body.textContent).not.toContain(fill('wakeClip.recordedDuration', { duration: '' }));
+});
+
+// Round-1 review (agy): a failed About read used to store the English word "unknown" in state (a finished word kept, not a flag).
+test('About with a failed read shows the translated "unknown" version word, also when the language arrives late', async () => {
+  vi.spyOn(api, 'get').mockRejectedValue(new Error('offline'));
+  vi.spyOn(setupApi, 'read').mockResolvedValue({ status: 'completed' });
+  const delayed = gate();
+  open(<About />, {}, delayed.source);
+  await screen.findByText('Version unknown');
+  await act(async () => { delayed.release(); });
+  await ready(`${M}Version ${M}unknown`);
+  expect(screen.getByText(`${fill('about.version', { version: fill('about.versionUnknown') })}`)).toBeInTheDocument();
+});
+
+// Round-1 review (agy): the setup banner is shared by every signed-in screen and had no words in the file.
+test('the "setup is still open" banner reads the word files', async () => {
+  vi.spyOn(setupApi, 'read').mockResolvedValue({ status: 'in_progress', rowVersion: 1 });
+  vi.spyOn(api, 'get').mockResolvedValue({ demo: false });
+  open(<SetupGate user={{ id: 1, role: 'admin' }}><div>content</div></SetupGate>);
+  await ready(fill('setupGate.open'));
+  expect(screen.getByRole('button', { name: fill('setupGate.finish') })).toBeInTheDocument();
+  expect(document.querySelector('.setup-banner').textContent).toBe(`${fill('setupGate.open')} ${fill('setupGate.finish')}`);
+});
+
 test('every shared phrase reached by these scenarios starts with the stub marker and a word boundary', () => {
   const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const pattern = (phrase) => new RegExp(`${escape(M)}${phrase.startsWith('{') ? '[^§]{1,40}?' : ''}${phrase.replace(/^\{[A-Za-z]+\}/, '').split(/\{[A-Za-z]+\}/).map(escape).join('[\\s\\S]*?')}(?![\\p{L}])`, 'u');
+  const EMBEDDED = new Set(['about.versionUnknown']);
+  // Anchored at both ends (round-1 review): a phrase counts as reached only when some text node, attribute or element holds EXACTLY
+  // it, so another phrase that starts with the same words, or English typed after a translated phrase, no longer satisfies it.
+  const pattern = (phrase) => new RegExp(`^${escape(M)}${phrase.startsWith('{') ? '[^§]{1,40}?' : ''}${phrase.replace(/^\{[A-Za-z]+\}/, '').split(/\{[A-Za-z]+\}/).map(escape).join('[\\s\\S]*?')}$`, 'u');
   const missing = [];
   for (const [key, value] of Object.entries(ENGLISH)) {
     if (!AREAS.test(key)) continue;
     for (const phrase of typeof value === 'string' ? [value] : Object.values(value)) {
-      if (![...seen].some((line) => pattern(squash(phrase)).test(line))) missing.push(key);
+      // A word that is only ever a parameter inside another phrase ("Version {version}" with the version word "unknown") is never
+      // a line of its own; the About test above pins its exact place, so here it may sit anywhere in a line, still marker first.
+      const re = EMBEDDED.has(key) ? new RegExp(`${escape(M)}${escape(squash(phrase))}$`, 'u') : pattern(squash(phrase));
+      if (![...seen].some((line) => re.test(line))) missing.push(key);
     }
   }
   expect([...new Set(missing)]).toEqual([]);

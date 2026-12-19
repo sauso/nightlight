@@ -30,7 +30,9 @@ export default class ErrorBoundary extends Component {
   }
 }
 
-// A function child can read the translator while the class keeps React's error-boundary lifecycle.
+// A function child can read the translator while the class keeps React's error-boundary lifecycle. In the running app this
+// boundary sits OUTSIDE I18nProvider (App.jsx) on purpose, so a failure inside the provider can still show this screen: there
+// useT() gives English. The words are in the file so that moving the boundary inside later is a one-line change, not a rewrite.
 function CrashFallback({ error }) {
   const t = useT();
   return (

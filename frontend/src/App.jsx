@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './lib/AuthContext.jsx';
 import { SettingsProvider } from './lib/SettingsContext.jsx';
-import { I18nProvider } from './lib/I18nContext.jsx';
+import { I18nProvider, useT } from './lib/I18nContext.jsx';
 import { CamerasProvider } from './lib/CamerasContext.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import { isNativeApp, isTelevision, hasActiveBackgroundAudio, syncTailscaleEndpoint, saveNativeSession } from './lib/nativeBridge.js';
@@ -118,6 +118,7 @@ function useReloadAfterBackground() {
 }
 
 export function SetupGate({ user, children }) {
+  const t = useT();
   const location = useLocation();
   const navigate = useNavigate();
   const [state, setState] = useState(null);
@@ -153,7 +154,7 @@ export function SetupGate({ user, children }) {
   return <>
     {user?.role === 'admin' && checkedUserId === user.id && demo === false && ['in_progress', 'completed_limited'].includes(state?.status) && location.pathname !== '/setup' && (
       <div className="setup-banner" role="status">
-        <span>Setup is still open.</span> <button className="btn btn-secondary" type="button" onClick={() => navigate('/setup')}>Finish setting up</button>
+        <span>{t('setupGate.open')}</span> <button className="btn btn-secondary" type="button" onClick={() => navigate('/setup')}>{t('setupGate.finish')}</button>
       </div>
     )}
     {children}
@@ -424,18 +425,20 @@ export default function App() {
         <SettingsProvider>
           {/* #1282 (translations phase 1a): which language the words are in. INSIDE SettingsProvider (it reads the household's
               language from there and the person's from AuthProvider) and around Shell, so every screen can call useT().
-              ErrorBoundary and ServerSwitchPrompt stay outside it, in English, so a failure in this provider can still show
-              the error screen. The provider never throws and shows English until a language has loaded (I18nContext.jsx). */}
+              ErrorBoundary stays outside it, in English, so a failure in this provider can still show the error screen
+              (its fallback reads useT(), which gives English with no provider above it). The provider never throws and
+              shows English until a language has loaded (I18nContext.jsx). */}
           <I18nProvider>
             <Shell />
+            {/* #559: asks before an alert or link moves the app to another server. A sibling of Shell, not inside it:
+                Shell renders nothing while sign-in is resolving and only the "can't reach the server" page when that
+                fails, and the dialog must still appear then; it needs no sign-in (the saved-server list is the phone's
+                own). It sits inside the language provider (phase 2g-1) only so its words follow the language: it was
+                outside AuthProvider before, and a provider outside them could not know which language to use. */}
+            <ServerSwitchPrompt />
           </I18nProvider>
         </SettingsProvider>
       </AuthProvider>
-      {/* #559: asks before an alert or link moves the app to another server. Outside AuthProvider and Shell on
-          purpose: Shell renders nothing while sign-in is resolving and only the "can't reach the server" page
-          when that fails, and the dialog must still appear then; it needs no sign-in (the saved-server list is
-          the phone's own). */}
-      <ServerSwitchPrompt />
     </ErrorBoundary>
   );
 }

@@ -45,7 +45,8 @@ export default function About() {
   const setupStatus = useSetupStatus(user?.role === 'admin');
 
   useEffect(() => {
-    api.get('/about').then(setInfo).catch(() => setInfo({ version: 'unknown' }));
+    // A failed read is a flag, not the English word: the word is looked up at render so a language that loads late reaches it.
+    api.get('/about').then(setInfo).catch(() => setInfo({ failed: true }));
   }, []);
 
   // A capable phone app only (null elsewhere): which address this session is on, and whether a secure one is saved.
@@ -56,7 +57,7 @@ export default function About() {
     return () => { live = false; };
   }, []);
 
-  const version = info?.version;
+  const version = info?.failed ? t('about.versionUnknown') : info?.version;
   // Build provenance: "<branch> · <short sha> · built <date>" - shown so you can confirm
   // which commit an instance is actually running (staging vs prod, latest dev push, etc.).
   const buildParts = info
