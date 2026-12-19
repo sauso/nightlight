@@ -8,15 +8,15 @@ import SwitchRow from '../components/SwitchRow.jsx';
 import UnsavedNotice from '../components/UnsavedNotice.jsx';
 import Modal from '../components/Modal.jsx';
 import ModalActions from '../components/ModalActions.jsx';
-import { useHomeTime } from '../lib/useHomeTime.js';
+import { useHomeTime, useDisplay } from '../lib/useHomeTime.js';
+import { bytesText } from '../lib/numberWords.js';
 import { loadDraft } from '../lib/formDraft.js';
 import { useDraftKey, useFormDraft } from '../lib/useFormDraft.js';
 import { useT } from '../lib/I18nContext.jsx';
 import { tk } from '../lib/i18n.js';
 import { bold, boldParts, markedParts, fromServer, messageText } from '../lib/i18nParts.jsx';
 
-// Words (#1282, phase 2e): `settingsRecording.*`. What stays English on purpose: the byte sizes (fmtBytes: "1.20 GB", phase 3: a
-// sentence takes one as a value), the day the oldest clip is from (home.day: a date, phase 3), "UnsavedNotice" and the dialog's own
+// Words (#1282, phase 2e): `settingsRecording.*`. What stays English on purpose: the day the oldest clip is from (home.day: a date, phase 3), "UnsavedNotice" and the dialog's own
 // close button (shared parts: phase 2g), and what the server said when a save failed (err.message, shown as it came: phase 4).
 // A message kept in state (the page's error, the dialog's) holds a KEY or { text }, resolved where it is drawn (messageText), so a
 // language that arrives while it is on screen reaches it.
@@ -28,11 +28,9 @@ import { bold, boldParts, markedParts, fromServer, messageText } from '../lib/i1
 // mixing them into one block (as they were when this lived under General) read as one confusing
 // feature with two pre-rolls.
 
-function fmtBytes(b) {
-  if (b == null || !isFinite(b)) return '—';
-  if (b >= 1024 ** 3) return `${(b / 1024 ** 3).toFixed(2)} GB`;
-  if (b >= 1024 ** 2) return `${(b / 1024 ** 2).toFixed(0)} MB`;
-  return `${(b / 1024).toFixed(0)} KB`;
+// Not a number reads "—"; a tiny size reads "0 KB" here (the clip list says "1 KB"), as it always has.
+function fmtBytes(b, t, display) {
+  return bytesText(b, t, display) || '—';
 }
 
 // #392: the Storage card. Three MUTUALLY EXCLUSIVE categories and a total made of exactly those three. The old readout
@@ -42,6 +40,8 @@ function fmtBytes(b) {
 // split. The Storage cap and Keep-clips-for limits delete ALERT clips only, hence the closing sentence.
 function StorageCard({ storage }) {
   const t = useT();
+  const display = useDisplay();
+  const sizeOf = (b) => fmtBytes(b, t, display);
   const wake = storage.wakeClips || { count: 0, bytes: 0 };
   const protectedCount = (storage.protectedAlertClips || 0) + (storage.protectedWakeClips || 0);
   const protectedBytes = (storage.protectedAlertBytes || 0) + (storage.protectedWakeBytes || 0);
@@ -55,19 +55,19 @@ function StorageCard({ storage }) {
     <div className="card">
       <h2 className="card-heading">{t('settingsRecording.storage.heading')}</h2>
       {/* Each line is ONE whole sentence per variant (a count and a size are values inside it, the size in bold), never a lead plus
-          a tail joined in code: a language may order the pieces differently. The sizes are formatted by fmtBytes (phase 3). */}
+          a tail joined in code: a language may order the pieces differently. The sizes are formatted by fmtBytes (lib/numberWords.js). */}
       <div className="storage-readout">
         <div>{typeof storage.clipCount === 'number'
-          ? boldParts(t('settingsRecording.storage.alertClipsCounted', { size: bold(fmtBytes(storage.usedBytes)), count: storage.clipCount }))
-          : boldParts(t('settingsRecording.storage.alertClips', { size: bold(fmtBytes(storage.usedBytes)) }))}</div>
-        <div>{boldParts(t('settingsRecording.storage.manualRecordings', { size: bold(fmtBytes(manual.bytes)), count: manual.count || 0 }))}</div>
+          ? boldParts(t('settingsRecording.storage.alertClipsCounted', { size: bold(sizeOf(storage.usedBytes)), count: storage.clipCount }))
+          : boldParts(t('settingsRecording.storage.alertClips', { size: bold(sizeOf(storage.usedBytes)) }))}</div>
+        <div>{boldParts(t('settingsRecording.storage.manualRecordings', { size: bold(sizeOf(manual.bytes)), count: manual.count || 0 }))}</div>
         <div>{storage.protectedWakeClips > 0
-          ? boldParts(t('settingsRecording.storage.wakeClipsProtected', { size: bold(fmtBytes(wake.bytes)), count: wake.count || 0, protected: storage.protectedWakeClips }))
-          : boldParts(t('settingsRecording.storage.wakeClips', { size: bold(fmtBytes(wake.bytes)), count: wake.count || 0 }))}</div>
-        {protectedCount > 0 && <div>{boldParts(t('settingsRecording.storage.protected', { size: bold(fmtBytes(protectedBytes)), count: protectedCount }))}</div>}
+          ? boldParts(t('settingsRecording.storage.wakeClipsProtected', { size: bold(sizeOf(wake.bytes)), count: wake.count || 0, protected: storage.protectedWakeClips }))
+          : boldParts(t('settingsRecording.storage.wakeClips', { size: bold(sizeOf(wake.bytes)), count: wake.count || 0 }))}</div>
+        {protectedCount > 0 && <div>{boldParts(t('settingsRecording.storage.protected', { size: bold(sizeOf(protectedBytes)), count: protectedCount }))}</div>}
         <div>{typeof storage.freeBytes === 'number' && isFinite(storage.freeBytes)
-          ? boldParts(t('settingsRecording.storage.totalFree', { size: bold(fmtBytes(total)), free: fmtBytes(storage.freeBytes) }))
-          : boldParts(t('settingsRecording.storage.total', { size: bold(fmtBytes(total)) }))}</div>
+          ? boldParts(t('settingsRecording.storage.totalFree', { size: bold(sizeOf(total)), free: sizeOf(storage.freeBytes) }))
+          : boldParts(t('settingsRecording.storage.total', { size: bold(sizeOf(total)) }))}</div>
         <div className="camera-tile__sub">
           {t('settingsRecording.storage.help')}
         </div>
@@ -466,7 +466,7 @@ function DeleteSummary({ preview, home }) {
   const oldest = preview.oldestAt ? home.day(new Date(`${preview.oldestAt.replace(' ', 'T')}Z`)) : null;
   // ONE sentence per variant (with and without the oldest clip's day). The count and the size are values in bold; the count's own
   // noun is a plural phrase (inside the bold), and the day is a formatted date (phase 3) taken as a value.
-  const values = { clips: bold(t('settingsRecording.delete.clips', { count: preview.count })), size: bold(fmtBytes(preview.bytes)) };
+  const values = { clips: bold(t('settingsRecording.delete.clips', { count: preview.count })), size: bold(fmtBytes(preview.bytes, t, home.display)) };
   return (
     <>
       <p style={{ marginTop: 0 }}>

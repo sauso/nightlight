@@ -125,7 +125,7 @@ const SEAMS = [
   'Nursery', 'Child A', 'Child B', 'viewer', 'admin', 'Nacho Leone', 'Leone', 'NL', 'NA', 'N',
   '192.168.1.50', '554', '/stream1', '/stream2', '/Streaming/Channels/101', '/Streaming/Channels/102',
   '[{"x":0.2,"y":0.3,"w":0.4,"h":0.5}]', '20:00–07:00', 'MQTT', 'ESPHome', '· nl-abc',
-  '22.5°C', '45%', '61 bpm', '14 per minute', '120 cm', '300 lux',
+  '22,5°C', '45%', '61 bpm', '14 per minute', '120 cm', '300 lux',
   'A server message', 'Another server message', 'boom', '[{"x":0,"y":0,"w":0.25,"h":0.5}]','Found stream — H.264 1920×1080 · two-way audio · PTZ. Port & path filled in.',
   'Recording scope stub', 'Close', '✕', 'Back to § Cameras', 'Back to § Camera', 'Back to § Settings', 'Back to § Camera settings',
   'Unsaved changes.', 'Unsaved changes restored.', 'They are kept on this device only until you press Save.', 'Discard changes', '●',
@@ -561,7 +561,7 @@ describe('#1282 phase 2b-2: ★ every phrase of the Nightlight Camera sensors sc
     expect(screen.getByText(`${M}Joins the room climate on the charts and in each night.`)).toBeInTheDocument();
     expect(screen.getByText(`${M}While room temperature and humidity are on, this camera’s MQTT readings are ignored.`)).toBeInTheDocument();
     const region = screen.getByRole('region', { name: `${M}Right now` });
-    for (const [name, value] of [['Temperature', '22.5°C'], ['Humidity', '45%'], ['Presence', `${M}Someone is there`], ['Heart rate', '61 bpm'], ['Breathing rate', '14 per minute'],
+    for (const [name, value] of [['Temperature', '22,5°C'], ['Humidity', '45%'], ['Presence', `${M}Someone is there`], ['Heart rate', '61 bpm'], ['Breathing rate', '14 per minute'],
       ['Distance', '120 cm'], ['Light', '300 lux'], ['Bed pad', `${M}Occupied`]]) {
       expect(within(region).getByText(`${M}${name}`).nextSibling).toHaveTextContent(value);
     }

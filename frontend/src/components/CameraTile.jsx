@@ -18,12 +18,14 @@ import { cameraState } from '../lib/cameraStatus.js';
 import RecordIcon from './icons/RecordIcon.jsx';
 import ModalActions from './ModalActions.jsx';
 import { useT } from '../lib/I18nContext.jsx';
+import { formatDecimal } from '../lib/numberWords.js';
+import { ENGLISH_DISPLAY } from '../lib/displayLocale.js';
 import { tk } from '../lib/i18n.js';
 import { messageText, fromServer } from '../lib/i18nParts.jsx';
 
 // WORDS (#1282, translations phase 2b-1). Every phrase on the tile goes through t() (keys `camera.*`); which phrase shows is chosen
 // by exactly the logic it was before. What stays as it arrived: the server's own message when a record, reboot or talk request
-// fails (`{ text }`, English until phase 4), the numbers and units of the reading chips and the elapsed timer (phase 3), and the
+// fails (`{ text }`, English until phase 4), the units of the reading chips (their decimal separator follows the language) and the elapsed timer, and the
 // time the mute ends (home-time formatting, phase 3), which a sentence takes as a {time} placeholder. A failure message this tile
 // KEEPS in state (recError, rebootMsg, talkError) is a { key } or { text } and is resolved where it is drawn, so a language that
 // finishes loading after the failure still reaches it (lib/i18nParts.jsx, messageText).
@@ -53,7 +55,7 @@ export function togglePatch(cam, kind) {
 // Room temperature / humidity from MQTT, one entry per available reading, each with its own
 // icon (thermometer / droplet) so the two values read at a glance instead of running together
 // as a "22.5°C · 45%" string.
-export function readingParts(mqtt, tempUnit) {
+export function readingParts(mqtt, tempUnit, display = ENGLISH_DISPLAY) {
   if (!mqtt) return [];
   const parts = [];
   // Number.isFinite, not `typeof === 'number'`: NaN and ±Infinity are both numbers by typeof, and a
@@ -61,7 +63,7 @@ export function readingParts(mqtt, tempUnit) {
   // "NaN°C" on the tile — a reading that is missing must render as nothing, not as a broken number.
   if (Number.isFinite(mqtt.temperature)) {
     const value = tempUnit === 'F' ? (mqtt.temperature * 9) / 5 + 32 : mqtt.temperature;
-    parts.push({ key: 'temp', Icon: Thermometer, text: `${value.toFixed(1)}°${tempUnit}` });
+    parts.push({ key: 'temp', Icon: Thermometer, text: `${formatDecimal(value, 1, display)}°${tempUnit}` });
   }
   if (Number.isFinite(mqtt.humidity)) {
     parts.push({ key: 'humidity', Icon: Droplet, text: `${Math.round(mqtt.humidity)}%` });
@@ -79,16 +81,16 @@ export function readingParts(mqtt, tempUnit) {
 // null for a part that is not reporting right now) and never its MQTT topic's: the server reads one source per camera,
 // so showing MQTT's chips here would put a number on the tile that is not the one the night uses. The server leaves the key
 // off whenever a Nightlight Camera's own climate wins, so it needs no second check here.
-export function cameraReadingParts(camera, tempUnit) {
+export function cameraReadingParts(camera, tempUnit, display = ENGLISH_DISPLAY) {
   // Room climate switched off for this camera: no chips at all (the server also sends no MQTT reading for it).
   if (climateOff(camera)) return [];
   const room = camera?.climate_esphome ?? camera?.mqtt;
   const live = camera?.nightlight_sensors;
-  if (!live || camera?.sensor_source !== 'nightlight-api') return readingParts(room, tempUnit);
+  if (!live || camera?.sensor_source !== 'nightlight-api') return readingParts(room, tempUnit, display);
   const m = live.metrics || {};
   return usesCameraClimate(camera)
-    ? readingParts({ temperature: m.temperature, humidity: m.humidity }, tempUnit)
-    : readingParts(room, tempUnit);
+    ? readingParts({ temperature: m.temperature, humidity: m.humidity }, tempUnit, display)
+    : readingParts(room, tempUnit, display);
 }
 
 // MM:SS for the running recording timer.
@@ -1173,7 +1175,7 @@ export default function CameraTile({ camera, childName, dragHandleProps, refresh
               {snoozeLabel}
             </span>
           )}
-          {cameraReadingParts(camera, settings.temp_unit).map(({ key, Icon, text, title }) => (
+          {cameraReadingParts(camera, settings.temp_unit, home.display).map(({ key, Icon, text, title }) => (
             <span key={key} className="camera-tile__reading" title={title}>
               <Icon size={16} className="camera-tile__reading-icon" aria-hidden="true" />
               {text}

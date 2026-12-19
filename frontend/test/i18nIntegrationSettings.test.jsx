@@ -37,7 +37,7 @@ const storage = () => ({ getItem: () => null, setItem: () => {}, removeItem: () 
 const wrap = (ui, wordFiles = files()) => <I18nProvider registry={REGISTRY} files={wordFiles} storage={storage()} browser={['en']}>{ui}</I18nProvider>;
 const mount = (ui, options = {}, wordFiles) => renderAs(USER, wrap(ui, wordFiles), options);
 const ready = () => waitFor(() => expect(document.documentElement.lang).toBe('fr'));
-const DATA = ['MQTT', 'ESPHome', 'WebRTC', 'HLS', 'Nightlight', 'docker logs', 'docker logs nightlight', 'Camera A', 'ERROR', '50%', '20.0°C', '21.0°C', '22.0°C', '24h', '°C', '%', '✕'];
+const DATA = ['MQTT', 'ESPHome', 'WebRTC', 'HLS', 'Nightlight', 'docker logs', 'docker logs nightlight', 'Camera A', 'ERROR', '50%', '20,0°C', '21,0°C', '22,0°C', '21,0', '24h', '°C', '%', '✕'];
 const seen = new Set();
 const record = () => {
   for (const el of document.body.querySelectorAll('*')) {
@@ -229,8 +229,8 @@ describe('phase 2f: phrases reach integrations and logs', () => {
     mount(<SensorHistoryCard camera={{ id: 'cam', name: 'Camera A' }} />, { settings: { temp_unit: 'C' } });
     await ready();
     expect(await screen.findByText(`${MARKED}Temperature`)).toBeInTheDocument();
-    expect(screen.getByText(`${MARKED}low 20.0°C`)).toBeInTheDocument();
-    expect(screen.getByText(`${MARKED}high 21.0°C`)).toBeInTheDocument();
+    expect(screen.getByText(`${MARKED}low 20,0°C`)).toBeInTheDocument();
+    expect(screen.getByText(`${MARKED}high 21,0°C`)).toBeInTheDocument();
     expect(leftovers()).toEqual([]);
   });
 });

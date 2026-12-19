@@ -11,10 +11,12 @@ import LoadFailed from '../components/LoadFailed.jsx';
 import { loadState } from '../lib/loadState.js';
 import { STATUS_KEYS } from '../lib/nightlightSensors.js';
 import { useT } from '../lib/I18nContext.jsx';
+import { useDisplay } from '../lib/useHomeTime.js';
+import { formatDecimal } from '../lib/numberWords.js';
 import { tk } from '../lib/i18n.js';
 
 // Words (#1282, phase 2b-2): `nightlightCamera.*`. What stays English on purpose: the numbers and their units in "Right now"
-// (Math.round / toFixed, "bpm", "per minute", "cm", "lux", the degree sign and unit letter: phase 3), the device id after the
+// ("bpm", "per minute", "cm", "lux", the degree sign and unit letter; the temperature's decimal separator follows the language), the device id after the
 // firmware, the "couldn't load" notice (LoadFailed, phase 2g) and the server's own message after "Not saved.".
 //
 // A Nightlight Camera's own sensors: whether Nightlight reads them, per group, and what they say right now. The switches
@@ -35,11 +37,11 @@ const GROUP_ROWS = [
 
 // [id, name, value] per reading. The id is the React key (it was the English name; a translated name must never be a key). The NAME
 // and the two-way words ("Someone is there") are translated; the value's number and unit are left exactly as they were (phase 3).
-function readingLines(readings, tempUnit, t) {
+function readingLines(readings, tempUnit, t, display) {
   const r = readings || {};
   const num = (v) => Number.isFinite(v);
   const lines = [];
-  if (num(r.temperature)) lines.push(['temperature', t('nightlightCamera.reading.temperature'), `${(tempUnit === 'F' ? (r.temperature * 9) / 5 + 32 : r.temperature).toFixed(1)}°${tempUnit}`]);
+  if (num(r.temperature)) lines.push(['temperature', t('nightlightCamera.reading.temperature'), `${formatDecimal(tempUnit === 'F' ? (r.temperature * 9) / 5 + 32 : r.temperature, 1, display)}°${tempUnit}`]);
   if (num(r.humidity)) lines.push(['humidity', t('nightlightCamera.reading.humidity'), `${Math.round(r.humidity)}%`]);
   if (num(r.presence)) lines.push(['presence', t('nightlightCamera.reading.presence'), r.presence === 1 ? t('nightlightCamera.reading.someone') : t('nightlightCamera.reading.nobody')]);
   if (num(r.heart_rate)) lines.push(['heart_rate', t('nightlightCamera.reading.heartRate'), `${Math.round(r.heart_rate)} bpm`]);
@@ -52,6 +54,7 @@ function readingLines(readings, tempUnit, t) {
 
 export default function NightlightCameraSettings() {
   const t = useT(); // first hook, before every early return below
+  const display = useDisplay();
   const { id } = useParams();
   const { cameras, loaded: camerasLoaded, error: camerasError, refresh } = useCameras();
   const { settings } = useSettings();
@@ -120,7 +123,7 @@ export default function NightlightCameraSettings() {
 
   const caps = info.capabilities || null;
   const tempUnit = settings?.temp_unit || 'C';
-  const lines = readingLines(info.readings, tempUnit, t);
+  const lines = readingLines(info.readings, tempUnit, t, display);
   const status = info.status || (info.enabled ? 'connecting' : 'off');
 
   return (

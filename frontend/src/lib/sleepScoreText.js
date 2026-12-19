@@ -17,6 +17,7 @@
 import { formatInZone, resolveZone, zonesDiffer, TIME, ENGLISH_DISPLAY } from './homeTime.js';
 import { createTranslator, ENGLISH, tk } from './i18n.js';
 import { durationText } from './timeWords.js';
+import { formatDecimal } from './numberWords.js';
 
 // THE WORDS (#1282, translations phase 2d-2). Every function here that returns words takes the translator as an OPTIONAL last
 // argument and answers English without one, exactly as lib/cameraStatus.js did. That is what lets the PDF report (reportFormat.js,
@@ -119,7 +120,7 @@ export function minutesText(min, t = english) {
 }
 
 const percentText = (frac) => (typeof frac === 'number' && Number.isFinite(frac) ? `${Math.round(frac * 100)}%` : null);
-const oneDecimal = (v) => (typeof v === 'number' && Number.isFinite(v) ? v.toFixed(1) : null);
+const oneDecimal = (v, display) => (typeof v === 'number' && Number.isFinite(v) ? formatDecimal(v, 1, display) : null);
 
 // A clock time the server sends as minutes since 12:00 noon (so an evening and the next morning sit on one line:
 // 19:30 is 450, 07:00 is 1140). It is already a WALL-CLOCK time in the timezone the night was measured in, so it is
@@ -260,9 +261,9 @@ export function componentDetail(c, t = english, display = ENGLISH_DISPLAY) {
       return usual ? t('sleepScore.detail.settling.usual', { value, usual }) : t('sleepScore.detail.settling.plain', { value });
     }
     case 'restlessness': {
-      const value = oneDecimal(c.value);
+      const value = oneDecimal(c.value, display);
       if (!value) return '';
-      const usual = oneDecimal(c.usual);
+      const usual = oneDecimal(c.usual, display);
       return usual ? t('sleepScore.detail.restlessness.usual', { value, usual }) : t('sleepScore.detail.restlessness.plain', { value });
     }
     case 'consistency': {

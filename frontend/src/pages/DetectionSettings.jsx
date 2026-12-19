@@ -10,12 +10,14 @@ import { loadState } from '../lib/loadState.js';
 import LoadFailed from '../components/LoadFailed.jsx';
 import NotFound from './NotFound.jsx';
 import { useT } from '../lib/I18nContext.jsx';
+import { useDisplay } from '../lib/useHomeTime.js';
+import { formatDecimal } from '../lib/numberWords.js';
 import { tk } from '../lib/i18n.js';
 import { bold, boldParts } from '../lib/i18nParts.jsx';
 
 // Words (#1282, phase 2e): `detection.*`. What stays English on purpose: the product name on the first source button ("Nightlight":
 // a brand, like the app's own name elsewhere), the example address in the alert image field (an example, not a word), the units
-// ("dB") and the numbers beside them (toFixed: phase 3), `NotFound` and `LoadFailed` (shared parts: phase 2g), and `CribZonePicker`
+// ("dB"; the number beside it takes the language's decimal separator), `NotFound` and `LoadFailed` (shared parts: phase 2g), and `CribZonePicker`
 // (done in 2b-2). The three screens' titles are KEYS here, never finished sentences: this constant is module-level data.
 export const TITLES = { motion: tk('detection.title.motion'), sound: tk('detection.title.sound'), schedule: tk('detection.title.schedule') };
 
@@ -452,6 +454,7 @@ export function summariseSoundLevel(samples, nowMs) {
 
 function SoundCalibration({ cameraId, sensitivity }) {
   const t = useT();
+  const display = useDisplay();
   const [state, setState] = useState({ phase: 'loading' }); // loading | ok | error
   useEffect(() => {
     let live = true;
@@ -487,12 +490,12 @@ function SoundCalibration({ cameraId, sensitivity }) {
             {state.avg !== null && (
               <>
                 {/* ONE sentence with three bold figures inside it. The two "dB above" figures are a phrase of their own around the
-                    number (toFixed is a formatted value, phase 3); "dB" in the third is a unit, left as it was. The 5 minutes is a
+                    number (formatDecimal puts the language's decimal separator in it); "dB" in the third is a unit, left as it was. The 5 minutes is a
                     constant (LEVEL_WINDOW_MIN): a language words the sentence for 5. */}
                 {' '}{boldParts(t('detection.calibration.levels', {
                   minutes: LEVEL_WINDOW_MIN,
-                  avg: bold(t('detection.calibration.dbAbove', { db: state.avg.toFixed(1) })),
-                  peak: bold(t('detection.calibration.dbAbove', { db: state.peak.toFixed(1) })),
+                  avg: bold(t('detection.calibration.dbAbove', { db: formatDecimal(state.avg, 1, display) })),
+                  peak: bold(t('detection.calibration.dbAbove', { db: formatDecimal(state.peak, 1, display) })),
                   margin: bold(`${margin} dB`),
                 }))}
               </>

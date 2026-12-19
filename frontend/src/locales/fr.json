@@ -674,7 +674,7 @@
     "many": "Choisissez au plus {count} jours.",
     "other": "Choisissez au plus {count} jours."
   },
-  "esphome.export.underOneMb": "moins de 1 MB",
+  "esphome.export.underOneMb": "moins de 1 Mo",
   "esphome.export.updateApp": "Cette version de l’application ne peut pas exporter de fichiers. Passez à la dernière version de l’application, puis réessayez.",
   "esphome.fromSearch": "Depuis votre recherche",
   "esphome.hostPlaceholder": "p. ex. 192.168.1.60",
@@ -1733,6 +1733,9 @@
   "setupGate.open": "La configuration n’est pas terminée.",
   "simulated.badge": "Capteurs simulés",
   "simulated.title": "Cette caméra envoie des mesures inventées (données de test). Elles peuvent être affichées, mais ne font jamais partie des chiffres, du score ni du résumé de sommeil d’une nuit.",
+  "size.gb": "{n} Go",
+  "size.kb": "{n} Ko",
+  "size.mb": "{n} Mo",
   "sleepDetail.alert.generic": "Alerte",
   "sleepDetail.alert.labelRecording": "{label} · enregistrement en cours…",
   "sleepDetail.alert.motion": "Mouvement",
