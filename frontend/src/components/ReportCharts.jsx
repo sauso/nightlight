@@ -2,6 +2,12 @@ import { Link } from 'react-router-dom';
 import { formatDayKey } from '../lib/homeTime.js';
 import { clockText } from '../lib/sleepScoreText.js';
 import { DRIFT_HINT, driftDomain, slotLabel, slotName, spreadText } from '../lib/reportFormat.js';
+import { useT } from '../lib/I18nContext.jsx';
+
+// Words (#1282, phase 2d-2): the chart's own phrases (its group label, the drift charts' descriptions and titles, the hidden table)
+// read from the word files. LEFT ENGLISH on purpose, because lib/reportFormat.js builds them and the PDF report shares them (phase 7):
+// each slot's accessible name and its label (slotName, slotLabel), the spread ("about 20 minutes either way", spreadText) and the
+// hint under the charts (DRIFT_HINT). The clock times and the dates are formatting (phase 3).
 
 // The two pictures on the weekly and monthly report page (issue #1236). Both are hand-rolled, no chart library, and both
 // take a model that lib/reportFormat.js has already worked out: nothing here decides what counts, how a figure is worded or
@@ -26,8 +32,9 @@ import { DRIFT_HINT, driftDomain, slotLabel, slotName, spreadText } from '../lib
 // the app keeps (docs/design-language.md). The slot runs the full height of the chart (about 150px tall) and the best and
 // lowest nights are one wide tap each; a week's seven slots are about 44px wide.
 export function NightBars({ childId, kind, slots }) {
+  const t = useT();
   return (
-    <ol className={`report-bars report-bars--${kind}`} aria-label={`Each night this ${kind}`}>
+    <ol className={`report-bars report-bars--${kind}`} aria-label={kind === 'month' ? t('reportCharts.bars.month') : t('reportCharts.bars.week')}>
       {slots.map((slot, i) => {
         const label = slotLabel(kind, slot.date, i);
         const name = slotName(slot);
@@ -76,6 +83,7 @@ const PAD = { left: 52, right: 8, top: 8, bottom: 8 };
 // but not the quartiles themselves, so the band is drawn as the typical time plus and minus half the spread. For a lopsided set
 // of nights the true middle half sits off-centre by some minutes. The legend says "about".
 export function DriftChart({ title, nights, field, figure }) {
+  const t = useT();
   const dots = nights.map((n, i) => ({ i, date: n.date, value: n[field] })).filter((p) => Number.isFinite(p.value));
   const typical = figure?.ready && Number.isFinite(figure.value) ? figure : null;
   const domain = driftDomain(dots.map((p) => p.value), typical);
@@ -85,9 +93,14 @@ export function DriftChart({ title, nights, field, figure }) {
   const y = (v) => PAD.top + ((domain.hi - v) / (domain.hi - domain.lo)) * (H - PAD.top - PAD.bottom);
   const halfSpread = typical && Number.isFinite(typical.spread) ? typical.spread / 2 : 0;
   const spread = typical ? spreadText(typical.spread) : null;
+  // Three whole sentences (typical time with and without the spread, and none), each a plural phrase on the number of nights drawn:
+  // the count is part of the sentence, so a language can inflect it. `?? ''`: a missing clock time reads as nothing, not the
+  // word "null" the template used to print (it cannot be missing here: `typical` has a finite value).
   const desc = typical
-    ? `Typical time ${clockText(typical.value)}${spread ? `, ${spread}` : ''}. ${dots.length === 1 ? '1 night' : `${dots.length} nights`} shown.`
-    : `${dots.length === 1 ? '1 night' : `${dots.length} nights`} shown. Too few nights for a typical time.`;
+    ? (spread
+      ? t('reportCharts.drift.descTypicalSpread', { count: dots.length, time: clockText(typical.value) ?? '', spread })
+      : t('reportCharts.drift.descTypical', { count: dots.length, time: clockText(typical.value) ?? '' }))
+    : t('reportCharts.drift.descNoTypical', { count: dots.length });
   const id = `report-drift-${field}`;
   return (
     <figure className="report-drift">
@@ -95,10 +108,10 @@ export function DriftChart({ title, nights, field, figure }) {
       <svg className="report-drift__svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-labelledby={`${id}-t ${id}-d`}>
         <title id={`${id}-t`}>{title}</title>
         <desc id={`${id}-d`}>{desc}</desc>
-        {domain.ticks.map((t) => (
-          <g key={t}>
-            <line className="report-axis__line" x1={PAD.left} x2={W - PAD.right} y1={y(t)} y2={y(t)} />
-            <text className="report-axis__text" x={PAD.left - 6} y={y(t)} dy="0.35em" textAnchor="end">{clockText(t)}</text>
+        {domain.ticks.map((tick) => (
+          <g key={tick}>
+            <line className="report-axis__line" x1={PAD.left} x2={W - PAD.right} y1={y(tick)} y2={y(tick)} />
+            <text className="report-axis__text" x={PAD.left - 6} y={y(tick)} dy="0.35em" textAnchor="end">{clockText(tick)}</text>
           </g>
         ))}
         {typical && halfSpread > 0 && (
@@ -115,24 +128,25 @@ export function DriftChart({ title, nights, field, figure }) {
 // report that cannot draw them leaves no empty box. A visually hidden table lists every night's two times: the charts are
 // pictures, and the table is the same numbers for a screen reader (the dots have no accessible names of their own).
 export function DriftCard({ nights, summary }) {
+  const t = useT();
   const has = (f) => nights.some((n) => Number.isFinite(n[f]));
   if (!has('onset_clock') && !has('wake_clock')) return null;
   const rows = nights.filter((n) => Number.isFinite(n.onset_clock) || Number.isFinite(n.wake_clock));
   return (
     <section className="card report-card" aria-labelledby="report-drift-h">
-      <h2 className="card-heading" id="report-drift-h">Fell asleep and got up</h2>
+      <h2 className="card-heading" id="report-drift-h">{t('reportCharts.drift.heading')}</h2>
       <p className="report-hint">{DRIFT_HINT}</p>
-      <DriftChart title="Fell asleep" nights={nights} field="onset_clock" figure={summary.onset_clock} />
-      <DriftChart title="Got up" nights={nights} field="wake_clock" figure={summary.wake_clock} />
+      <DriftChart title={t('reportCharts.drift.fellAsleep')} nights={nights} field="onset_clock" figure={summary.onset_clock} />
+      <DriftChart title={t('reportCharts.drift.gotUp')} nights={nights} field="wake_clock" figure={summary.wake_clock} />
       <table className="report-sr">
-        <caption>Fell asleep and got up, night by night</caption>
-        <thead><tr><th scope="col">Night</th><th scope="col">Fell asleep</th><th scope="col">Got up</th></tr></thead>
+        <caption>{t('reportCharts.drift.tableCaption')}</caption>
+        <thead><tr><th scope="col">{t('reportCharts.drift.night')}</th><th scope="col">{t('reportCharts.drift.fellAsleep')}</th><th scope="col">{t('reportCharts.drift.gotUp')}</th></tr></thead>
         <tbody>
           {rows.map((n) => (
             <tr key={n.date}>
               <th scope="row">{formatDayKey(n.date, { weekday: 'short', month: 'short', day: 'numeric' })}</th>
-              <td>{clockText(n.onset_clock) ?? 'not known'}</td>
-              <td>{clockText(n.wake_clock) ?? 'not known'}</td>
+              <td>{clockText(n.onset_clock) ?? t('reportCharts.drift.notKnown')}</td>
+              <td>{clockText(n.wake_clock) ?? t('reportCharts.drift.notKnown')}</td>
             </tr>
           ))}
         </tbody>

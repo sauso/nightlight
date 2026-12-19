@@ -2,21 +2,29 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../lib/AuthContext.jsx';
 import { api, SLOW_REQUEST_TIMEOUT_MS } from '../lib/api.js';
 import { useHomeTime } from '../lib/useHomeTime.js';
+import { useT } from '../lib/I18nContext.jsx';
+import { tk } from '../lib/i18n.js';
+import { fromServer, messageText } from '../lib/i18nParts.jsx';
 import Modal from './Modal.jsx';
 import ModalActions from './ModalActions.jsx';
 
+// Words (#1282, phase 2d-2): every phrase of this card and its two dialogs reads from the word files (`updatePast.*`). A message held
+// in state is a KEY (or `{ text }` for what the server said, English until phase 4), resolved where it is drawn, so a language that
+// arrives while the dialog is open still reaches it. LEFT ENGLISH on purpose: the durations ("7h 12m"), the clock times, the day
+// label and every count's digits (formatting: phase 3), a child's name (data), and a skip reason this build does not know (the
+// server's own key, shown as it came).
 const reasons = {
-  tracking_off: 'Sleep tracking is off',
-  no_saved_settings: 'Saved settings are unavailable',
-  has_review: 'Someone reviewed this night',
-  owned_by_nightly_job: 'The nightly job is still updating it',
-  partial_data: 'Some minute data or alert history this night needs is missing',
-  reviewed: 'Someone corrected this night',
-  stored_camera_missing: 'The saved camera is missing',
-  would_downgrade: 'Not enough data remains to score it',
-  would_blank_notified_wake: 'Its reported wake time would disappear',
-  would_become_empty: 'The night would become empty',
-  error: 'Could not work out this night',
+  tracking_off: tk('updatePast.reason.trackingOff'),
+  no_saved_settings: tk('updatePast.reason.noSavedSettings'),
+  has_review: tk('updatePast.reason.hasReview'),
+  owned_by_nightly_job: tk('updatePast.reason.ownedByNightlyJob'),
+  partial_data: tk('updatePast.reason.partialData'),
+  reviewed: tk('updatePast.reason.reviewed'),
+  stored_camera_missing: tk('updatePast.reason.storedCameraMissing'),
+  would_downgrade: tk('updatePast.reason.wouldDowngrade'),
+  would_blank_notified_wake: tk('updatePast.reason.wouldBlankNotifiedWake'),
+  would_become_empty: tk('updatePast.reason.wouldBecomeEmpty'),
+  error: tk('updatePast.reason.error'),
 };
 
 function fmtDur(min) {
@@ -25,13 +33,13 @@ function fmtDur(min) {
   const minutes = min % 60;
   return hours ? `${hours}h ${minutes}m` : `${minutes}m`;
 }
-function summary(row, fmtTime) {
-  return `asleep ${fmtDur(row.asleep_minutes)}, wakes ${row.wake_count ?? '—'}, onset ${fmtTime(row.onset_at)}, wake ${fmtTime(row.wake_at)}`;
+// One night's figures as one phrase; each figure is already formatted (a duration, a count, a time), so the phrase only orders them.
+function summary(row, fmtTime, t) {
+  return t('updatePast.summary', { asleep: fmtDur(row.asleep_minutes), wakes: row.wake_count ?? '—', onset: fmtTime(row.onset_at), wake: fmtTime(row.wake_at) });
 }
-const nightCount = (count) => `${count} ${count === 1 ? 'night' : 'nights'}`;
-const leftAsIs = (count) => `${nightCount(count)} ${count === 1 ? 'was left as it is' : 'were left as they are'}`;
 
 export default function UpdatePastNights() {
+  const t = useT();
   const { user } = useAuth();
   const homeTime = useHomeTime();
   const fmtTime = (utc) => utc ? homeTime.time(new Date(`${utc.replace(' ', 'T')}Z`)) : '—';
@@ -39,8 +47,11 @@ export default function UpdatePastNights() {
   const [report, setReport] = useState(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  // A message is a key ({ key }) or the server's text ({ text }), never a finished sentence: see messageText.
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  // What the undo did, as the two numbers (nights restored, nights left as they are), not as a sentence: the words are put
+  // together where they are drawn.
+  const [notice, setNotice] = useState(null);
   const [done, setDone] = useState(false);
   const [confirmUndo, setConfirmUndo] = useState(false);
 
@@ -56,13 +67,13 @@ export default function UpdatePastNights() {
   async function check() {
     setBusy(true);
     setError('');
-    setNotice('');
+    setNotice(null);
     setReport(null);
     setDone(false);
     setOpen(true);
     try {
       setReport(await api.post('/settings/sleep-rewrite', { apply: false }, { timeoutMs: SLOW_REQUEST_TIMEOUT_MS }));
-    } catch (e) { setError(e.message); }
+    } catch (e) { setError(fromServer(e.message)); }
     finally { setBusy(false); }
   }
 
@@ -76,7 +87,7 @@ export default function UpdatePastNights() {
       setLatest(await api.get('/settings/sleep-rewrite'));
       setDone(true);
     } catch (e) {
-      setError(e.message.includes('changed since') ? 'Past nights changed since the check. Check what would change again.' : e.message);
+      setError(e.message.includes('changed since') ? { key: tk('updatePast.error.changed') } : fromServer(e.message));
       setReport(null);
     } finally { setBusy(false); }
   }
@@ -92,53 +103,59 @@ export default function UpdatePastNights() {
       setDone(false);
       setOpen(true);
       const left = Object.values(result.skipped).reduce((sum, count) => sum + count, 0);
-      setNotice(`Restored ${nightCount(result.restored)}.${left ? ` ${leftAsIs(left)}.` : ''}`);
-    } catch (e) { setOpen(true); setError(e.message); }
+      setNotice({ restored: result.restored, left });
+    } catch (e) { setOpen(true); setError(fromServer(e.message)); }
     finally { setConfirmUndo(false); setBusy(false); }
   }
 
+  // "N nights were left as they are." as ONE plural phrase (the count is inside the sentence, so a language can inflect both).
+  const leftAsIs = (count) => t('updatePast.leftAsIs', { count });
+
   return <>
     <section className="card">
-      <h2 className="card-heading">Update past nights</h2>
+      <h2 className="card-heading">{t('updatePast.title')}</h2>
       {/* The same description style and stacked full-width buttons as the cards beside it (Automatic clips, Wake clips):
           a bare <p> read as body text at twice the size, and the buttons had no gap between them (2026-11-24). */}
       <div className="camera-tile__sub" style={{ marginBottom: 12 }}>
-        After sleep scoring changes, check saved nights and choose whether to update them. Nothing runs by itself.
+        {t('updatePast.intro')}
       </div>
       <div className="form-actions" style={{ marginTop: 0 }}>
-        <button type="button" className="btn btn-secondary" onClick={check} disabled={busy}>Check what would change</button>
-        {latest?.undoable && <button type="button" className="btn btn-secondary" onClick={() => setConfirmUndo(true)} disabled={busy}>Undo these changes</button>}
+        <button type="button" className="btn btn-secondary" onClick={check} disabled={busy}>{t('updatePast.check')}</button>
+        {latest?.undoable && <button type="button" className="btn btn-secondary" onClick={() => setConfirmUndo(true)} disabled={busy}>{t('updatePast.undoThese')}</button>}
       </div>
       {latest && !latest.undoable && (
         <div className="camera-tile__sub" role="status" style={{ marginTop: 12 }}>
-          The last update can no longer be undone.{latest.left ? ` ${leftAsIs(latest.left)}.` : ''}
+          {t('updatePast.cannotUndo')}{latest.left ? ` ${leftAsIs(latest.left)}` : ''}
         </div>
       )}
     </section>
-    {open && <Modal title="Update past nights" onClose={() => setOpen(false)} error={error}>
-      {notice && <p role="status">{notice}</p>}
-      <p>Corrected or reviewed nights are never touched. Nights without the minute data or alert history they need are left as they are.</p>
-      {busy && <p>Checking nights…</p>}
+    {open && <Modal title={t('updatePast.title')} onClose={() => setOpen(false)} error={messageText(t, error)}>
+      {notice && <p role="status">{t('updatePast.restored', { count: notice.restored ?? 0 })}{notice.left ? ` ${leftAsIs(notice.left)}` : ''}</p>}
+      <p>{t('updatePast.neverTouched')}</p>
+      {busy && <p>{t('updatePast.checking')}</p>}
       {report && <>
-        <p>{done ? `Updated ${nightCount(report.changed)}` : `${nightCount(report.changed)} would change`}</p>
+        <p>{done ? t('updatePast.updated', { count: report.changed ?? 0 }) : t('updatePast.wouldChange', { count: report.changed ?? 0 })}</p>
         {report.children.map((child) => <div key={child.child_id}>
           <h3>{child.name}</h3>
           {child.changed.map((night) => <p key={night.night_date}>
-            {homeTime.dayLabel(night.night_date)}: {night.figures_changed ? 'Figures changed' : 'Facts only'} — {summary(night.before, fmtTime)} → {summary(night.after, fmtTime)}
+            {t(night.figures_changed ? tk('updatePast.night.figures') : tk('updatePast.night.facts'), {
+              day: homeTime.dayLabel(night.night_date), before: summary(night.before, fmtTime, t), after: summary(night.after, fmtTime, t),
+            })}
           </p>)}
-          <p>{child.unchanged} unchanged</p>
-          {Object.entries(child.skipped).map(([reason, count]) => <p key={reason}>{reasons[reason] || reason}: {count}</p>)}
+          {/* `?? ''` on the two counts: a number the server did not send reads as nothing (as the bare placeholder always did), not as a literal {number}. */}
+          <p>{t('updatePast.unchanged', { number: child.unchanged ?? '' })}</p>
+          {Object.entries(child.skipped).map(([reason, skipped]) => <p key={reason}>{t('updatePast.skipped', { reason: Object.hasOwn(reasons, reason) ? t(reasons[reason]) : reason, number: skipped ?? '' })}</p>)}
         </div>)}
         {!done && <ModalActions><button type="button" className="btn btn-primary" onClick={update} disabled={busy || !report.changed}>
-          Update {nightCount(report.changed)}
+          {t('updatePast.update', { count: report.changed ?? 0 })}
         </button></ModalActions>}
       </>}
     </Modal>}
-    {confirmUndo && <Modal title="Undo the last update?" onClose={() => setConfirmUndo(false)}>
-      <p>Nights saved again or corrected since the update will be left as they are.</p>
+    {confirmUndo && <Modal title={t('updatePast.undoTitle')} onClose={() => setConfirmUndo(false)}>
+      <p>{t('updatePast.undoBody')}</p>
       <ModalActions>
-        <button type="button" className="btn btn-secondary" onClick={() => setConfirmUndo(false)} disabled={busy}>Cancel</button>
-        <button type="button" className="btn btn-danger" onClick={undo} disabled={busy}>Undo</button>
+        <button type="button" className="btn btn-secondary" onClick={() => setConfirmUndo(false)} disabled={busy}>{t('updatePast.cancel')}</button>
+        <button type="button" className="btn btn-danger" onClick={undo} disabled={busy}>{t('updatePast.undo')}</button>
       </ModalActions>
     </Modal>}
   </>;

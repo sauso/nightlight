@@ -11,9 +11,9 @@ import { tk } from '../lib/i18n.js';
 import { messageText } from '../lib/i18nParts.jsx';
 
 // Words (#1282, phase 2c): this log's own phrases read from the word files. LEFT ENGLISH: the age beside each row ("3m ago": a
-// relative time, formatted from numbers: phase 3), the "Protected" badge (ClipProtection.jsx, shared with the clip pages), what a
-// sound was heard as (lib/audioLabel.js, shared), the alert's detail and the camera's name (data), the page's heading and the
-// modal's close button (shared pieces), and a failed request's message, which is shown as it came (phase 4).
+// relative time, formatted from numbers: phase 3), the alert's detail and the camera's name (data), the page's heading and the
+// modal's close button (shared pieces), and a failed request's message, which is shown as it came (phase 4). The "Protected" badge
+// (ClipProtection.jsx) and what a sound was heard as (lib/audioLabel.js, given this `t`) read from the word files since phase 2d-2.
 
 // Detection alerts (motion now, sound later) — see backend lib/detectionEvents.js ALERT. The label is a KEY (tk), looked up where the
 // row is drawn; a type this build does not know is shown as the server named it.
@@ -126,7 +126,7 @@ export default function RecentAlerts() {
             const meta = TYPE_META[ev.type] || { label: ev.type, className: '' };
             const typeWord = meta.labelKey ? t(meta.labelKey) : meta.label;
             const when = parseUtc(ev.created_at);
-            const audioLabel = ev.type === 'sound' ? audioLabelText(ev.audio_label) : null;
+            const audioLabel = ev.type === 'sound' ? audioLabelText(ev.audio_label, t) : null;
             return (
               <li key={ev.id} className="event-log__row">
                 <span className={`event-log__dot ${meta.className}`} aria-hidden="true" />

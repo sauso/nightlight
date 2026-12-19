@@ -249,6 +249,17 @@ describe('#1282 phase 2d-1: ★ every phrase of the sleep detail page comes from
     });
   });
 
+  // SleepDetail hands its translator to the shared helpers (lib/nightView.js describeSettings, lib/audioLabel.js audioLabelText). A stub that
+  // words their phrases differently from English is the only way to see that it did: pass `t` nowhere and the page shows the English forms.
+  test('the settings text and a sound alert\'s label come from the language, because the page passes its translator to the shared helpers', async () => {
+    const words = { ...FRENCH, 'nightView.describe': '{camera} / {window} / {tz}', 'audioLabel.cry': 'Pleurs' };
+    const { user, container } = await page({ night: { ...RICH, scoring_view: view('current') }, wrap: (ui) => wrapped(ui, { files: files(words) }) });
+    expect(container.querySelector('.sleep-settings-view')).toHaveTextContent('Réglages actuels (Door cam / 19:30–07:00 / UTC).');
+    for (const head of container.querySelectorAll('.sleep-wakes__head[aria-expanded="false"]')) await user.click(head);
+    expect(screen.getAllByText('Pleurs', { exact: false }).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Crying', { exact: false })).toBeNull();
+  });
+
   test('the rows: an expanded wake-up with alerts and clips of every kind, the morning row, and the Room activity tab', async () => {
     const { user, container } = await page({ night: RICH });
     expect(container.querySelector('.sleep-events__morning-label')).toHaveTextContent(`${M}Up for the day`);

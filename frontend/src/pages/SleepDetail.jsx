@@ -423,21 +423,20 @@ function SettingsViewLine({ night }) {
   if (!night?.scoring_view || night.status === 'off') return null;
   const v = night.scoring_view;
   const showingSaved = v.applied === 'stored';
-  // `describeSettings` (lib/nightView.js) returns a finished English phrase ("Bed cam, 19:30–07:00, Australia/Melbourne", with "no camera"
-  // and "a camera that no longer exists" for the two cases without a name). RecomputeNight (phase 2d-2) shares it, so it stays English
-  // for now and the sentence takes it whole as {settings}.
+  // `describeSettings` (lib/nightView.js) returns one phrase ("Bed cam, 19:30–07:00, Australia/Melbourne", with "no camera" and "a camera
+  // that no longer exists" for the two cases without a name); since phase 2d-2 it takes `t`, and the sentence takes it whole as {settings}.
   let text;
   if (showingSaved && savedCameraGone(night)) {
     text = t('sleepDetail.settingsView.cameraGone');
   } else if (showingSaved) {
     // The saved numbers came from older rules: the replay can match the settings but not the rules (plan R3). Two whole sentences, one
     // with the extra sentence in it, so a translator can word the pair as one.
-    const settings = describeSettings(v.stored, v.camera_names?.stored);
+    const settings = describeSettings(v.stored, v.camera_names?.stored, t);
     text = v.algo_differs
       ? t('sleepDetail.settingsView.savedEarlierRules', { settings })
       : t('sleepDetail.settingsView.saved', { settings });
   } else {
-    text = t('sleepDetail.settingsView.current', { settings: describeSettings(v.current, v.camera_names?.current) });
+    text = t('sleepDetail.settingsView.current', { settings: describeSettings(v.current, v.camera_names?.current, t) });
   }
   return (
     <div className="card sleep-settings-view">
@@ -910,7 +909,7 @@ function AlertRow({ a, fmtTime, onPlay }) {
   const hasClip = a.clip_status === 'ready';
   // Same rule as the alert lists (#1159): only a sound alert shows what the clip's audio was heard to be. The alert query
   // returns the stored label on any row, so the type check lives here, as it does in AlertList and RecentAlerts.
-  const heard = a.type === 'sound' ? audioLabelText(a.audio_label) : null;
+  const heard = a.type === 'sound' ? audioLabelText(a.audio_label, t) : null;
   const thumb = a.snapshot ? (
     <img className="sleep-wakes__thumb" src={api.url(`/cameras/alerts/${a.id}/snapshot`)} alt="" loading="lazy" />
   ) : (
