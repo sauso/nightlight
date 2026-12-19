@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Download, ExternalLink } from 'lucide-react';
 import { api, SLOW_REQUEST_TIMEOUT_MS } from '../lib/api.js';
 import { isNativeApp, hasFileExport, saveToDownloads, saveTextFile } from '../lib/nativeBridge.js';
+import { useT } from '../lib/I18nContext.jsx';
+import { tk } from '../lib/i18n.js';
+import { bold, boldParts, markedParts } from '../lib/i18nParts.jsx';
 
 // Where self-hosters file bugs. Prefilled with the bundle reminder so the attachment isn't forgotten.
 const ISSUE_URL =
@@ -15,6 +18,7 @@ const ISSUE_URL =
 // server and saves it as a file the user can attach to a GitHub issue. Nothing is uploaded from
 // here — the download stays on their device so they can review it before sharing.
 export default function DiagnosticsCard({ title }) {
+  const t = useT();
   // idle → building the bundle → 'done' (held briefly so it can't be re-tapped while the phone is
   // still saving/opening the file — the flash-and-retry that produced several downloads before).
   const [state, setState] = useState('idle'); // 'idle' | 'busy' | 'done'
@@ -38,19 +42,20 @@ export default function DiagnosticsCard({ title }) {
       const text = JSON.stringify(bundle, null, 2);
       let msg = '';
       if (isNativeApp()) {
+        // Keep our own outcomes as keys until render: a language file can arrive while the result is shown.
         // An old installed app (running this newer web UI) may predate the file-export plugins — say
         // so plainly instead of a mystery "couldn't save".
         if (!hasFileExport()) {
-          throw new Error('This version of the app can’t export files. Update to the latest app version and try again.');
+          throw { key: tk('diagnostics.error.exportUnavailable') };
         }
         // Native app: save straight into the phone's Downloads folder so it's easy to attach to a
         // GitHub issue. If that fails (e.g. older Android), fall back to the OS share sheet.
         if (await saveToDownloads(filename, text, 'application/json')) {
-          msg = 'Saved to your Downloads folder.';
+          msg = { key: tk('diagnostics.savedDownloads') };
         } else if (await saveTextFile(filename, text)) {
-          msg = 'Shared — pick "Save to Files" to keep a copy.';
+          msg = { key: tk('diagnostics.shared') };
         } else {
-          throw new Error("Couldn't save the file on this device.");
+          throw { key: tk('diagnostics.error.saveDevice') };
         }
       } else {
         // Browser: a normal blob download.
@@ -70,32 +75,28 @@ export default function DiagnosticsCard({ title }) {
       setState('done');
       doneTimer.current = setTimeout(() => { setState('idle'); setSavedMsg(''); busyRef.current = false; }, 4000);
     } catch (err) {
-      setError(err.message || 'Failed to build diagnostics');
+      setError(err?.key ? err : err?.message ? { text: err.message } : { key: tk('diagnostics.error.build') });
       setState('idle');
       busyRef.current = false;
     }
   }
 
-  const label = state === 'busy' ? 'Preparing…' : state === 'done' ? 'Downloaded ✓' : 'Download diagnostics';
+  const label = state === 'busy' ? t('diagnostics.preparing') : state === 'done' ? t('diagnostics.downloaded') : t('diagnostics.download');
 
   return (
     <div className="card">
       {title && <h2 className="card-heading">{title}</h2>}
       <div className="camera-tile__sub" style={{ marginBottom: 12 }}>
-        Hit a bug? Download a diagnostics bundle and attach it to a GitHub issue — it packages your
-        version and build, host/runtime info, camera &amp; detection settings, live stream status,
-        and recent logs into one file to help pin down the problem.{' '}
-        <strong>No passwords or tokens are included</strong>, and children, cameras and user accounts
-        appear as Child 1, Camera 1 and User 1, with birthdays left out. It <strong>does</strong>{' '}
-        still include your camera and MQTT addresses and topics, your timezone, and the time of each
-        event, which shows when a child slept, so open the file and review it before sharing. Found
-        something sensitive in it anyway, or have a security concern?{' '}
-        <a href="https://github.com/sauso/nightlight/blob/main/SECURITY.md" target="_blank" rel="noreferrer">
-          Report it privately
-        </a>{' '}
-        instead of a public issue.
+        {t('diagnostics.bugQuestion')}{' '}
+        {t('diagnostics.bundleHelp')}{' '}
+        {boldParts(t('diagnostics.redaction', { noSecrets: bold(t('diagnostics.noSecrets')) }))}{' '}
+        {boldParts(t('diagnostics.sensitiveContents', { does: bold(t('diagnostics.does')) }))}{' '}
+        {t('diagnostics.securityQuestion')}{' '}
+        {markedParts(t('diagnostics.privateReport', { link: bold(t('diagnostics.privateLink')) }), (value, key) => (
+          <a key={key} href="https://github.com/sauso/nightlight/blob/main/SECURITY.md" target="_blank" rel="noreferrer">{value}</a>
+        ))}
       </div>
-      {error && <div className="error-banner" style={{ marginBottom: 12 }}>{error}</div>}
+      {error && <div className="error-banner" style={{ marginBottom: 12 }}>{error.key ? t(error.key) : error.text}</div>}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <button className="btn btn-primary" onClick={download} disabled={state !== 'idle'}>
           <Download size={16} aria-hidden="true" />
@@ -103,11 +104,11 @@ export default function DiagnosticsCard({ title }) {
         </button>
         <a className="btn btn-secondary" href={ISSUE_URL} target="_blank" rel="noreferrer">
           <ExternalLink size={16} aria-hidden="true" />
-          Report an issue
+          {t('diagnostics.reportIssue')}
         </a>
       </div>
       {savedMsg && (
-        <div className="camera-tile__sub" style={{ marginTop: 10, color: 'var(--live)' }}>{savedMsg}</div>
+        <div className="camera-tile__sub" style={{ marginTop: 10, color: 'var(--live)' }}>{t(savedMsg.key)}</div>
       )}
     </div>
   );

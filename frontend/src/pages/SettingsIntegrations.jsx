@@ -7,15 +7,25 @@ import MqttIcon from '../components/icons/MqttIcon.jsx';
 import EsphomeIcon from '../components/icons/EsphomeIcon.jsx';
 import { hubBadge } from '../lib/esphomeUi.js';
 import NavRow from '../components/NavRow.jsx';
+import { useT } from '../lib/I18nContext.jsx';
+import { tk } from '../lib/i18n.js';
 
 const BACK = { state: { from: { to: '/settings/integrations', label: 'Integrations' } } };
 const ITEMS = [
-  { key: 'notifications', to: '/settings/integrations/notifications', Icon: Bell, label: 'Push notifications', desc: 'Set up phone alerts for motion and sound detection' },
-  { key: 'mqtt', to: '/settings/integrations/mqtt', Icon: MqttIcon, label: 'MQTT', desc: 'Connect your MQTT broker' },
-  { key: 'esphome', to: '/settings/integrations/esphome', Icon: EsphomeIcon, label: 'ESPHome', desc: 'Collect readings from ESPHome sensors' },
+  { key: 'notifications', to: '/settings/integrations/notifications', Icon: Bell, labelKey: tk('integrations.push'), descKey: tk('integrations.pushDesc') },
+  { key: 'mqtt', to: '/settings/integrations/mqtt', Icon: MqttIcon, label: 'MQTT', descKey: tk('integrations.mqttDesc') },
+  { key: 'esphome', to: '/settings/integrations/esphome', Icon: EsphomeIcon, label: 'ESPHome', descKey: tk('integrations.esphomeDesc') },
 ];
+// hubBadge is shared with the ESPHome settings page; translate its known words here while keeping
+// an unknown status from a newer server visible as the helper returned it.
+const BADGE_KEYS = {
+  Connected: tk('integrations.connected'),
+  Disconnected: tk('integrations.disconnected'),
+  Off: tk('integrations.off'),
+};
 
 export default function SettingsIntegrations() {
+  const t = useT();
   const navigate = useNavigate();
   const [mqtt, setMqtt] = useState(null);
   const [esphome, setEsphome] = useState(null);
@@ -23,25 +33,26 @@ export default function SettingsIntegrations() {
   // The links remain available if a status request fails; no badge means its state is unknown.
   useEffect(() => { api.get('/settings/mqtt/status').then(setMqtt).catch(() => {}); }, []);
   useEffect(() => { api.get('/esphome/devices').then(setEsphome).catch(() => {}); }, []);
-  const esphomeBadge = hubBadge(esphome);
+  const rawEsphomeBadge = hubBadge(esphome);
+  const esphomeBadge = rawEsphomeBadge && { ...rawEsphomeBadge, text: Object.hasOwn(BADGE_KEYS, rawEsphomeBadge.text) ? t(BADGE_KEYS[rawEsphomeBadge.text]) : rawEsphomeBadge.text };
   const mqttBadge = mqtt
     ? (mqtt.connected
-        ? { text: 'Connected', cls: 'status-badge--ok' }
+        ? { text: t('integrations.connected'), cls: 'status-badge--ok' }
         : mqtt.enabled
-          ? { text: 'Disconnected', cls: 'status-badge--bad' }
-          : { text: 'Off', cls: 'status-badge--off' })
+          ? { text: t('integrations.disconnected'), cls: 'status-badge--bad' }
+          : { text: t('integrations.off'), cls: 'status-badge--off' })
     : null;
 
   return (
     <>
-      <AppHeader title="Integrations" back={{ to: '/settings', label: 'Settings' }} />
+      <AppHeader title={t('settings.hub.integrations.label')} back={{ to: '/settings', label: t('settings.title') }} />
       <main className="app-main">
         <div className="page-intro">
-          Connect Nightlight to notification services, your MQTT broker and ESPHome sensors.
+          {t('integrations.intro')}
         </div>
         <div className="card" style={{ padding: 0 }}>
           {ITEMS.map(({ key, ...item }) => (
-            <NavRow key={key} Icon={item.Icon} label={item.label} sub={item.desc}
+            <NavRow key={key} Icon={item.Icon} label={item.labelKey ? t(item.labelKey) : item.label} sub={t(item.descKey)}
               badge={key === 'mqtt' ? mqttBadge : key === 'esphome' ? esphomeBadge : null}
               onClick={() => navigate(item.to, BACK)} />
           ))}

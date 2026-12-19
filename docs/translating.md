@@ -4,7 +4,8 @@
 > (the navigation bar, the Settings menu, the screens you see before signing in, the setup guide, the Account page, the
 > live view, the camera list, the camera settings screens, the Children tab and a child's page, a child's settings,
 > the two logs under Settings, the sleep detail page, the rest of the sleep screens, General settings, Recording settings,
-> the Motion, Sound and Alert schedule settings, Clip management and the recordings and timelapse cards already do), and there are two
+> the Motion, Sound and Alert schedule settings, Clip management, the recordings and timelapse cards, the Integrations hub,
+> the Logs page and its log and diagnostics cards, and the room climate history card already do), and there are two
 > language pickers, but both stay hidden while English is the only language on the list, so nothing looks different yet.
 > The steps for adding a language are marked as planned: they start working once more screens use the word files, in
 > later updates.
@@ -164,8 +165,9 @@ dialog included), the **Motion detection**, **Sound detection** and **Alert sche
 **Recordings** and **Timelapse** cards, the date filter on the clip list, the "Delete clip" and "Delete recording"
 questions, and a camera's **Recording and alerts** panel read the word files. What stays English for now:
 
-- **MQTT, ESPHome, room climate and push settings, remote access, and the logs and diagnostics screens** are
-  translated in a later update, together with the other camera-side settings.
+- **MQTT, ESPHome, room climate and push settings, and remote access** are translated in a later update.
+  The Integrations hub, the Logs page, its log controls and diagnostics card, and the room climate history card
+  already read the word files. The server card on Logs stays English with the other shared parts.
 - **Parts shared with other screens**: the "couldn't load" notice ("Couldn't load clips" and its Retry), the dialog's
   close button, the "unsaved changes" notice, the clip and recording players' own buttons (download, close), and the
   protect and unprotect buttons with the line that explains protection. They move when the shared parts do.
@@ -210,7 +212,8 @@ and its dialog, "Update past nights", the report link and the "Protected" badge 
 
 This does not work end to end yet: only the navigation bar, the Settings menu, the screens before sign-in, the setup
 guide, the Account page, the live view with the camera list, the camera settings screens, the children and alert
-screens, the sleep screens and the recording, detection and clip screens read the word files so far, and no language file ships.
+screens, the sleep screens, the recording, detection and clip screens, the Integrations hub, the Logs page and its log
+and diagnostics cards, and the room climate history card read the word files so far, and no language file ships.
 Once more screens do, adding a language will be:
 
 1. Copy `frontend/src/locales/en.json` to `frontend/src/locales/<code>.json` and translate the phrases. Keep every

@@ -3,6 +3,8 @@ import { Thermometer, Droplet } from 'lucide-react';
 import { api } from '../lib/api.js';
 import SimulatedBadge from './SimulatedBadge.jsx';
 import { useSettings } from '../lib/SettingsContext.jsx';
+import { useT } from '../lib/I18nContext.jsx';
+import { bold, boldParts } from '../lib/i18nParts.jsx';
 
 // Last-24h temperature & humidity for a camera that has an MQTT sensor topic, shown on the Child
 // detail page. Readings come from the sensor_readings history (sampled every 5 min server-side);
@@ -38,6 +40,7 @@ function Sparkline({ points, color, height = 56 }) {
 }
 
 function Series({ Icon, label, color, unit, points, format }) {
+  const t = useT();
   if (points.length === 0) return null;
   const vals = points.map((p) => p.v);
   const last = vals[vals.length - 1];
@@ -51,14 +54,15 @@ function Series({ Icon, label, color, unit, points, format }) {
       </div>
       <Sparkline points={points} color={color} />
       <div className="sensor-series__range">
-        <span>low {format(lo)}{unit}</span>
-        <span>high {format(hi)}{unit}</span>
+        <span>{t('sensorHistory.low', { value: `${format(lo)}${unit}` })}</span>
+        <span>{t('sensorHistory.high', { value: `${format(hi)}${unit}` })}</span>
       </div>
     </div>
   );
 }
 
 export default function SensorHistoryCard({ camera }) {
+  const t = useT();
   const { settings } = useSettings();
   const toF = settings.temp_unit === 'F';
   const [readings, setReadings] = useState(null); // null = loading
@@ -90,19 +94,19 @@ export default function SensorHistoryCard({ camera }) {
     <div className="card sensor-card">
       {/* Icon and 15px bold title, the same heading as Timelapse, Recent alerts and Recordings (owner, staging phone 2026-11-13: this
           one was still the 12px grey label). */}
-      <div className="sensor-card__title"><Thermometer size={16} aria-hidden="true" /> Room climate · last 24h
+      <div className="sensor-card__title"><Thermometer size={16} aria-hidden="true" /> {t('sensorHistory.title', { period: '24h' })}
         {anySimulated && <SimulatedBadge className="sensor-card__badge" />}
       </div>
       {!hasData ? (
         <div className="camera-tile__sub" style={{ padding: '6px 2px' }}>
-          Collecting data — temperature and humidity will chart here once a few readings come in from
-          <strong> {camera.name}</strong>.
+          {/* A camera can have no name yet; an absent placeholder must not appear as {camera}. */}
+          {boldParts(t('sensorHistory.collecting', { camera: bold(camera.name ?? '') }))}
         </div>
       ) : (
         <div className="sensor-grid">
-          <Series Icon={Thermometer} label="Temperature" color="#e0894a" unit={`°${settings.temp_unit}`}
+          <Series Icon={Thermometer} label={t('sensorHistory.temperature')} color="#e0894a" unit={`°${settings.temp_unit}`}
             points={temp} format={(v) => v.toFixed(1)} />
-          <Series Icon={Droplet} label="Humidity" color="#4f9bd6" unit="%"
+          <Series Icon={Droplet} label={t('sensorHistory.humidity')} color="#4f9bd6" unit="%"
             points={humidity} format={(v) => String(Math.round(v))} />
         </div>
       )}
