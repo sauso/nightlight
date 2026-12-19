@@ -111,7 +111,7 @@ test('Users sessions and the TV revocation question translate as whole sentences
   clean(dialog, ['Tablet']);
   await view.user.click(within(dialog).getByRole('button', { name: text('users.cancel') }));
   expect(screen.queryByRole('dialog')).toBeNull();
-  clean(document.querySelector('.app-main'), ['CP', 'Care Person', 'care', '·', 'just now', 'Tablet', 'TV']);
+  clean(document.querySelector('.app-main'), ['CP', 'Care Person', 'care', '·', 'Tablet', 'TV']);
 });
 
 test('the one-session label uses the marked singular and a missing device does not leak a placeholder', async () => {

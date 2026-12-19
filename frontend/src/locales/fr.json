@@ -2160,6 +2160,7 @@
   "time.agoLong.seconds": "il y a {n} s",
   "time.dur.hm": "{h} h {m} min",
   "time.dur.m": "{m} min",
+  "time.hours": "{n} h",
   "time.seconds": "{n} s",
   "timelapse.cancel": "Annuler",
   "timelapse.confirm": "Supprimer ce timelapse ? Il ne peut pas être reconstruit — les images qui ont servi à le créer n’existent plus.",

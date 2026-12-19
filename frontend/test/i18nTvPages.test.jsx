@@ -238,7 +238,7 @@ test('the TV refusal notice uses the word file after a denied poll', async () =>
 
 test('★ the request age on the review card is a marked phrase: "just now", and a counted one (phase 3b)', async () => {
   const sql = (ms) => new Date(Date.now() - ms).toISOString().replace('T', ' ').replace(/\.\d+Z$/, '');
-  for (const [ms, expected] of [[5e3, M + 'requested just now'], [3 * 60e3, M + 'requested 3 minutes ago']]) {
+  for (const [ms, expected] of [[5e3, M + 'requested just now'], [60e3, M + 'requested 1 minute ago'], [3 * 60e3, M + 'requested 3 minutes ago']]) {
     const pending = { label: 'TV', device: 'Device', created_at: sql(ms) };
     vi.spyOn(api, 'post').mockImplementation((path) => path.endsWith('/pending') ? Promise.resolve(pending) : Promise.resolve({}));
     const view = open(<Routes><Route path="/pair" element={<PairTv />} /></Routes>, ADMIN, { route: '/pair' });
@@ -259,9 +259,9 @@ test('every TV phrase is reached as a whole marked phrase', () => {
   const missing = [];
   for (const [key, value] of Object.entries(ENGLISH)) {
     if (!AREAS.test(key)) continue;
-    // A counted phrase is an object of forms (one, other); one scenario reaches the form for its count, so any form seen counts.
+    // A counted phrase is an object of forms (English: one, other); every form must be reached by some scenario above.
     const forms = typeof value === 'string' ? [value] : Object.values(value);
-    if (!forms.some((form) => [...seen].some((line) => pattern(squash(form)).test(line)))) missing.push(key);
+    if (!forms.every((form) => [...seen].some((line) => pattern(squash(form)).test(line)))) missing.push(key);
   }
   expect(missing).toEqual([]);
 });

@@ -13,7 +13,7 @@ import { tk } from '../lib/i18n.js';
 import { messageText } from '../lib/i18nParts.jsx';
 
 // Words (#1282, phase 2e): `recordings.*`. What stays English on purpose: MediaPlayerModal's own buttons and the Modal's close button
-// (shared parts: phase 2g), the camera's name, the dates, times and lengths (phase 3: `when`, `clock`, the "12s" after a time), the
+// (shared parts: phase 2g), the camera's name (the dates, times and lengths follow the language since phases 3a and 3b), the
 // ", " that joins a row's name and details into its accessible name and the " · " between a camera and its time, and the file name a
 // download is saved under. The two messages kept in state (the older-recordings failure, a delete's failure) hold a KEY or { text },
 // resolved where they are drawn, so a language that arrives late reaches them.

@@ -21,7 +21,8 @@ export function agoShort(t = english, unit, n) {
     case 'now': return t('time.ago.now');
     case 'm': return t('time.ago.minutes', { n });
     case 'h': return t('time.ago.hours', { n });
-    default: return t('time.ago.days', { n });
+    case 'd': return t('time.ago.days', { n });
+    default: throw new Error(`timeWords.agoShort: unknown unit ${unit}`); // a typo must not read as "days"
   }
 }
 
@@ -33,9 +34,13 @@ export function agoLong(t = english, unit, n) {
     case 's': return t('time.agoLong.seconds', { n });
     case 'm': return t('time.agoLong.minutes', { n });
     case 'h': return t('time.agoLong.hours', { n });
-    default: return t('time.agoLong.days', { n });
+    case 'd': return t('time.agoLong.days', { n });
+    default: throw new Error(`timeWords.agoLong: unknown unit ${unit}`);
   }
 }
+
+// "24h": a whole number of hours as a window ("last 24h"), not a duration with minutes.
+export const hoursText = (t = english, n) => t('time.hours', { n });
 
 // "42s": a clip, a recording or a timelapse's length.
 export const secondsText = (t = english, n) => t('time.seconds', { n });

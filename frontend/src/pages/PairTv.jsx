@@ -70,9 +70,12 @@ export function displayCode(raw) {
   return String(raw ?? '').trim().toUpperCase();
 }
 
+// What requestedAgo says with no translator (the tests, any plain caller).
+const english = createTranslator(ENGLISH);
+
 // `created_at` is a SQLite datetime with no zone marker, which is UTC (the same reading as the sessions list and the rest of the
 // app: append 'Z'). Whole minutes, because "requested 3 minutes ago" is all a person needs to see that it is the TV in front of them.
-export function requestedAgo(createdAt, now = Date.now(), t = createTranslator({})) {
+export function requestedAgo(createdAt, now = Date.now(), t = english) {
   const then = new Date(`${createdAt}Z`).getTime();
   if (!Number.isFinite(then)) return null;
   const minutes = Math.max(0, Math.floor((now - then) / 60000));

@@ -17,8 +17,8 @@ import { tk } from '../lib/i18n.js';
 
 // Words (#1282, phase 2d-2): the card and its "Why this score?" sheet read from the word files (`sleepScoreCard.*`; the score words,
 // reasons and per-part sentences come from lib/sleepScoreText.js, which takes this `t`). LEFT ENGLISH on purpose: the night summary's
-// blurb (lib/nightSummaryPhrases.js: the owner's voice rules and a native reader, phase 6), and every duration, clock time,
-// temperature, percentage and count of minutes (formatting: phase 3). Each of those sits inside a sentence of ours as a {placeholder}.
+// blurb (lib/nightSummaryPhrases.js: the owner's voice rules and a native reader, phase 6), and every temperature, percentage and count
+// (formatting: phase 3c). Durations and clock times read the word files and the language since phase 3a and 3b. Each of those sits inside a sentence of ours as a {placeholder}.
 const ORDER = ['duration', 'continuity', 'settling', 'restlessness', 'consistency'];
 // The nightly job rechecks the end of a window for three hours (sleepAnalysis.runNightlySleepJob).
 // The server's provisional flag, rather than this offset, decides whether the note appears.

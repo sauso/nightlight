@@ -40,7 +40,7 @@ import { bold, boldParts } from '../lib/i18nParts.jsx';
 //     without one, so the tests that call them bare, and any other caller, see what they always did;
 //   - nothing that is shown later holds a finished sentence: the timeline's hover bubble keeps the SLEEP STATE (`stateName`) and
 //     words it at render, so a language that arrives while it is open still reaches it;
-//   - what stays English on purpose (phase 3 formatting: clock times, durations, units, the dash between two times; phase 4: the
+//   - what stays English on purpose (phase 3c formatting: units and decimals; the dash between two times; phase 4: the
 //     server's own text; and the components this page embeds that are not this PR's) is listed in docs/translating.md.
 const english = createTranslator(ENGLISH);
 // The space that separates an icon from the words after it is layout, not a word: it stays out of the word file.

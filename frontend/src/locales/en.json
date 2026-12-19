@@ -2115,6 +2115,7 @@
   "time.agoLong.seconds": "{n} s ago",
   "time.dur.hm": "{h}h {m}m",
   "time.dur.m": "{m}m",
+  "time.hours": "{n}h",
   "time.seconds": "{n}s",
   "timelapse.cancel": "Cancel",
   "timelapse.confirm": "Delete this timelapse? It can’t be rebuilt — the frames it was made from are gone.",

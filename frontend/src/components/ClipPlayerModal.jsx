@@ -13,7 +13,7 @@ import { fromServer, messageText } from '../lib/i18nParts.jsx';
 
 // Words (#1282, phase 2e): `clipPlayer.*` (the delete controls and their failures) and `clip.type.*` (the type in the title). What
 // stays English on purpose: MediaPlayerModal's own buttons, ProtectButton and ProtectionNote's line (shared parts: phase 2g), the
-// camera's name, and the date, time and length beside the title (phase 3). The two failures are kept in state as a KEY or { text }
+// camera's name. (The date, time and length beside the title follow the language since phases 3a and 3b.) The two failures are kept in state as a KEY or { text }
 // (the server's reason), resolved where they are drawn, so a language that arrives late reaches them.
 //
 // The in-app clip player: a detection event's recorded clip, with download and (optional) delete.

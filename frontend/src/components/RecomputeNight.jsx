@@ -15,7 +15,7 @@ import ModalActions from './ModalActions.jsx';
 // the component keeps in state is a KEY (`{ key, params }`) or the server's text (`{ text }`, English until phase 4), resolved where it
 // is drawn, so a language that arrives while the dialog is open still reaches it. The two sentences that name the review button quote
 // its words by taking `reviewNight.changeTold` as a placeholder, so the sentence and the button can never disagree. LEFT ENGLISH on
-// purpose: the figures in the table (clock times from `fmtTime`, durations, counts: formatting, phase 3) and the camera names and
+// purpose: the counts in the table (formatting, phase 3c; the clock times and durations follow the language) and the camera names and
 // window and zone the settings line quotes (data).
 
 // Durations read as "9h 01m" here, matching the summary card this dialog is comparing against.

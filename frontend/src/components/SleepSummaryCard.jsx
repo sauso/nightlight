@@ -16,8 +16,8 @@ import { tk } from '../lib/i18n.js';
 
 // Words (#1282, phase 2d-2): every phrase of this card reads from the word files (`sleepSummary.*`; the score words come from
 // lib/sleepScoreText.js, which takes this `t`). LEFT ENGLISH on purpose: the night summary's headline (lib/nightSummaryPhrases.js: the
-// owner's voice rules and a native reader, phase 6), the durations ("10h 37m"), the date ("Mon, Nov 9"), the time in "after 7:00 AM"
-// and the heart-rate and breathing numbers (all formatting: phase 3). The accessible name is built from whole phrases that each name
+// owner's voice rules and a native reader, phase 6), and the heart-rate and breathing numbers (formatting: phase 3c). The durations ("10h 37m"),
+// the date ("Mon, Nov 9") and the time in "after 7:00 AM" follow the language since phases 3a and 3b. The accessible name is built from whole phrases that each name
 // the part they carry, so a language can reorder or re-punctuate them.
 
 // Sleep summary in the Child detail hero. Reads the LIVE endpoint: while a night is in progress it shows
