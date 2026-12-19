@@ -6,6 +6,7 @@ import { useAuth } from '../lib/AuthContext.jsx';
 import { nightDetailPath, settingsParts } from '../lib/nightView.js';
 import { useT } from '../lib/I18nContext.jsx';
 import { tk } from '../lib/i18n.js';
+import { durationText } from '../lib/timeWords.js';
 import { bold, boldParts, fromServer, messageText } from '../lib/i18nParts.jsx';
 import Modal from './Modal.jsx';
 import ModalActions from './ModalActions.jsx';
@@ -18,11 +19,9 @@ import ModalActions from './ModalActions.jsx';
 // window and zone the settings line quotes (data).
 
 // Durations read as "9h 01m" here, matching the summary card this dialog is comparing against.
-function fmtDur(min) {
+function fmtDur(min, t) {
   if (min == null) return null;
-  const h = Math.floor(min / 60);
-  const m = min % 60;
-  return h ? `${h}h ${m}m` : `${m}m`;
+  return durationText(t, min);
 }
 
 // A night today's settings cannot score (PR 3, plan R1): its dialog offers only the stored-settings re-score.
@@ -276,8 +275,8 @@ export default function RecomputeNight({ childId, date, night, fmtTime, onRecomp
   const rows = open && stored && showTable ? [
     [t('recompute.row.fellAsleep'), fmtTime(stored.onset_at), fmtTime(afterNight.onset_at)],
     [t('recompute.row.woke'), fmtTime(stored.wake_at), fmtTime(afterNight.wake_at)],
-    [t('recompute.row.asleep'), fmtDur(stored.asleep_minutes), fmtDur(afterNight.asleep_minutes)],
-    [t('recompute.row.awake'), fmtDur(stored.awake_minutes), fmtDur(afterNight.awake_minutes)],
+    [t('recompute.row.asleep'), fmtDur(stored.asleep_minutes, t), fmtDur(afterNight.asleep_minutes, t)],
+    [t('recompute.row.awake'), fmtDur(stored.awake_minutes, t), fmtDur(afterNight.awake_minutes, t)],
     [t('recompute.row.wakeUps'), String(stored.wake_count ?? 0), String(afterNight.wake_count ?? 0)],
   ] : [];
   const changed = !locked && rows.some(([, before, after]) => before !== after);

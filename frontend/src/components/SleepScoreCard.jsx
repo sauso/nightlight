@@ -39,16 +39,16 @@ const temp = (v, unit) => measured(v) ? `${Math.round(unit === 'F' ? v * 9 / 5 +
 // longest stretch, which the approved row shows together without changing the score calculation.
 function factorValue(c, night, t, display) {
   switch (c.key) {
-    case 'duration': return minutesText(c.value);
+    case 'duration': return minutesText(c.value, t);
     case 'continuity': {
       const wakes = measured(night.wake_count) ? t('sleepScoreCard.wakeUps', { count: night.wake_count }) : null;
-      const stretch = minutesText(night.longest_stretch_minutes);
+      const stretch = minutesText(night.longest_stretch_minutes, t);
       const longest = stretch ? t('sleepScoreCard.longest', { duration: stretch }) : null;
       // Both: one phrase with both in it (the dot between them is the translator's), else whichever there is, else nothing.
       if (wakes && longest) return t('sleepScoreCard.wakesAndLongest', { wakes, longest });
       return wakes || longest || '';
     }
-    case 'settling': return minutesText(c.value);
+    case 'settling': return minutesText(c.value, t);
     case 'restlessness': return measured(c.value) ? t('sleepScoreCard.perHour', { value: c.value.toFixed(1) }) : null;
     case 'consistency': {
       const onset = Array.isArray(c.terms) ? c.terms.find((term) => term?.key === 'onset' && term.available) : null;
@@ -119,16 +119,16 @@ function nightNumbers(night, score, zone, unit, t, display) {
   if (onset && up) lines.push(t('sleepScoreCard.numbers.asleepTo', { onset, up }));
   else if (onset) lines.push(windowEnd ? t('sleepScoreCard.numbers.asleepFromStill', { onset, windowEnd }) : t('sleepScoreCard.numbers.asleepFrom', { onset }));
   if (measured(night.wake_count)) {
-    const awake = minutesText(night.awake_minutes);
+    const awake = minutesText(night.awake_minutes, t);
     lines.push(awake ? t('sleepScoreCard.numbers.wakeUpsAwake', { count: night.wake_count, awake }) : t('sleepScoreCard.wakeUps', { count: night.wake_count }));
   }
-  if (minutesText(night.longest_stretch_minutes)) lines.push(t('sleepScoreCard.numbers.longestStretch', { duration: minutesText(night.longest_stretch_minutes) }));
-  if (minutesText(night.asleep_minutes)) {
+  if (minutesText(night.longest_stretch_minutes, t)) lines.push(t('sleepScoreCard.numbers.longestStretch', { duration: minutesText(night.longest_stretch_minutes, t) }));
+  if (minutesText(night.asleep_minutes, t)) {
     const duration = Array.isArray(score.components) ? score.components.find((c) => c?.key === 'duration' && c.basis === 'asleep_vs_usual') : null;
-    const usual = minutesText(duration?.usual);
+    const usual = minutesText(duration?.usual, t);
     lines.push(usual
-      ? t('sleepScoreCard.numbers.asleepUsually', { duration: minutesText(night.asleep_minutes), usual })
-      : t('sleepScoreCard.numbers.asleep', { duration: minutesText(night.asleep_minutes) }));
+      ? t('sleepScoreCard.numbers.asleepUsually', { duration: minutesText(night.asleep_minutes, t), usual })
+      : t('sleepScoreCard.numbers.asleep', { duration: minutesText(night.asleep_minutes, t) }));
   }
   let facts = night.summary_facts;
   if (typeof facts === 'string') { try { facts = JSON.parse(facts); } catch { facts = null; } }

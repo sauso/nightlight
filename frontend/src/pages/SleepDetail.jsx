@@ -28,6 +28,7 @@ import { splitMorningWake } from '../lib/nightWakes.js';
 import { markerLeft, tickLabelAlign } from '../lib/timelineEdges.js';
 import SimulatedBadge from '../components/SimulatedBadge.jsx';
 import { useT } from '../lib/I18nContext.jsx';
+import { durationText, secondsText } from '../lib/timeWords.js';
 import { useDisplay } from '../lib/useHomeTime.js';
 import { dateFormatter, ENGLISH_DISPLAY } from '../lib/displayLocale.js';
 import { createTranslator, ENGLISH, tk } from '../lib/i18n.js';
@@ -61,11 +62,11 @@ const HISTORY_DAYS = 30; // how far back the underlying activity_samples are ret
 // Moved to lib/nightView.js (the night strip needs it too, and the strip is imported by this page); still exported from here.
 export { addDays };
 
-export function fmtDur(min) {
+// Minutes as "7h 12m" ("7 h 12 min" in French: lib/timeWords.js). `t` is the caller's translator; with none it is English, which is
+// what the helper tests and any plain caller get.
+export function fmtDur(min, t) {
   if (min == null) return '';
-  const h = Math.floor(min / 60);
-  const m = min % 60;
-  return h ? `${h}h ${m}m` : `${m}m`;
+  return durationText(t, min);
 }
 
 // Does the detector doubt this night's wake? `wake_unconfirmed` (a fresh night) or `wake_unconfirmed_at` (a stored one) names an
@@ -603,7 +604,7 @@ function NightContentBody({ night, fmtTime, tz, tempUnit, childId, date, onAlert
               fmtDurAbbr(0) would hide it behind that dash. Since the review's amendment A a correction no
               longer nulls these, but a null from anywhere else still renders honestly. */}
           <Stat label={t('sleepDetail.stat.wakeUps')} value={night.wake_count == null ? '—' : String(night.wake_count)} />
-          <Stat label={t('sleepDetail.stat.longestStretch')} value={night.longest_stretch_minutes == null ? '—' : night.longest_stretch_minutes === 0 ? '0m' : fmtDurAbbr(night.longest_stretch_minutes)} />
+          <Stat label={t('sleepDetail.stat.longestStretch')} value={night.longest_stretch_minutes == null ? '—' : night.longest_stretch_minutes === 0 ? fmtDurBig(0, t) : fmtDurAbbr(night.longest_stretch_minutes, t)} />
           {partialCoverage && <Stat label={t('sleepDetail.stat.coverage')} value={`${covPct}%`} />}
         </div>
       </div>}
@@ -800,7 +801,7 @@ function WakeItem({ wake, hits, clip, fmtTime, onPlay, onPlayWake, morningAt }) 
         ? <span className="sleep-wakes__time sleep-events__morning-label"><Sunrise size={16} aria-hidden="true" />{afterIcon(t('sleepDetail.upForTheDay'))}</span>
         : <span className="sleep-wakes__time">{fmtTime(wake.start_at)} – {fmtTime(wake.end_at)}</span>}
       <span className="sleep-wakes__headright">
-        <span className="sleep-wakes__dur">{morningAt ? fmtTime(morningAt) : fmtDur(wake.minutes)}</span>
+        <span className="sleep-wakes__dur">{morningAt ? fmtTime(morningAt) : fmtDur(wake.minutes, t)}</span>
         {hits.length > 0 && (
           <span className="sleep-wakes__badge">
             <Zap size={11} aria-hidden="true" />{t('sleepDetail.wake.alerts', { count: hits.length })}
@@ -865,7 +866,7 @@ export function VisitItem({ visit, frames, fmtTime, onShowFrame }) {
         {/* ONE phrase in two parts: the CSS hides the second on a narrow phone (so the row fits 320px) and the tag reads "Out". A translation
             words them as a pair ("Out" + " of bed"); the second part starts with the space that joins them, as the English always did. */}
         {isOut && <span className="sleep-visit-tag sleep-visit-tag--out">{t('sleepDetail.visit.out')}<span className="sleep-visit-tag__more">{t('sleepDetail.visit.outMore')}</span></span>}
-        <span className={`sleep-wakes__dur ${isOut ? 'sleep-wakes__dur--out' : 'sleep-wakes__dur--visit'}`}>{fmtDur(visit.minutes)}</span>
+        <span className={`sleep-wakes__dur ${isOut ? 'sleep-wakes__dur--out' : 'sleep-wakes__dur--visit'}`}>{fmtDur(visit.minutes, t)}</span>
         {expandable && <ChevronDown size={16} className={`sleep-wakes__chev${open ? ' is-open' : ''}`} aria-hidden="true" />}
       </span>
     </>
@@ -961,7 +962,7 @@ function FaultyMicNote({ night }) {
   if (!(typeof minutes === 'number' && minutes > 0)) return null;
   return (
     <div className="sleep-detail__source">
-      {t('sleepDetail.faultyMic', { duration: fmtDurBig(minutes) })}
+      {t('sleepDetail.faultyMic', { duration: fmtDurBig(minutes, t) })}
     </div>
   );
 }
@@ -1455,7 +1456,7 @@ function SleepInsights({ childId, tempUnit, childName }) {
       <div className={`sleep-insight__col-h${warmClass}`}><Thermometer size={13} aria-hidden="true" />{afterIcon(heading)}</div>
       <div className="sleep-insight__temp">{tempLabel(group.avg_temp)}</div>
       <div className="sleep-insight__metric">{t('sleepDetail.insights.avgWakes', { avg: group.avg_wakes ?? '' })}</div>
-      <div className="sleep-insight__sub">{t('sleepDetail.insights.asleepNights', { duration: fmtDur(group.avg_asleep_minutes), count: group.nights ?? '' })}</div>
+      <div className="sleep-insight__sub">{t('sleepDetail.insights.asleepNights', { duration: fmtDur(group.avg_asleep_minutes, t), count: group.nights ?? '' })}</div>
     </div>
   );
 
@@ -1507,9 +1508,9 @@ function WakeClipRow({ clip, fmtTime, onPlay }) {
           {!!clip.protected && <ProtectedBadge />}
         </div>
         <div className="sleep-wakes__alert-sub">
-          {/* The length keeps its "s" (a unit: phase 3) and goes in whole; a clip with none has a phrase without it. */}
+          {/* The length is worded by timeWords (phase 3b: "42s", "42 s" in French) and goes in whole; a clip with none has a phrase without it. */}
           {clip.duration_s
-            ? t('sleepDetail.wakeClip.subLength', { time: fmtTime(clip.started_at), length: `${clip.duration_s}s` })
+            ? t('sleepDetail.wakeClip.subLength', { time: fmtTime(clip.started_at), length: secondsText(t, clip.duration_s) })
             : t('sleepDetail.wakeClip.sub', { time: fmtTime(clip.started_at) })}
         </div>
       </div>
@@ -1582,10 +1583,8 @@ export function shortHour(ms, tz, display = ENGLISH_DISPLAY) {
   const s = new Intl.DateTimeFormat([], { timeZone: tz, hour: 'numeric', hour12: true }).format(new Date(ms));
   return s.replace(/\s?AM/i, 'a').replace(/\s?PM/i, 'p');
 }
-export function fmtDurBig(min) {
+export function fmtDurBig(min, t) {
   if (min == null) return '—';
-  const h = Math.floor(min / 60);
-  const m = min % 60;
-  return h ? `${h}h ${m}m` : `${m}m`;
+  return durationText(t, min);
 }
-export function fmtDurAbbr(min) { return min ? fmtDurBig(min) : '—'; }
+export function fmtDurAbbr(min, t) { return min ? fmtDurBig(min, t) : '—'; }

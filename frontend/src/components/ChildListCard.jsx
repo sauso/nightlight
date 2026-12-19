@@ -23,7 +23,7 @@ export default function ChildListCard({ child, cameraCount, onOpen }) {
   const hasSleep = night?.status === 'ok' && night.asleep_minutes != null;
   const tonight = data?.scope === 'tonight' || night?.in_progress;
   const caption = tonight ? t('childList.tonightSoFar') : t('childList.lastNight');
-  const duration = hasSleep ? t('childList.asleep', { duration: fmtDur(night.asleep_minutes) }) : '';
+  const duration = hasSleep ? t('childList.asleep', { duration: fmtDur(night.asleep_minutes, t) }) : '';
   const score = hasSleep && !tonight ? scoreOf(night) : null;
   const word = score ? (score.early_estimate ? t('childList.early') : bandWord(score, t)) : null;
   // `child.name ?? ''`: the translator leaves a literal {name} in the text when the value is missing, where the old template

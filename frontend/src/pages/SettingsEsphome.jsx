@@ -9,6 +9,7 @@ import { saveTextDownload } from '../lib/saveTextDownload.js';
 import { UPDATE_APP_MESSAGE } from '../lib/saveBlobDownload.js';
 import { useT } from '../lib/I18nContext.jsx';
 import { tk } from '../lib/i18n.js';
+import { agoLong } from '../lib/timeWords.js';
 import { bold, boldParts, markedParts, messageText, fromServer } from '../lib/i18nParts.jsx';
 import EsphomeDiscovery from '../components/EsphomeDiscovery.jsx';
 import MoreMenu from '../components/MoreMenu.jsx';
@@ -211,7 +212,7 @@ function DeviceCard({ device, version, childName, onEdit, onDelete, onExport }) 
   const dot = stateDot(device);
   const enc = encryptionNote(device, t);
   const status = device.status || {};
-  const age = relativeAge(status.last_row_at);
+  const age = relativeAge(status.last_row_at, undefined, t);
   const showError = status.error && (status.state === 'failed' || status.state === 'disconnected');
 
   async function runTest() {
@@ -279,11 +280,11 @@ const CATEGORY_LABELS = {
   heart_rate: tk('esphome.category.heartRate'), respiratory_rate: tk('esphome.category.breathingRate'), target_number: tk('esphome.category.targets'), occupancy: tk('esphome.category.presence'),
   distance: tk('esphome.category.distance'), illuminance: tk('esphome.category.light'), temperature: tk('esphome.category.temperature'), humidity: tk('esphome.category.humidity'),
 };
-// "no update yet" is a phrase; "{n} s ago" and "{n} min ago" are a formatted duration and stay as they are (phase 3).
+// "no update yet" is a phrase; "{n} s ago" and "{n} min ago" are worded by lib/timeWords.js (phase 3b).
 function ageText(seconds, t) {
   if (seconds == null) return t('esphome.noUpdateYet');
-  if (seconds < 60) return `${seconds} s ago`;
-  return `${Math.floor(seconds / 60)} min ago`;
+  if (seconds < 60) return agoLong(t, 's', seconds);
+  return agoLong(t, 'm', Math.floor(seconds / 60));
 }
 function valueText(entity, t) {
   const v = entity.value;

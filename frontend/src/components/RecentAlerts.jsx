@@ -7,11 +7,11 @@ import SwitchRow from './SwitchRow.jsx';
 import { ProtectedBadge } from './ClipProtection.jsx';
 import { audioLabelText } from '../lib/audioLabel.js';
 import { useT } from '../lib/I18nContext.jsx';
+import { agoShort } from '../lib/timeWords.js';
 import { tk } from '../lib/i18n.js';
 import { messageText } from '../lib/i18nParts.jsx';
 
-// Words (#1282, phase 2c): this log's own phrases read from the word files. LEFT ENGLISH: the age beside each row ("3m ago": a
-// relative time, formatted from numbers: phase 3), the alert's detail and the camera's name (data), the page's heading and the
+// Words (#1282, phase 2c): this log's own phrases read from the word files. LEFT ENGLISH: the alert's detail and the camera's name (data), the page's heading and the
 // modal's close button (shared pieces), and a failed request's message, which is shown as it came (phase 4). The "Protected" badge
 // (ClipProtection.jsx) and what a sound was heard as (lib/audioLabel.js, given this `t`) read from the word files since phase 2d-2.
 
@@ -28,15 +28,16 @@ function parseUtc(s) {
   return new Date(s.replace(' ', 'T') + 'Z');
 }
 
-function relativeTime(date) {
+// The arithmetic (round to the nearest minute, hour and day) is this file's own; the WORDS are lib/timeWords.js.
+function relativeTime(date, t) {
   const secs = Math.round((Date.now() - date.getTime()) / 1000);
-  if (secs < 60) return 'just now';
+  if (secs < 60) return agoShort(t, 'now');
   const mins = Math.round(secs / 60);
-  if (mins < 60) return `${mins}m ago`;
+  if (mins < 60) return agoShort(t, 'm', mins);
   const hours = Math.round(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) return agoShort(t, 'h', hours);
   const days = Math.round(hours / 24);
-  return `${days}d ago`;
+  return agoShort(t, 'd', days);
 }
 
 export default function RecentAlerts() {
@@ -140,7 +141,7 @@ export default function RecentAlerts() {
                   {ev.detail && <div className="event-log__detail">{ev.detail}</div>}
                 </div>
                 <time className="event-log__time" dateTime={when.toISOString()} title={home.dateTime(when)}>
-                  {relativeTime(when)}
+                  {relativeTime(when, t)}
                 </time>
               </li>
             );

@@ -13,6 +13,7 @@ import WakeClipPlayerModal from '../components/WakeClipPlayerModal.jsx';
 import { ProtectedBadge } from '../components/ClipProtection.jsx';
 import { audioLabelText } from '../lib/audioLabel.js';
 import { useT } from '../lib/I18nContext.jsx';
+import { secondsText } from '../lib/timeWords.js';
 import { tk } from '../lib/i18n.js';
 import { bold, boldParts, fromServer, messageText } from '../lib/i18nParts.jsx';
 
@@ -297,7 +298,7 @@ export default function ClipManagement() {
                           <Icon size={13} className="alert-item__ico" aria-hidden="true" />
                           {kindLabel} · {home.time(when, { hour: '2-digit', minute: '2-digit' })}
                           {audioLabel && <span className="clip-protected-badge">{audioLabel}</span>}
-                          {c.clip_duration_s ? ` · ${c.clip_duration_s}s` : ''}{c.clip_bytes ? ` · ${fmtBytes(c.clip_bytes)}` : ''}
+                          {c.clip_duration_s ? ` · ${secondsText(t, c.clip_duration_s)}` : ''}{c.clip_bytes ? ` · ${fmtBytes(c.clip_bytes)}` : ''}
                            {!!c.protected && <ProtectedBadge />}
                         </div>
                       </div>

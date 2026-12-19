@@ -4,6 +4,7 @@ import { api, SLOW_REQUEST_TIMEOUT_MS } from '../lib/api.js';
 import { useHomeTime } from '../lib/useHomeTime.js';
 import { useT } from '../lib/I18nContext.jsx';
 import { tk } from '../lib/i18n.js';
+import { durationText } from '../lib/timeWords.js';
 import { fromServer, messageText } from '../lib/i18nParts.jsx';
 import Modal from './Modal.jsx';
 import ModalActions from './ModalActions.jsx';
@@ -27,15 +28,13 @@ const reasons = {
   error: tk('updatePast.reason.error'),
 };
 
-function fmtDur(min) {
+function fmtDur(min, t) {
   if (min == null) return '—';
-  const hours = Math.floor(min / 60);
-  const minutes = min % 60;
-  return hours ? `${hours}h ${minutes}m` : `${minutes}m`;
+  return durationText(t, min);
 }
 // One night's figures as one phrase; each figure is already formatted (a duration, a count, a time), so the phrase only orders them.
 function summary(row, fmtTime, t) {
-  return t('updatePast.summary', { asleep: fmtDur(row.asleep_minutes), wakes: row.wake_count ?? '—', onset: fmtTime(row.onset_at), wake: fmtTime(row.wake_at) });
+  return t('updatePast.summary', { asleep: fmtDur(row.asleep_minutes, t), wakes: row.wake_count ?? '—', onset: fmtTime(row.onset_at), wake: fmtTime(row.wake_at) });
 }
 
 export default function UpdatePastNights() {

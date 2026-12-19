@@ -8,6 +8,7 @@ import Modal from './Modal.jsx';
 import ModalActions from './ModalActions.jsx';
 import { deleteFailureText } from './ClipPlayerModal.jsx';
 import { useT } from '../lib/I18nContext.jsx';
+import { secondsText } from '../lib/timeWords.js';
 import { tk } from '../lib/i18n.js';
 import { messageText } from '../lib/i18nParts.jsx';
 
@@ -173,7 +174,7 @@ export default function RecordingsCard({ childId, refreshNonce = 0 }) {
           const hasTime = !Number.isNaN(started.getTime());
           const timeText = hasTime ? clock(started) : '';
           const camera = r.camera_name || t('recordings.camera');
-          const duration = !failed && r.duration_s ? `${hasTime ? ' · ' : ''}${r.duration_s}s` : '';
+          const duration = !failed && r.duration_s ? `${hasTime ? ' · ' : ''}${secondsText(t, r.duration_s)}` : '';
           // A failed row names the problem on its first line and moves the camera down to the second, next to the time, so the
           // user still learns which camera it was.
           const nameText = failed ? t('recordings.failedName') : camera;
@@ -259,7 +260,7 @@ export default function RecordingsCard({ childId, refreshNonce = 0 }) {
           videoPath={`/recordings/${open.id}/video`}
           posterPath={`/recordings/${open.id}/thumb`}
           filename={`${open.camera_name || 'recording'}-${open.id}.mp4`}
-          meta={`${when(open.started_at, home)}${open.duration_s ? ` · ${open.duration_s}s` : ''}`}
+          meta={`${when(open.started_at, home)}${open.duration_s ? ` · ${secondsText(t, open.duration_s)}` : ''}`}
           onClose={close}
           headerAction={
             isAdmin ? (

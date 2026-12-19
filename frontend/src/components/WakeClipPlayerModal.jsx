@@ -4,6 +4,7 @@ import { useAuth } from '../lib/AuthContext.jsx';
 import MediaPlayerModal from './MediaPlayerModal.jsx';
 import { ProtectButton, ProtectedBadge, ProtectionNote } from './ClipProtection.jsx';
 import { useT } from '../lib/I18nContext.jsx';
+import { secondsText } from '../lib/timeWords.js';
 import { tk } from '../lib/i18n.js';
 import { messageText, fromServer } from '../lib/i18nParts.jsx';
 
@@ -36,7 +37,7 @@ export default function WakeClipPlayerModal({ clip, title, onClose, onProtectedC
     videoPath={`/recordings/${clip.id}/video`}
     posterPath={`/recordings/${clip.id}/thumb`}
     filename={`wake-${clip.id}.mp4`}
-    meta={<>{clip.duration_s ? t('wakeClip.recordedDuration', { duration: `${clip.duration_s}s` }) : t('wakeClip.recordedAutomatically')}{!isAdmin && isProtected && <> · <ProtectedBadge /></>}</>}
+    meta={<>{clip.duration_s ? t('wakeClip.recordedDuration', { duration: secondsText(t, clip.duration_s) }) : t('wakeClip.recordedAutomatically')}{!isAdmin && isProtected && <> · <ProtectedBadge /></>}</>}
     afterMeta={<ProtectionNote protected={isProtected} error={messageText(t, error)} />}
     headerAction={isAdmin ? <span className="clip-player__actions"><ProtectButton protected={isProtected} busy={busy} onClick={toggleProtection} /></span> : null}
     onClose={onClose}

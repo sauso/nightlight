@@ -7,6 +7,7 @@ import ModalActions from './ModalActions.jsx';
 import { useAuth } from '../lib/AuthContext.jsx';
 import { ProtectButton, ProtectedBadge, ProtectionNote } from './ClipProtection.jsx';
 import { useT } from '../lib/I18nContext.jsx';
+import { secondsText } from '../lib/timeWords.js';
 import { tk } from '../lib/i18n.js';
 import { fromServer, messageText } from '../lib/i18nParts.jsx';
 
@@ -101,7 +102,7 @@ export default function ClipPlayerModal({ ev, onClose, onDeleted, onProtectedCha
       videoPath={`/cameras/alerts/${ev.id}/clip`}
       posterPath={ev.snapshot ? `/cameras/alerts/${ev.id}/snapshot` : null}
       filename={`${ev.camera_name}-${ev.id}.mp4`}
-      meta={<>{home.dateTime(parseUtc(ev.created_at))}{ev.clip_duration_s ? ` · ${ev.clip_duration_s}s` : ''}{!isAdmin && isProtected && <> · <ProtectedBadge /></>}</>}
+      meta={<>{home.dateTime(parseUtc(ev.created_at))}{ev.clip_duration_s ? ` · ${secondsText(t, ev.clip_duration_s)}` : ''}{!isAdmin && isProtected && <> · <ProtectedBadge /></>}</>}
       afterMeta={<ProtectionNote protected={isProtected} error={messageText(t, protectError)} />}
       onClose={close}
       headerAction={

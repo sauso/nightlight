@@ -6,7 +6,7 @@ import { holdReload } from '../lib/reloadGuard.js';
 import { linkUserCode, waitingLinkCode, forgetWaitingLinkCode } from '../lib/pairLink.js';
 import { useTvMode } from '../lib/tvMode.js';
 import { useT } from '../lib/I18nContext.jsx';
-import { ENGLISH, tk } from '../lib/i18n.js';
+import { ENGLISH, createTranslator, tk } from '../lib/i18n.js';
 import { bold, boldParts, fromServer, messageText } from '../lib/i18nParts.jsx';
 import AppHeader from '../components/AppHeader.jsx';
 import Login from './Login.jsx';
@@ -72,12 +72,12 @@ export function displayCode(raw) {
 
 // `created_at` is a SQLite datetime with no zone marker, which is UTC (the same reading as the sessions list and the rest of the
 // app: append 'Z'). Whole minutes, because "requested 3 minutes ago" is all a person needs to see that it is the TV in front of them.
-export function requestedAgo(createdAt, now = Date.now()) {
+export function requestedAgo(createdAt, now = Date.now(), t = createTranslator({})) {
   const then = new Date(`${createdAt}Z`).getTime();
   if (!Number.isFinite(then)) return null;
   const minutes = Math.max(0, Math.floor((now - then) / 60000));
-  if (minutes < 1) return 'requested just now';
-  return `requested ${minutes} ${minutes === 1 ? 'minute' : 'minutes'} ago`;
+  if (minutes < 1) return t('pairTv.requestedNow');
+  return t('pairTv.requestedMinutes', { count: minutes });
 }
 
 // Said on the review card only when the code came from a link (see the header): the one place the page can remind a person that
@@ -172,7 +172,7 @@ function Approve({ linkCode, onLinkUsed }) {
 
   const label = cleanText(pending?.label);
   const device = cleanText(pending?.device);
-  const ago = pending ? requestedAgo(pending.created_at) : null;
+  const ago = pending ? requestedAgo(pending.created_at, undefined, t) : null;
 
   return (
     <>

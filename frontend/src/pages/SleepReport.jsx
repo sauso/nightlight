@@ -276,7 +276,7 @@ function Insufficient({ text }) {
 function Tile({ spec, figure, comparison, counted }) {
   const t = useT();
   const display = useDisplay();
-  const text = figure?.ready ? typicalText(spec.key, figure.value, display) : null;
+  const text = figure?.ready ? typicalText(spec.key, figure.value, display, t) : null;
   if (text === null) {
     return (
       <div className="report-tile">
@@ -311,8 +311,9 @@ function Tile({ spec, figure, comparison, counted }) {
 // The two ends of the period, each a link to that night. Hidden when the server sends neither (fewer nights than it will rank).
 // Which rows and what they say is extremeRows (lib/reportFormat.js), shared with the PDF.
 function Extremes({ summary, childId }) {
+  const t = useT();
   const display = useDisplay();
-  const rows = extremeRows(summary);
+  const rows = extremeRows(summary, t);
   if (!rows.length) return null;
   return (
     <div className="card report-links">

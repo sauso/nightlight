@@ -191,13 +191,13 @@ export default function SleepSummaryCard({ childId, onBand, onNightShown, birthd
     // the sleep page has the date navigator.
     // "so far" once only: tonight's printed head is "Tonight · so far" and the line "10h 37m asleep so far", so the name is
     // "Tonight 10h 37m asleep so far" (it starts with the head's first word and carries the whole line).
-    lead = t(tonight ? tk('sleepSummary.leadTonight') : tk('sleepSummary.leadLastNight'), { duration: fmtDur(night.asleep_minutes) });
+    lead = t(tonight ? tk('sleepSummary.leadTonight') : tk('sleepSummary.leadLastNight'), { duration: fmtDur(night.asleep_minutes, t) });
     body = (
       <>
         {head(tonight ? t('sleepSummary.tonightSoFar') : t('sleepSummary.lastNight'))}
         <div className="night__sleep-big">
           {/* The unit is its own styled element, so it is its own phrase ("asleep so far" beside the duration), as in the ring's number and word. */}
-          {fmtDur(night.asleep_minutes)} <span className="night__sleep-unit">{tonight ? t('sleepSummary.asleepSoFar') : t('sleepSummary.asleep')}</span>
+          {fmtDur(night.asleep_minutes, t)} <span className="night__sleep-unit">{tonight ? t('sleepSummary.asleepSoFar') : t('sleepSummary.asleep')}</span>
         </div>
       </>
     );

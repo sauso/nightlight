@@ -5,11 +5,11 @@ import Modal from './Modal.jsx';
 import ModalActions from './ModalActions.jsx';
 import SwitchRow from './SwitchRow.jsx';
 import { useT } from '../lib/I18nContext.jsx';
+import { agoShort } from '../lib/timeWords.js';
 import { tk, splitAround } from '../lib/i18n.js';
 import { bold } from '../lib/i18nParts.jsx';
 
-// Words (#1282, phase 2c): this log's own phrases read from the word files. LEFT ENGLISH: the age beside each row ("3m ago": a
-// relative time, formatted from numbers: phase 3), the row's detail and the camera's and person's names (data from the server),
+// Words (#1282, phase 2c): this log's own phrases read from the word files. LEFT ENGLISH: the row's detail and the camera's and person's names (data from the server),
 // and a failed request's message (shown as it came, phase 4).
 
 // Human-facing labels/colors for each event type the backend records (see
@@ -41,15 +41,16 @@ function parseUtc(s) {
   return new Date(s.replace(' ', 'T') + 'Z');
 }
 
-function relativeTime(date) {
+// The arithmetic (round to the nearest minute, hour and day) is this file's own; the WORDS are lib/timeWords.js.
+function relativeTime(date, t) {
   const secs = Math.round((Date.now() - date.getTime()) / 1000);
-  if (secs < 60) return 'just now';
+  if (secs < 60) return agoShort(t, 'now');
   const mins = Math.round(secs / 60);
-  if (mins < 60) return `${mins}m ago`;
+  if (mins < 60) return agoShort(t, 'm', mins);
   const hours = Math.round(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) return agoShort(t, 'h', hours);
   const days = Math.round(hours / 24);
-  return `${days}d ago`;
+  return agoShort(t, 'd', days);
 }
 
 export default function EventLog() {
@@ -149,7 +150,7 @@ export default function EventLog() {
                   dateTime={when.toISOString()}
                   title={home.dateTime(when)}
                 >
-                  {relativeTime(when)}
+                  {relativeTime(when, t)}
                 </time>
               </li>
             );
