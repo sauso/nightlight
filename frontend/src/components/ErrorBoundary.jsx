@@ -1,4 +1,5 @@
 import { Component } from 'react';
+import { useT } from '../lib/I18nContext.jsx';
 
 // Without this, any render-time exception anywhere in the tree unmounts the whole app to a
 // blank white screen with no way back except killing and relaunching - a serious failure for
@@ -25,20 +26,26 @@ export default class ErrorBoundary extends Component {
   render() {
     const { error } = this.state;
     if (!error) return this.props.children;
-    return (
-      <div className="crash-screen">
-        <h1 className="crash-screen__title">Something went wrong</h1>
-        <p className="crash-screen__body">
-          The app hit an unexpected error. Reloading usually clears it.
-        </p>
-        <button className="btn btn-primary crash-screen__btn" onClick={() => window.location.reload()}>
-          Reload
-        </button>
-        <details className="crash-screen__details">
-          <summary>Error details</summary>
-          <pre>{error.message || String(error)}{error.stack ? `\n\n${error.stack}` : ''}</pre>
-        </details>
-      </div>
-    );
+    return <CrashFallback error={error} />;
   }
+}
+
+// A function child can read the translator while the class keeps React's error-boundary lifecycle.
+function CrashFallback({ error }) {
+  const t = useT();
+  return (
+    <div className="crash-screen">
+      <h1 className="crash-screen__title">{t('errorBoundary.title')}</h1>
+      <p className="crash-screen__body">
+        {t('errorBoundary.explanation')}
+      </p>
+      <button className="btn btn-primary crash-screen__btn" onClick={() => window.location.reload()}>
+        {t('errorBoundary.reload')}
+      </button>
+      <details className="crash-screen__details">
+        <summary>{t('errorBoundary.details')}</summary>
+        <pre>{error.message || String(error)}{error.stack ? `\n\n${error.stack}` : ''}</pre>
+      </details>
+    </div>
+  );
 }

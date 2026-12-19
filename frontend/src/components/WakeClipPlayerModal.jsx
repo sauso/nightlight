@@ -3,8 +3,12 @@ import { api } from '../lib/api.js';
 import { useAuth } from '../lib/AuthContext.jsx';
 import MediaPlayerModal from './MediaPlayerModal.jsx';
 import { ProtectButton, ProtectedBadge, ProtectionNote } from './ClipProtection.jsx';
+import { useT } from '../lib/I18nContext.jsx';
+import { tk } from '../lib/i18n.js';
+import { messageText, fromServer } from '../lib/i18nParts.jsx';
 
 export default function WakeClipPlayerModal({ clip, title, onClose, onProtectedChange }) {
+  const t = useT();
   const { user } = useAuth() || {};
   const isAdmin = user?.role === 'admin';
   const [isProtected, setProtected] = useState(!!clip.protected);
@@ -21,19 +25,19 @@ export default function WakeClipPlayerModal({ clip, title, onClose, onProtectedC
       setProtected(next);
       onProtectedChange?.(clip.id, next);
     } catch (err) {
-      setError(err?.message || 'Couldn’t change protection. Try again.');
+      setError(err?.message ? fromServer(err.message) : { key: tk('wakeClip.protectionFailed') });
     } finally {
       setBusy(false);
     }
   }
 
   return <MediaPlayerModal
-    title={title || `Wake-up clip · ${clip.child_name || clip.camera_name}`}
+    title={title || t('wakeClip.title', { name: clip.child_name || clip.camera_name || '' })}
     videoPath={`/recordings/${clip.id}/video`}
     posterPath={`/recordings/${clip.id}/thumb`}
     filename={`wake-${clip.id}.mp4`}
-    meta={<>Recorded automatically{clip.duration_s ? ` · ${clip.duration_s}s` : ''}{!isAdmin && isProtected && <> · <ProtectedBadge /></>}</>}
-    afterMeta={<ProtectionNote protected={isProtected} error={error} />}
+    meta={<>{clip.duration_s ? t('wakeClip.recordedDuration', { duration: `${clip.duration_s}s` }) : t('wakeClip.recordedAutomatically')}{!isAdmin && isProtected && <> · <ProtectedBadge /></>}</>}
+    afterMeta={<ProtectionNote protected={isProtected} error={messageText(t, error)} />}
     headerAction={isAdmin ? <span className="clip-player__actions"><ProtectButton protected={isProtected} busy={busy} onClick={toggleProtection} /></span> : null}
     onClose={onClose}
   />;
