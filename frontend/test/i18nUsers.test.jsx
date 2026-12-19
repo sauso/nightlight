@@ -76,8 +76,10 @@ test('Users list translates roles, invite and disabled states for both viewers',
     for (const key of ['users.disabled', 'users.invitePending', 'users.noActiveInvite', 'users.joinedOn', 'users.joined']) {
       expect(document.body.textContent).toContain(M + ENGLISH[key].split(' {')[0]);
     }
-    expect(document.body.textContent).toContain(text('users.role.caregiver'));
-    expect(document.body.textContent).toContain(text('users.role.admin'));
+    // Exact text, not toContain: a typed English tail after the marked word must not pass.
+    const subs = [...document.querySelectorAll('.camera-tile__sub')].map((el) => el.textContent);
+    expect(subs).toContain('care · ' + text('users.role.caregiver'));
+    expect(subs).toContain('admin · ' + text('users.role.admin'));
     const joinedDay = new Intl.DateTimeFormat([], { timeZone: 'Australia/Melbourne', month: 'short', day: 'numeric' }).format(new Date('2026-12-01T00:00:00Z'));
     expect(screen.getByText(text('users.joinedOn', { day: joinedDay }))).toBeInTheDocument();
     clean(document.querySelector('.app-main'), ['CP', 'Care Person', 'care', 'pending', 'revoked', 'joined', 'joined-unknown', 'admin', '·']);
@@ -91,7 +93,8 @@ test('Users sessions and the TV revocation question translate as whole sentences
   await ready('users.accounts');
   const toggle = screen.getByRole('button', { name: text('users.showSessions', { name: 'Care Person', count: 2 }) });
   await view.user.click(toggle);
-  expect(document.querySelector('.user-row__sessions').textContent).toContain(text('users.activeWhen', { when: 'just now' }));
+  const activeLines = [...document.querySelectorAll('.user-row__sessions *')].map((el) => el.textContent);
+  expect(activeLines).toContain(text('users.activeWhen', { when: 'just now' }));
   await view.user.click(screen.getByRole('button', { name: text('users.signOut') }));
   const dialog = screen.getByRole('dialog');
   expect(within(dialog).getByText(text('users.revokeBody', { device: 'Tablet', note: text('users.revokeTvNote') }))).toBeInTheDocument();
@@ -264,6 +267,18 @@ test('edit loading, only-admin rule and dialog busy labels translate', async () 
   await view.user.click(within(screen.getByRole('dialog')).getByRole('button', { name: text('userSettings.remove') }));
   await waitFor(() => expect(screen.getByRole('button', { name: text('userSettings.removing') })).toBeDisabled());
   await act(async () => { remove.release({}); });
+});
+
+test('an account with no name or username shows the marked fallback, and its photo button reads the word file', async () => {
+  mockApi([{ ...baseUser, first_name: '', last_name: '', username: '', photo: 'data:image/png;base64,AA==' }]);
+  const view = form('/settings/users/u-care');
+  await ready('userSettings.details');
+  const fallback = text('userSettings.role.caregiver');
+  // Exact accessible names: the unmarked English 'Caregiver' / 'Remove' would fail both.
+  expect(screen.getByRole('heading', { name: fallback })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: text('userSettings.removePhoto') })).toBeInTheDocument();
+  await view.user.click(screen.getByRole('button', { name: text('userSettings.removeUser') }));
+  expect(screen.getByRole('dialog').textContent).toContain(text('userSettings.removeBody', { name: fallback }));
 });
 
 test('every reached account phrase has an exact marked match', () => {

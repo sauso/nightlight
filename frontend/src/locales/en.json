@@ -2134,6 +2134,54 @@
   "unsaved.deviceOnly": "They are kept on this device only until you press Save.",
   "unsaved.discard": "Discard changes",
   "unsaved.restored": "Unsaved changes restored.",
+  "updatePast.cancel": "Cancel",
+  "updatePast.cannotUndo": "The last update can no longer be undone.",
+  "updatePast.check": "Check what would change",
+  "updatePast.checking": "Checking nights…",
+  "updatePast.error.changed": "Past nights changed since the check. Check what would change again.",
+  "updatePast.intro": "After sleep scoring changes, check saved nights and choose whether to update them. Nothing runs by itself.",
+  "updatePast.leftAsIs": {
+    "one": "{count} night was left as it is.",
+    "other": "{count} nights were left as they are."
+  },
+  "updatePast.neverTouched": "Corrected or reviewed nights are never touched. Nights without the minute data or alert history they need are left as they are.",
+  "updatePast.night.facts": "{day}: Facts only — {before} → {after}",
+  "updatePast.night.figures": "{day}: Figures changed — {before} → {after}",
+  "updatePast.reason.error": "Could not work out this night",
+  "updatePast.reason.hasReview": "Someone reviewed this night",
+  "updatePast.reason.noSavedSettings": "Saved settings are unavailable",
+  "updatePast.reason.ownedByNightlyJob": "The nightly job is still updating it",
+  "updatePast.reason.partialData": "Some minute data or alert history this night needs is missing",
+  "updatePast.reason.reviewed": "Someone corrected this night",
+  "updatePast.reason.storedCameraMissing": "The saved camera is missing",
+  "updatePast.reason.trackingOff": "Sleep tracking is off",
+  "updatePast.reason.wouldBecomeEmpty": "The night would become empty",
+  "updatePast.reason.wouldBlankNotifiedWake": "Its reported wake time would disappear",
+  "updatePast.reason.wouldDowngrade": "Not enough data remains to score it",
+  "updatePast.restored": {
+    "one": "Restored {count} night.",
+    "other": "Restored {count} nights."
+  },
+  "updatePast.skipped": "{reason}: {number}",
+  "updatePast.summary": "asleep {asleep}, wakes {wakes}, onset {onset}, wake {wake}",
+  "updatePast.title": "Update past nights",
+  "updatePast.unchanged": "{number} unchanged",
+  "updatePast.undo": "Undo",
+  "updatePast.undoBody": "Nights saved again or corrected since the update will be left as they are.",
+  "updatePast.undoThese": "Undo these changes",
+  "updatePast.undoTitle": "Undo the last update?",
+  "updatePast.update": {
+    "one": "Update {count} night",
+    "other": "Update {count} nights"
+  },
+  "updatePast.updated": {
+    "one": "Updated {count} night",
+    "other": "Updated {count} nights"
+  },
+  "updatePast.wouldChange": {
+    "one": "{count} night would change",
+    "other": "{count} nights would change"
+  },
   "userSettings.accountAccess": "Account access",
   "userSettings.addUser": "Add user",
   "userSettings.cancel": "Cancel",
@@ -2212,54 +2260,6 @@
   },
   "users.signOut": "Sign out",
   "users.title": "Users",
-  "updatePast.cancel": "Cancel",
-  "updatePast.cannotUndo": "The last update can no longer be undone.",
-  "updatePast.check": "Check what would change",
-  "updatePast.checking": "Checking nights…",
-  "updatePast.error.changed": "Past nights changed since the check. Check what would change again.",
-  "updatePast.intro": "After sleep scoring changes, check saved nights and choose whether to update them. Nothing runs by itself.",
-  "updatePast.leftAsIs": {
-    "one": "{count} night was left as it is.",
-    "other": "{count} nights were left as they are."
-  },
-  "updatePast.neverTouched": "Corrected or reviewed nights are never touched. Nights without the minute data or alert history they need are left as they are.",
-  "updatePast.night.facts": "{day}: Facts only — {before} → {after}",
-  "updatePast.night.figures": "{day}: Figures changed — {before} → {after}",
-  "updatePast.reason.error": "Could not work out this night",
-  "updatePast.reason.hasReview": "Someone reviewed this night",
-  "updatePast.reason.noSavedSettings": "Saved settings are unavailable",
-  "updatePast.reason.ownedByNightlyJob": "The nightly job is still updating it",
-  "updatePast.reason.partialData": "Some minute data or alert history this night needs is missing",
-  "updatePast.reason.reviewed": "Someone corrected this night",
-  "updatePast.reason.storedCameraMissing": "The saved camera is missing",
-  "updatePast.reason.trackingOff": "Sleep tracking is off",
-  "updatePast.reason.wouldBecomeEmpty": "The night would become empty",
-  "updatePast.reason.wouldBlankNotifiedWake": "Its reported wake time would disappear",
-  "updatePast.reason.wouldDowngrade": "Not enough data remains to score it",
-  "updatePast.restored": {
-    "one": "Restored {count} night.",
-    "other": "Restored {count} nights."
-  },
-  "updatePast.skipped": "{reason}: {number}",
-  "updatePast.summary": "asleep {asleep}, wakes {wakes}, onset {onset}, wake {wake}",
-  "updatePast.title": "Update past nights",
-  "updatePast.unchanged": "{number} unchanged",
-  "updatePast.undo": "Undo",
-  "updatePast.undoBody": "Nights saved again or corrected since the update will be left as they are.",
-  "updatePast.undoThese": "Undo these changes",
-  "updatePast.undoTitle": "Undo the last update?",
-  "updatePast.update": {
-    "one": "Update {count} night",
-    "other": "Update {count} nights"
-  },
-  "updatePast.updated": {
-    "one": "Updated {count} night",
-    "other": "Updated {count} nights"
-  },
-  "updatePast.wouldChange": {
-    "one": "{count} night would change",
-    "other": "{count} nights would change"
-  },
   "wakeClip.protectionFailed": "Couldn’t change protection. Try again.",
   "wakeClip.recordedAutomatically": "Recorded automatically",
   "wakeClip.recordedDuration": "Recorded automatically · {duration}",
