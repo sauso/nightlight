@@ -20,6 +20,8 @@ import MorningReviewCard from '../components/MorningReviewCard.jsx';
 import { useSettings } from '../lib/SettingsContext.jsx';
 import { ageLabel } from '../lib/age.js';
 import { useT } from '../lib/I18nContext.jsx';
+import { useDisplay } from '../lib/useHomeTime.js';
+import { dateFormatter } from '../lib/displayLocale.js';
 
 // A child's hub: ONE night card (identity, last night's sleep, the morning question), then their camera, alerts and recordings.
 // The avatar opens the photo (or Child settings when there is none) and the gear opens Child settings (name / birthday /
@@ -32,6 +34,7 @@ import { useT } from '../lib/I18nContext.jsx';
 
 export default function ChildDetail() {
   const t = useT();
+  const display = useDisplay();
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -42,7 +45,7 @@ export default function ChildDetail() {
   const fmtTime = (utc) => {
     if (!utc) return '';
     const d = new Date(String(utc).replace(' ', 'T') + 'Z');
-    return new Intl.DateTimeFormat([], { timeZone: settings?.timezone || undefined, hour: 'numeric', minute: '2-digit' }).format(d);
+    return dateFormatter(display, { timeZone: settings?.timezone || undefined, hour: 'numeric', minute: '2-digit' }).format(d);
   };
   const kid = kids.find((k) => k.id === id);
   const childCams = cameras.filter((c) => c.child_id === id);

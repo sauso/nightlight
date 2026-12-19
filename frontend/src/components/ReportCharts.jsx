@@ -3,6 +3,7 @@ import { formatDayKey } from '../lib/homeTime.js';
 import { clockText } from '../lib/sleepScoreText.js';
 import { DRIFT_HINT, driftDomain, slotLabel, slotName, spreadText } from '../lib/reportFormat.js';
 import { useT } from '../lib/I18nContext.jsx';
+import { useDisplay } from '../lib/useHomeTime.js';
 
 // Words (#1282, phase 2d-2): the chart's own phrases (its group label, the drift charts' descriptions and titles, the hidden table)
 // read from the word files. LEFT ENGLISH on purpose, because lib/reportFormat.js builds them and the PDF report shares them (phase 7):
@@ -33,11 +34,12 @@ import { useT } from '../lib/I18nContext.jsx';
 // lowest nights are one wide tap each; a week's seven slots are about 44px wide.
 export function NightBars({ childId, kind, slots }) {
   const t = useT();
+  const display = useDisplay();
   return (
     <ol className={`report-bars report-bars--${kind}`} aria-label={kind === 'month' ? t('reportCharts.bars.month') : t('reportCharts.bars.week')}>
       {slots.map((slot, i) => {
-        const label = slotLabel(kind, slot.date, i);
-        const name = slotName(slot);
+        const label = slotLabel(kind, slot.date, i, display);
+        const name = slotName(slot, display);
         const inner = (
           <>
             <span className="report-slot__track" aria-hidden="true">
@@ -84,6 +86,7 @@ const PAD = { left: 52, right: 8, top: 8, bottom: 8 };
 // of nights the true middle half sits off-centre by some minutes. The legend says "about".
 export function DriftChart({ title, nights, field, figure }) {
   const t = useT();
+  const display = useDisplay();
   const dots = nights.map((n, i) => ({ i, date: n.date, value: n[field] })).filter((p) => Number.isFinite(p.value));
   const typical = figure?.ready && Number.isFinite(figure.value) ? figure : null;
   const domain = driftDomain(dots.map((p) => p.value), typical);
@@ -98,8 +101,8 @@ export function DriftChart({ title, nights, field, figure }) {
   // word "null" the template used to print (it cannot be missing here: `typical` has a finite value).
   const desc = typical
     ? (spread
-      ? t('reportCharts.drift.descTypicalSpread', { count: dots.length, time: clockText(typical.value) ?? '', spread })
-      : t('reportCharts.drift.descTypical', { count: dots.length, time: clockText(typical.value) ?? '' }))
+      ? t('reportCharts.drift.descTypicalSpread', { count: dots.length, time: clockText(typical.value, display) ?? '', spread })
+      : t('reportCharts.drift.descTypical', { count: dots.length, time: clockText(typical.value, display) ?? '' }))
     : t('reportCharts.drift.descNoTypical', { count: dots.length });
   const id = `report-drift-${field}`;
   return (
@@ -111,7 +114,7 @@ export function DriftChart({ title, nights, field, figure }) {
         {domain.ticks.map((tick) => (
           <g key={tick}>
             <line className="report-axis__line" x1={PAD.left} x2={W - PAD.right} y1={y(tick)} y2={y(tick)} />
-            <text className="report-axis__text" x={PAD.left - 6} y={y(tick)} dy="0.35em" textAnchor="end">{clockText(tick)}</text>
+            <text className="report-axis__text" x={PAD.left - 6} y={y(tick)} dy="0.35em" textAnchor="end">{clockText(tick, display)}</text>
           </g>
         ))}
         {typical && halfSpread > 0 && (
@@ -129,6 +132,7 @@ export function DriftChart({ title, nights, field, figure }) {
 // pictures, and the table is the same numbers for a screen reader (the dots have no accessible names of their own).
 export function DriftCard({ nights, summary }) {
   const t = useT();
+  const display = useDisplay();
   const has = (f) => nights.some((n) => Number.isFinite(n[f]));
   if (!has('onset_clock') && !has('wake_clock')) return null;
   const rows = nights.filter((n) => Number.isFinite(n.onset_clock) || Number.isFinite(n.wake_clock));
@@ -144,9 +148,9 @@ export function DriftCard({ nights, summary }) {
         <tbody>
           {rows.map((n) => (
             <tr key={n.date}>
-              <th scope="row">{formatDayKey(n.date, { weekday: 'short', month: 'short', day: 'numeric' })}</th>
-              <td>{clockText(n.onset_clock) ?? t('reportCharts.drift.notKnown')}</td>
-              <td>{clockText(n.wake_clock) ?? t('reportCharts.drift.notKnown')}</td>
+              <th scope="row">{formatDayKey(n.date, { weekday: 'short', month: 'short', day: 'numeric' }, display)}</th>
+              <td>{clockText(n.onset_clock, display) ?? t('reportCharts.drift.notKnown')}</td>
+              <td>{clockText(n.wake_clock, display) ?? t('reportCharts.drift.notKnown')}</td>
             </tr>
           ))}
         </tbody>

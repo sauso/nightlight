@@ -39,7 +39,7 @@ const SOURCE_TEXT = {
 // `kids` is the children list the app already holds; `settings` the admin settings. A settings value that
 // is absent is treated as the server's own default (all three of these default to ON), exactly as
 // SettingsRecording does with `??`, so a screen that renders before settings arrive does not claim "off".
-export function describeSetup({ cam, kids = [], settings = {}, now = Date.now() }, t = english) {
+export function describeSetup({ cam, kids = [], settings = {}, now = Date.now(), display }, t = english) {
   const zone = resolveZone(settings.timezone);
   const kid = cam.child_id ? kids.find((k) => k.id === cam.child_id) : null;
   const wakeOn = settings.wake_clips_enabled ?? true;
@@ -60,7 +60,7 @@ export function describeSetup({ cam, kids = [], settings = {}, now = Date.now() 
     return cam.detect_source ? String(cam.detect_source) : t('recordingScope.source.unknown');
   };
   const snoozeValue = () => {
-    const time = formatInZone(new Date(snoozedUntil), zone, TIME);
+    const time = formatInZone(new Date(snoozedUntil), zone, TIME, false, display);
     return cam.alerts_snoozed_by
       ? t('recordingScope.snooze.untilBy', { time, name: cam.alerts_snoozed_by })
       : t('recordingScope.snooze.until', { time });

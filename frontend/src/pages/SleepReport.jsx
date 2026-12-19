@@ -61,7 +61,7 @@ export default function SleepReport() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { kids } = useCameras();
   const kid = kids.find((k) => k.id === id);
-  const { zone } = useHomeTime();
+  const { zone, display } = useHomeTime();
   const { kind, date } = readReportParams(searchParams);
   // The viewer's own first day of the week, once per mount (the locale does not change under an open page).
   const weekStart = useMemo(() => localeWeekStart(), []);
@@ -178,7 +178,7 @@ export default function SleepReport() {
                 <ChevronLeft size={20} aria-hidden="true" />
               </button>
               <h2 className="report-nav__title" aria-live="polite">
-                {report ? periodTitle(kind, report.period.from, report.period.to) : (loading ? t('sleepReport.loading') : '')}
+                {report ? periodTitle(kind, report.period.from, report.period.to, display) : (loading ? t('sleepReport.loading') : '')}
               </h2>
               <button type="button" className="report-nav__btn" aria-label={word === 'month' ? t('sleepReport.next.month') : t('sleepReport.next.week')} disabled={!nextOk}
                 onClick={() => go(reportQuery(kind, nextPeriodDate(report.period)))}>

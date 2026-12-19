@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useHomeTime } from '../lib/useHomeTime.js';
 import { useT } from '../lib/I18nContext.jsx';
+import { weekdayInitials } from '../lib/displayLocale.js';
 
 // Words (#1282, phase 2e): `clipDatePicker.*`. What stays English on purpose, all of it date formatting (phase 3, and it can move which
 // day a clip is filed under): the weekday initials above the grid (S M T W T F S, and a week that starts on Sunday), the month's
@@ -16,6 +17,8 @@ import { useT } from '../lib/I18nContext.jsx';
 // getUTC*) rather than with local `new Date(y, m, d)`: the device zone can then neither shift a day nor
 // hit a daylight-saving gap. The only zone-dependent thing here is "today" (which month to open on when
 // nothing is selected and no clips exist), and that is the HOME zone's today.
+// English keeps its fixed initials (so an English app on a French browser prints what it always printed); another language
+// prints its own narrow weekday names, Sunday first like the grid below (see weekdayInitials).
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const pad = (n) => String(n).padStart(2, '0');
 const keyOf = (y, m, d) => `${y}-${pad(m + 1)}-${pad(d)}`;
@@ -92,7 +95,7 @@ export default function ClipDatePicker({ selected, onToggle, onClear, availableD
           </div>
 
           <div className="clip-cal__dow">
-            {WEEKDAYS.map((w, i) => <span key={i}>{w}</span>)}
+            {(typeof home.display.locale === 'string' ? weekdayInitials(home.display) : WEEKDAYS).map((w, i) => <span key={i}>{w}</span>)}
           </div>
 
           <div className="clip-cal__grid">

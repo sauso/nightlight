@@ -3,6 +3,8 @@ import { api } from '../lib/api.js';
 import { addDays } from '../lib/nightView.js';
 import { scoreOf, bandOf } from '../lib/sleepScoreText.js';
 import { useT } from '../lib/I18nContext.jsx';
+import { useDisplay } from '../lib/useHomeTime.js';
+import { dateFormatter, ENGLISH_DISPLAY } from '../lib/displayLocale.js';
 
 // How many nights the strip shows. The design draws seven (a week); it is a layout width, not a score rule.
 export const STRIP_NIGHTS = 7;
@@ -49,9 +51,9 @@ export function stripDates(maxDate, minDate, rows, selected) {
 
 // Weekday and day number in the viewer's own language, from the date string alone. Built at noon UTC and formatted in
 // UTC so the day can never slip to a neighbour in any zone (the dates are already the app timezone's calendar dates).
-const weekdayOf = (d) => new Intl.DateTimeFormat([], { timeZone: 'UTC', weekday: 'short' }).format(new Date(`${d}T12:00:00Z`));
+const weekdayOf = (d, display = ENGLISH_DISPLAY) => dateFormatter(display, { timeZone: 'UTC', weekday: 'short' }).format(new Date(`${d}T12:00:00Z`));
 const dayOf = (d) => Number(d.slice(8, 10));
-const monthDayOf = (d) => new Intl.DateTimeFormat([], { timeZone: 'UTC', month: 'short', day: 'numeric' }).format(new Date(`${d}T12:00:00Z`));
+const monthDayOf = (d, display = ENGLISH_DISPLAY) => dateFormatter(display, { timeZone: 'UTC', month: 'short', day: 'numeric' }).format(new Date(`${d}T12:00:00Z`));
 
 // The last seven nights as seven buttons: weekday, date, score and a 4px band bar (UI refresh PR E). Tapping one opens
 // that night (`onSelect(date)`), the selected one carries aria-current="date". It replaces the previous / next arrows.
@@ -67,6 +69,7 @@ const monthDayOf = (d) => new Intl.DateTimeFormat([], { timeZone: 'UTC', month: 
 // always marked; a night with no stored row shows a dash. One read per child (30 nights), sliced here: a tap makes no request.
 export default function SleepNightStrip({ childId, maxDate, minDate, selected, onSelect, version = 0 }) {
   const t = useT();
+  const display = useDisplay();
   // The answer is kept WITH the child it was for, so a different child never wears the previous child's bars while its
   // own request is in flight; a `version` bump (same child) keeps the old bars on screen until the new answer lands.
   const [data, setData] = useState(null);
@@ -97,15 +100,15 @@ export default function SleepNightStrip({ childId, maxDate, minDate, selected, o
         // never the printed text in order. A dash is a symbol, not a word anyone says, so a night with no score leads with
         // the weekday and day only. The month and the words follow for a screen-reader user. The lead (weekday, day number, score)
         // and the date are formatted values (phase 3), taken whole by one of three phrases, so a language can order them as it needs.
-        const lead = `${weekdayOf(d)} ${dayOf(d)}${score ? ` ${shown}` : ''}`;
-        const date = monthDayOf(d);
+        const lead = `${weekdayOf(d, display)} ${dayOf(d)}${score ? ` ${shown}` : ''}`;
+        const date = monthDayOf(d, display);
         const name = !score ? t('nightStrip.name.noScore', { lead, date })
           : score.early_estimate ? t('nightStrip.name.early', { lead, date, score: shown })
             : t('nightStrip.name.score', { lead, date, score: shown });
         return (
           <button key={d} type="button" className="sleep-strip__item" aria-label={name}
             aria-current={d === selected ? 'date' : undefined} onClick={() => onSelect(d)}>
-            <span className="sleep-strip__day" aria-hidden="true">{weekdayOf(d)}</span>
+            <span className="sleep-strip__day" aria-hidden="true">{weekdayOf(d, display)}</span>
             <span className="sleep-strip__date" aria-hidden="true">{dayOf(d)}</span>
             <span className="sleep-strip__score" aria-hidden="true">{shown}</span>
             <span className={`sleep-strip__bar sleep-strip__bar--${band}`} aria-hidden="true" />

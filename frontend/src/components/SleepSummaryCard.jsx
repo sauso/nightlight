@@ -10,6 +10,8 @@ import ScoreRing from './ScoreRing.jsx';
 import NightPendingRing from './NightPendingRing.jsx';
 import SimulatedBadge from './SimulatedBadge.jsx';
 import { useT } from '../lib/I18nContext.jsx';
+import { useDisplay } from '../lib/useHomeTime.js';
+import { dateFormatter } from '../lib/displayLocale.js';
 import { tk } from '../lib/i18n.js';
 
 // Words (#1282, phase 2d-2): every phrase of this card reads from the word files (`sleepSummary.*`; the score words come from
@@ -43,6 +45,7 @@ import { tk } from '../lib/i18n.js';
 // (fetched by child alone, about the last completed night) are drawn only under the night they belong to.
 export default function SleepSummaryCard({ childId, onBand, onNightShown, birthdaySet = true }) {
   const t = useT();
+  const display = useDisplay();
   const { settings } = useSettings();
   const navigate = useNavigate();
   const tz = settings.timezone || 'UTC';
@@ -51,7 +54,7 @@ export default function SleepSummaryCard({ childId, onBand, onNightShown, birthd
   const fmtDate = (nightDate) => {
     if (!nightDate) return '';
     const d = new Date(String(nightDate) + 'T00:00:00');
-    return new Intl.DateTimeFormat([], { weekday: 'short', day: 'numeric', month: 'short' }).format(d);
+    return dateFormatter(display, { weekday: 'short', day: 'numeric', month: 'short' }).format(d);
   };
 
   const scope = data?.scope;
@@ -96,7 +99,7 @@ export default function SleepSummaryCard({ childId, onBand, onNightShown, birthd
   // 7:00 AM" in place of the headline, so tonight's card makes no whole-night statement (the headline of a night in progress is
   // "Sleep so far tonight, as measured", which is the summary the line says is still to come). Null for a night with no window
   // end, an older server, or a child whose score switch is off (no `score` key): the card is then exactly as it was before.
-  const pendingLine = night?.status === 'ok' ? pendingNightText(night, tz, t) : null;
+  const pendingLine = night?.status === 'ok' ? pendingNightText(night, tz, t, display) : null;
   const headline = pendingLine ? null : summaryHeadline;
 
   // The radar's heart rate and breathing, averaged over the time asleep (`night.vitals`, ADDED by the server only for a child
