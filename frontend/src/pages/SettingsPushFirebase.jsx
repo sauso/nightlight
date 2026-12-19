@@ -3,10 +3,13 @@ import { api } from '../lib/api.js';
 import { useLater } from '../lib/useLater.js';
 import AppHeader from '../components/AppHeader.jsx';
 import SwitchRow from '../components/SwitchRow.jsx';
-
-const BACK = { to: '/settings/integrations/notifications', label: 'Notifications' };
+import { useT } from '../lib/I18nContext.jsx';
+import { bold, boldParts } from '../lib/i18nParts.jsx';
 
 export default function SettingsPushFirebase() {
+  const t = useT();
+  // Built here, not at module level: the label is words, and a module constant would be fixed in the language the page loaded in (#1282).
+  const BACK = { to: '/settings/integrations/notifications', label: t('push.backNotifications') };
   const [pushStatus, setPushStatus] = useState(null); // { push_enabled, configured } | null
   const [fbEnabled, setFbEnabled] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -43,27 +46,25 @@ export default function SettingsPushFirebase() {
       <AppHeader title="Firebase" back={BACK} />
       <main className="app-main">
         {error && <div className="error-banner">{error}</div>}
-        {saved && <div className="saved-banner">Saved ✓</div>}
+        {saved && <div className="saved-banner">{t('push.saved')}</div>}
         <div className="page-intro">
-              Delivers alerts straight to the Nightlight Android app via your own Firebase project — drop
-              <strong> firebase-service-account.json</strong> and <strong>google-services.json</strong> into the
-              data directory first; the next start moves them into its private folder (see
-              <strong> docs/notifications.md</strong>). Android only.
+          {/* The three file names are data (what to drop, where to read): bolded values inside the one sentence. */}
+          {boldParts(t('pushFirebase.intro', { serviceAccount: bold('firebase-service-account.json'), googleServices: bold('google-services.json'), docs: bold('docs/notifications.md') }))}
         </div>
         <form onSubmit={save}>
           <div className="card">
-            <h2 className="card-heading">Connection</h2>
-            <SwitchRow label="Enable Firebase notifications" checked={fbEnabled} disabled={busy || !pushStatus}
+            <h2 className="card-heading">{t('push.connection')}</h2>
+            <SwitchRow label={t('pushFirebase.enable')} checked={fbEnabled} disabled={busy || !pushStatus}
               onChange={(e) => setFbEnabled(e.target.checked)} />
             {pushStatus && !pushStatus.configured && (
               <div className="camera-tile__sub" style={{ marginTop: 10 }}>
-                Firebase files aren't detected in the data directory yet — add them, then enable.
+                {t('pushFirebase.notDetected')}
               </div>
             )}
           </div>
           <div className="form-actions">
             <button className="btn btn-primary" type="submit" disabled={busy || !pushStatus}>
-              {busy ? 'Saving…' : 'Save changes'}
+              {busy ? t('pushFirebase.saving') : t('push.saveChanges')}
             </button>
           </div>
         </form>

@@ -16846,7 +16846,7 @@
   {
     "label": "#385 SettingsPush: a provider with nothing saved shows no badge",
     "file": "frontend/src/pages/SettingsPush.jsx",
-    "find": "return { text: 'Not set up', cls: 'status-badge--off' };",
+    "find": "return { key: tk('push.badge.notSetUp'), cls: 'status-badge--off' };",
     "replace": "return null;",
     "expect": "killed",
     "tests": ["settingsPush.test.jsx"],
@@ -16873,8 +16873,8 @@
   {
     "label": "#385 SettingsPush: a badge is shown while the status is still loading",
     "file": "frontend/src/pages/SettingsPush.jsx",
-    "find": ": status ? badgeFor(status[key]) : null);",
-    "replace": ": badgeFor(status?.[key]));",
+    "find": ": status ? badgeFor(status[key]) : null;",
+    "replace": ": badgeFor(status?.[key]);",
     "expect": "killed",
     "tests": ["settingsPush.test.jsx"],
     "namePattern": "#385 no badge while"
