@@ -1,6 +1,6 @@
 # Translating Nightlight
 
-> **Groundwork only.** Nightlight shows English everywhere today. The app can now look up its words in a language file
+> **French is a machine-translated draft; the rest is groundwork.** Nightlight shows English unless someone picks French. The app looks up its words in a language file
 > (the navigation bar, the Settings menu, the screens you see before signing in, the setup guide, the Account page, the
 > live view, the camera list, the camera settings screens, the Children tab and a child's page, a child's settings,
 > the two logs under Settings, the sleep detail page, the rest of the sleep screens, General settings, Recording settings,
@@ -8,10 +8,11 @@
 > the Logs page and its log and diagnostics cards, the room climate history card, MQTT and ESPHome settings,
 > a camera's Room climate settings, Remote access, the push notification settings, the Users list and each user's settings,
 > the About page, the TV monitor and pairing pages, and the shared notices
-> and dialogs already do), and there are two
-> language pickers, but both stay hidden while English is the only language on the list, so nothing looks different yet.
-> The steps for adding a language are marked as planned: they start working once more screens use the word files, in
-> later updates.
+> and dialogs already do). There are two language pickers (**Settings → Account → Language** for you, **Settings →
+> General → Default language** for an admin); they show once the list holds more than one language, which it now does.
+> French (`fr`) is listed as `partial`: a machine translation of those screens that no native reader has checked yet, so
+> expect stiff or wrong phrases, and report them. Dates and numbers, notification text, PDF reports, server errors and the
+> sleep summaries' sentences are still English whatever language is picked (the "do not translate yet" sections below list them).
 
 The plan, step by step, is in [planning/translations-scope.md](../planning/translations-scope.md). The documentation
 itself stays in English.
@@ -66,7 +67,8 @@ The list lives in two files that must match exactly: `backend/src/locales/langua
 `frontend/src/locales/languages.json` (for the app). The server cannot read the app's files once the image is built,
 which is why there are two. A test fails if they differ in any way, or if a listed language has no word file.
 
-Today it lists English only. French is next, from a contributor who reads and maintains it.
+Today it lists English and French. French is a machine-translated draft (`partial`) until a contributor who reads
+French has checked every phrase; its `maintainer` field names that contributor.
 
 | Field | What it means |
 | --- | --- |
@@ -228,17 +230,18 @@ and its dialog, "Update past nights", the report link and the "Protected" badge 
   shows when a request fails with no message at all: it sits inside the shared "couldn't load" notice and stays English.
   (The weekly and monthly report's own "Request failed" is translated.)
 
-## Adding a language (planned)
+## Adding a language
 
-This does not work end to end yet: only the navigation bar, the Settings menu, the screens before sign-in, the setup
+This works for the screens below and nothing else yet. French (`frontend/src/locales/fr.json`) is the worked example: a machine
+draft, checked by the tests like any other language. Only the navigation bar, the Settings menu, the screens before sign-in, the setup
 guide, the Account page, the live view with the camera list, the camera settings screens, the children and alert
 screens, the sleep screens, the recording, detection and clip screens, the Integrations hub, the Logs page and its log
 and diagnostics cards, the room climate history card, MQTT and ESPHome settings, a camera's Room climate settings,
 Remote access, the push notification settings, the Users list and each user's settings, the About page, the TV monitor and pairing pages, and shared notices,
-dialogs and media controls read the word files so far, and no language file ships. Notification text, PDF reports, server
+dialogs and media controls read the word files so far. Notification text, PDF reports, server
 errors, native prompts, and date and number formatting remain English. A shared load notice may include an English noun
 supplied by its caller.
-Once more screens do, adding a language will be:
+Adding a language is:
 
 1. Copy `frontend/src/locales/en.json` to `frontend/src/locales/<code>.json` and translate the phrases. Keep every
    `{placeholder}` exactly as it is in English.

@@ -16,7 +16,7 @@
 //   * an older database gains users.language (nullable, no default) and settings.language (NOT NULL DEFAULT 'en') with
 //     every existing row otherwise unchanged, and a further boot changes nothing.
 //
-// Only 'en' is in the registry in phase 0, so a "non-English stored value" is written straight into the column ('fr'):
+// 'pl' is not in the registry (English and French are), so a "non-listed stored value" is written straight into the column ('pl'):
 // that is exactly the case the omission rule must preserve, and the read-side check must answer as unlisted.
 import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -131,16 +131,16 @@ describe('#1282 PUT /api/auth/me: the language', () => {
     assert.equal((await putMe({ first_name: 'Robin' })).status, 200);
     assert.equal(userRow('u-carer').language, 'en', 'a PUT without `language` reset it');
     // A value this build does not list (written by a newer build, or a hand edit) is left alone too, and answered null.
-    setUserLanguage('u-carer', 'fr');
+    setUserLanguage('u-carer', 'pl');
     const res = await putMe({ first_name: 'Sam' });
     assert.equal(res.status, 200);
-    assert.equal(userRow('u-carer').language, 'fr', 'a PUT without `language` overwrote a stored value');
+    assert.equal(userRow('u-carer').language, 'pl', 'a PUT without `language` overwrote a stored value');
     assert.equal(userRow('u-carer').first_name, 'Sam');
     assert.equal(res.body.language, null, 'an unlisted stored value was answered as itself');
   });
 
   test('★ #1282 /me refuses an unknown code, a malformed tag and any non-string, and writes nothing (names included)', async () => {
-    const refused = ['fr', 'xx', 'en_GB', '__proto__', 'constructor', '../x', 'en/../../etc', 'a'.repeat(10_000),
+    const refused = ['pl', 'xx', 'en_GB', '__proto__', 'constructor', '../x', 'en/../../etc', 'a'.repeat(10_000),
       ['en'], { code: 'en' }, 1, true, 0];
     for (const sent of refused) {
       setUserLanguage('u-carer', 'en');
@@ -205,11 +205,11 @@ describe('#1282 every user object carries the language, checked on the way out',
 
   test('★ #1282 hostile: a value that is not a registry code, planted in the column, is answered as null everywhere', async () => {
     setUserLanguage('u-carer', PLANTED);
-    setUserLanguage('u-admin', 'fr'); // well formed, just not listed in phase 0
+    setUserLanguage('u-admin', 'pl'); // well formed, just not listed
     const answers = {
       'GET /me': (await auth('GET', '/me', { token: carerToken })).body,
       'POST /login': await signIn('carer'),
-      'GET /me (unlisted fr)': (await auth('GET', '/me', { token: adminToken })).body,
+      'GET /me (unlisted pl)': (await auth('GET', '/me', { token: adminToken })).body,
       'POST /invite/redeem': await redeemedUser((id) => setUserLanguage(id, PLANTED)),
     };
     const list = await auth('GET', '/users', { token: adminToken });
@@ -234,7 +234,7 @@ describe('#1282 the household language on /api/settings', () => {
   });
 
   test('★ #1282 hostile: an unlisted value planted in the column is answered as en, to every caller and in the PUT reply', async () => {
-    for (const planted of [PLANTED, 'fr', '']) {
+    for (const planted of [PLANTED, 'pl', '']) {
       setHouseholdLanguage(planted);
       for (const [who, token] of [['anonymous', undefined], ['caregiver', carerToken], ['admin', adminToken]]) {
         const res = await settings('GET', { token });
@@ -251,7 +251,7 @@ describe('#1282 the household language on /api/settings', () => {
 
   test('★ #1282 PUT (admin) stores the registry code: en, and en-GB as en', async () => {
     for (const sent of ['en', 'en-GB', 'EN']) {
-      setHouseholdLanguage('fr');
+      setHouseholdLanguage('pl');
       const res = await settings('PUT', { token: adminToken, body: { language: sent } });
       assert.equal(res.status, 200, `${sent}: ${JSON.stringify(res.body)}`);
       assert.equal(res.body.language, 'en');
@@ -260,7 +260,7 @@ describe('#1282 the household language on /api/settings', () => {
   });
 
   test('★ #1282 PUT refuses an unknown code, null, \'\', a malformed tag and any non-string, and saves nothing', async () => {
-    for (const sent of ['fr', 'xx', null, '', '__proto__', '../x', 'a'.repeat(10_000), ['en'], { code: 'en' }, 1, true]) {
+    for (const sent of ['pl', 'xx', null, '', '__proto__', '../x', 'a'.repeat(10_000), ['en'], { code: 'en' }, 1, true]) {
       setHouseholdLanguage('en');
       db.prepare("UPDATE settings SET app_name = 'Before' WHERE id = 'app'").run();
       const res = await settings('PUT', { token: adminToken, body: { app_name: 'After', language: sent } });
@@ -273,18 +273,18 @@ describe('#1282 the household language on /api/settings', () => {
   });
 
   test('★ #1282 PUT omitted: a save from a form or an older client that does not send `language` keeps the stored one', async () => {
-    setHouseholdLanguage('fr'); // not listed in phase 0: the omission must still leave it, and GET answers it as en
+    setHouseholdLanguage('pl'); // not listed: the omission must still leave it, and GET answers it as en
     const res = await settings('PUT', { token: adminToken, body: { app_name: 'Our monitor' } });
     assert.equal(res.status, 200, JSON.stringify(res.body));
-    assert.equal(settingsRow().language, 'fr', 'a PUT without `language` reset the household language');
+    assert.equal(settingsRow().language, 'pl', 'a PUT without `language` reset the household language');
     assert.equal(settingsRow().app_name, 'Our monitor');
   });
 
   test('#1282 PUT as a caregiver is still a 403 and saves nothing', async () => {
-    setHouseholdLanguage('fr');
+    setHouseholdLanguage('pl');
     const res = await settings('PUT', { token: carerToken, body: { language: 'en' } });
     assert.equal(res.status, 403);
-    assert.equal(settingsRow().language, 'fr');
+    assert.equal(settingsRow().language, 'pl');
   });
 });
 
@@ -329,11 +329,11 @@ describe('#1282 the schema', () => {
       assert.equal(upgraded.settingsRow.language, 'en');
       assert.deepEqual(omit(upgraded.settingsRow, 'language'), old.settingsRow, 'the upgrade changed another setting');
 
-      boot(dir, "db.prepare(\"UPDATE users SET language = 'en' WHERE id = 'u2'\").run(); db.prepare(\"UPDATE settings SET language = 'fr' WHERE id = 'app'\").run();");
+      boot(dir, "db.prepare(\"UPDATE users SET language = 'en' WHERE id = 'u2'\").run(); db.prepare(\"UPDATE settings SET language = 'pl' WHERE id = 'app'\").run();");
       const again = JSON.parse(boot(dir, read));
       assert.deepEqual([again.users, again.settings], [upgraded.users, upgraded.settings], 'a further boot changed the schema');
       assert.deepEqual(again.userRows.map((r) => r.language), [null, 'en'], 're-running the migration reset a chosen language');
-      assert.equal(again.settingsRow.language, 'fr', 're-running the migration reset the household language');
+      assert.equal(again.settingsRow.language, 'pl', 're-running the migration reset the household language');
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

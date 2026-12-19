@@ -33,15 +33,17 @@ const ENGLISH_T = createTranslator(ENGLISH, { language: DEFAULT_LANGUAGE });
 
 const TranslatorContext = createContext(ENGLISH_T);
 
+// With no provider the list is English only, whatever the real registry holds: there is no one to save a choice, so a picker
+// built on this list has nothing to offer and renders nothing (the existing tests render screens alone and must see no picker).
 const NO_PROVIDER = {
   language: DEFAULT_LANGUAGE,
-  languages: REGISTRY,
+  languages: REGISTRY.filter((e) => e.code === DEFAULT_LANGUAGE),
   chosen: null,
   setLanguage: () => Promise.reject(new Error('The language cannot be changed here')),
 };
 const LanguageContext = createContext(NO_PROVIDER);
 
-// `registry`, `files`, `storage` and `browser` are for the tests (a stub French; production lists English only): they
+// `registry`, `files`, `storage` and `browser` are for the tests (a stub registry and stub word files): they
 // default to the real ones, so App.jsx passes nothing.
 export function I18nProvider({ children, registry = REGISTRY, files = WORD_FILES, storage, browser }) {
   const { user, refresh } = useAuth() || {};
@@ -153,8 +155,7 @@ export function useT() {
 }
 
 // For the two language pickers: { language (on screen), languages (the registry), chosen (this person's own, or null),
-// setLanguage(code | null) }. With no provider the registry is the real one, which lists English only, so a picker built on
-// it renders nothing.
+// setLanguage(code | null) }. With no provider the list is English only, so a picker built on it renders nothing.
 export function useLanguage() {
   return useContext(LanguageContext);
 }

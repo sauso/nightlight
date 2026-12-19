@@ -64,7 +64,7 @@ describe('#1282 knownLanguage', () => {
 
   test('★ #1282 a listed code in any case, trimmed or with a region is the registry code; anything else is null', () => {
     for (const v of ['en', 'EN', ' en ', 'en-GB', 'en-US-u-hc-h12']) expect(knownLanguage(v)).toBe('en');
-    for (const v of ['fr', 'toString', '__proto__', '../x', '', 'a'.repeat(10_000), null, ['en'], { code: 'en' }, 7]) {
+    for (const v of ['pl', 'toString', '__proto__', '../x', '', 'a'.repeat(10_000), null, ['en'], { code: 'en' }, 7]) {
       expect(knownLanguage(v)).toBeNull();
     }
     expect(knownLanguage('fr-CA', FRENCH)).toBe('fr');
@@ -103,17 +103,17 @@ describe('#1282 resolveLanguage', () => {
     for (const [input, expected] of cases) expect(resolveLanguage(input, FRENCH), JSON.stringify(input)).toBe(expected);
   });
 
-  test('#1282 no input is English; the shipped registry (English only) answers English for French', () => {
+  test('#1282 no input is English; the shipped registry answers English for a language it does not list', () => {
     expect(resolveLanguage(undefined, FRENCH)).toBe('en');
     expect(resolveLanguage(null, FRENCH)).toBe('en');
-    expect(resolveLanguage({ signedIn: true, user: 'fr', household: 'fr' })).toBe('en');
+    expect(resolveLanguage({ signedIn: true, user: 'pl', household: 'pl' })).toBe('en');
     expect(resolveLanguage({ browser: 'en-AU' })).toBe('en');
   });
 });
 
 describe('#1282 device storage', () => {
   test('★ #1282 a stored value is checked on every read: unknown or hostile is null, a listed one its registry code', () => {
-    for (const stored of ['fr', 'xx', '__proto__', '../x', '', 'a'.repeat(10_000)]) {
+    for (const stored of ['pl', 'xx', '__proto__', '../x', '', 'a'.repeat(10_000)]) {
       expect(getDeviceLanguage({ storage: memoryStorage({ [DEVICE_LANGUAGE_KEY]: stored }) }), stored.slice(0, 20)).toBeNull();
     }
     expect(getDeviceLanguage({ storage: memoryStorage() })).toBeNull();
@@ -125,7 +125,7 @@ describe('#1282 device storage', () => {
     const storage = memoryStorage();
     expect(setDeviceLanguage('EN-gb', { storage })).toBe('en');
     expect(storage.data.get(DEVICE_LANGUAGE_KEY)).toBe('en');
-    expect(setDeviceLanguage('fr', { storage })).toBeNull();
+    expect(setDeviceLanguage('pl', { storage })).toBeNull();
     expect(storage.data.has(DEVICE_LANGUAGE_KEY)).toBe(false);
     expect(setDeviceLanguage('fr-CA', { storage, registry: FRENCH })).toBe('fr');
     expect(storage.data.get(DEVICE_LANGUAGE_KEY)).toBe('fr');
@@ -188,9 +188,9 @@ describe('#1282 loadMessages', () => {
       await expect(loadMessages(code, { registry: FRENCH, files: hostileFiles }), String(code)).resolves.toEqual(english);
     }
     expect(fileOfHostile).not.toHaveBeenCalled();
-    // French is not listed in the shipped registry, so its file is not loaded even when the map has one.
+    // A language the shipped registry does not list is not loaded even when the map has a file for it.
     files['../locales/fr.json'].mockClear();
-    await expect(loadMessages('fr', { files })).resolves.toEqual(english);
+    await expect(loadMessages('pl', { files })).resolves.toEqual(english);
     expect(files['../locales/fr.json']).not.toHaveBeenCalled();
     // Listed, but no file in the map.
     await expect(loadMessages('fr', { registry: FRENCH, files: {} })).resolves.toEqual(english);
@@ -201,13 +201,17 @@ describe('#1282 loadMessages', () => {
     }
   });
 
-  test('#1282 the real build-time map: in phase 0 it holds no file (English is bundled, the registry is not a word file)', async () => {
-    // Every non-English registry language would be here; with English only, the map must be empty, which also proves
-    // the two negative patterns keep en.json and languages.json out of it.
+  test('#1282 the real build-time map holds a file for every non-English registry language (English is bundled, the registry is not a word file)', async () => {
+    // Every non-English registry language is here, which also proves the two negative patterns keep en.json and
+    // languages.json out of it.
     const expected = REGISTRY.filter((e) => e.code !== DEFAULT_LANGUAGE).map((e) => `../locales/${e.code}.json`).sort();
     expect(Object.keys(WORD_FILES).sort()).toEqual(expected);
     await expect(loadMessages('en')).resolves.toEqual({ language: 'en', messages: ENGLISH });
-    await expect(loadMessages('fr', { registry: FRENCH })).resolves.toEqual({ language: 'en', messages: ENGLISH });
+    // An unlisted language answers English; French (listed since phase 2h) loads its real word file.
+    await expect(loadMessages('pl')).resolves.toEqual({ language: 'en', messages: ENGLISH });
+    const french = await loadMessages('fr');
+    expect(french.language).toBe('fr');
+    expect(french.messages['nav.live']).toBeTruthy();
   });
 });
 
