@@ -131,7 +131,7 @@ export default function SettingsRemoteAccess() {
           <ul>
             {checklist.map((row) => <li key={row.id}>
               <span className={`status-badge status-badge--sm ${CHECKLIST_BADGES[row.status][1]}`}>{t(CHECKLIST_BADGES[row.status][0])}</span>{' '}
-              <strong>{t(CHECKLIST_LABELS[row.id])}:</strong> {row.text}
+              <strong>{t(CHECKLIST_LABELS[row.id])}</strong> {row.text}
             </li>)}
           </ul>
           <p className="about-card__text">{t('remoteAccess.compatibility')}</p>

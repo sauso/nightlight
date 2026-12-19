@@ -1008,6 +1008,8 @@ describe('#1282 phase 2f-2: ★ room climate page, every state', () => {
     const notice = await screen.findByRole('alert');
     expect(notice).toHaveTextContent("Couldn’t load this camera's room climate");
     expect(notice.textContent).not.toContain(M);
+    // The page's own header is not a shared part: its title is translated even while the notice under it stays English.
+    expect(document.querySelector('header')).toHaveTextContent(fill('roomClimate.title'));
     view.unmount();
     vi.restoreAllMocks();
     vi.spyOn(api, 'get').mockResolvedValue(climate());
@@ -1016,6 +1018,7 @@ describe('#1282 phase 2f-2: ★ room climate page, every state', () => {
     const camerasNotice = await screen.findByRole('alert');
     expect(camerasNotice).toHaveTextContent("Couldn’t load this camera");
     expect(camerasNotice.textContent).not.toContain(M);
+    expect(document.querySelector('header')).toHaveTextContent(fill('roomClimate.title'));
   });
 });
 
@@ -1046,6 +1049,10 @@ describe('#1282 phase 2f-2: ★ remote access page, every state', () => {
     ['a test that failed from outside', { result: { outcome: 'failed' } }, ['remoteAccess.test.failedRemote', 'remoteAccess.setupGuide', 'remoteAccess.check.udpFailed']],
     ['a test that failed at home', { setup: remote({ client: { network: 'home' } }), result: { outcome: 'failed' } }, ['remoteAccess.test.failed']],
     ['a test that connected at home', { setup: remote({ client: { network: 'home' } }), result: { outcome: 'connected', protocol: 'udp' } }, ['remoteAccess.test.notRemote']],
+    // Round-2 review: no advertised address ("None") was never rendered, and the Tailscale / timeout failure branches of testMessage never ran.
+    ['no advertised address', { setup: remote({ advertised_hosts: [] }) }, ['remoteAccess.none']],
+    ['a test that failed over Tailscale', { setup: remote({ client: { network: 'remote', via: 'tailscale' } }), result: { outcome: 'failed' } }, ['remoteAccess.test.failed']],
+    ['a test that timed out from outside', { result: { outcome: 'timeout' } }, ['remoteAccess.test.failedRemote', 'remoteAccess.setupGuide']],
     ['a test over Tailscale', { setup: remote({ client: { network: 'remote', via: 'tailscale' } }), result: { outcome: 'connected', protocol: 'udp' } }, ['remoteAccess.test.tailscaleWorks']],
   ];
   test.each(CASES)('%s', async (_name, options, keys) => {
@@ -1089,7 +1096,7 @@ describe('#1282 phase 2f-2: ★ remote access page, every state', () => {
     // Each checklist row: a status badge, its label in bold with a colon, and its sentence.
     const rows = [...advanced.querySelectorAll('#remote-checklist-title ~ ul li, section:has(#remote-checklist-title) ul li')];
     expect(rows).toHaveLength(5);
-    for (const [index, key] of ['https', 'publicHost', 'cloudflare', 'udp', 'proxy'].entries()) expect(rows[index].querySelector('strong')).toHaveTextContent(`${fill(`remoteAccess.label.${key}`)}:`);
+    for (const [index, key] of ['https', 'publicHost', 'cloudflare', 'udp', 'proxy'].entries()) expect(rows[index].querySelector('strong').textContent).toBe(fill(`remoteAccess.label.${key}`));
     for (const key of ['remoteAccess.badge.ok', 'remoteAccess.badge.check', 'remoteAccess.badge.unchecked']) expect(advanced).toHaveTextContent(fill(key));
     assertMarked(document.body, [ORIGIN, '4000', '8189', '203.0.113.7', 'example.org', 'loopback']);
   });
@@ -1259,6 +1266,24 @@ describe('#1282 phase 2f-2: late words, the shared helpers and the fallback', ()
     expect(await screen.findByText('Could not load.')).toBeInTheDocument();
     await settle(gate);
     expect(screen.getAllByText(fill('esphome.loadFailed')).length).toBeGreaterThan(0);
+  });
+
+  // Round-2 review: the title above promised this and nothing ran it. The server's own words are shown as they came (phase 4 gives
+  // errors codes), not replaced by the page's phrase and not marked.
+  test('an entity read that failed with the server\'s own words shows them as they came', async () => {
+    espApi();
+    vi.spyOn(api, 'get').mockImplementation(async (path) => {
+      if (String(path).endsWith('/entities')) throw new Error('Device unreachable');
+      if (path === '/esphome/devices') return [espDevice()];
+      return [];
+    });
+    const view = open(<SettingsEsphome />);
+    await ready();
+    await screen.findByText('Device A');
+    await view.user.click(screen.getByRole('button', { name: new RegExp(fill('esphome.sensors')) }));
+    const line = await screen.findByText('Device unreachable');
+    expect(line.textContent).toBe('Device unreachable');
+    expect(document.body.textContent).not.toContain(fill('esphome.loadFailed'));
   });
 
   test('the remote access load error, set before the language arrives, re-translates', async () => {
