@@ -24,9 +24,9 @@ import { tk } from '../lib/i18n.js';
 // expanding is the whole of "all": nothing new is requested. The row is only offered when there IS more to show.
 //
 // Words (#1282, phase 2c): the kind's word is a KEY here (tk), looked up where the row is drawn; a kind this build does not know is
-// shown as the server named it. LEFT ENGLISH: the "Protected" badge (ClipProtection.jsx, shared with the clip pages, phase 2e), what
-// a sound was heard as ("Crying", lib/audioLabel.js, also read by the clip and sleep screens), the alert's own detail line (from
-// the server, phase 4), and the clock times (phase 3; they come from useHomeTime).
+// shown as the server named it. The "Protected" badge (ClipProtection.jsx) and what a sound was heard as ("Crying", lib/audioLabel.js,
+// given this `t`) read from the word files since phase 2d-2. LEFT ENGLISH: the alert's own detail line (from the server, phase 4),
+// and the clock times (phase 3; they come from useHomeTime).
 const TYPE = {
   motion: { labelKey: tk('alerts.type.motion'), Icon: Zap },
   sound: { labelKey: tk('alerts.type.sound'), Icon: AudioLines },
@@ -69,7 +69,7 @@ export default function AlertList({ alerts, onChanged, title, previewCount = Inf
           const hasTime = !Number.isNaN(when.getTime());
           const hasClip = ev.clip_status === 'ready';
           const clipPending = ev.clip_status === 'pending';
-          const audioLabel = ev.type === 'sound' ? audioLabelText(ev.audio_label) : null;
+          const audioLabel = ev.type === 'sound' ? audioLabelText(ev.audio_label, t) : null;
           const Thumb = ev.snapshot ? (
             <img className="alert-item__thumb" src={api.url(`/cameras/alerts/${ev.id}/snapshot`)} alt="" loading="lazy" />
           ) : (

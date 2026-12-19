@@ -4,8 +4,18 @@ import { RefreshCw } from 'lucide-react';
 import { api, SLOW_REQUEST_TIMEOUT_MS } from '../lib/api.js';
 import { useAuth } from '../lib/AuthContext.jsx';
 import { nightDetailPath, settingsParts } from '../lib/nightView.js';
+import { useT } from '../lib/I18nContext.jsx';
+import { tk } from '../lib/i18n.js';
+import { bold, boldParts, fromServer, messageText } from '../lib/i18nParts.jsx';
 import Modal from './Modal.jsx';
 import ModalActions from './ModalActions.jsx';
+
+// Words (#1282, phase 2d-2): every phrase of the menu item, the note and the dialog reads from the word files (`recompute.*`). What
+// the component keeps in state is a KEY (`{ key, params }`) or the server's text (`{ text }`, English until phase 4), resolved where it
+// is drawn, so a language that arrives while the dialog is open still reaches it. The two sentences that name the review button quote
+// its words by taking `reviewNight.changeTold` as a placeholder, so the sentence and the button can never disagree. LEFT ENGLISH on
+// purpose: the figures in the table (clock times from `fmtTime`, durations, counts: formatting, phase 3) and the camera names and
+// window and zone the settings line quotes (data).
 
 // Durations read as "9h 01m" here, matching the summary card this dialog is comparing against.
 function fmtDur(min) {
@@ -21,18 +31,23 @@ const unscoredNight = (n) => n?.status === 'no_data' || n?.status === 'no_sleep'
 // For example "Saved with: Bed cam, 19:30–07:00, Europe/London. Now: Door cam, 19:30–07:00, Europe/London."
 // Only what differs is emphasised: the reader's question is "what changed since this night was saved?".
 function SettingsCompare({ contexts }) {
-  const was = settingsParts(contexts.stored, contexts.camera_names?.stored);
-  const now = settingsParts(contexts.current, contexts.camera_names?.current);
+  const t = useT();
+  const was = settingsParts(contexts.stored, contexts.camera_names?.stored, t);
+  const now = settingsParts(contexts.current, contexts.camera_names?.current, t);
   const differs = {
     camera: contexts.stored.camera_id !== contexts.current.camera_id,
     window: was.window !== now.window,
     tz: was.tz !== now.tz,
   };
-  const show = (parts, key) => (differs[key] ? <strong>{parts[key]}</strong> : parts[key]);
+  // ONE sentence with the six values in it; the ones that differ are wrapped for bold (bold/boldParts) so the translator may order
+  // the sentence as the language needs and the emphasis still lands on exactly those values. `?? ''`: a missing zone reads as nothing.
+  const show = (parts, key) => (differs[key] ? bold(parts[key] ?? '') : (parts[key] ?? ''));
   return (
     <>
-      Saved with: {show(was, 'camera')}, {show(was, 'window')}, {show(was, 'tz')}. Now: {show(now, 'camera')},{' '}
-      {show(now, 'window')}, {show(now, 'tz')}.
+      {boldParts(t('recompute.compare', {
+        wasCamera: show(was, 'camera'), wasWindow: show(was, 'window'), wasTz: show(was, 'tz'),
+        nowCamera: show(now, 'camera'), nowWindow: show(now, 'window'), nowTz: show(now, 'tz'),
+      }))}
     </>
   );
 }
@@ -121,12 +136,14 @@ function SettingsCompare({ contexts }) {
 // could be read. It stays in the page, where this component is mounted.
 export default function RecomputeNight({ childId, date, night, fmtTime, onRecomputed, onCorrectionRemoved,
   settingsView = 'auto', onSettingsViewChange, menuSlot = null, onAvailable }) {
+  const t = useT();
   const { user } = useAuth();
   const [stored, setStored] = useState(undefined); // the saved row: undefined = not looked yet, null = none
   const [locked, setLocked] = useState(false);
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false); // the "Remove my correction" confirm step, in the modal
   const [busy, setBusy] = useState(false);
+  // A message is a key ({ key, params }) or the server's text ({ text }), never a finished sentence: see messageText.
   const [error, setError] = useState(null);
   // #361 PR 3 (see the header): the two contexts from `?stored=1` (null = an older server sent none), the box,
   // the stored-settings preview, and (no_data/no_sleep nights only) whether this control is offered at all.
@@ -208,7 +225,7 @@ export default function RecomputeNight({ childId, date, night, fmtTime, onRecomp
       await api.put(`/children/${childId}/review/${date}`, body);
     } catch (e) {
       // Nothing was removed: the dialog stays locked and says why.
-      setError(e?.message || 'Could not remove your correction.');
+      setError(fromServer(e?.message) || { key: tk('recompute.error.removeFailed') });
       setBusy(false);
       return;
     }
@@ -235,7 +252,10 @@ export default function RecomputeNight({ childId, date, night, fmtTime, onRecomp
       onRecomputed?.(overlaid);
     } catch (e) {
       // The removal HAPPENED (the PUT above succeeded), so this must not read as a failed removal.
-      setError(`Your correction was removed, but this page could not refresh (${e?.message || 'network error'}). Close this and reload the page.`);
+      // Two whole sentences: with the failure's own words (the server's or the browser's, English until phase 4) and without any.
+      setError(e?.message
+        ? { key: tk('recompute.error.removedNoRefresh'), params: { reason: e.message } }
+        : { key: tk('recompute.error.removedNoRefreshNetwork') });
       setConfirming(false);
     } finally {
       setBusy(false);
@@ -254,11 +274,11 @@ export default function RecomputeNight({ childId, date, night, fmtTime, onRecomp
   const previewGone = useStoredSettings && preview?.scoring?.problem === 'camera_deleted';
   const showTable = !!afterNight && !previewGone;
   const rows = open && stored && showTable ? [
-    ['Fell asleep', fmtTime(stored.onset_at), fmtTime(afterNight.onset_at)],
-    ['Woke', fmtTime(stored.wake_at), fmtTime(afterNight.wake_at)],
-    ['Asleep', fmtDur(stored.asleep_minutes), fmtDur(afterNight.asleep_minutes)],
-    ['Awake', fmtDur(stored.awake_minutes), fmtDur(afterNight.awake_minutes)],
-    ['Wake-ups', String(stored.wake_count ?? 0), String(afterNight.wake_count ?? 0)],
+    [t('recompute.row.fellAsleep'), fmtTime(stored.onset_at), fmtTime(afterNight.onset_at)],
+    [t('recompute.row.woke'), fmtTime(stored.wake_at), fmtTime(afterNight.wake_at)],
+    [t('recompute.row.asleep'), fmtDur(stored.asleep_minutes), fmtDur(afterNight.asleep_minutes)],
+    [t('recompute.row.awake'), fmtDur(stored.awake_minutes), fmtDur(afterNight.awake_minutes)],
+    [t('recompute.row.wakeUps'), String(stored.wake_count ?? 0), String(afterNight.wake_count ?? 0)],
   ] : [];
   const changed = !locked && rows.some(([, before, after]) => before !== after);
   const nothingSaved = !locked && open && stored === null;
@@ -291,7 +311,7 @@ export default function RecomputeNight({ childId, date, night, fmtTime, onRecomp
       // A 400 `no_stored_context` means the server no longer has usable settings for this night (another phone
       // changed it after this dialog opened): say so in the server's words and go back to today's settings.
       setUseStoredSettings(false);
-      setError(e?.message || 'Could not work this night out with the settings it was saved with.');
+      setError(fromServer(e?.message) || { key: tk('recompute.error.storedFailed') });
     } finally {
       setBusy(false);
     }
@@ -328,7 +348,7 @@ export default function RecomputeNight({ childId, date, night, fmtTime, onRecomp
         setUseStoredSettings(false);
         setPreview(null);
       }
-      setError(e?.message || 'Could not save the recomputed night.');
+      setError(fromServer(e?.message) || { key: tk('recompute.error.saveFailed') });
     } finally {
       setBusy(false);
     }
@@ -361,13 +381,13 @@ export default function RecomputeNight({ childId, date, night, fmtTime, onRecomp
             setConfirming(false);
             setOpen(true);
           } catch (e) {
-            setError(e?.message || 'Could not read the saved summary for this night.');
+            setError(fromServer(e?.message) || { key: tk('recompute.error.readFailed') });
           } finally {
             setBusy(false);
           }
         }}
       >
-        <RefreshCw size={16} aria-hidden="true" /> Recompute this night
+        <RefreshCw size={16} aria-hidden="true" /> {t('recompute.menuItem')}
       </button>
       {/* A corrected night shows the person's times, not ours, so the button can look broken: the owner
           pressed it expecting a wrong time to be replaced, and nothing visible happened. Say where the
@@ -379,10 +399,7 @@ export default function RecomputeNight({ childId, date, night, fmtTime, onRecomp
         <div className="sleep-detail__recompute-note">
           {/* #521: Recompute is now reachable on a night flagged "no one was in the bed", where there are no
               times to speak of; "these times" would be false there. */}
-          {night.nobody_in_bed
-            ? 'Your answer that no one was in the bed is kept, and recomputing never replaces it. To change it, use '
-            : 'These times are the ones you told us, and recomputing never replaces them. To change them, use '}
-          <strong>Change what you told us about this night</strong>.
+          {boldParts(t(night.nobody_in_bed ? tk('recompute.note.nobody') : tk('recompute.note.times'), { action: bold(t('reviewNight.changeTold')) }))}
         </div>
       )}
     </>
@@ -392,9 +409,9 @@ export default function RecomputeNight({ childId, date, night, fmtTime, onRecomp
     <>
       {menuSlot && createPortal(trigger, menuSlot)}
       {/* The read-failure message, where the page can show it after the menu has closed (see the header). */}
-      {error && !open && <div className="sleep-detail__recompute-error" role="alert">{error}</div>}
+      {error && !open && <div className="sleep-detail__recompute-error" role="alert">{messageText(t, error)}</div>}
       {open && (
-        <Modal title="Recompute this night" onClose={() => !busy && closeDialog()}>
+        <Modal title={t('recompute.title')} onClose={() => !busy && closeDialog()}>
           {locked && confirming ? (
             // The confirm step lives INSIDE this modal (never window.confirm). It says what the button does
             // and, as important, what it does not: the event answers and the note stay. It must also say that
@@ -404,32 +421,25 @@ export default function RecomputeNight({ childId, date, night, fmtTime, onRecomp
             // again. Owner's wording requirement for this step.
             <>
               <p style={{ marginTop: 0 }}>
-                This removes the times you entered for this night (or your answer that no one was in the
-                bed), so the night can be recomputed. They are removed, not hidden. Your answers to the
-                events and your note are kept.
+                {t('recompute.confirm.removes')}
               </p>
               <p>
-                Recomputing shows the app’s own estimate, which may be wrong. To keep a correction after
-                that you will need to enter them again, and a corrected night locks again when you save it.
-                The night is not recomputed until you choose to.
+                {t('recompute.confirm.estimate')}
               </p>
             </>
           ) : locked ? (
             <p style={{ marginTop: 0 }}>
-              This night is locked because you corrected it, so it won’t be recomputed, here or overnight.
-              To change it, use <strong>Change what you told us about this night</strong>, or remove your
-              correction here to unlock it.
+              {boldParts(t('recompute.locked', { action: bold(t('reviewNight.changeTold')) }))}
             </p>
           ) : nothingSaved && todayUnscored ? (
             // The offer was made from a saved row that has gone since (another phone, a removed child): there are
             // no saved settings left to use, and today's give this night nothing to save.
             <p style={{ marginTop: 0 }}>
-              Nothing is saved for this night any more, so there are no saved settings to use.
+              {t('recompute.nothingSavedGone')}
             </p>
           ) : nothingSaved ? (
             <p style={{ marginTop: 0 }}>
-              Nothing is saved for this night yet, so there is no summary on the child’s page to correct.
-              Saving now records the night as it is shown here.
+              {t('recompute.nothingSaved')}
             </p>
           ) : (
             <>
@@ -441,43 +451,38 @@ export default function RecomputeNight({ childId, date, night, fmtTime, onRecomp
                   <label className="recompute-choice__option">
                     <input type="checkbox" checked={useStoredSettings} disabled={choice !== 'offer' || busy}
                       onChange={(e) => chooseStored(e.target.checked)} />
-                    Use the settings this night was saved with
+                    {t('recompute.useSaved')}
                   </label>
                   {choice === 'offer' ? (
                     <>
                       <div className="recompute-choice__help"><SettingsCompare contexts={contexts} /></div>
-                      <div className="recompute-choice__help">Uses today’s detection rules either way.</div>
+                      <div className="recompute-choice__help">{t('recompute.sameRules')}</div>
                     </>
                   ) : (
                     <div className="recompute-choice__help">
                       {choice === 'none'
-                        ? 'This night was saved before the app recorded its settings.'
-                        : 'The settings saved with this night can’t be read.'}
+                        ? t('recompute.savedBefore')
+                        : t('recompute.unreadable')}
                     </div>
                   )}
                 </div>
               )}
               {useStoredSettings && !preview ? (
-                busy && <p style={{ marginTop: 0 }}>Working the night out with the settings it was saved with…</p>
+                busy && <p style={{ marginTop: 0 }}>{t('recompute.working')}</p>
               ) : previewGone ? (
                 <p style={{ marginTop: 0 }}>
-                  The camera this night was saved from no longer exists, so the night can’t be worked out with
-                  those settings. Nothing will be saved.
+                  {t('recompute.cameraGone')}
                 </p>
               ) : todayUnscored && !useStoredSettings ? (
                 // Plan R1: today's settings give this night nothing to compare (plan R4: judged on today's
                 // settings themselves, which the page may not be showing).
                 <p style={{ marginTop: 0 }}>
-                  {today?.status === 'no_sleep'
-                    ? 'Today’s settings find no clear sleep in this night. '
-                    : 'Today’s settings find no data for this night. '}
-                  The settings it was saved with may still work.
+                  {t(today?.status === 'no_sleep' ? tk('recompute.todayNoSleep') : tk('recompute.todayNoData'))}
                 </p>
               ) : changed ? (
                 <>
                   <p style={{ marginTop: 0 }}>
-                    The summary saved for this night — the one on the child’s page — no longer matches what
-                    the recorded movement says. Saving replaces it with the figures on the right.
+                    {t('recompute.changed')}
                   </p>
                   <div className="recompute-diff">
                     {rows.map(([label, before, after]) => (
@@ -492,35 +497,35 @@ export default function RecomputeNight({ childId, date, night, fmtTime, onRecomp
                 </>
               ) : (
                 <p style={{ marginTop: 0 }}>
-                  The saved summary already matches the recorded movement, so there is nothing to change.
+                  {t('recompute.matches')}
                 </p>
               )}
             </>
           )}
-          {error && <div className="sleep-detail__recompute-error">{error}</div>}
+          {error && <div className="sleep-detail__recompute-error">{messageText(t, error)}</div>}
           <ModalActions>
             {locked && confirming ? (
               <>
                 <button type="button" className="btn btn-secondary" onClick={() => { setConfirming(false); setError(null); }} disabled={busy}>
-                  Keep my correction
+                  {t('recompute.keep')}
                 </button>
                 <button type="button" className="btn btn-danger" onClick={removeCorrection} disabled={busy}>
-                  {busy ? 'Removing…' : 'Remove my correction'}
+                  {busy ? t('recompute.removing') : t('recompute.remove')}
                 </button>
               </>
             ) : (
               <button type="button" className="btn btn-secondary" onClick={closeDialog} disabled={busy}>
-                {canSave ? 'Cancel' : 'Close'}
+                {canSave ? t('recompute.cancel') : t('recompute.close')}
               </button>
             )}
             {locked && !confirming && (
               <button type="button" className="btn btn-secondary" onClick={() => { setError(null); setConfirming(true); }} disabled={busy}>
-                Remove my correction
+                {t('recompute.remove')}
               </button>
             )}
             {canSave && (
               <button type="button" className="btn btn-primary" onClick={save} disabled={busy}>
-                {busy ? 'Saving…' : nothingSaved ? 'Save this night' : 'Save the new numbers'}
+                {busy ? t('recompute.saving') : nothingSaved ? t('recompute.saveNight') : t('recompute.saveNumbers')}
               </button>
             )}
           </ModalActions>

@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom';
+import { useT } from '../lib/I18nContext.jsx';
 
 // The way into a night's review from the sleep detail page — and the only way into a night the card
 // is not currently offering.
@@ -9,6 +10,7 @@ import { useNavigate } from 'react-router-dom';
 // the build does not resolve identifiers, and there was no test that clicked it. A control with
 // behaviour gets its own component and its own test.
 export default function ReviewNightButton({ childId, date, corrected }) {
+  const t = useT();
   const navigate = useNavigate();
   if (!childId || !date) return null;
   return (
@@ -17,7 +19,7 @@ export default function ReviewNightButton({ childId, date, corrected }) {
       className="btn btn-secondary btn-block sleep-detail__review"
       onClick={() => navigate(`/children/${childId}/review/${date}`)}
     >
-      {corrected ? 'Change what you told us about this night' : 'Was this night right?'}
+      {corrected ? t('reviewNight.changeTold') : t('reviewNight.wasRight')}
     </button>
   );
 }

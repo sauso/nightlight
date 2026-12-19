@@ -8,6 +8,16 @@ import { useHomeTime } from '../lib/useHomeTime.js';
 import AppHeader from '../components/AppHeader.jsx';
 import Modal from '../components/Modal.jsx';
 import { toLocalHhmm } from '../lib/reviewConfirm.js';
+import { useT } from '../lib/I18nContext.jsx';
+import { tk } from '../lib/i18n.js';
+import { fromServer, messageText } from '../lib/i18nParts.jsx';
+
+// Words (#1282, phase 2d-2): every phrase on this page reads from the word files (`nightReview.*`). The page keeps a message in state
+// (`error`) as a KEY or the server's text, never a finished sentence, so a language that arrives while the page is open reaches it.
+// LEFT ENGLISH on purpose: every time on the page ("6:37 am": home-time formatting, phase 3), the "−5m" / "+5m" labels on the stepper
+// (a unit: phase 3), the child's name (data), `Modal`'s own chrome and `BackLink` (phase 2g), and the server's own error text (phase 4).
+// NOTE for translators and readers of the English: the sentence "Your time is what their’s card will show." is kept as it always
+// read (the possessive "their’s" is the old wording, not a typo of this change); the version with the child's name is the usual one.
 
 // Recording what actually happened last night, from the person who was there.
 //
@@ -98,6 +108,7 @@ function wakeSuggestions(transitions, anchorsUtc) {
 }
 
 export default function NightReview() {
+  const t = useT();
   const { id, date } = useParams();
   const navigate = useNavigate();
   const { kids } = useCameras();
@@ -164,24 +175,24 @@ export default function NightReview() {
     let live = true;
     api.get(`/children/${id}/review/${date}`)
       .then((r) => { if (live) setData(r); })
-      .catch((e) => live && setError(e.message || 'Could not load that night'));
+      .catch((e) => live && setError(fromServer(e.message) || { key: tk('nightReview.error.load') }));
     return () => { live = false; };
   }, [id, date]);
 
-  const back = { to: `/children/${id}`, label: kid?.name || 'Child' };
+  const back = { to: `/children/${id}`, label: kid?.name || t('nightReview.child') };
   if (error && !data) {
     return (
       <>
-        <AppHeader title="Was this right?" back={back} />
-        <main className="app-main"><div className="empty-state">{error}</div></main>
+        <AppHeader title={t('nightReview.title')} back={back} />
+        <main className="app-main"><div className="empty-state">{messageText(t, error)}</div></main>
       </>
     );
   }
   if (!data) {
     return (
       <>
-        <AppHeader title="Was this right?" back={back} />
-        <main className="app-main"><div className="empty-state">Loading…</div></main>
+        <AppHeader title={t('nightReview.title')} back={back} />
+        <main className="app-main"><div className="empty-state">{t('nightReview.loading')}</div></main>
       </>
     );
   }
@@ -259,11 +270,10 @@ export default function NightReview() {
 
   // The time as a person reads it (home time, via the shared formatter). Never called before `timesReady`.
   const readable = (utc) => (utc ? home.time(toDate(utc)) : '');
-  // What the person already answered for the two sheet times, read out on the sheet's row ("in bed 6:10 pm, asleep ...").
-  const storedSleepParts = [
-    review?.true_in_bed_at && `in bed ${readable(review.true_in_bed_at)}`,
-    review?.true_onset_at && `asleep ${readable(review.true_onset_at)}`,
-  ].filter(Boolean);
+  // What the person already answered for the two sheet times, read out on the sheet's row ("You said in bed 6:10 pm, asleep ...").
+  // Which of the two there is picks one of three whole sentences below; the times are formatted values (phase 3).
+  const storedInBed = Boolean(review?.true_in_bed_at);
+  const storedAsleep = Boolean(review?.true_onset_at);
   // Logged exits near the wake the page shows, offered as one-tap answers under the stepper (see `wakeSuggestions`).
   // Anchored on every time the page already shows: the person's stored answer, the app's wake, or both ends of a range.
   const suggestions = timesReady
@@ -348,7 +358,7 @@ export default function NightReview() {
       // tab-hop plus a date re-pick every single time.
       navigate(`/children/${id}/sleep?date=${date}&saved=1`);
     } catch (e) {
-      setError(e.message || 'Could not save');
+      setError(fromServer(e.message) || { key: tk('nightReview.error.save') });
       setBusy(false);
     }
   };
@@ -383,7 +393,7 @@ export default function NightReview() {
       setNobodyLocal(flag);
       navigate(`/children/${id}/sleep?date=${date}&saved=1`);
     } catch (e) {
-      setError(e.message || 'Could not save');
+      setError(fromServer(e.message) || { key: tk('nightReview.error.save') });
       setBusy(false);
     }
   };
@@ -392,7 +402,7 @@ export default function NightReview() {
 
   return (
     <>
-      <AppHeader title="Was this right?" back={back} />
+      <AppHeader title={t('nightReview.title')} back={back} />
       <main className="app-main">
         <div className="card">
           {/* "No one was in the bed" takes priority over confirm-or-edit: a flag always clears the
@@ -401,10 +411,10 @@ export default function NightReview() {
               confirm modal — the receipt this lands on is what confirms it. */}
           {nobody ? (
             <>
-              <div className="review-question">You said no one was in the bed.</div>
+              <div className="review-question">{t('nightReview.youSaidNobody')}</div>
               <div className="review-actions">
                 <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => saveNobody(false)}>
-                  {busy ? 'Saving…' : 'Someone was in the bed'}
+                  {busy ? t('nightReview.saving') : t('nightReview.someoneWasThere')}
                 </button>
               </div>
             </>
@@ -415,13 +425,12 @@ export default function NightReview() {
                   request is not retried (see `settingsFailed`). */}
               {!timesReady && !settingsFailed && (
                 <div className="camera-tile__sub">
-                  Waiting for the app’s timezone setting before any time can be confirmed or changed.
+                  {t('nightReview.waitingZone')}
                 </div>
               )}
               {settingsFailed && (
                 <div className="error-banner">
-                  The app’s timezone setting could not be loaded, so times can’t be confirmed or changed on this
-                  visit. Reload the page to try again. “No one was in the bed” still works.
+                  {t('nightReview.zoneFailed', { action: t('nightReview.nobodyAction') })}
                 </div>
               )}
 
@@ -433,7 +442,7 @@ export default function NightReview() {
                 <>
                   {timesReady && (
                     <div className="review-question">
-                      Up between {readable(range.from)} and {readable(range.to)}. When did they get up?
+                      {t('nightReview.upBetween', { from: readable(range.from), to: readable(range.to) })}
                     </div>
                   )}
                   {/* Two equal choices, so both use the secondary style: `--accent` is for the ONE primary
@@ -443,28 +452,28 @@ export default function NightReview() {
                   <div className="review-actions">
                     <button type="button" className="btn btn-secondary" disabled={busy || !timesReady}
                       onClick={() => save(toLocalHhmm(range.from, tz))}>
-                      Around {readable(range.from)}
+                      {t('nightReview.around', { time: readable(range.from) })}
                     </button>
                     <button type="button" className="btn btn-secondary" disabled={busy || !timesReady}
                       onClick={() => save(toLocalHhmm(range.to, tz))}>
-                      Around {readable(range.to)}
+                      {t('nightReview.around', { time: readable(range.to) })}
                     </button>
                     <button type="button" className="btn btn-secondary" disabled={busy || !timesReady} onClick={() => setEditToggled(true)}>
-                      Another time
+                      {t('nightReview.anotherTime')}
                     </button>
                   </div>
                 </>
               ) : !editing ? (
                 <>
                   {timesReady && (
-                    <div className="review-question">Up at {readable(computed.wake_at)}. Is that right?</div>
+                    <div className="review-question">{t('nightReview.upAt', { time: readable(computed.wake_at) })}</div>
                   )}
                   <div className="review-actions">
                     <button type="button" className="btn btn-primary" disabled={busy || !timesReady} onClick={() => save()}>
-                      {busy ? 'Saving…' : 'That’s right'}
+                      {busy ? t('nightReview.saving') : t('nightReview.thatsRight')}
                     </button>
                     <button type="button" className="btn btn-secondary" disabled={busy || !timesReady} onClick={() => setEditToggled(true)}>
-                      Not quite
+                      {t('nightReview.notQuite')}
                     </button>
                   </div>
                 </>
@@ -475,57 +484,57 @@ export default function NightReview() {
                       a real <input type="time">: typing and the stepper edit the SAME value, which is sent as HH:MM exactly
                       as it stands (the server resolves the day, see stepHhmm). The question names the child, so it is not
                       a time and is drawn at once; the hint below it carries times and waits for the real zone. */}
-                  <div className="review-question">When did {kid?.name || 'they'} get up for the day?</div>
+                  <div className="review-question">{kid?.name ? t('nightReview.whenDidName', { name: kid.name }) : t('nightReview.whenDidThey')}</div>
                   {timesReady && (
                     <div className="camera-tile__sub review-hint">
                       {review?.true_wake_at
-                        ? `You said up at ${readable(review.true_wake_at)}.`
+                        ? t('nightReview.hint.said', { time: readable(review.true_wake_at) })
                         : range
-                          ? `We said up between ${readable(range.from)} and ${readable(range.to)}.`
+                          ? t('nightReview.hint.saidBetween', { from: readable(range.from), to: readable(range.to) })
                           : hasComputedWake
-                            ? `We had ${readable(computed.wake_at)}.`
-                            : 'We didn’t work out when they got up. To count the night, add when they went to bed and fell asleep too, under “Something else was off”.'}
-                      {' '}Your time is what {kid?.name || 'their'}’s card will show.
+                            ? t('nightReview.weHad', { time: readable(computed.wake_at) })
+                            : t('nightReview.hint.none', { row: t('nightReview.somethingElse') })}
+                      {' '}{kid?.name ? t('nightReview.hint.cardName', { name: kid.name }) : t('nightReview.hint.cardTheir')}
                     </div>
                   )}
                   <div className="review-stepper">
-                    <button type="button" className="review-stepper__btn" aria-label={`−${STEP_MINUTES}m, ${STEP_MINUTES} minutes earlier`}
+                    <button type="button" className="review-stepper__btn" aria-label={t('nightReview.stepEarlier', { count: STEP_MINUTES })}
                       disabled={!timesReady || !wakeShown} onClick={() => stepWake(-STEP_MINUTES)}>
                       −{STEP_MINUTES}m
                     </button>
                     <label className="review-stepper__time">
-                      <span className="review-sr">Got up for the day</span>
+                      <span className="review-sr">{t('nightReview.gotUp')}</span>
                       <input type="time" value={wakeShown} disabled={!timesReady} onChange={onType('wake')} />
                     </label>
-                    <button type="button" className="review-stepper__btn" aria-label={`+${STEP_MINUTES}m, ${STEP_MINUTES} minutes later`}
+                    <button type="button" className="review-stepper__btn" aria-label={t('nightReview.stepLater', { count: STEP_MINUTES })}
                       disabled={!timesReady || !wakeShown} onClick={() => stepWake(STEP_MINUTES)}>
                       +{STEP_MINUTES}m
                     </button>
                   </div>
                   {suggestions.length > 0 && (
-                    <div className="review-suggest" role="group" aria-label="Logged out-of-bed times">
+                    <div className="review-suggest" role="group" aria-label={t('nightReview.suggestGroup')}>
                       {suggestions.map((s) => (
                         <button key={s.id} type="button" className="review-suggest__btn"
                           disabled={busy} onClick={() => pickSuggestion(s)}>
-                          {readable(s.created_at)} · out of bed
+                          {t('nightReview.suggestion', { time: readable(s.created_at) })}
                         </button>
                       ))}
                     </div>
                   )}
                   {(noteOpen || noteShown) ? (
                     <label className="field">
-                      <span className="field__label">Anything else worth noting</span>
+                      <span className="field__label">{t('nightReview.noteLabel')}</span>
                       <input type="text" value={noteShown} disabled={!timesReady} onChange={onType('note')}
-                        placeholder="e.g. put back on the bed to get dressed at 5:45" />
+                        placeholder={t('nightReview.notePlaceholder')} />
                     </label>
                   ) : (
                     <button type="button" className="review-add" onClick={() => setNoteOpen(true)}>
-                      <Plus size={16} aria-hidden="true" /> Add a note
+                      <Plus size={16} aria-hidden="true" /> {t('nightReview.addNote')}
                     </button>
                   )}
                   <div className="review-actions">
                     <button type="button" className="btn btn-primary" disabled={busy || !timesReady || !canSave} onClick={() => save()}>
-                      {busy ? 'Saving…' : 'Save'}
+                      {busy ? t('nightReview.saving') : t('nightReview.save')}
                     </button>
                   </div>
                 </>
@@ -543,13 +552,17 @@ export default function NightReview() {
             <button type="button" className="review-link" aria-haspopup="dialog" onClick={openSheet}>
               <Clock size={18} className="review-row__icon" aria-hidden="true" />
               <span className="review-row__text">
-                Something else was off
+                {t('nightReview.somethingElse')}
                 <span className="review-row__sub">
-                  {timesReady && storedSleepParts.length > 0
-                    ? `You said ${storedSleepParts.join(', ')}. Tap to change it.`
+                  {timesReady && (storedInBed || storedAsleep)
+                    ? (storedInBed && storedAsleep
+                      ? t('nightReview.youSaid.both', { inBed: readable(review.true_in_bed_at), asleep: readable(review.true_onset_at) })
+                      : storedInBed
+                        ? t('nightReview.youSaid.inBed', { inBed: readable(review.true_in_bed_at) })
+                        : t('nightReview.youSaid.asleep', { asleep: readable(review.true_onset_at) }))
                     : !hasComputedWake
-                      ? 'Add when they went to bed and fell asleep.'
-                      : 'Change bedtime or fell-asleep time, or say no one was in the bed.'}
+                      ? t('nightReview.rowAdd')
+                      : t('nightReview.rowChange')}
                 </span>
               </span>
               <ChevronRight size={16} className="review-row__go" aria-hidden="true" />
@@ -563,58 +576,58 @@ export default function NightReview() {
             parent said, never the detector's put-down (plan review R3, 2026-09-30), and "We had" under each field says what the app
             had; Fell asleep SHOWS the app's time so there is something to edit, but is sent only once changed. */}
         {sheetOpen && !nobody && (
-          <Modal title="Edit sleep times" onClose={closeSheet} error={error || ''}>
+          <Modal title={t('nightReview.sheetTitle')} onClose={closeSheet} error={messageText(t, error)}>
             <div className="review-sheet">
               {timesReady && (
                 <div className="camera-tile__sub review-hint">
                   {savesShownWake
-                    ? 'Saving also confirms the up time shown on the page. In bed and fell asleep are saved only if you change them.'
-                    : 'Only a time you change here is saved.'}
-                  {' '}Closing this without saving throws away what you typed.
+                    ? t('nightReview.sheet.savesShown')
+                    : t('nightReview.sheet.onlyChanged')}
+                  {' '}{t('nightReview.sheet.discard')}
                 </div>
               )}
               {/* In the order the two happen. Optional: leave it alone and nothing about the put-down is recorded or sent. */}
               <label className="field">
-                <span className="field__label">In bed</span>
+                <span className="field__label">{t('nightReview.inBed')}</span>
                 <input type="time" value={draft.inBed ?? inBedShown} disabled={!timesReady} aria-describedby="review-had-inbed"
                   onChange={(e) => setDraftField('inBed', e.target.value)} />
               </label>
-              {timesReady && computed?.in_bed_at && <div id="review-had-inbed" className="review-sheet__had">We had {readable(computed.in_bed_at)}.</div>}
+              {timesReady && computed?.in_bed_at && <div id="review-had-inbed" className="review-sheet__had">{t('nightReview.weHad', { time: readable(computed.in_bed_at) })}</div>}
               <label className="field">
-                <span className="field__label">Fell asleep</span>
+                <span className="field__label">{t('nightReview.fellAsleep')}</span>
                 <input type="time" value={draft.onset ?? onsetShown} disabled={!timesReady} aria-describedby="review-had-onset"
                   onChange={(e) => setDraftField('onset', e.target.value)} />
               </label>
-              {timesReady && computed?.onset_at && <div id="review-had-onset" className="review-sheet__had">We had {readable(computed.onset_at)}.</div>}
+              {timesReady && computed?.onset_at && <div id="review-had-onset" className="review-sheet__had">{t('nightReview.weHad', { time: readable(computed.onset_at) })}</div>}
               {(sheetNoteOpen || draft.note || noteShown) ? (
                 <label className="field">
-                  <span className="field__label">Anything else worth noting</span>
+                  <span className="field__label">{t('nightReview.noteLabel')}</span>
                   <input type="text" value={draft.note ?? noteShown} disabled={!timesReady}
-                    placeholder="e.g. put back on the bed to get dressed at 5:45"
+                    placeholder={t('nightReview.notePlaceholder')}
                     onChange={(e) => setDraftField('note', e.target.value)} />
                 </label>
               ) : (
                 <button type="button" className="review-add" onClick={() => setSheetNoteOpen(true)}>
-                  <Plus size={16} aria-hidden="true" /> Add a note
+                  <Plus size={16} aria-hidden="true" /> {t('nightReview.addNote')}
                 </button>
               )}
               <div className="review-actions">
                 <button type="button" className="btn btn-primary"
                   disabled={busy || !timesReady || Object.keys(draft).length === 0} onClick={() => save(undefined, draft)}>
-                  {busy ? 'Saving…' : 'Save'}
+                  {busy ? t('nightReview.saving') : t('nightReview.save')}
                 </button>
               </div>
               {/* A flag and a time are mutually exclusive on the server: this sends the flag (and a typed note) and abandons any
                   time typed above (see `saveNobody`). Carries no time, so it works before the timezone has arrived. */}
               <button type="button" className="review-link review-link--sheet" disabled={busy} onClick={() => saveNobody(true, draft)}>
                 <Bed size={18} className="review-row__icon" aria-hidden="true" />
-                <span className="review-row__text">No one was in the bed</span>
+                <span className="review-row__text">{t('nightReview.nobodyAction')}</span>
               </button>
             </div>
           </Modal>
         )}
 
-        {error && !sheetOpen && <div className="error-banner">{error}</div>}
+        {error && !sheetOpen && <div className="error-banner">{messageText(t, error)}</div>}
       </main>
     </>
   );

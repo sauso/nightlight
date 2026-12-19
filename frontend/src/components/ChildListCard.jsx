@@ -9,8 +9,8 @@ import { useT } from '../lib/I18nContext.jsx';
 
 // Words (#1282, phase 2c): every phrase here reads from the word files. LEFT ENGLISH, on purpose, because each is formatting or a
 // shared helper that belongs to another phase: the child's age ("5 months", lib/age.js: phase 3), the duration ("8h 12m",
-// lib/duration.js: phase 3), and the band word and the spoken score ("Good", "82, Good": lib/sleepScoreText.js, shared with the
-// sleep screens, phase 2d). Each sits inside a sentence of ours as a {placeholder}.
+// lib/duration.js: phase 3). The band word and the spoken score ("Good", "82, Good": lib/sleepScoreText.js, shared with the sleep
+// screens) are given this `t` since phase 2d-2. Each sits inside a sentence of ours as a {placeholder}.
 export default function ChildListCard({ child, cameraCount, onOpen }) {
   const t = useT();
   const data = useLiveSleep(child.id, { refreshMs: null });
@@ -25,13 +25,13 @@ export default function ChildListCard({ child, cameraCount, onOpen }) {
   const caption = tonight ? t('childList.tonightSoFar') : t('childList.lastNight');
   const duration = hasSleep ? t('childList.asleep', { duration: fmtDur(night.asleep_minutes) }) : '';
   const score = hasSleep && !tonight ? scoreOf(night) : null;
-  const word = score ? (score.early_estimate ? t('childList.early') : bandWord(score)) : null;
+  const word = score ? (score.early_estimate ? t('childList.early') : bandWord(score, t)) : null;
   // `child.name ?? ''`: the translator leaves a literal {name} in the text when the value is missing, where the old template
   // printed "undefined"; a child always has a name, so this is only the guard the lesson of 2a asks for.
   const name = child.name ?? '';
   const label = hasSleep
     ? (score
-      ? t('childList.labelWithScore', { name, meta, caption, duration, score: scoreLabel(score) })
+      ? t('childList.labelWithScore', { name, meta, caption, duration, score: scoreLabel(score, t) })
       : t('childList.label', { name, meta, caption, duration }))
     : undefined;
 

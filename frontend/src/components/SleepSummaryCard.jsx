@@ -9,6 +9,14 @@ import { nightSummaryText } from '../lib/nightSummaryPhrases.js';
 import ScoreRing from './ScoreRing.jsx';
 import NightPendingRing from './NightPendingRing.jsx';
 import SimulatedBadge from './SimulatedBadge.jsx';
+import { useT } from '../lib/I18nContext.jsx';
+import { tk } from '../lib/i18n.js';
+
+// Words (#1282, phase 2d-2): every phrase of this card reads from the word files (`sleepSummary.*`; the score words come from
+// lib/sleepScoreText.js, which takes this `t`). LEFT ENGLISH on purpose: the night summary's headline (lib/nightSummaryPhrases.js: the
+// owner's voice rules and a native reader, phase 6), the durations ("10h 37m"), the date ("Mon, Nov 9"), the time in "after 7:00 AM"
+// and the heart-rate and breathing numbers (all formatting: phase 3). The accessible name is built from whole phrases that each name
+// the part they carry, so a language can reorder or re-punctuate them.
 
 // Sleep summary in the Child detail hero. Reads the LIVE endpoint: while a night is in progress it shows
 // "Tonight · so far" (recomputed on demand, capped at now — so a morning wake shows within a minute or
@@ -34,6 +42,7 @@ import SimulatedBadge from './SimulatedBadge.jsx';
 // tonight is in progress, and with tracking off or no night. The child page uses it so the morning question and its receipt
 // (fetched by child alone, about the last completed night) are drawn only under the night they belong to.
 export default function SleepSummaryCard({ childId, onBand, onNightShown, birthdaySet = true }) {
+  const t = useT();
   const { settings } = useSettings();
   const navigate = useNavigate();
   const tz = settings.timezone || 'UTC';
@@ -57,7 +66,7 @@ export default function SleepSummaryCard({ childId, onBand, onNightShown, birthd
   // The word inside the ring: the band word, "Early" for an early estimate (the full "early estimate" is in the button's
   // name; see ScoreRing), nothing under the lowest band. Colour is never the only signal, so a ring with a number always
   // says what the number means where it can.
-  const ringWord = score ? (score.early_estimate ? 'Early' : bandWord(score)) : null;
+  const ringWord = score ? (score.early_estimate ? t('sleepSummary.ringEarly') : bandWord(score, t)) : null;
 
   // Report the band up for the hero card's tint, and clear it when the score goes away or the card unmounts, so a tint
   // never outlives the ring it belongs to (a child switch, a night that loses its score, a failed refresh).
@@ -87,7 +96,7 @@ export default function SleepSummaryCard({ childId, onBand, onNightShown, birthd
   // 7:00 AM" in place of the headline, so tonight's card makes no whole-night statement (the headline of a night in progress is
   // "Sleep so far tonight, as measured", which is the summary the line says is still to come). Null for a night with no window
   // end, an older server, or a child whose score switch is off (no `score` key): the card is then exactly as it was before.
-  const pendingLine = night?.status === 'ok' ? pendingNightText(night, tz) : null;
+  const pendingLine = night?.status === 'ok' ? pendingNightText(night, tz, t) : null;
   const headline = pendingLine ? null : summaryHeadline;
 
   // The radar's heart rate and breathing, averaged over the time asleep (`night.vitals`, ADDED by the server only for a child
@@ -99,10 +108,13 @@ export default function SleepSummaryCard({ childId, onBand, onNightShown, birthd
   const vitals = night?.status === 'ok' ? night.vitals : null;
   const hrAvg = Number.isFinite(vitals?.hr?.avg) ? vitals.hr.avg : null;
   const rrAvg = Number.isFinite(vitals?.rr?.avg) ? vitals.rr.avg : null;
-  const vitalsLabel = hrAvg == null && rrAvg == null ? null : [
-    hrAvg != null && `heart rate ${hrAvg} beats per minute`,
-    rrAvg != null && `breathing ${rrAvg} breaths per minute`,
-  ].filter(Boolean).map((s) => `average ${s}`).join(', ').replace(/^a/, 'A') + (vitals?.simulated === true ? ' (sensor estimate, simulated sensors)' : ' (sensor estimate)');
+  // Six whole sentences (which readings are present, and whether the sensors are simulated), where it used to be a list joined and
+  // capitalised in code: a translator words each as a sentence.
+  const simulated = vitals?.simulated === true;
+  const vitalsLabel = hrAvg == null && rrAvg == null ? null
+    : hrAvg != null && rrAvg != null ? t(simulated ? tk('sleepSummary.vitals.bothSimulated') : tk('sleepSummary.vitals.both'), { hr: hrAvg, rr: rrAvg })
+      : hrAvg != null ? t(simulated ? tk('sleepSummary.vitals.hrSimulated') : tk('sleepSummary.vitals.hr'), { hr: hrAvg })
+        : t(simulated ? tk('sleepSummary.vitals.rrSimulated') : tk('sleepSummary.vitals.rr'), { rr: rrAvg });
 
   // The label above the duration: a small moon and the words. The moon marks "overnight sleep" the way it did when it sat
   // at the left of the card; one place for it so every state that has a label gets the same one.
@@ -115,36 +127,38 @@ export default function SleepSummaryCard({ childId, onBand, onNightShown, birthd
   let body;
   let lead;
   if (data === undefined) {
-    lead = 'Loading sleep'; // the printed ellipsis is dropped so the name does not read "Loading sleep…. View…"
-    body = <div className="night__soon">Loading sleep…</div>;
+    lead = t('sleepSummary.loadingLead'); // the printed ellipsis is dropped so the name does not read "Loading sleep…. View…"
+    body = <div className="night__soon">{t('sleepSummary.loading')}</div>;
   } else if (scope === 'off') {
-    lead = 'Sleep tracking is off';
+    lead = t('sleepSummary.off');
     body = (
       <>
-        <div className="night__sleep-head">Sleep tracking is off</div>
-        <div className="night__soon">Turn it on in this child’s settings to see their nightly sleep.</div>
+        <div className="night__sleep-head">{t('sleepSummary.off')}</div>
+        <div className="night__soon">{t('sleepSummary.offBody')}</div>
       </>
     );
   } else if (!night || night.status === 'no_data') {
     // Not tonight: the printed sentence is long, so the name carries only its opening (still the start of what is printed, and
     // under 60 characters) and leaves the rest to the card text. Tonight: the head alone, the line is short.
-    lead = tonight ? 'Tonight' : 'Once a camera with motion or sound detection runs overnight';
+    // `noDataLead` must stay the OPENING of `noData` in every language (WCAG 2.5.3, label in name): it is the part of the printed
+    // sentence the accessible name carries, so a language that words one without the other breaks "say what you see".
+    lead = tonight ? t('sleepSummary.tonight') : t('sleepSummary.noDataLead');
     body = tonight ? (
       <>
-        {head('Tonight')}
-        <div className="night__soon">Tracking tonight — sleep will show here once there’s enough overnight data.</div>
+        {head(t('sleepSummary.tonight'))}
+        <div className="night__soon">{t('sleepSummary.tracking')}</div>
       </>
     ) : (
       <div className="night__soon">
-        Once a camera with motion or sound detection runs overnight, last night’s sleep shows here.
+        {t('sleepSummary.noData')}
       </div>
     );
   } else if (night.status === 'no_sleep') {
-    lead = tonight ? 'Tonight' : `Last night · ${fmtDate(night.night_date)}`;
+    lead = tonight ? t('sleepSummary.tonight') : t('sleepSummary.lastNightDate', { date: fmtDate(night.night_date) });
     body = (
       <>
-        {head(tonight ? 'Tonight' : `Last night · ${fmtDate(night.night_date)}`)}
-        <div className="night__soon">{tonight ? 'Not asleep yet.' : 'No clear sleep detected overnight.'}</div>
+        {head(tonight ? t('sleepSummary.tonight') : t('sleepSummary.lastNightDate', { date: fmtDate(night.night_date) }))}
+        <div className="night__soon">{tonight ? t('sleepSummary.notAsleepYet') : t('sleepSummary.noClearSleep')}</div>
       </>
     );
   } else if (night.status === 'empty') {
@@ -158,14 +172,14 @@ export default function SleepSummaryCard({ childId, onBand, onNightShown, birthd
     // `corrected: true` (sleepReviews.js's other `applyCorrection` branch), so it would tell a parent
     // who had only fixed a time that they had said no one was there — false. `nobody_in_bed` is true
     // ONLY on the flag path.
-    lead = tonight ? 'Tonight' : `Last night · ${fmtDate(night.night_date)}`;
+    lead = tonight ? t('sleepSummary.tonight') : t('sleepSummary.lastNightDate', { date: fmtDate(night.night_date) });
     body = (
       <>
-        {head(tonight ? 'Tonight' : `Last night · ${fmtDate(night.night_date)}`)}
+        {head(tonight ? t('sleepSummary.tonight') : t('sleepSummary.lastNightDate', { date: fmtDate(night.night_date) }))}
         <div className="night__soon">
           {night.nobody_in_bed
-            ? 'You said no one was in the bed.'
-            : tonight ? 'No one in the bed.' : 'No one in the bed — nothing to report for this night.'}
+            ? t('sleepSummary.youSaidNobody')
+            : tonight ? t('sleepSummary.nobodyTonight') : t('sleepSummary.nobodyLastNight')}
         </div>
       </>
     );
@@ -174,12 +188,13 @@ export default function SleepSummaryCard({ childId, onBand, onNightShown, birthd
     // the sleep page has the date navigator.
     // "so far" once only: tonight's printed head is "Tonight · so far" and the line "10h 37m asleep so far", so the name is
     // "Tonight 10h 37m asleep so far" (it starts with the head's first word and carries the whole line).
-    lead = `${tonight ? 'Tonight' : 'Last night'} ${fmtDur(night.asleep_minutes)} asleep${tonight ? ' so far' : ''}`;
+    lead = t(tonight ? tk('sleepSummary.leadTonight') : tk('sleepSummary.leadLastNight'), { duration: fmtDur(night.asleep_minutes) });
     body = (
       <>
-        {head(tonight ? 'Tonight · so far' : 'Last night')}
+        {head(tonight ? t('sleepSummary.tonightSoFar') : t('sleepSummary.lastNight'))}
         <div className="night__sleep-big">
-          {fmtDur(night.asleep_minutes)} <span className="night__sleep-unit">asleep{tonight ? ' so far' : ''}</span>
+          {/* The unit is its own styled element, so it is its own phrase ("asleep so far" beside the duration), as in the ring's number and word. */}
+          {fmtDur(night.asleep_minutes)} <span className="night__sleep-unit">{tonight ? t('sleepSummary.asleepSoFar') : t('sleepSummary.asleep')}</span>
         </div>
       </>
     );
@@ -197,9 +212,20 @@ export default function SleepSummaryCard({ childId, onBand, onNightShown, birthd
   // It opens with `lead`, the label and main line the card prints (WCAG 2.5.3, label in name): the card's name used to start
   // at "View sleep detail and history" and never said "Last night" or the hours, so what a voice-control user could see was
   // not what they could say. The destination, headline and score follow as before.
-  const label = scope === 'off'
-    ? `${lead}. Turn on sleep tracking in settings`
-    : `${lead}. View sleep detail and history${headline ? `. ${headline.replace(/\.$/, '')}` : ''}${pendingLine ? `. ${pendingLine}` : ''}${score ? `. Sleep score ${scoreLabel(score)}` : ''}${vitalsLabel ? `. ${vitalsLabel}` : ''}`;
+  // Built from whole phrases, each carrying its own part: the opening ("{lead}. View sleep detail and history") and one joiner phrase
+  // ("{label}. {part}") per extra part that is present, in the same order as before. A language can re-punctuate the joiner (its
+  // sentence break) without touching the parts; with every part absent the label is the opening alone.
+  let label;
+  if (scope === 'off') {
+    label = t('sleepSummary.label.off', { lead });
+  } else {
+    label = t('sleepSummary.label.view', { lead });
+    const add = (part) => { label = t('sleepSummary.label.add', { label, part }); };
+    if (headline) add(headline.replace(/\.$/, ''));
+    if (pendingLine) add(pendingLine);
+    if (score) add(t('sleepSummary.label.score', { score: scoreLabel(score, t) }));
+    if (vitalsLabel) add(vitalsLabel);
+  }
 
   // "Add a birthday" is shown ONLY for a night that has no score for want of one (the server's own reason key, the same one
   // the sleep page words as "...or a birthday in this child's settings") AND the child really has none. Anything else, a
@@ -227,15 +253,15 @@ export default function SleepSummaryCard({ childId, onBand, onNightShown, birthd
         {pendingLine && <div className="night__pending-line">{pendingLine}</div>}
         {vitalsLabel && (
           <div className="night__vitals">
-            {hrAvg != null && <span className="night__vital"><HeartPulse size={14} aria-hidden="true" />{hrAvg} bpm avg</span>}
-            {rrAvg != null && <span className="night__vital"><Wind size={14} aria-hidden="true" />{rrAvg}/min avg</span>}
+            {hrAvg != null && <span className="night__vital"><HeartPulse size={14} aria-hidden="true" />{t('sleepSummary.vitals.hrAvg', { value: hrAvg })}</span>}
+            {rrAvg != null && <span className="night__vital"><Wind size={14} aria-hidden="true" />{t('sleepSummary.vitals.rrAvg', { value: rrAvg })}</span>}
             {vitals?.simulated === true && <SimulatedBadge />}
           </div>
         )}
       </button>
       {needsBirthday && (
         <button type="button" className="night__nudge" onClick={() => navigate(`/children/${childId}/edit`)}>
-          Add a birthday in settings to see a score sooner
+          {t('sleepSummary.addBirthday')}
         </button>
       )}
     </>

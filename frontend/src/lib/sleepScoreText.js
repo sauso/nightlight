@@ -15,6 +15,17 @@
 // (consistency) goes through lib/homeTime.js like every other time on these screens.
 
 import { formatInZone, resolveZone, zonesDiffer, TIME } from './homeTime.js';
+import { createTranslator, ENGLISH, tk } from './i18n.js';
+
+// THE WORDS (#1282, translations phase 2d-2). Every function here that returns words takes the translator as an OPTIONAL last
+// argument and answers English without one, exactly as lib/cameraStatus.js did. That is what lets the PDF report (reportFormat.js,
+// reportLayout.js: phase 7, still English by decision) keep calling bandWord / scoreLabel unchanged, while the screens pass the
+// `t` they got from useT(). A key is held in the data tables below (tk(), so the key guard can see it) and turned into words where
+// the answer is given, never at module load: a language that arrives after this file was imported still reaches it.
+// Lookups use Object.hasOwn: a server key such as "constructor" must read as unknown (rule 2 below), and a plain `table[key]`
+// answers Object's own function for it.
+const english = createTranslator(ENGLISH);
+const known = (table, key) => typeof key === 'string' && Object.hasOwn(table, key);
 
 // The night's score object when it carries a NUMBER, else null. The one test for "is there a ring to draw":
 // `score` absent (the child's "Show sleep score" switch is off), `null` (scoring failed on the server) and
@@ -31,14 +42,15 @@ export function sheetScoreOf(night) {
 }
 
 // The server's band key, worded. Under the lowest band the server sends null and the number stands alone.
-const BAND_WORDS = { great: 'Great', good: 'Good', fair: 'Fair' };
+const BAND_WORDS = { great: tk('sleepScore.band.great'), good: tk('sleepScore.band.good'), fair: tk('sleepScore.band.fair') };
 
 // The band word, or null. ⚠️ Never on an early estimate, whatever `band` says: until the child has a usual of their
 // own the score is measured against an age figure of a different quantity (sleepScore.js AGE_NIGHT_SLEEP_HOURS), and
 // a word would claim more than that supports. The server already sends `band: null` then; this is the second lock.
-export function bandWord(score) {
+// The WORD is only ever read from the band key: which band a score is in is decided from the number (bandOf), never from this text.
+export function bandWord(score, t = english) {
   if (!score || score.early_estimate) return null;
-  return BAND_WORDS[score.band] ?? null;
+  return known(BAND_WORDS, score.band) ? t(BAND_WORDS[score.band]) : null;
 }
 
 // The band as a COLOUR key for the ring: 'great' | 'good' | 'fair' | 'low' | 'early', or null for "no colour".
@@ -80,19 +92,20 @@ export function bandOf(score) {
 }
 
 // What sits beside the number: the band word, "Early estimate", or nothing.
-export function scoreQualifier(score) {
+export function scoreQualifier(score, t = english) {
   if (!score) return null;
-  if (score.early_estimate) return 'Early estimate';
-  return bandWord(score);
+  if (score.early_estimate) return t('sleepScore.earlyEstimate');
+  return bandWord(score, t);
 }
 
-// The score as one spoken phrase, for an aria-label: "82, Good", "64, early estimate", or "48".
-export function scoreLabel(score) {
+// The score as one spoken phrase, for an aria-label: "82, Good", "64, early estimate", or "48". The number goes in as a
+// placeholder (a number is formatting: phase 3), and the bare number stays a bare number, as it was.
+export function scoreLabel(score, t = english) {
   if (!score) return '';
   const n = Math.round(score.score);
-  if (score.early_estimate) return `${n}, early estimate`;
-  const word = bandWord(score);
-  return word ? `${n}, ${word}` : String(n);
+  if (score.early_estimate) return t('sleepScore.spoken.early', { score: n });
+  const word = bandWord(score, t);
+  return word ? t('sleepScore.spoken.band', { score: n, band: word }) : String(n);
 }
 
 // --- units ---------------------------------------------------------------------------------------------------------
@@ -122,50 +135,72 @@ export function clockText(minutesSinceNoon) {
 // --- the five parts ------------------------------------------------------------------------------------------------
 
 const COMPONENT_NAMES = {
-  duration: 'Duration',
-  continuity: 'Continuity',
-  settling: 'Settling',
-  restlessness: 'Restlessness',
-  consistency: 'Consistency',
+  duration: tk('sleepScore.component.duration'),
+  continuity: tk('sleepScore.component.continuity'),
+  settling: tk('sleepScore.component.settling'),
+  restlessness: tk('sleepScore.component.restlessness'),
+  consistency: tk('sleepScore.component.consistency'),
 };
 
 // The part's name, or null for one this build does not know: the breakdown skips it (rule 2 above).
-export const componentName = (key) => COMPONENT_NAMES[key] ?? null;
+export const componentName = (key, t = english) => (known(COMPONENT_NAMES, key) ? t(COMPONENT_NAMES[key]) : null);
 
-// The smaller figures inside continuity and consistency, named for a "not counted" line.
+// The smaller figures inside continuity and consistency, named for a "not counted" line. Each name is written as it STARTS a
+// sentence ("Share of the night asleep not counted: ..."), because that is the only place it is used: it used to be lower-cased
+// text with its first letter raised in code, and a translator cannot reach a transformation done in code.
 const TERM_NAMES = {
-  efficiency: 'share of the night asleep',
-  longest_share: 'longest stretch',
-  wake_count: 'wake-ups',
-  onset: 'time asleep',
-  wake: 'time up',
+  efficiency: tk('sleepScore.term.efficiency'),
+  longest_share: tk('sleepScore.term.longestShare'),
+  wake_count: tk('sleepScore.term.wakeCount'),
+  onset: tk('sleepScore.term.onset'),
+  wake: tk('sleepScore.term.wake'),
 };
 
 // Why a part (or one figure inside it) is not in the score. Keys are sleepScore.js's `reason` values.
 const UNAVAILABLE = {
-  no_in_bed: 'No put-down was detected for this night.',
-  in_bed_hidden: 'The put-down time is not known well enough for this night.',
-  no_baseline: 'Not enough recent nights yet to know what is usual.',
-  missing: 'This was not measured for this night.',
-  span_corrected: 'The times for this night were corrected, so this measurement no longer fits them.',
-  unwatched: 'Part of the night was not observed.',
-  no_timezone: 'The timezone this night was measured in is not known.',
-  wake_unconfirmed: 'The time up is not certain for this night.',
+  no_in_bed: tk('sleepScore.unavailable.noInBed'),
+  in_bed_hidden: tk('sleepScore.unavailable.inBedHidden'),
+  no_baseline: tk('sleepScore.unavailable.noBaseline'),
+  missing: tk('sleepScore.unavailable.missing'),
+  span_corrected: tk('sleepScore.unavailable.spanCorrected'),
+  unwatched: tk('sleepScore.unavailable.unwatched'),
+  no_timezone: tk('sleepScore.unavailable.noTimezone'),
+  wake_unconfirmed: tk('sleepScore.unavailable.wakeUnconfirmed'),
 };
-export const UNAVAILABLE_FALLBACK = 'Not available for this night.';
-export const unavailableText = (reason) => UNAVAILABLE[reason] ?? UNAVAILABLE_FALLBACK;
+// The same reasons as they read INSIDE a "not counted" line (lower case, no full stop). They used to be derived from the sentences
+// above by lower-casing the first letter and cutting the full stop; written out, a translator words each one for its place.
+// `no_baseline` is not here: droppedTerms never reports it (see there). An unknown reason reads as the fallback, as above.
+const UNAVAILABLE_INLINE_FALLBACK = tk('sleepScore.unavailableInline.fallback');
+const UNAVAILABLE_INLINE = {
+  no_in_bed: tk('sleepScore.unavailableInline.noInBed'),
+  in_bed_hidden: tk('sleepScore.unavailableInline.inBedHidden'),
+  missing: tk('sleepScore.unavailableInline.missing'),
+  span_corrected: tk('sleepScore.unavailableInline.spanCorrected'),
+  unwatched: tk('sleepScore.unavailableInline.unwatched'),
+  no_timezone: tk('sleepScore.unavailableInline.noTimezone'),
+  wake_unconfirmed: tk('sleepScore.unavailableInline.wakeUnconfirmed'),
+};
+// Exported ONLY for the test that asserts a line never falls back: it is the English text of 'sleepScore.unavailable.fallback'
+// (the tests that import it run in English). Nothing in the app reads it; unavailableText answers through t().
+const FALLBACK_KEY = tk('sleepScore.unavailable.fallback');
+export const UNAVAILABLE_FALLBACK = english(FALLBACK_KEY);
+// WHY `asTranslator`: these two are passed point-free (`reasons.map(unavailableText)`), which hands the array INDEX over as the second
+// argument; anything that is not a function there is "no translator", i.e. English (found by the existing sleepScore tests, which
+// must keep passing unmodified).
+const asTranslator = (t) => (typeof t === 'function' ? t : english);
+export const unavailableText = (reason, t) => asTranslator(t)(known(UNAVAILABLE, reason) ? UNAVAILABLE[reason] : FALLBACK_KEY);
 
 // Why a night has no score at all. Keys are scoreNight's no-score `reason` values. An unknown one gets no sentence:
 // the caller still says "No score yet".
 const NO_SCORE = {
-  in_progress: 'The night is still in progress.',
-  not_ok: 'No sleep was worked out for this night.',
-  promoted_from_empty: 'The times for this night were entered by hand, so its wake-ups were never measured.',
-  no_sleep_measured: 'No sleep was measured for this night.',
-  no_duration_reference: 'It needs about a week of tracked nights, or a birthday in this child’s settings.',
-  under_12_months_no_baseline: 'Under 12 months, it needs about a week of tracked nights first.',
+  in_progress: tk('sleepScore.noScore.inProgress'),
+  not_ok: tk('sleepScore.noScore.notOk'),
+  promoted_from_empty: tk('sleepScore.noScore.promotedFromEmpty'),
+  no_sleep_measured: tk('sleepScore.noScore.noSleepMeasured'),
+  no_duration_reference: tk('sleepScore.noScore.noDurationReference'),
+  under_12_months_no_baseline: tk('sleepScore.noScore.under12Months'),
 };
-export const noScoreText = (reason) => NO_SCORE[reason] ?? '';
+export const noScoreText = (reason, t) => (known(NO_SCORE, reason) ? asTranslator(t)(NO_SCORE[reason]) : '');
 
 // A night that is still going has no score and no whole-night summary YET, and the cards say WHEN they arrive instead of
 // "No score yet" (UI refresh PR H, the approved design): "Score and night summary after 7:00 AM". The time is the END OF THE
@@ -176,7 +211,7 @@ export const noScoreText = (reason) => NO_SCORE[reason] ?? '';
 // "Show sleep score" switch being off stays silent: promising a score that will never be shown would be a lie) and has a
 // readable window end. The callers fall back to what they said before when this is null, so an older server or a night
 // without a window end changes nothing.
-export function pendingNightText(night, zone) {
+export function pendingNightText(night, zone, t = english) {
   if (!night?.in_progress) return null;
   if (!night.score || typeof night.score !== 'object') return null;
   const s = night.window_end;
@@ -187,14 +222,15 @@ export function pendingNightText(night, zone) {
   // (useHomeTime): "after 7:00 AM GMT+10" says WHICH 7:00 to someone looking at the card from abroad.
   const home = resolveZone(zone);
   const at = formatInZone(d, home, TIME, zonesDiffer(home));
-  return at ? `Score and night summary after ${at}` : null;
+  return at ? t('sleepScore.pendingAfter', { time: at }) : null;
 }
 
 // One part's own figures in human units: what was measured and, where there is one, the child's usual.
 // '' when there is nothing sensible to say (an unknown part, a missing value): the bar and its score still show.
-export function componentDetail(c) {
+export function componentDetail(c, t = english) {
   if (!c || typeof c !== 'object') return '';
-  const usual = (text) => (text ? ` Usual: ${text}.` : '');
+  // "<figures>. Usual: <usual>." is ONE sentence per part, written twice (with and without a usual) so a translator words each as
+  // a whole, not "<figures>." plus a tail we bolt on. `usual` is already formatted (a duration, a percentage, a number: phase 3).
   switch (c.key) {
     case 'duration': {
       const value = minutesText(c.value);
@@ -203,35 +239,48 @@ export function componentDetail(c) {
       // or, before there is a usual, the whole span against a published figure for the child's age.
       if (c.basis === 'span_vs_age') {
         const ref = minutesText(c.usual);
-        return `${value} from falling asleep to waking. Early estimate: compared with a published figure for this age`
-          + `${ref ? ` (${ref})` : ''}, until there are enough nights to know what is usual.`;
+        return ref
+          ? t('sleepScore.detail.duration.spanVsAgeRef', { value, ref })
+          : t('sleepScore.detail.duration.spanVsAge', { value });
       }
-      if (c.basis === 'asleep_vs_usual') return `${value} asleep.${usual(minutesText(c.usual))}`;
-      return `${value}.`;
+      if (c.basis === 'asleep_vs_usual') {
+        const usual = minutesText(c.usual);
+        return usual ? t('sleepScore.detail.duration.asleepUsual', { value, usual }) : t('sleepScore.detail.duration.asleep', { value });
+      }
+      return t('sleepScore.detail.valueOnly', { value });
     }
     case 'continuity': {
       const value = percentText(c.value);
-      const lead = value ? `Asleep for ${value} of the observed time between falling asleep and waking.${usual(percentText(c.usual))} ` : '';
-      return `${lead}Also counts the longest unbroken stretch and the number of wake-ups.`;
+      if (!value) return t('sleepScore.detail.continuity.tail');
+      const usual = percentText(c.usual);
+      return usual ? t('sleepScore.detail.continuity.fullUsual', { value, usual }) : t('sleepScore.detail.continuity.full', { value });
     }
     case 'settling': {
       const value = minutesText(c.value);
-      return value ? `${value} from being put down to falling asleep.${usual(minutesText(c.usual))}` : '';
+      if (!value) return '';
+      const usual = minutesText(c.usual);
+      return usual ? t('sleepScore.detail.settling.usual', { value, usual }) : t('sleepScore.detail.settling.plain', { value });
     }
     case 'restlessness': {
       const value = oneDecimal(c.value);
-      return value ? `${value} stirring minutes per hour asleep.${usual(oneDecimal(c.usual))}` : '';
+      if (!value) return '';
+      const usual = oneDecimal(c.usual);
+      return usual ? t('sleepScore.detail.restlessness.usual', { value, usual }) : t('sleepScore.detail.restlessness.plain', { value });
     }
     case 'consistency': {
       const terms = Array.isArray(c.terms) ? c.terms : [];
-      const line = (key, verb) => {
-        const t = terms.find((x) => x && x.key === key && x.available);
-        const at = t ? clockText(t.value) : null;
+      // Each line is a whole sentence (with and without the child's usual time); the two lines are then side by side.
+      const line = (key, plainKey, usualKey) => {
+        const term = terms.find((x) => x && x.key === key && x.available);
+        const at = term ? clockText(term.value) : null;
         if (!at) return '';
-        const u = clockText(t.usual);
-        return `${verb} ${at}${u ? ` (usual ${u})` : ''}.`;
+        const u = clockText(term.usual);
+        return u ? t(usualKey, { time: at, usual: u }) : t(plainKey, { time: at });
       };
-      return [line('onset', 'Fell asleep'), line('wake', 'Got up')].filter(Boolean).join(' ');
+      return [
+        line('onset', tk('sleepScore.detail.consistency.onset'), tk('sleepScore.detail.consistency.onsetUsual')),
+        line('wake', tk('sleepScore.detail.consistency.wake'), tk('sleepScore.detail.consistency.wakeUsual')),
+      ].filter(Boolean).join(' ');
     }
     default:
       return '';
@@ -240,31 +289,40 @@ export function componentDetail(c) {
 
 // The figures INSIDE an available part that were left out, each with its reason: "Longest stretch not counted: …".
 // Only known terms; `no_baseline` on a term of a part that still scored is not worth a line of its own.
-export function droppedTerms(c) {
+export function droppedTerms(c, t = english) {
   if (!c || !c.available || !Array.isArray(c.terms)) return [];
   return c.terms
-    .filter((t) => t && t.available === false && TERM_NAMES[t.key] && t.reason !== 'no_baseline')
-    .map((t) => {
-      const name = TERM_NAMES[t.key];
-      return `${name.charAt(0).toUpperCase()}${name.slice(1)} not counted: ${unavailableText(t.reason).replace(/\.$/, '').replace(/^./, (ch) => ch.toLowerCase())}.`;
-    });
+    .filter((term) => term && term.available === false && known(TERM_NAMES, term.key) && term.reason !== 'no_baseline')
+    .map((term) => t('sleepScore.dropped', {
+      term: t(TERM_NAMES[term.key]),
+      reason: t(known(UNAVAILABLE_INLINE, term.reason) ? UNAVAILABLE_INLINE[term.reason] : UNAVAILABLE_INLINE_FALLBACK),
+    }));
 }
 
 // Why a score is marked low confidence, as one sentence. Unknown reasons are left out; with none known the
-// sentence is still said, without a list.
-export function lowConfidenceText(score) {
+// sentence is still said, without a list. The reasons are phrases of their own, listed between semicolons (the separator is a
+// phrase too, so a language can use its own list punctuation).
+export function lowConfidenceText(score, t = english) {
   if (!score || !score.low_confidence) return '';
   const reasons = Array.isArray(score.low_confidence_reasons) ? score.low_confidence_reasons : [];
   const unwatched = minutesText(score.unwatched_minutes);
   const parts = [];
-  if (reasons.includes('low_coverage')) parts.push('the camera did not watch enough of the sleep window');
-  if (reasons.includes('unwatched')) parts.push(unwatched ? `${unwatched} of the night were not observed` : 'part of the night was not observed');
-  if (reasons.includes('wake_unconfirmed')) parts.push('the time up is not certain');
-  return parts.length ? `Low confidence: ${parts.join('; ')}.` : 'Low confidence: parts of this night were not measured well.';
+  if (reasons.includes('low_coverage')) parts.push(t('sleepScore.lowConfidence.lowCoverage'));
+  if (reasons.includes('unwatched')) parts.push(unwatched ? t('sleepScore.lowConfidence.unwatchedMinutes', { minutes: unwatched }) : t('sleepScore.lowConfidence.unwatchedSome'));
+  if (reasons.includes('wake_unconfirmed')) parts.push(t('sleepScore.lowConfidence.wakeUnconfirmed'));
+  return parts.length ? t('sleepScore.lowConfidence.sentence', { parts: parts.join(t('sleepScore.lowConfidence.separator')) }) : t('sleepScore.lowConfidence.generic');
 }
 
-// The line for a capped score, naming the part. '' when nothing capped it or the part is not one this build knows.
-export function cappedText(score) {
-  const name = score ? componentName(score.capped_by) : null;
-  return name ? `Held down by ${name.toLowerCase()}: the overall score cannot sit far above that part.` : '';
+// The line for a capped score, naming the part. '' when nothing capped it or the part is not one this build knows. One whole
+// sentence per part (it used to lower-case the part's name into a shared sentence, which a language with its own capital letters
+// and genders cannot use).
+const CAPPED = {
+  duration: tk('sleepScore.capped.duration'),
+  continuity: tk('sleepScore.capped.continuity'),
+  settling: tk('sleepScore.capped.settling'),
+  restlessness: tk('sleepScore.capped.restlessness'),
+  consistency: tk('sleepScore.capped.consistency'),
+};
+export function cappedText(score, t = english) {
+  return score && known(CAPPED, score.capped_by) ? t(CAPPED[score.capped_by]) : '';
 }

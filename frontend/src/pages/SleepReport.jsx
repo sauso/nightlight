@@ -9,6 +9,9 @@ import LoadFailed from '../components/LoadFailed.jsx';
 import NavRow from '../components/NavRow.jsx';
 import { DriftCard, NightBars } from '../components/ReportCharts.jsx';
 import { bandOfValue, bandWord } from '../lib/sleepScoreText.js';
+import { useT } from '../lib/I18nContext.jsx';
+import { tk } from '../lib/i18n.js';
+import { fromServer, messageText } from '../lib/i18nParts.jsx';
 import { formatDayKey } from '../lib/homeTime.js';
 import { reportPdfFileName, saveBlobDownload } from '../lib/saveBlobDownload.js';
 import {
@@ -36,15 +39,24 @@ import {
 // same helpers as this page (lib/reportFormat.js), laid out by lib/reportLayout.js and drawn by lib/reportPdf.js. THE PDF LIBRARY IS
 // IMPORTED ON THE FIRST CLICK, never with this page (see downloadPdf): most visits to this page never download one.
 
-const KIND_BUTTONS = [{ kind: 'week', label: 'Week' }, { kind: 'month', label: 'Month' }];
+// Words (#1282, phase 2d-2): this page's own phrases (the controls, the headings, the empty and failed states, the chart hint) read from
+// the word files (`sleepReport.*`); a message held in state is a KEY or `{ text }`, resolved where it is drawn. LEFT ENGLISH on purpose,
+// because lib/reportFormat.js builds them and the PDF report shares them, so they move together with the PDF in phase 7: the period's
+// title ("Nov 2 – 8"), each tile's label and unit and its change line, the "so far" / "context changed" / "not enough nights" notes,
+// the sentence under the tiles, the line about nights that did not count, the best and worst night rows, the estimate note, and what
+// `LoadFailed` says around its `what` (phase 2g). Dates, durations and figures are formatting (phase 3). The words of the PDF file
+// itself, and the note the phone app returns after saving it (lib/saveBlobDownload.js, native: phase 8), are English too.
+const KIND_BUTTONS = [{ kind: 'week', labelKey: tk('sleepReport.kind.week') }, { kind: 'month', labelKey: tk('sleepReport.kind.month') }];
 
 const TREND_ICON = { up: ArrowUp, down: ArrowDown, steady: ArrowRight, none: Minus };
 
 // Shown when making the PDF itself fails (a chunk that did not load, an odd report). A failure to SAVE brings its own plain-language
-// message (an app too old to export files, no room on the device), so the two are told apart.
-const MAKE_FAILED = 'Couldn’t make the PDF. Try again.';
+// message (an app too old to export files, no room on the device), so the two are told apart. A KEY (never the sentence): it is held
+// in state until the person leaves the period, and a language that arrives meanwhile must reach it.
+const MAKE_FAILED = { key: tk('sleepReport.pdf.makeFailed') };
 
 export default function SleepReport() {
+  const t = useT();
   const { id } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const { kids } = useCameras();
@@ -69,9 +81,9 @@ export default function SleepReport() {
     api.get(reportApiPath(id, { kind, date, weekStart }), { signal: controller.signal })
       .then((r) => {
         if (!alive) return;
-        setView(isReportShape(r) ? { key, report: r } : { key, error: 'The server sent an answer this page could not read.' });
+        setView(isReportShape(r) ? { key, report: r } : { key, error: { key: tk('sleepReport.error.unreadable') } });
       })
-      .catch((err) => { if (alive) setView({ key, error: err?.message || 'Request failed' }); });
+      .catch((err) => { if (alive) setView({ key, error: fromServer(err?.message) || { key: tk('sleepReport.error.request') } }); });
     return () => { alive = false; controller.abort(); };
     // `key` is built from exactly these values.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -122,9 +134,10 @@ export default function SleepReport() {
     }
     try {
       const note = await saveBlobDownload(reportPdfFileName({ childName: kid?.name, kind: shownKind, from: shown.period.from }), bytes, 'application/pdf');
-      finish({ busy: false, error: '', note });
+      // The note is the phone app's own English sentence (lib/saveBlobDownload.js: native, phase 8), shown as it came ({ text }).
+      finish({ busy: false, error: '', note: fromServer(note) });
     } catch (err) {
-      finish({ busy: false, error: err?.message || 'Couldn’t save the file on this device.', note: '' });
+      finish({ busy: false, error: fromServer(err?.message) || { key: tk('sleepReport.pdf.saveFailed') }, note: '' });
     }
   }
 
@@ -138,36 +151,36 @@ export default function SleepReport() {
 
   return (
     <>
-      <AppHeader title="Reports" back={back} />
+      <AppHeader title={t('sleepReport.title')} back={back} />
       <main className="app-main report-page">
         {!empty && (
           <div className="report-controls">
             <div className="report-controls__row">
-              <div className="seg-track report-seg" role="group" aria-label="Report length">
+              <div className="seg-track report-seg" role="group" aria-label={t('sleepReport.length')}>
                 {KIND_BUTTONS.map((b) => (
                   <button key={b.kind} type="button" className={`seg-track__btn${kind === b.kind ? ' seg-track__btn--active' : ''}`}
-                    aria-pressed={kind === b.kind} onClick={() => pickKind(b.kind)}>{b.label}</button>
+                    aria-pressed={kind === b.kind} onClick={() => pickKind(b.kind)}>{t(b.labelKey)}</button>
                 ))}
               </div>
               {/* Disabled until there is a report on screen to save: while loading and after a failed request there is none. (A child with no
                   saved night at all has no controls row, so no button either.) */}
               <div className="report-controls__actions">
                 <button type="button" className="btn btn-secondary" disabled={!report || pdf.busy} onClick={downloadPdf}>
-                  <Download size={16} aria-hidden="true" /> {pdf.busy ? 'Preparing…' : 'Download PDF'}
+                  <Download size={16} aria-hidden="true" /> {pdf.busy ? t('sleepReport.preparing') : t('sleepReport.download')}
                 </button>
               </div>
             </div>
-            {pdf.error && <p className="report-note" role="alert">{pdf.error}</p>}
-            {pdf.note && <p className="report-note" role="status">{pdf.note}</p>}
+            {pdf.error && <p className="report-note" role="alert">{messageText(t, pdf.error)}</p>}
+            {pdf.note && <p className="report-note" role="status">{messageText(t, pdf.note)}</p>}
             <div className="report-nav">
-              <button type="button" className="report-nav__btn" aria-label={`Previous ${word}`} disabled={!prevOk}
+              <button type="button" className="report-nav__btn" aria-label={word === 'month' ? t('sleepReport.prev.month') : t('sleepReport.prev.week')} disabled={!prevOk}
                 onClick={() => go(reportQuery(kind, previousPeriodDate(report.period)))}>
                 <ChevronLeft size={20} aria-hidden="true" />
               </button>
               <h2 className="report-nav__title" aria-live="polite">
-                {report ? periodTitle(kind, report.period.from, report.period.to) : (loading ? 'Loading…' : '')}
+                {report ? periodTitle(kind, report.period.from, report.period.to) : (loading ? t('sleepReport.loading') : '')}
               </h2>
-              <button type="button" className="report-nav__btn" aria-label={`Next ${word}`} disabled={!nextOk}
+              <button type="button" className="report-nav__btn" aria-label={word === 'month' ? t('sleepReport.next.month') : t('sleepReport.next.week')} disabled={!nextOk}
                 onClick={() => go(reportQuery(kind, nextPeriodDate(report.period)))}>
                 <ChevronRight size={20} aria-hidden="true" />
               </button>
@@ -176,8 +189,8 @@ export default function SleepReport() {
         )}
 
         {/* Loading, failed and empty are three different screens (docs/design-language.md, #375): none of them stands in for another. */}
-        {loading && <div className="card"><div className="empty-state" role="status">Loading report…</div></div>}
-        {current?.error && <LoadFailed what="this report" error={current.error} onRetry={() => setRetry((n) => n + 1)} />}
+        {loading && <div className="card"><div className="empty-state" role="status">{t('sleepReport.loadingReport')}</div></div>}
+        {current?.error && <LoadFailed what="this report" error={messageText(t, current.error)} onRetry={() => setRetry((n) => n + 1)} />}
         {empty && <EmptyReport />}
         {report && !empty && <ReportBody report={report} kind={kind} childId={id} />}
       </main>
@@ -188,17 +201,19 @@ export default function SleepReport() {
 // The child has no saved night at all (the server's `earliest_night_date` is null), which is not a failed request and not a
 // quiet week: nothing has been recorded yet, so there is nothing to step through.
 function EmptyReport() {
+  const t = useT();
   return (
     <div className="card">
       <div className="empty-state">
-        <strong>No nights yet</strong>
-        <p>Reports appear after the first night is recorded. Once there is a night of sleep, you can see how each week and month went here.</p>
+        <strong>{t('sleepReport.noNights')}</strong>
+        <p>{t('sleepReport.noNightsBody')}</p>
       </div>
     </div>
   );
 }
 
 function ReportBody({ report, kind, childId }) {
+  const t = useT();
   const { summary, nights } = report;
   const model = useMemo(() => chartModel(report), [report]);
   const gaps = gapSummary(model.slots);
@@ -216,9 +231,9 @@ function ReportBody({ report, kind, childId }) {
       {insufficient ? <Insufficient text={insufficientText(kind, figures)} /> : (
         <>
           <section aria-labelledby="report-typical-h">
-            <h2 className="section-title" id="report-typical-h">A typical night</h2>
+            <h2 className="section-title" id="report-typical-h">{t('sleepReport.typical')}</h2>
             <dl className="report-tiles">
-              {tiles.map((t) => <Tile key={t.spec.key} spec={t.spec} figure={t.figure} comparison={t.comparison} counted={counted} />)}
+              {tiles.map((tile) => <Tile key={tile.spec.key} spec={tile.spec} figure={tile.figure} comparison={tile.comparison} counted={counted} />)}
             </dl>
             <p className="report-hint">{comparedWithText(report, kind)}</p>
           </section>
@@ -227,10 +242,10 @@ function ReportBody({ report, kind, childId }) {
       )}
 
       <section className="card report-card" aria-labelledby="report-nights-h">
-        <h2 className="card-heading" id="report-nights-h">Night by night</h2>
+        <h2 className="card-heading" id="report-nights-h">{t('sleepReport.nightByNight')}</h2>
         <p className="report-hint">
-          {model.mode === 'score' ? 'Bar height is the sleep score, and its colour is the score band.' : 'Bar height is the time asleep.'}
-          {' '}Tap a night to open it. A dashed mark is a night that did not count.
+          {model.mode === 'score' ? t('sleepReport.barHint.score') : t('sleepReport.barHint.time')}
+          {' '}{t('sleepReport.tapHint')}
         </p>
         <NightBars childId={childId} kind={kind} slots={model.slots} />
         {gaps && <p className="report-hint report-hint--after">{gaps}</p>}
@@ -246,9 +261,10 @@ function ReportBody({ report, kind, childId }) {
 }
 
 function Insufficient({ text }) {
+  const t = useT();
   return (
     <div className="card report-insufficient" role="status">
-      <h2 className="card-heading">Not enough nights yet</h2>
+      <h2 className="card-heading">{t('sleepReport.notEnough')}</h2>
       <p>{text}</p>
     </div>
   );
@@ -257,6 +273,7 @@ function Insufficient({ text }) {
 // One figure: the typical value in tabular numbers, then the change against the previous period as an arrow AND words. A figure
 // the server calls not ready says why in words (notReadyWords), never a dash or a zero.
 function Tile({ spec, figure, comparison, counted }) {
+  const t = useT();
   const text = figure?.ready ? typicalText(spec.key, figure.value) : null;
   if (text === null) {
     return (
@@ -270,7 +287,7 @@ function Tile({ spec, figure, comparison, counted }) {
   const Arrow = TREND_ICON[change.trend] || Minus;
   const isScore = spec.key === 'score';
   const band = isScore ? bandOfValue(figure.value) : null;
-  const wordForBand = band ? bandWord({ band }) : null;
+  const wordForBand = band ? bandWord({ band }, t) : null;
   const spread = spec.change === 'clock' ? spreadText(figure.spread) : null;
   return (
     <div className="report-tile">
