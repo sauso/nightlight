@@ -8,6 +8,8 @@ import NotFound from './NotFound.jsx';
 import LoadFailed from '../components/LoadFailed.jsx';
 import { loadState } from '../lib/loadState.js';
 import { useT } from '../lib/I18nContext.jsx';
+import { useDisplay } from '../lib/useHomeTime.js';
+import { formatDecimal } from '../lib/numberWords.js';
 import { tk } from '../lib/i18n.js';
 import { bold, markedParts } from '../lib/i18nParts.jsx';
 
@@ -21,16 +23,17 @@ const STATUS_WORDS = {
   missing: tk('roomClimate.missing'),
 };
 
-function reading(kind, value, tempUnit) {
+function reading(kind, value, tempUnit, display) {
   if (!Number.isFinite(value)) return null;
   if (kind === 'humidity') return `${Math.round(value)}%`;
-  return `${(tempUnit === 'F' ? (value * 9) / 5 + 32 : value).toFixed(1)}°${tempUnit}`;
+  return `${formatDecimal(tempUnit === 'F' ? (value * 9) / 5 + 32 : value, 1, display)}°${tempUnit}`;
 }
 
 const optionText = (e, t) => `${e.name || t('roomClimate.sensor')} · ${e.device}${Number.isFinite(e.value) ? ` (${e.value} ${e.unit})` : ''}`;
 
 export default function RoomClimateSettings() {
   const t = useT();
+  const display = useDisplay();
   const { id } = useParams();
   const { cameras, loaded: camerasLoaded, error: camerasError, refresh } = useCameras();
   const { settings } = useSettings();
@@ -131,7 +134,7 @@ export default function RoomClimateSettings() {
           {gone && <option value={String(chosen)}>{t('roomClimate.gone')}</option>}
           {list.map((e) => <option key={e.id} value={String(e.id)}>{optionText(e, t)}</option>)}
         </select>
-        {status === 'ok' && <p className="camera-tile__sub room-climate__note" role="status">{t('roomClimate.reporting', { reading: reading(kind, info.now?.[kind], tempUnit) ?? '' })}</p>}
+        {status === 'ok' && <p className="camera-tile__sub room-climate__note" role="status">{t('roomClimate.reporting', { reading: reading(kind, info.now?.[kind], tempUnit, display) ?? '' })}</p>}
         {(status === 'waiting' || status === 'missing') && <p className="camera-tile__sub room-climate__note" role="status">{t(STATUS_WORDS[status])}</p>}
         {list.length === 0 && !gone && (
           <p className="camera-tile__sub room-climate__note">

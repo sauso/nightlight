@@ -13,6 +13,7 @@ import {
 import NightPendingRing from './NightPendingRing.jsx';
 import { useT } from '../lib/I18nContext.jsx';
 import { useDisplay } from '../lib/useHomeTime.js';
+import { formatDecimal } from '../lib/numberWords.js';
 import { tk } from '../lib/i18n.js';
 
 // Words (#1282, phase 2d-2): the card and its "Why this score?" sheet read from the word files (`sleepScoreCard.*`; the score words,
@@ -49,7 +50,7 @@ function factorValue(c, night, t, display) {
       return wakes || longest || '';
     }
     case 'settling': return minutesText(c.value, t);
-    case 'restlessness': return measured(c.value) ? t('sleepScoreCard.perHour', { value: c.value.toFixed(1) }) : null;
+    case 'restlessness': return measured(c.value) ? t('sleepScoreCard.perHour', { value: formatDecimal(c.value, 1, display) }) : null;
     case 'consistency': {
       const onset = Array.isArray(c.terms) ? c.terms.find((term) => term?.key === 'onset' && term.available) : null;
       const at = onset ? clockText(onset.value, display) : null;

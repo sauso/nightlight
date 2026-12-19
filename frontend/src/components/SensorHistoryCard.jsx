@@ -4,6 +4,8 @@ import { api } from '../lib/api.js';
 import SimulatedBadge from './SimulatedBadge.jsx';
 import { useSettings } from '../lib/SettingsContext.jsx';
 import { useT } from '../lib/I18nContext.jsx';
+import { useDisplay } from '../lib/useHomeTime.js';
+import { formatDecimal } from '../lib/numberWords.js';
 import { hoursText } from '../lib/timeWords.js';
 import { bold, boldParts } from '../lib/i18nParts.jsx';
 
@@ -64,6 +66,7 @@ function Series({ Icon, label, color, unit, points, format }) {
 
 export default function SensorHistoryCard({ camera }) {
   const t = useT();
+  const display = useDisplay();
   const { settings } = useSettings();
   const toF = settings.temp_unit === 'F';
   const [readings, setReadings] = useState(null); // null = loading
@@ -106,7 +109,7 @@ export default function SensorHistoryCard({ camera }) {
       ) : (
         <div className="sensor-grid">
           <Series Icon={Thermometer} label={t('sensorHistory.temperature')} color="#e0894a" unit={`°${settings.temp_unit}`}
-            points={temp} format={(v) => v.toFixed(1)} />
+            points={temp} format={(v) => formatDecimal(v, 1, display)} />
           <Series Icon={Droplet} label={t('sensorHistory.humidity')} color="#4f9bd6" unit="%"
             points={humidity} format={(v) => String(Math.round(v))} />
         </div>

@@ -30,6 +30,7 @@ import SimulatedBadge from '../components/SimulatedBadge.jsx';
 import { useT } from '../lib/I18nContext.jsx';
 import { durationText, secondsText } from '../lib/timeWords.js';
 import { useDisplay } from '../lib/useHomeTime.js';
+import { formatDecimal } from '../lib/numberWords.js';
 import { dateFormatter, ENGLISH_DISPLAY } from '../lib/displayLocale.js';
 import { createTranslator, ENGLISH, tk } from '../lib/i18n.js';
 import { bold, boldParts } from '../lib/i18nParts.jsx';
@@ -1079,7 +1080,7 @@ function Timeline({ night, fmtTime, tz, tempUnit }) {
     // Only report a nearby reading (within ~10 min) so we don't label a gap with a far-off temperature.
     if (Math.abs(best.ms - ms) > 10 * 60000) return null;
     const c = best.c;
-    return `${(toF ? (c * 9) / 5 + 32 : c).toFixed(1)}${tempUnitLabel}`;
+    return `${formatDecimal(toF ? (c * 9) / 5 + 32 : c, 1, display)}${tempUnitLabel}`;
   }
   const fmtMs = (ms) => dateFormatter(display, { timeZone: tz, hour: 'numeric', minute: '2-digit' }).format(new Date(ms));
 
@@ -1289,13 +1290,14 @@ function LineTrack({ points, startMs, endMs, color, icon, label, caption, format
 // Celsius; converted to the user's unit here. Draws nothing when the child's cameras have no sensor (or too few readings).
 function ClimateTrack({ night, startMs, endMs, tempUnit }) {
   const t = useT();
+  const display = useDisplay();
   const climate = night.climate;
   const series = (climate?.series || []).filter((p) => p.temperature != null);
   if (series.length < 2) return null;
   const toF = tempUnit === 'F';
   const conv = (c) => (toF ? (c * 9) / 5 + 32 : c);
   const unit = `°${tempUnit || 'C'}`;
-  const fmt1 = (c) => conv(c).toFixed(1);
+  const fmt1 = (c) => formatDecimal(conv(c), 1, display);
   // The caption is up to three parts joined with " · " (phase 3 decides how a list is joined); each part that holds a word is its own
   // phrase, with the formatted figure and unit as the placeholder.
   const caption = [t('sleepDetail.climate.avg', { value: `${fmt1(climate.temp_avg)}${unit}` })];
@@ -1307,7 +1309,7 @@ function ClimateTrack({ night, startMs, endMs, tempUnit }) {
       points={series.map((p) => ({ ms: utcMs(p.t), v: conv(p.temperature) }))}
       startMs={startMs} endMs={endMs} color="var(--sleep-temp)"
       icon={<Thermometer size={13} aria-hidden="true" />} label={t('sleepDetail.climate.label')} caption={caption.join(' · ')}
-      format={(v) => `${v.toFixed(1)}${unit}`}
+      format={(v) => `${formatDecimal(v, 1, display)}${unit}`}
     />
   );
 }
@@ -1375,6 +1377,7 @@ function VitalsTracks({ night, startMs, endMs }) {
 // nudges to keep tracking (or stays hidden when tracking is off / there's no sensor data at all).
 function SleepInsights({ childId, tempUnit, childName }) {
   const t = useT();
+  const display = useDisplay();
   const [ins, setIns] = useState(undefined); // undefined = loading
 
   useEffect(() => {
@@ -1389,7 +1392,7 @@ function SleepInsights({ childId, tempUnit, childName }) {
 
   const toF = tempUnit === 'F';
   const unit = `°${tempUnit || 'C'}`;
-  const tempLabel = (c) => (c == null ? '' : `${(toF ? (c * 9) / 5 + 32 : c).toFixed(1)}${unit}`);
+  const tempLabel = (c) => (c == null ? '' : `${formatDecimal(toF ? (c * 9) / 5 + 32 : c, 1, display)}${unit}`);
   // The child's name is data; "this child" is the stand-in when it is not known, and a phrase of its own (it sits inside sentences
   // that take {name} whole, so a language can word it as it needs).
   const name = childName || t('sleepDetail.insights.thisChild');

@@ -8,6 +8,8 @@ import Switch from '../components/Switch.jsx';
 import { saveTextDownload } from '../lib/saveTextDownload.js';
 import { UPDATE_APP_MESSAGE } from '../lib/saveBlobDownload.js';
 import { useT } from '../lib/I18nContext.jsx';
+import { useDisplay } from '../lib/useHomeTime.js';
+import { formatDecimal, megabytesText } from '../lib/numberWords.js';
 import { tk } from '../lib/i18n.js';
 import { agoLong } from '../lib/timeWords.js';
 import { bold, boldParts, markedParts, messageText, fromServer } from '../lib/i18nParts.jsx';
@@ -286,16 +288,17 @@ function ageText(seconds, t) {
   if (seconds < 60) return agoLong(t, 's', seconds);
   return agoLong(t, 'm', Math.floor(seconds / 60));
 }
-function valueText(entity, t) {
+function valueText(entity, t, display) {
   const v = entity.value;
   if (v === null || v === undefined) return t('esphome.noReading');
   if (typeof v === 'boolean') return v ? t('esphome.on') : t('esphome.off');
-  if (typeof v === 'number') return `${Number.isInteger(v) ? v : v.toFixed(1)}${entity.unit ? ` ${entity.unit}` : ''}`;
+  if (typeof v === 'number') return `${Number.isInteger(v) ? v : formatDecimal(v, 1, display)}${entity.unit ? ` ${entity.unit}` : ''}`;
   return String(v);
 }
 
 function Entities({ device }) {
   const t = useT();
+  const display = useDisplay();
   const entities = usePolled(`/esphome/devices/${device.id}/entities`);
   if (entities.data === null) {
     return <div className="camera-tile__sub" role="status" style={{ marginTop: 8 }}>{messageText(t, entities.error) || t('esphome.loading')}</div>;
@@ -311,7 +314,7 @@ function Entities({ device }) {
             {e.name || e.object_id}
             {Object.hasOwn(CATEGORY_LABELS, e.category) ? <span className="camera-tile__sub"> · {t(CATEGORY_LABELS[e.category])}</span> : null}
           </span>
-          <span className="camera-tile__sub">{valueText(e, t)} · {ageText(e.age_s, t)}</span>
+          <span className="camera-tile__sub">{valueText(e, t, display)} · {ageText(e.age_s, t)}</span>
         </li>
       ))}
     </ul>
@@ -482,14 +485,14 @@ function DeleteModal({ device, onClose, onDeleted }) {
   );
 }
 
-// "under 1 MB" is a phrase; the figure with its unit ("2.3 MB") is a formatted size and stays as it is (phase 3).
-const mb = (bytes, t) => (bytes < 1048576 ? t('esphome.export.underOneMb') : `${(bytes / 1048576).toFixed(1)} MB`);
+// The export's size: "under 1 MB" is a phrase and the figure with its unit ("2.3 MB", French "2,3 Mo") is megabytesText (lib/numberWords.js).
 
 // A CSV of one device's readings for up to 31 UTC days. The dates are UTC days on purpose (the file's own times are
 // UTC, and nothing here may assume the timezone of whoever installed this); the last day is included. What the size
 // guard does and why is in lib/esphomeUi.js.
 function ExportModal({ device, onClose }) {
   const t = useT();
+  const display = useDisplay();
   const [from, setFrom] = useState(dayString(Date.now() - 6 * 86400000)); // the last 7 days by default
   const [to, setTo] = useState(dayString(Date.now()));
   const [state, setState] = useState('idle'); // idle | busy | done
@@ -540,7 +543,7 @@ function ExportModal({ device, onClose }) {
       </div>
       {range.ok && (
         <div className="camera-tile__sub" style={{ marginBottom: 10 }}>
-          {t('esphome.export.estimate', { count: range.days, size: mb(range.bytes, t) })}
+          {t('esphome.export.estimate', { count: range.days, size: megabytesText(range.bytes, t, display) })}
         </div>
       )}
       {!range.ok && <div className="camera-tile__sub" role="status" style={{ marginBottom: 10 }}>{range.error}</div>}

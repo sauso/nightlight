@@ -13,6 +13,7 @@ import WakeClipPlayerModal from '../components/WakeClipPlayerModal.jsx';
 import { ProtectedBadge } from '../components/ClipProtection.jsx';
 import { audioLabelText } from '../lib/audioLabel.js';
 import { useT } from '../lib/I18nContext.jsx';
+import { bytesText } from '../lib/numberWords.js';
 import { secondsText } from '../lib/timeWords.js';
 import { tk } from '../lib/i18n.js';
 import { bold, boldParts, fromServer, messageText } from '../lib/i18nParts.jsx';
@@ -38,11 +39,9 @@ const parseUtc = (s) => new Date(String(s).replace(' ', 'T') + 'Z');
 // different day heading for two viewers (a phone twelve hours ahead of home saw a 23:30 clip as
 // tomorrow's). In home time every viewer sees the same days, matching the sleep report's nights.
 
-function fmtBytes(b) {
-  if (b == null || !isFinite(b)) return '';
-  if (b >= 1024 ** 3) return `${(b / 1024 ** 3).toFixed(2)} GB`;
-  if (b >= 1024 ** 2) return `${(b / 1024 ** 2).toFixed(0)} MB`;
-  return `${Math.max(1, Math.round(b / 1024))} KB`;
+// A tiny clip reads "1 KB", never "0 KB" (atLeastOneKb); the unit words and the decimal point are the app language's (lib/numberWords.js).
+function fmtBytes(b, t, display) {
+  return bytesText(b, t, display, { atLeastOneKb: true });
 }
 
 export default function ClipManagement() {
@@ -227,7 +226,7 @@ export default function ClipManagement() {
               <div className="clip-row__body" onClick={() => setPlaying({ kind, clip })}>
                 <div className="clip-row__name">{clip.camera_name}</div>
                 <div className="clip-row__meta"><ProtectedBadge /> {label}{audioLabel && <span className="clip-protected-badge">{audioLabel}</span>}{isWake && clip.child_name ? ` · ${clip.child_name}` : ''}
-                  {' · '}{home.dateTime(when)}{size ? ` · ${fmtBytes(size)}` : ''}</div>
+                  {' · '}{home.dateTime(when)}{size ? ` · ${fmtBytes(size, t, home.display)}` : ''}</div>
               </div>
             </div>;
           })}
@@ -239,7 +238,7 @@ export default function ClipManagement() {
             {clips == null
               ? (listState === 'error' ? '' : t('clipManagement.loading'))
               : (totalBytes
-                ? t('clipManagement.countSize', { count: clips.length, size: fmtBytes(totalBytes) })
+                ? t('clipManagement.countSize', { count: clips.length, size: fmtBytes(totalBytes, t, home.display) })
                 : t('clipManagement.count', { count: clips.length }))}
           </div>
           {availableDays.size > 0 && (
@@ -298,7 +297,7 @@ export default function ClipManagement() {
                           <Icon size={13} className="alert-item__ico" aria-hidden="true" />
                           {kindLabel} · {home.time(when, { hour: '2-digit', minute: '2-digit' })}
                           {audioLabel && <span className="clip-protected-badge">{audioLabel}</span>}
-                          {c.clip_duration_s ? ` · ${secondsText(t, c.clip_duration_s)}` : ''}{c.clip_bytes ? ` · ${fmtBytes(c.clip_bytes)}` : ''}
+                          {c.clip_duration_s ? ` · ${secondsText(t, c.clip_duration_s)}` : ''}{c.clip_bytes ? ` · ${fmtBytes(c.clip_bytes, t, home.display)}` : ''}
                            {!!c.protected && <ProtectedBadge />}
                         </div>
                       </div>
