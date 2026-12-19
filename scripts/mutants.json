@@ -14272,8 +14272,8 @@
   {
     "label": "W5 role UI M14: a 403 on a clip or recording delete shows the generic 'try again' instead of the server's reason",
     "file": "frontend/src/components/ClipPlayerModal.jsx",
-    "find": "  return (err?.status === 403 || err?.status === 409) && err.message ? err.message : fallback;",
-    "replace": "  return fallback;",
+    "find": "  return (err?.status === 403 || err?.status === 409) && err.message ? { text: err.message } : { key: fallbackKey };",
+    "replace": "  return { key: fallbackKey };",
     "expect": "killed",
     "tests": ["mediaCards.test.jsx"],
     "namePattern": "403"
@@ -20433,8 +20433,8 @@
   {
     "label": "#394 panel: a detector that is not running is shown as neutral",
     "file": "frontend/src/lib/recordingScope.js",
-    "find": "not_running: { state: 'bad', text: 'Not running' },",
-    "replace": "not_running: { state: 'off', text: 'Not running' },",
+    "find": "not_running: { state: 'bad', text: tk('recordingScope.status.notRunning') },",
+    "replace": "not_running: { state: 'off', text: tk('recordingScope.status.notRunning') },",
     "expect": "killed",
     "tests": [
       "recordingScope.test.jsx"
@@ -20444,8 +20444,8 @@
   {
     "label": "#394 panel: a ready buffer is shown as neutral",
     "file": "frontend/src/lib/recordingScope.js",
-    "find": "ready: { state: 'ok', text: 'Ready', note: null },",
-    "replace": "ready: { state: 'off', text: 'Ready', note: null },",
+    "find": "ready: { state: 'ok', text: tk('recordingScope.status.ready'), note: null },",
+    "replace": "ready: { state: 'off', text: tk('recordingScope.status.ready'), note: null },",
     "expect": "killed",
     "tests": [
       "recordingScope.test.jsx"
@@ -20466,8 +20466,8 @@
   {
     "label": "#394 panel: a disabled camera reads as waiting on the buffer",
     "file": "frontend/src/lib/recordingScope.js",
-    "find": "if (disabled) return { state: 'off', text: 'Camera disabled' };",
-    "replace": "if (false) return { state: 'off', text: 'Camera disabled' };",
+    "find": "if (disabled) return { state: 'off', text: t('recordingScope.status.cameraDisabled') };",
+    "replace": "if (false) return { state: 'off', text: t('recordingScope.status.cameraDisabled') };",
     "expect": "killed",
     "tests": [
       "recordingScope.test.jsx"
@@ -21317,8 +21317,8 @@
   {
     "label": "#371 sound limits: the cooldown shown is a fixed 120 s, not the camera's",
     "file": "frontend/src/pages/DetectionSettings.jsx",
-    "find": "a {cooldownS}-second wait",
-    "replace": "a 120-second wait",
+    "find": "t('detection.limits.sustainedBody', { seconds: cooldownS ?? '' })",
+    "replace": "t('detection.limits.sustainedBody', { seconds: 120 })",
     "expect": "killed",
     "tests": [
       "soundCalibration.test.jsx"
@@ -21405,8 +21405,8 @@
   {
     "label": "#371 sound calibration: the listening box claims the room's level has been learned",
     "file": "frontend/src/pages/DetectionSettings.jsx",
-    "find": "<strong>Listening.</strong> Sound readings are coming in.",
-    "replace": "<strong>Listening.</strong> The room’s level has been learned.",
+    "find": "<strong>{t('detection.calibration.listeningLead')}</strong>{' '}{t('detection.calibration.listeningBody')}",
+    "replace": "<strong>{t('detection.calibration.listeningLead')}</strong>{' '}The room’s level has been learned.",
     "expect": "killed",
     "tests": [
       "soundCalibration.test.jsx"
@@ -21573,8 +21573,8 @@
   {
     "label": "#375 clip management: a failed list request becomes an empty list",
     "file": "frontend/src/pages/ClipManagement.jsx",
-    "find": "      setError(e.message || 'Failed to load clips');\n    }\n  }",
-    "replace": "      setError(e.message || 'Failed to load clips');\n      setClips([]);\n    }\n  }",
+    "find": "      setError(fromServer(e.message) || { key: tk('clipManagement.error.load') });\n    }\n  }",
+    "replace": "      setError(fromServer(e.message) || { key: tk('clipManagement.error.load') });\n      setClips([]);\n    }\n  }",
     "expect": "killed",
     "tests": ["loadStates.test.jsx"],
     "namePattern": "Clip management"

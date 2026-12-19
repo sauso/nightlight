@@ -12,6 +12,7 @@ import UpdatePastNights from '../components/UpdatePastNights.jsx';
 import { useAuth } from '../lib/AuthContext.jsx';
 import { useT, useLanguage, languageLabel } from '../lib/I18nContext.jsx';
 import { DEFAULT_LANGUAGE } from '../lib/i18n.js';
+import { fromServer, messageText } from '../lib/i18nParts.jsx';
 
 // The fields this screen edits: what Save sends, and what a reload-surviving draft may store (#377). All plain
 // strings, no secrets on this page.
@@ -19,7 +20,13 @@ const DRAFT_FIELDS = ['app_name', 'timezone', 'temp_unit'];
 
 const valuesOf = (src) => Object.fromEntries(DRAFT_FIELDS.map((k) => [k, src[k]]));
 
+// Words (#1282, phase 2e): `settingsGeneral.*` (the page's own phrases; its title and back label reuse the Settings hub's `settings.*`
+// phrases, which are the same words). What stays English on purpose: the two temperature symbols (°C, °F: units, phase 3), the
+// "unsaved changes" notice (shared, phase 2g), the timezone names (data: IANA names), and what the server said when a save failed
+// (err.message, shown as it came: phase 4).
 export default function SettingsGeneral() {
+  // The first hook, before anything else (it used to be declared further down, with the language card).
+  const t = useT();
   const { settings, refresh, commit, loaded } = useSettings();
   // Server settings vs. this screen's own unsaved edits, kept separate (#377, the #449 pattern from the Recording
   // screen). This page used to copy `settings` into its form in an effect on every change, so ANY refresh of the
@@ -77,20 +84,20 @@ export default function SettingsGeneral() {
       setSaved(true);
       later(() => setSaved(false), 2500);
     } catch (err) {
-      setError(err.message);
+      // The server's text, as it came (phase 4); held as { text } so the banner is drawn through messageText like every message in state.
+      setError(fromServer(err.message));
     } finally {
       setBusy(false);
     }
   }
 
   // #1282, phase 1a: the household's DEFAULT language (the one used before anyone signs in, and by anyone who has not chosen
-  // their own). ONLY this card is translated on this page; the rest moves onto t() in phase 2.
+  // their own). Phase 2e moved the rest of the page onto t() as well.
   //
   // ⚠️ NOT part of the settings draft above, on purpose. This screen's Save sends exactly DRAFT_FIELDS (a test pins the three
   // keys), and a language change that waited for Save would be one more thing to lose in a reload. It saves the moment it is
   // changed, like the on-demand switch on the Recording page: it sends `{ language }` ONLY (the route keeps every field that is
   // left out, see routes/settings.js) and commits the response, so it neither needs nor touches the form's unsaved edits.
-  const t = useT();
   const { languages } = useLanguage();
   const { user } = useAuth() || {};
   const [languageBusy, setLanguageBusy] = useState(false);
@@ -104,7 +111,7 @@ export default function SettingsGeneral() {
       else await refresh();
     } catch (err) {
       // The select is controlled by settings.language, which has not changed: it still shows the old language.
-      setLanguageError(err.message);
+      setLanguageError(fromServer(err.message));
     } finally {
       setLanguageBusy(false);
     }
@@ -116,17 +123,17 @@ export default function SettingsGeneral() {
 
   return (
     <>
-      <AppHeader title="General" back={{ to: '/settings', label: 'Settings' }} />
+      <AppHeader title={t('settings.hub.general.label')} back={{ to: '/settings', label: t('settings.title') }} />
       <main className="app-main">
-        {error && <div className="error-banner">{error}</div>}
-        {saved && <div className="saved-banner">Saved ✓</div>}
+        {error && <div className="error-banner">{messageText(t, error)}</div>}
+        {saved && <div className="saved-banner">{t('settingsGeneral.saved')}</div>}
         {unsaved && <UnsavedNotice restored={restored} onDiscard={discardChanges} />}
 
         <form onSubmit={save}>
           <div className="card">
-            <h2 className="card-heading">General settings</h2>
+            <h2 className="card-heading">{t('settingsGeneral.heading')}</h2>
             <div className="field">
-              <label htmlFor="app-name">App name</label>
+              <label htmlFor="app-name">{t('settingsGeneral.appName')}</label>
               <input
                 id="app-name"
                 value={form.app_name || ''}
@@ -135,7 +142,7 @@ export default function SettingsGeneral() {
               />
             </div>
             <div className="field" style={{ marginBottom: 0 }}>
-              <label htmlFor="timezone">Timezone</label>
+              <label htmlFor="timezone">{t('settingsGeneral.timezone')}</label>
               <select
                 id="timezone"
                 value={form.timezone || ''}
@@ -154,14 +161,14 @@ export default function SettingsGeneral() {
                 style={{ padding: '8px 0 0' }}
                 onClick={useBrowserTimezone}
               >
-                Use this device's timezone
+                {t('settingsGeneral.useDeviceTimezone')}
               </button>
             </div>
           </div>
 
           <div className="card">
-            <h2 className="card-heading">Temperature unit</h2>
-            <div className="seg-track" role="group" aria-label="Temperature unit">
+            <h2 className="card-heading">{t('settingsGeneral.tempUnit')}</h2>
+            <div className="seg-track" role="group" aria-label={t('settingsGeneral.tempUnit')}>
               <button
                 type="button"
                 className={`seg-track__btn${form.temp_unit === 'C' ? ' seg-track__btn--active' : ''}`}
@@ -187,7 +194,7 @@ export default function SettingsGeneral() {
           {user?.role === 'admin' && languages.length > 1 && (
             <div className="card">
               <h2 className="card-heading">{t('settings.general.language.heading')}</h2>
-              {languageError && <div className="error-banner">{languageError}</div>}
+              {languageError && <div className="error-banner">{messageText(t, languageError)}</div>}
               <div className="field" style={{ marginBottom: 0 }}>
                 <select
                   aria-label={t('settings.general.language.heading')}
@@ -212,7 +219,7 @@ export default function SettingsGeneral() {
 
           <div className="form-actions">
             <button className="btn btn-primary" type="submit" disabled={busy}>
-              {busy ? 'Saving…' : 'Save changes'}
+              {busy ? t('settingsGeneral.saving') : t('settingsGeneral.saveChanges')}
             </button>
           </div>
         </form>

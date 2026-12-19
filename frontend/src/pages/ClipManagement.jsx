@@ -12,12 +12,24 @@ import ClipPlayerModal from '../components/ClipPlayerModal.jsx';
 import WakeClipPlayerModal from '../components/WakeClipPlayerModal.jsx';
 import { ProtectedBadge } from '../components/ClipProtection.jsx';
 import { audioLabelText } from '../lib/audioLabel.js';
+import { useT } from '../lib/I18nContext.jsx';
+import { tk } from '../lib/i18n.js';
+import { bold, boldParts, fromServer, messageText } from '../lib/i18nParts.jsx';
 
 // Admin Clip management: browse every recorded clip, filter by day, and bulk-select + delete. Deleting
 // removes the video only — the alert and its snapshot stay. Reachable from Settings (admin).
+//
+// Words (#1282, phase 2e): `clipManagement.*` (and the two type words, `clip.type.*`, which ClipPlayerModal reads too). What stays
+// English on purpose: the shared "couldn't load" notice (LoadFailed), the dialog's own close button (Modal), the two clip players
+// (ClipPlayerModal is translated, WakeClipPlayerModal and the protect button's note are shared parts: phase 2g), the sizes, times,
+// dates and durations on each row (phase 3), the " · " that joins the facts on a row, and what the server said when a call failed.
+// The three messages the page keeps in state (the list's failure, a delete's failure, the note about protected clips) hold a KEY or
+// { text }, resolved where they are drawn, so a language that arrives late reaches them.
+//
+// The label is a KEY (this constant is module-level data); a type this build does not know is shown as it came.
 const TYPE = {
-  motion: { label: 'Motion', Icon: Zap },
-  sound: { label: 'Sound', Icon: AudioLines },
+  motion: { label: tk('clip.type.motion'), Icon: Zap },
+  sound: { label: tk('clip.type.sound'), Icon: AudioLines },
 };
 const parseUtc = (s) => new Date(String(s).replace(' ', 'T') + 'Z');
 // The day key 'YYYY-MM-DD' is the HOME-zone calendar day (home.dayKey, #561) — shared by grouping, the
@@ -33,6 +45,7 @@ function fmtBytes(b) {
 }
 
 export default function ClipManagement() {
+  const t = useT();
   const [clips, setClips] = useState(null);
   const [error, setError] = useState(''); // the LIST request's failure
   const [actionError, setActionError] = useState(''); // a delete's failure
@@ -64,7 +77,7 @@ export default function ClipManagement() {
       // `clips` stays null on a first failure: it used to become [], which rendered "0 clips" and "No clips
       // yet. Turn on 'Save a clip...'" under the error banner - an outage worded as an unconfigured install
       // (#375). A reload that fails after a good load keeps the list it had.
-      setError(e.message || 'Failed to load clips');
+      setError(fromServer(e.message) || { key: tk('clipManagement.error.load') });
     }
   }
   async function loadProtected() {
@@ -78,7 +91,7 @@ export default function ClipManagement() {
       ].sort((a, b) => parseUtc(b.clip.created_at).getTime() - parseUtc(a.clip.created_at).getTime()));
       setProtectedError('');
     } catch (e) {
-      setProtectedError(e.message || 'Couldn’t load protected clips.');
+      setProtectedError(fromServer(e.message) || { key: tk('clipManagement.error.protectedLoad') });
     } finally {
       setProtectedLoaded(true);
     }
@@ -153,12 +166,12 @@ export default function ClipManagement() {
       const ids = eligibleSelected;
       // Slow-allowed (#556): the route deletes each clip file one by one, synchronously, so thousands take a while.
       const result = await api.post('/cameras/clips/delete', { ids }, { timeoutMs: SLOW_REQUEST_TIMEOUT_MS });
-      if (result?.skipped_protected > 0) setActionNote(`${result.skipped_protected} protected clip${result.skipped_protected === 1 ? ' was' : 's were'} kept`);
+      if (result?.skipped_protected > 0) setActionNote({ key: tk('clipManagement.skippedProtected'), params: { count: result.skipped_protected } });
       setSelected(new Set());
       setConfirming(false);
       await load();
     } catch (e) {
-      setActionError(e.message || 'Failed to delete clips');
+      setActionError(fromServer(e.message) || { key: tk('clipManagement.error.delete') });
     } finally {
       setBusy(false);
     }
@@ -175,31 +188,36 @@ export default function ClipManagement() {
   }
 
   const selCount = eligibleSelected.length;
+  const clipsPhrase = t('clipManagement.confirm.clips', { count: selCount });
   const listState = loadState({ loaded: clips != null, error, count: clips ? clips.length : 0 });
 
   return (
     <>
-      <AppHeader title="Clip management" back={{ to: '/settings/camera-recording', label: 'Camera settings' }} />
+      <AppHeader title={t('clipManagement.title')} back={{ to: '/settings/camera-recording', label: t('settingsCamera.backLabel') }} />
       <main className="app-main" style={{ paddingBottom: selCount ? 84 : undefined }}>
-        {listState === 'error' && <LoadFailed what="clips" error={error} onRetry={load} />}
-        {listState === 'stale' && <LoadFailed what="clips" error={error} onRetry={load} stale />}
+        {/* LoadFailed is a shared part (phase 2g) and takes the message as text, so the kept message is resolved here. */}
+        {listState === 'error' && <LoadFailed what="clips" error={messageText(t, error)} onRetry={load} />}
+        {listState === 'stale' && <LoadFailed what="clips" error={messageText(t, error)} onRetry={load} stale />}
         {/* A failed delete/clear is not a failed LIST: it has no Retry, and the list stays as it was. */}
-        {actionError && <div className="error-banner">{actionError}</div>}
-        {protectedError && !error && <div className="error-banner">Couldn’t load protected clips: {protectedError}</div>}
-        {actionNote && <div className="camera-tile__sub" role="status">{actionNote}</div>}
+        {actionError && <div className="error-banner">{messageText(t, actionError)}</div>}
+        {protectedError && !error && <div className="error-banner">{t('clipManagement.protectedFailed', { reason: messageText(t, protectedError) })}</div>}
+        {actionNote && <div className="camera-tile__sub" role="status">{messageText(t, actionNote)}</div>}
 
         {protectedItems.length > 0 && <div className="card tight">
-          <h2 className="card-heading">Protected</h2>
+          <h2 className="card-heading">{t('clipManagement.protected')}</h2>
           {protectedItems.map(({ kind, clip }) => {
             const isWake = kind === 'wake';
             const when = parseUtc(clip.created_at);
-            const label = isWake ? 'Wake-up clip' : (TYPE[clip.type]?.label || clip.type);
-            const audioLabel = !isWake && clip.type === 'sound' ? audioLabelText(clip.audio_label) : null;
+            // Own properties only: a type called "constructor" is an unknown type, shown as it came, never Object's own function.
+            const label = isWake ? t('clipManagement.wakeClip') : (Object.hasOwn(TYPE, clip.type) ? t(TYPE[clip.type].label) : clip.type);
+            const audioLabel = !isWake && clip.type === 'sound' ? audioLabelText(clip.audio_label, t) : null;
             const thumbPath = isWake ? `/recordings/${clip.id}/thumb` : `/cameras/alerts/${clip.id}/snapshot`;
             const size = isWake ? clip.bytes : clip.clip_bytes;
             return <div key={`${kind}-${clip.id}`} className="clip-row">
               <button type="button" className="clip-row__thumbwrap" onClick={() => setPlaying({ kind, clip })}
-                aria-label={`Play protected ${isWake ? 'wake-up' : 'alert'} clip from ${clip.camera_name}`}>
+                aria-label={isWake
+                  ? t('clipManagement.playProtectedWake', { camera: clip.camera_name ?? '' })
+                  : t('clipManagement.playProtectedAlert', { camera: clip.camera_name ?? '' })}>
                 {(isWake || clip.snapshot)
                   ? <img className="clip-row__thumb" src={api.url(thumbPath)} alt="" loading="lazy" />
                   : <span className="clip-row__thumb clip-row__thumb--empty"><Lock size={15} aria-hidden="true" /></span>}
@@ -217,7 +235,11 @@ export default function ClipManagement() {
         <div className="card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
           <div className="camera-tile__sub">
             {/* Protected alerts also appear below; this header counts the plain day list once. */}
-            {clips == null ? (listState === 'error' ? '' : 'Loading…') : `${clips.length} clip${clips.length === 1 ? '' : 's'}${totalBytes ? ` · ${fmtBytes(totalBytes)}` : ''}`}
+            {clips == null
+              ? (listState === 'error' ? '' : t('clipManagement.loading'))
+              : (totalBytes
+                ? t('clipManagement.countSize', { count: clips.length, size: fmtBytes(totalBytes) })
+                : t('clipManagement.count', { count: clips.length }))}
           </div>
           {availableDays.size > 0 && (
             <ClipDatePicker
@@ -232,13 +254,13 @@ export default function ClipManagement() {
 
         {listState === 'empty' && protectedLoaded && !protectedError && protectedItems.length === 0 && (
           <div className="empty-state" style={{ padding: 24 }}>
-            No clips yet. Turn on “Save a clip when triggered” for a camera (under its Motion/Sound settings).
+            {t('clipManagement.empty')}
           </div>
         )}
 
         {selectableVisible.length > 0 && (
           <button type="button" className="clip-selectall" onClick={toggleAllVisible}>
-            {allVisibleSelected ? 'Clear selection' : `Select all${filterActive ? ' shown' : ''}`}
+            {allVisibleSelected ? t('clipManagement.clearSelection') : filterActive ? t('clipManagement.selectAllShown') : t('clipManagement.selectAll')}
           </button>
         )}
 
@@ -249,19 +271,21 @@ export default function ClipManagement() {
               <div className="card tight">
                 <div className="card-title">{g.label}</div>
                 {g.rows.map((c) => {
-                  const t = TYPE[c.type] || { label: c.type, Icon: Zap };
-                  const Icon = t.Icon;
+                  // Named `kindInfo`, not `t`: this row used to call it `t`, which would hide the translator.
+                  const kindInfo = Object.hasOwn(TYPE, c.type) ? TYPE[c.type] : { label: null, Icon: Zap };
+                  const kindLabel = kindInfo.label ? t(kindInfo.label) : c.type;
+                  const Icon = kindInfo.Icon;
                   const when = parseUtc(c.created_at);
                   const checked = !c.protected && selected.has(c.id);
-                  const audioLabel = c.type === 'sound' ? audioLabelText(c.audio_label) : null;
+                  const audioLabel = c.type === 'sound' ? audioLabelText(c.audio_label, t) : null;
                   return (
                     <div key={c.id} className={`clip-row${checked ? ' clip-row--sel' : ''}`}>
                       <label className="clip-row__check">
-                        <input type="checkbox" checked={checked} onChange={() => toggle(c.id)} aria-label="Select clip"
-                          disabled={!!c.protected} title={c.protected ? 'Unprotect to select' : undefined} />
+                        <input type="checkbox" checked={checked} onChange={() => toggle(c.id)} aria-label={t('clipManagement.selectClip')}
+                          disabled={!!c.protected} title={c.protected ? t('clipManagement.unprotectToSelect') : undefined} />
                       </label>
                       <button type="button" className="clip-row__thumbwrap" onClick={() => setPlaying({ kind: 'alert', clip: c })}
-                        aria-label={`Play clip from ${c.camera_name}`}>
+                        aria-label={t('clipManagement.playClip', { camera: c.camera_name ?? '' })}>
                         {c.snapshot
                           ? <img className="clip-row__thumb" src={api.url(`/cameras/alerts/${c.id}/snapshot`)} alt="" loading="lazy" />
                           : <span className="clip-row__thumb clip-row__thumb--empty"><Icon size={15} /></span>}
@@ -271,7 +295,7 @@ export default function ClipManagement() {
                         <div className="clip-row__name">{c.camera_name}</div>
                         <div className="clip-row__meta">
                           <Icon size={13} className="alert-item__ico" aria-hidden="true" />
-                          {t.label} · {home.time(when, { hour: '2-digit', minute: '2-digit' })}
+                          {kindLabel} · {home.time(when, { hour: '2-digit', minute: '2-digit' })}
                           {audioLabel && <span className="clip-protected-badge">{audioLabel}</span>}
                           {c.clip_duration_s ? ` · ${c.clip_duration_s}s` : ''}{c.clip_bytes ? ` · ${fmtBytes(c.clip_bytes)}` : ''}
                            {!!c.protected && <ProtectedBadge />}
@@ -287,9 +311,9 @@ export default function ClipManagement() {
 
       {selCount > 0 && (
         <div className="clip-actionbar">
-          <span>{selCount} selected</span>
+          <span>{t('clipManagement.selected', { count: selCount })}</span>
           <button type="button" className="btn btn-danger" onClick={() => setConfirming(true)}>
-            <Trash2 size={16} aria-hidden="true" /> Delete
+            <Trash2 size={16} aria-hidden="true" /> {t('clipManagement.delete')}
           </button>
         </div>
       )}
@@ -300,15 +324,16 @@ export default function ClipManagement() {
         onClose={() => setPlaying(null)} onProtectedChange={(id, value) => protectedChanged('wake', id, value)} />}
 
       {confirming && (
-        <Modal title="Delete clips" placement="top" onClose={() => (busy ? null : setConfirming(false))}>
+        <Modal title={t('clipManagement.confirm.title')} placement="top" onClose={() => (busy ? null : setConfirming(false))}>
           <p style={{ marginTop: 0 }}>
-            Delete <strong>{selCount} clip{selCount === 1 ? '' : 's'}</strong>? This removes the video files; the
-            alerts and their snapshots stay. It can’t be undone.
+            {/* ONE sentence with the count in bold; the count's own noun is a plural phrase inside the bold. (Built first, in a variable:
+                the key guard reads a `count` inside the sentence's own arguments as the SENTENCE being a plural.) */}
+            {boldParts(t('clipManagement.confirm.text', { clips: bold(clipsPhrase) }))}
           </p>
           <ModalActions>
-            <button className="btn btn-secondary" type="button" onClick={() => setConfirming(false)} disabled={busy}>Cancel</button>
+            <button className="btn btn-secondary" type="button" onClick={() => setConfirming(false)} disabled={busy}>{t('clipManagement.cancel')}</button>
             <button className="btn btn-danger" type="button" onClick={deleteSelected} disabled={busy}>
-              {busy ? 'Deleting…' : `Delete ${selCount}`}
+              {busy ? t('clipManagement.deleting') : t('clipManagement.deleteCount', { count: selCount })}
             </button>
           </ModalActions>
         </Modal>

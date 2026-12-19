@@ -3,7 +3,8 @@
 > **Groundwork only.** Nightlight shows English everywhere today. The app can now look up its words in a language file
 > (the navigation bar, the Settings menu, the screens you see before signing in, the setup guide, the Account page, the
 > live view, the camera list, the camera settings screens, the Children tab and a child's page, a child's settings,
-> the two logs under Settings, the sleep detail page and the rest of the sleep screens already do), and there are two
+> the two logs under Settings, the sleep detail page, the rest of the sleep screens, General settings, Recording settings,
+> the Motion, Sound and Alert schedule settings, Clip management and the recordings and timelapse cards already do), and there are two
 > language pickers, but both stay hidden while English is the only language on the list, so nothing looks different yet.
 > The steps for adding a language are marked as planned: they start working once more screens use the word files, in
 > later updates.
@@ -120,10 +121,10 @@ drag-to-reorder announcements and the empty states), the two video players' own 
   below).
 - **The camera settings screens are translated**: the camera form (including Advanced and the sign-in checks), the bed
   area picker and its paste box, the Nightlight Camera sensors screen, Camera controls, the Camera and recording menu,
-  and the camera discovery list. What stays English on them: the rest of the detection settings (Motion detection,
-  Sound detection, Alert schedule) and the recording scope panel, the "unsaved changes" notice, the one-line summary
-  of what a camera answered to a lookup, and the product names on them ("MQTT", "ESPHome", "Thingino"). Examples in
-  an empty field (an address, a path) are examples, not words.
+  and the camera discovery list. The detection settings (Motion detection, Sound detection, Alert schedule) and the
+  recording scope panel are translated too (see the recording, detection and clip screens, below). What stays English on
+  them: the "unsaved changes" notice, the one-line summary of what a camera answered to a lookup, and the product names
+  on them ("MQTT", "ESPHome", "Thingino"). Examples in an empty field (an address, a path) are examples, not words.
 - **A "couldn't load" notice and the Remove camera dialog** (shared with the camera settings screen) stay English until
   the shared parts are moved.
 - **Messages from the server, the browser or the microphone code** are shown as they arrive: why a recording, a reboot or
@@ -156,6 +157,29 @@ two logs under **Settings** (camera history and recent alerts) read the word fil
 - **A letter in a round avatar** for a child with no name yet stays the English fallback; it is hidden from screen
   readers. A child's name is the name you typed, never translated.
 
+## What the recording, detection and clip screens do not translate yet
+
+**Settings → General**, **Settings → Camera and recording → Recording** (the storage card and the "Delete saved clips?"
+dialog included), the **Motion detection**, **Sound detection** and **Alert schedule** screens, **Clip management**, the
+**Recordings** and **Timelapse** cards, the date filter on the clip list, the "Delete clip" and "Delete recording"
+questions, and a camera's **Recording and alerts** panel read the word files. What stays English for now:
+
+- **MQTT, ESPHome, room climate and push settings, remote access, and the logs and diagnostics screens** are
+  translated in a later update, together with the other camera-side settings.
+- **Parts shared with other screens**: the "couldn't load" notice ("Couldn't load clips" and its Retry), the dialog's
+  close button, the "unsaved changes" notice, the clip and recording players' own buttons (download, close), and the
+  protect and unprotect buttons with the line that explains protection. They move when the shared parts do.
+- **Messages from the server** are shown as they arrive: why a save or a delete was refused (including the reason a
+  clip could not be deleted because it is protected). When a request fails and the server said nothing, the sentence
+  shown is the app's own and is translated.
+- **Times, dates, sizes, durations and units are left as they are**: the sizes in the storage card and the clip list
+  ("1.20 GB"), the day of the oldest clip in the delete question, the clip times and "12s" lengths, the schedule window and
+  its timezone, the time a silence ends, the decibel figures, "°C" and "°F", and the weekday initials and month
+  name on the date filter (phase 3). A sentence around one takes it as a value.
+- **Names that are not words**: the "Nightlight" choice under Detection source (the app's own name), the web address
+  shown as an example in the alert image field, the timezone names in the General settings list, and the name of a
+  camera or child.
+
 ## What the sleep detail page does not translate yet
 
 The sleep detail page (the night's summary, the timeline and its legend, the hover bubble, the room temperature and
@@ -164,15 +188,15 @@ recorded" receipt) reads the word files. So do the other sleep screens: the scor
 strip, the weekly and monthly report with its charts, the "Was this night right?" review button, "Recompute this night"
 and its dialog, "Update past nights", the report link and the "Protected" badge on a clip. What stays English for now:
 
-- **The app's night-summary sentences** (the headline and the short lines under the score) and the timelapse card.
+- **The app's night-summary sentences** (the headline and the short lines under the score). The timelapse card on the night page is translated.
 - **The PDF report** (the file you save from the weekly and monthly report): its layout, headings and sentences are
   built outside the screen and stay English. So do the sentences the report page shares with it (the figures and notes
   under the tiles and the slot names in the charts, from `lib/reportFormat.js`): they move together, with the PDF.
 - **The clip and picture viewers' own buttons**, the "couldn't load this night" notice, the back button's "Back to"
   wording, the dialog's close button and the "unsaved changes" line are shared parts, moved later. Their titles on this
   page ("Wake-up", "Bed transition") are translated. The protect and unprotect buttons and the line that explains
-  protection stay English with them, and so does the label a sound clip carries on the clip management page
-  ("Crying", "Coughing", "Talking"); on this page that label is translated.
+  protection stay English with them. The label a sound clip carries ("Crying", "Coughing", "Talking") is translated
+  on this page and on the clip management page.
 - **Times, dates, durations and units are left as they are**: the clock times, "7h 12m", "30s", "bpm" and "/min",
   the temperature units, the dash between two times, the weekday and month names in the report, and the score as a
   number (phase 3). A sentence around one takes it as a value. The timezone and the window in "Bed cam, 19:30–07:00,
@@ -186,7 +210,7 @@ and its dialog, "Update past nights", the report link and the "Protected" badge 
 
 This does not work end to end yet: only the navigation bar, the Settings menu, the screens before sign-in, the setup
 guide, the Account page, the live view with the camera list, the camera settings screens, the children and alert
-screens and the sleep screens read the word files so far, and no language file ships.
+screens, the sleep screens and the recording, detection and clip screens read the word files so far, and no language file ships.
 Once more screens do, adding a language will be:
 
 1. Copy `frontend/src/locales/en.json` to `frontend/src/locales/<code>.json` and translate the phrases. Keep every

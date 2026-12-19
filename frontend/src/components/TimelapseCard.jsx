@@ -5,7 +5,12 @@ import { useAuth } from '../lib/AuthContext.jsx';
 import { formatDayKey } from '../lib/homeTime.js';
 import MediaPlayerModal from './MediaPlayerModal.jsx';
 import ModalActions from './ModalActions.jsx';
+import { useT } from '../lib/I18nContext.jsx';
 
+// Words (#1282, phase 2e): `timelapse.*`. What stays English on purpose: MediaPlayerModal's own buttons and the Modal's close button
+// (shared parts: phase 2g), the night's date and the clip's length beside it (phase 3: nightLabel, "42s"), and the file name a
+// download is saved under.
+//
 // "Timelapse" card on a NIGHT's page (pages/SleepDetail.jsx, directly under the Timeline card): the sleep timelapse of THAT
 // night (see lib/timelapse.js), as a hero thumbnail that plays in a modal. It used to sit on the child's page with a strip of
 // recent nights to pick from; it moved here (owner, 2026-11-15) because a timelapse is one night's memory, so the night is the
@@ -24,6 +29,7 @@ function nightLabel(nightDate) {
 // `nightDate` is the night's `YYYY-MM-DD`, the same key as `sleep_nights.night_date` and `timelapses.night_date`, so the
 // match below is an exact string comparison and no date maths (or timezone) is involved.
 export default function TimelapseCard({ childId, nightDate }) {
+  const t = useT();
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
   // The child's whole list (no backend change: the endpoint already returns every night's row), fetched when the card mounts
@@ -57,7 +63,8 @@ export default function TimelapseCard({ childId, nightDate }) {
     setDel('');
   }, [nightDate]);
 
-  const sel = list.find((t) => t && t.night_date === nightDate);
+  // (The row is called `row`, not `t`: that name is the translator now.)
+  const sel = list.find((row) => row && row.night_date === nightDate);
   if (!sel) return null;
   const confirming = del === 'confirm' || del === 'deleting' || del === 'error';
   const heroMeta = `${nightLabel(sel.night_date)}${sel.duration_s ? ` · ${sel.duration_s}s` : ''}`;
@@ -84,13 +91,13 @@ export default function TimelapseCard({ childId, nightDate }) {
   return (
     <div className="card timelapse-card">
       <div className="card-title">
-        <Film size={16} aria-hidden="true" /> Timelapse
+        <Film size={16} aria-hidden="true" /> {t('timelapse.title')}
       </div>
 
       {/* The name STARTS with the text printed on the button, duration included (WCAG 2.5.3, label in name): it used to be
           "Play Tue, 1 Sept timelapse", which does not contain the visible "Tue, 1 Sept · 42s", so a voice-control user saying
           what they see got no match. The verb moves to the end. */}
-      <button type="button" className="timelapse-hero" onClick={() => setPlaying(true)} aria-label={`${heroMeta}, play timelapse`}>
+      <button type="button" className="timelapse-hero" onClick={() => setPlaying(true)} aria-label={t('timelapse.play', { meta: heroMeta })}>
         <img className="timelapse-hero__thumb" src={api.url(`/timelapses/${sel.id}/thumb`)} alt="" loading="lazy" />
         <span className="timelapse-play"><Play size={26} aria-hidden="true" /></span>
         <span className="timelapse-hero__meta">{heroMeta}</span>
@@ -98,7 +105,7 @@ export default function TimelapseCard({ childId, nightDate }) {
 
       {playing && (
         <MediaPlayerModal
-          title={`Timelapse · ${nightLabel(sel.night_date)}`}
+          title={t('timelapse.playerTitle', { night: nightLabel(sel.night_date) })}
           videoPath={`/timelapses/${sel.id}/video`}
           posterPath={`/timelapses/${sel.id}/thumb`}
           filename={`timelapse-${sel.night_date}.mp4`}
@@ -106,7 +113,7 @@ export default function TimelapseCard({ childId, nightDate }) {
           onClose={closePlayer}
           headerAction={
             isAdmin ? (
-              <button type="button" className="icon-btn icon-btn--danger" aria-label="Delete timelapse"
+              <button type="button" className="icon-btn icon-btn--danger" aria-label={t('timelapse.delete')}
                 onClick={() => setDel('confirm')} disabled={del === 'deleting'}>
                 <Trash2 size={17} />
               </button>
@@ -117,13 +124,13 @@ export default function TimelapseCard({ childId, nightDate }) {
               <div className="clip-confirm">
                 <span>
                   {del === 'error'
-                    ? 'Couldn’t delete — try again.'
-                    : 'Delete this timelapse? It can’t be rebuilt — the frames it was made from are gone.'}
+                    ? t('timelapse.error.delete')
+                    : t('timelapse.confirm')}
                 </span>
                 <ModalActions>
-                  <button type="button" className="btn btn-secondary" onClick={() => setDel('')} disabled={del === 'deleting'}>Cancel</button>
+                  <button type="button" className="btn btn-secondary" onClick={() => setDel('')} disabled={del === 'deleting'}>{t('timelapse.cancel')}</button>
                   <button type="button" className="btn btn-danger" onClick={deleteNow} disabled={del === 'deleting'}>
-                    {del === 'deleting' ? 'Deleting…' : 'Delete'}
+                    {del === 'deleting' ? t('timelapse.deleting') : t('timelapse.deleteButton')}
                   </button>
                 </ModalActions>
               </div>

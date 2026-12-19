@@ -3,7 +3,12 @@ import { api } from '../lib/api.js';
 import { useCameras } from '../lib/CamerasContext.jsx';
 import { useSettings } from '../lib/SettingsContext.jsx';
 import { describeSetup, describeReady } from '../lib/recordingScope.js';
+import { useT } from '../lib/I18nContext.jsx';
 
+// Words (#1282, phase 2e): `scopePanel.*` for the panel's own, and `recordingScope.*` for every row (lib/recordingScope.js takes the
+// translator as its last argument). What stays English: the schedule window and zone, the time a silence ends, and a status this
+// build does not know (formatted values and server data: see the lib).
+//
 // "Recording and alerts" on a camera's settings page (#394): what this camera is set up to alert on and
 // record, and, separately, whether it is ready to right now. READ-ONLY by the owner's decision: it
 // changes no behaviour and has no control, and the idea of splitting notification from event-recording
@@ -14,6 +19,7 @@ import { describeSetup, describeReady } from '../lib/recordingScope.js';
 // can still have no buffer and only the server knows. A failed fetch leaves the first group untouched and
 // says so in the second, inline: it is not a reason to blank the setup rows.
 export default function RecordingScopePanel({ cam }) {
+  const t = useT();
   const { kids } = useCameras();
   const { settings } = useSettings();
   const [readiness, setReadiness] = useState(null);
@@ -41,16 +47,17 @@ export default function RecordingScopePanel({ cam }) {
     return () => { alive.current = false; };
   }, [check]);
 
-  const setup = describeSetup({ cam, kids, settings });
+  // The rows are built on every render with the CURRENT translator, so a language that arrives late reaches them (nothing is kept).
+  const setup = describeSetup({ cam, kids, settings }, t);
   // A failed check wins over an older success: otherwise "Check again" failing would leave the previous
   // answer on screen, looking like a fresh one, and the failure message would be unreachable.
-  const ready = failed ? null : describeReady({ cam, setup, readiness });
+  const ready = failed ? null : describeReady({ cam, setup, readiness }, t);
 
   return (
     <section aria-labelledby="scope-title">
-      <div className="section-title" id="scope-title">Recording and alerts</div>
+      <div className="section-title" id="scope-title">{t('scopePanel.title')}</div>
       <div className="card" style={{ padding: 0 }}>
-        <div className="scope-group" id="scope-setup">Set up</div>
+        <div className="scope-group" id="scope-setup">{t('scopePanel.setUp')}</div>
         <ul className="scope-list" aria-labelledby="scope-setup">
           {setup.map((r) => (
             <li className="det-row" key={r.key}>
@@ -63,7 +70,7 @@ export default function RecordingScopePanel({ cam }) {
           ))}
         </ul>
 
-        <div className="scope-group" id="scope-ready">Ready right now</div>
+        <div className="scope-group" id="scope-ready">{t('scopePanel.readyNow')}</div>
         {ready ? (
           <ul className="scope-list" aria-labelledby="scope-ready">
             {ready.map((r) => (
@@ -79,13 +86,13 @@ export default function RecordingScopePanel({ cam }) {
         ) : (
           <div className="det-row" role={failed ? 'alert' : 'status'}>
             <span className="camera-tile__sub">
-              {failed ? 'Couldn’t check whether this camera is ready right now.' : 'Checking…'}
+              {failed ? t('scopePanel.checkFailed') : t('scopePanel.checking')}
             </span>
           </div>
         )}
         <div className="det-row">
           <button type="button" className="btn btn-sm btn-secondary" style={{ width: 'auto' }} onClick={check} disabled={busy}>
-            {busy ? 'Checking…' : 'Check again'}
+            {busy ? t('scopePanel.checking') : t('scopePanel.checkAgain')}
           </button>
         </div>
       </div>

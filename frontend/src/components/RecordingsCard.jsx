@@ -7,7 +7,16 @@ import MediaPlayerModal from './MediaPlayerModal.jsx';
 import Modal from './Modal.jsx';
 import ModalActions from './ModalActions.jsx';
 import { deleteFailureText } from './ClipPlayerModal.jsx';
+import { useT } from '../lib/I18nContext.jsx';
+import { tk } from '../lib/i18n.js';
+import { messageText } from '../lib/i18nParts.jsx';
 
+// Words (#1282, phase 2e): `recordings.*`. What stays English on purpose: MediaPlayerModal's own buttons and the Modal's close button
+// (shared parts: phase 2g), the camera's name, the dates, times and lengths (phase 3: `when`, `clock`, the "12s" after a time), the
+// ", " that joins a row's name and details into its accessible name and the " · " between a camera and its time, and the file name a
+// download is saved under. The two messages kept in state (the older-recordings failure, a delete's failure) hold a KEY or { text },
+// resolved where they are drawn, so a language that arrives late reaches them.
+//
 // "Recordings" card on a child's detail page: the clips someone captured with the tile's Record button
 // (see lib/recordings.js). Deliberately its own card rather than entries in the alert feed — these are
 // moments a person chose to keep, not detections. Renders nothing until the first recording exists,
@@ -40,6 +49,7 @@ function when(startedAt, home) {
 }
 
 export default function RecordingsCard({ childId, refreshNonce = 0 }) {
+  const t = useT();
   const [list, setList] = useState([]);
   const [more, setMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -106,7 +116,7 @@ export default function RecordingsCard({ childId, refreshNonce = 0 }) {
       setMore(rows.length >= PAGE_SIZE);
       if (rows.length) cursor.current = rows.at(-1);
     } catch {
-      if (generation.current === current) setMoreError('Couldn’t load older recordings — try again.');
+      if (generation.current === current) setMoreError({ key: tk('recordings.error.older') });
     } finally {
       if (generation.current === current) {
         pageInFlight.current = false;
@@ -139,7 +149,7 @@ export default function RecordingsCard({ childId, refreshNonce = 0 }) {
       setList((loaded) => loaded.filter((row) => row.id !== open.id));
     } catch (err) {
       // The failed entry's modal and the player word a retry differently, so each passes its own fallback.
-      setDelError(deleteFailureText(err, open.status === 'failed' ? 'Couldn’t remove it — try again.' : 'Couldn’t delete — try again.'));
+      setDelError(deleteFailureText(err, open.status === 'failed' ? tk('recordings.error.remove') : tk('recordings.error.delete')));
       setDel('error');
     }
   }
@@ -150,7 +160,7 @@ export default function RecordingsCard({ childId, refreshNonce = 0 }) {
     <>
       <div className="card tight alert-list">
         {/* The text is its own <span> so it stays a leaf element, as in AlertList (the docs-screenshot run finds headings by their text). */}
-        <div className="card-title alert-list__title"><Video size={16} aria-hidden="true" /><span>Recordings</span></div>
+        <div className="card-title alert-list__title"><Video size={16} aria-hidden="true" /><span>{t('recordings.title')}</span></div>
         {shown.map((r) => {
           // A failed recording is shown, not hidden (issue #276) — the user pressed Record and is owed
           // an explanation rather than an empty card. It has no video and no thumbnail, so it must not
@@ -162,11 +172,11 @@ export default function RecordingsCard({ childId, refreshNonce = 0 }) {
           // whole page): the row is drawn without a time instead, as AlertList does.
           const hasTime = !Number.isNaN(started.getTime());
           const timeText = hasTime ? clock(started) : '';
-          const camera = r.camera_name || 'Camera';
+          const camera = r.camera_name || t('recordings.camera');
           const duration = !failed && r.duration_s ? `${hasTime ? ' · ' : ''}${r.duration_s}s` : '';
           // A failed row names the problem on its first line and moves the camera down to the second, next to the time, so the
           // user still learns which camera it was.
-          const nameText = failed ? 'Couldn’t be saved' : camera;
+          const nameText = failed ? t('recordings.failedName') : camera;
           const metaText = failed ? `${camera}${hasTime ? ' · ' : ''}${timeText}` : `${timeText}${duration}`;
           return (
             // The name STARTS with the text printed on the row (WCAG 2.5.3, label in name): a voice-control user says what they
@@ -208,46 +218,44 @@ export default function RecordingsCard({ childId, refreshNonce = 0 }) {
         })}
         {hasMore && (
           <button type="button" className="alert-list__more" aria-expanded={showAll} onClick={() => setShowAll((v) => !v)}>
-            {showAll ? 'Show fewer' : 'See all recordings'}
+            {showAll ? t('recordings.showFewer') : t('recordings.seeAll')}
           </button>
         )}
         {more && (showAll || !hasMore) && (
           <button type="button" className="alert-list__more" disabled={loadingMore} onClick={loadMore}>
-            {loadingMore ? 'Loading older recordings…' : 'Show older recordings'}
+            {loadingMore ? t('recordings.loadingOlder') : t('recordings.showOlder')}
           </button>
         )}
-        {moreError && <p className="muted">{moreError}</p>}
+        {moreError && <p className="muted">{messageText(t, moreError)}</p>}
       </div>
 
       {/* A failed recording gets an explanation and a way to clear it — NOT the player, which would
           load a video that does not exist. Keeping it deletable is what stops failures accumulating
           on the card forever, since recordings have no automatic retention. */}
       {open && open.status === 'failed' && (
-        <Modal title="Recording couldn’t be saved" onClose={close}>
+        <Modal title={t('recordings.failedTitle')} onClose={close}>
           <p className="muted" style={{ marginTop: 0 }}>
-            {open.camera_name || 'This camera'} · {when(open.started_at, home)}
+            {open.camera_name || t('recordings.thisCamera')} · {when(open.started_at, home)}
           </p>
           <p>
-            Nightlight started this recording but couldn’t finish saving it. That usually means the
-            container restarted while the clip was still being assembled, or the camera stopped sending
-            video partway through. There’s nothing to play.
-            {!isAdmin && ' An admin can remove it from this list.'}
+            {/* One whole text per role (a caregiver is told an admin can remove it), not the admin's text plus a tail. */}
+            {isAdmin ? t('recordings.failedText') : t('recordings.failedTextCaregiver')}
           </p>
           <ModalActions>
-            <button type="button" className="btn btn-secondary" onClick={close} disabled={del === 'deleting'}>Close</button>
+            <button type="button" className="btn btn-secondary" onClick={close} disabled={del === 'deleting'}>{t('recordings.close')}</button>
             {isAdmin && (
               <button type="button" className="btn btn-danger" onClick={deleteNow} disabled={del === 'deleting'}>
-                {del === 'deleting' ? 'Removing…' : 'Remove'}
+                {del === 'deleting' ? t('recordings.removing') : t('recordings.remove')}
               </button>
             )}
           </ModalActions>
-          {del === 'error' && <p className="muted">{delError}</p>}
+          {del === 'error' && <p className="muted">{messageText(t, delError)}</p>}
         </Modal>
       )}
 
       {open && open.status !== 'failed' && (
         <MediaPlayerModal
-          title={`${open.camera_name || 'Recording'} · ${when(open.started_at, home)}`}
+          title={`${open.camera_name || t('recordings.recording')} · ${when(open.started_at, home)}`}
           videoPath={`/recordings/${open.id}/video`}
           posterPath={`/recordings/${open.id}/thumb`}
           filename={`${open.camera_name || 'recording'}-${open.id}.mp4`}
@@ -255,7 +263,7 @@ export default function RecordingsCard({ childId, refreshNonce = 0 }) {
           onClose={close}
           headerAction={
             isAdmin ? (
-              <button type="button" className="icon-btn icon-btn--danger" aria-label="Delete recording"
+              <button type="button" className="icon-btn icon-btn--danger" aria-label={t('recordings.delete')}
                 onClick={() => setDel('confirm')} disabled={del === 'deleting'}>
                 <Trash2 size={17} />
               </button>
@@ -264,11 +272,11 @@ export default function RecordingsCard({ childId, refreshNonce = 0 }) {
           footer={
             confirming ? (
               <div className="clip-confirm">
-                <span>{del === 'error' ? delError : 'Delete this recording? This can’t be undone.'}</span>
+                <span>{del === 'error' ? messageText(t, delError) : t('recordings.confirm')}</span>
                 <ModalActions>
-                  <button type="button" className="btn btn-secondary" onClick={() => setDel('')} disabled={del === 'deleting'}>Cancel</button>
+                  <button type="button" className="btn btn-secondary" onClick={() => setDel('')} disabled={del === 'deleting'}>{t('recordings.cancel')}</button>
                   <button type="button" className="btn btn-danger" onClick={deleteNow} disabled={del === 'deleting'}>
-                    {del === 'deleting' ? 'Deleting…' : 'Delete'}
+                    {del === 'deleting' ? t('recordings.deleting') : t('recordings.deleteButton')}
                   </button>
                 </ModalActions>
               </div>
