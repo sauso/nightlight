@@ -281,8 +281,8 @@ For contributors changing the app, not translators. New text a person reads in t
    `en.json` but unused, and a computed key.
 
 A second test, `noTypedEnglish.test.js`, fails when a word is typed straight into a screen: text between JSX tags, a
-string child (`{'Save'}`, either side of `cond ? 'a' : 'b'`, the fixed pieces of a template), or an `aria-label`,
-`title`, `placeholder`, `alt` or `what` attribute. The message names the file and line. Move the phrase to `en.json` and
+string child (`{'Save'}`, either side of `cond ? 'a' : 'b'`, a template or a `+` sentence), or an `aria-label`,
+`title`, `placeholder`, `alt`, `what`, or one of our own components' word props (`label`, `sub`, `hint`, `note`). The message names the file and line. Move the phrase to `en.json` and
 read it with `t()`. A few things are English on purpose: a product or protocol name (Tailscale, MQTT), a unit symbol
 (°C, bpm; phase 3 formats them), an example value in a placeholder (a URL, a sample code), and the noun a shared load
 notice is given (`what="this camera"`). Those are listed in `ALLOWED` in that test, each with its reason, matched by

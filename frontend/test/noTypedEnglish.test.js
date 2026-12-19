@@ -24,7 +24,7 @@
 import { describe, test, expect } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { scanJsx } from './helpers/englishScan.js';
+import { scanJsx, WORD_ATTRIBUTES } from './helpers/englishScan.js';
 
 // Relative to the frontend folder, where the tests run (the same reason i18nKeys.test.js gives).
 const SRC = 'src';
@@ -32,12 +32,12 @@ const SRC = 'src';
 const BRAND = 'a product name, not a word to translate';
 const UNIT = 'a unit symbol; formatting units (and the spacing and order around them) is phase 3 of #1282';
 const EXAMPLE = 'an example value shown in an empty field, not a sentence; it is the same in every language';
-const NOUN = 'the caller-supplied noun of a shared load notice; documented in docs/translating.md as a seam that stays English until the notice takes keys';
+const NOUN = 'the caller-supplied noun of a shared load notice; documented in docs/translating.md as a seam. LoadFailed also takes a `whatKey` for a translated noun; moving these over is a later cleanup, not part of the guard';
 
 export const ALLOWED = [
   // product and protocol names
   { file: 'components/SetupStepShell.jsx', kind: 'text', text: 'Nightlight', why: 'the wordmark: the app\'s own name' },
-  { file: 'pages/DetectionSettings.jsx', kind: 'text', text: 'Nightlight', why: 'the app\'s own name, inside a sentence the page builds around it' },
+  { file: 'pages/DetectionSettings.jsx', kind: 'text', text: 'Nightlight', why: 'the name of the first detection source, a button labelled with the app\'s own name' },
   { file: 'pages/TvMonitor.jsx', kind: 'child', text: 'Nightlight', why: 'the wordmark on the TV: the app\'s own name' },
   { file: 'pages/Cameras.jsx', kind: 'text', text: 'ONVIF', why: 'a protocol name shown as a badge' },
   { file: 'pages/Cameras.jsx', kind: 'text', text: 'PTZ', why: 'a camera capability badge (pan, tilt, zoom), an industry acronym' },
@@ -137,7 +137,7 @@ describe('no typed-in English under src', () => {
   test('the allowlist is exact and carries its reasons', () => {
     for (const entry of ALLOWED) {
       expect(entry.why, `${entry.file} ${entry.text}`).toMatch(/\S{3,}/);
-      expect(['text', 'child', 'title', 'placeholder', 'alt', 'aria-label', 'what']).toContain(entry.kind);
+      expect(['text', 'child', ...WORD_ATTRIBUTES]).toContain(entry.kind);
     }
     const { stale } = applyAllowlist(scanTree(), ALLOWED);
     expect(stale.map((entry) => `${entry.file} [${entry.kind}] ${JSON.stringify(entry.text)}`)).toEqual([]);
@@ -166,6 +166,21 @@ describe('the scanner', () => {
     expect(scan('const A = () => <Notice what="this camera" />;')).toEqual(['what:this camera']);
     // A word split across lines and entities is still one phrase, trimmed.
     expect(scan('const A = () => <p>\n  Hello\n  there\n</p>;')).toEqual(['text:Hello there']);
+    // Words INSIDE a template's ${}, and a sentence stitched with +.
+    expect(scan('const A = ({ b }) => <p>{`${b ? "Saving" : "Save"}`}</p>;')).toEqual(['child:Saving', 'child:Save']);
+    expect(scan('const A = ({ n }) => <p title={"Saved " + n} />;')).toEqual(['title:Saved']);
+    // A fragment's children, and our own components' word props.
+    expect(scan('const A = () => <>Hello</>;')).toEqual(['text:Hello']);
+    expect(scan('const A = () => <SwitchRow label="Enable alerts" sub="Tell me" />;')).toEqual(['label:Enable alerts', 'sub:Tell me']);
+    // Every attribute in the list is read, not just the common ones.
+    for (const name of WORD_ATTRIBUTES) expect(scan(`const A = () => <X ${name}="Words here" />;`), name).toEqual([`${name}:Words here`]);
+    // A word in another script or with an accent is still a word.
+    expect(scan('const A = () => <p>Sauvegardé</p>;')).toEqual(['text:Sauvegardé']);
+    expect(scan('const A = () => <p>Сохранить</p>;')).toEqual(['text:Сохранить']);
+    // The line is reported (the message a contributor reads names it).
+    expect(scanJsx('f.jsx', 'const A = () => (\n  <p>\n    Hi\n  </p>\n);')[0].line).toBe(3);
+    // A file that does not parse is named, not a bare syntax error.
+    expect(() => scanJsx('broken/File.jsx', 'const A = <p>')).toThrow(/broken\/File\.jsx/);
     // A single stray letter is a word: it is how a hand-made plural ("{n} min{n === 1 ? \'\' : \'s\'}") shows up.
     expect(scan('const A = ({ n }) => <p>{n}{n === 1 ? "" : "s"}</p>;')).toEqual(['child:s']);
   });
