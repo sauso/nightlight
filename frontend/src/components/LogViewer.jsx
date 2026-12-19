@@ -3,24 +3,29 @@ import { api } from '../lib/api.js';
 import Modal from './Modal.jsx';
 import SwitchRow from './SwitchRow.jsx';
 import ModalActions from './ModalActions.jsx';
+import { useT } from '../lib/I18nContext.jsx';
+import { tk } from '../lib/i18n.js';
+import { bold, markedParts } from '../lib/i18nParts.jsx';
 
 // Quick-filter chips: each just sets the existing text filter to a substring that matches the log tag
 // for that subsystem, so they need no new API surface and compose with the free-text box. Kept to the
 // tags people actually reach for when something's off (a camera stream, an alert channel, MQTT).
 const LOG_FILTERS = [
-  { label: 'Errors', q: 'error' },
-  { label: 'Warnings', q: 'warn' },
-  { label: 'Motion', q: 'motion' },
-  { label: 'ONVIF motion', q: 'onvif-motion' },
-  { label: 'Sound', q: 'sound' },
+  { labelKey: tk('logs.filter.errors'), q: 'error' },
+  { labelKey: tk('logs.filter.warnings'), q: 'warn' },
+  { labelKey: tk('logs.filter.motion'), q: 'motion' },
+  { labelKey: tk('logs.filter.onvifMotion'), q: 'onvif-motion' },
+  { labelKey: tk('logs.filter.sound'), q: 'sound' },
+  // These are protocol and product names, not translated filter words.
   { label: 'MQTT', q: 'mqtt' },
   { label: 'ESPHome', q: 'esphome' },
   { label: 'WebRTC', q: 'webrtc' },
   { label: 'HLS', q: 'hls' },
-  { label: 'Recording', q: 'clip' },
+  { labelKey: tk('logs.filter.recording'), q: 'clip' },
 ];
 
 export default function LogViewer() {
+  const t = useT();
   const [lines, setLines] = useState([]);
   const [error, setError] = useState('');
   const [autoRefresh, setAutoRefresh] = useState(true);
@@ -71,26 +76,25 @@ export default function LogViewer() {
   return (
     <div className="log-viewer">
       <div className="log-viewer__toolbar">
-        <SwitchRow label="Auto-refresh" checked={autoRefresh}
+        <SwitchRow label={t('logs.autoRefresh')} checked={autoRefresh}
           onChange={(e) => setAutoRefresh(e.target.checked)} />
         <div style={{ display: 'flex', gap: 8 }}>
-          <button type="button" className="icon-btn" onClick={load}>Refresh now</button>
-          <button type="button" className="icon-btn" onClick={() => setConfirming(true)}>Clear log</button>
+          <button type="button" className="icon-btn" onClick={load}>{t('logs.refreshNow')}</button>
+          <button type="button" className="icon-btn" onClick={() => setConfirming(true)}>{t('logs.clearLog')}</button>
         </div>
       </div>
 
       {confirming && (
-        <Modal title="Clear recent logs" placement="top" onClose={() => (clearBusy ? null : setConfirming(false))}>
+        <Modal title={t('logs.clearTitle')} placement="top" onClose={() => (clearBusy ? null : setConfirming(false))}>
           <p style={{ marginTop: 0 }}>
-            Clear the recent logs shown here? This empties the in-app buffer (it doesn't affect{' '}
-            <code>docker logs</code>) and can't be undone.
+            {markedParts(t('logs.clearConfirm', { command: bold('docker logs') }), (value, key) => <code key={key}>{value}</code>)}
           </p>
           <ModalActions>
             <button className="btn btn-secondary" type="button" onClick={() => setConfirming(false)} disabled={clearBusy}>
-              Cancel
+              {t('logs.cancel')}
             </button>
             <button className="btn btn-danger" type="button" onClick={doClear} disabled={clearBusy}>
-              {clearBusy ? 'Clearing…' : 'Clear log'}
+              {clearBusy ? t('logs.clearing') : t('logs.clearLog')}
             </button>
           </ModalActions>
         </Modal>
@@ -103,7 +107,7 @@ export default function LogViewer() {
             className={`log-chip${query === f.q ? ' log-chip--active' : ''}`}
             onClick={() => setFilter(query === f.q ? '' : f.q)}
           >
-            {f.label}
+            {f.labelKey ? t(f.labelKey) : f.label}
           </button>
         ))}
       </div>
@@ -111,27 +115,26 @@ export default function LogViewer() {
         <input
           type="search"
           className="log-viewer__filter"
-          placeholder="Filter logs, e.g. a camera name or ERROR"
+          placeholder={t('logs.filterPlaceholder')}
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
         />
         {query && (
           <span className="camera-tile__sub log-viewer__filter-count">
-            {visibleLines.length} of {lines.length}
+            {t('logs.filterCount', { visible: visibleLines.length, total: lines.length })}
           </span>
         )}
       </div>
       {error && <div className="error-banner">{error}</div>}
       <pre className="log-viewer__box" ref={boxRef}>
         {lines.length === 0
-          ? 'No log activity yet since the app last started.'
+          ? t('logs.empty')
           : visibleLines.length === 0
-            ? 'Nothing matches that filter.'
+            ? t('logs.noMatches')
             : visibleLines.join('\n')}
       </pre>
       <div className="camera-tile__sub" style={{ marginTop: 6 }}>
-        Shows recent activity in memory since the app last started - for anything
-        older, use <code>docker logs nightlight</code>.
+        {markedParts(t('logs.older', { command: bold('docker logs nightlight') }), (value, key) => <code key={key}>{value}</code>)}
       </div>
     </div>
   );
