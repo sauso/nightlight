@@ -8,7 +8,7 @@ export const isTvSession = (s) => s?.kind === 'tv';
 
 // #1282 phase 2a: tvTitle and tvConnectedLine take the screen's translator as an optional last argument. Only SessionLines.jsx
 // calls them, and it passes its own; called without one (a caller that has no provider) they answer in English, as before.
-// revokeNote below is NOT moved: Settings -> Users (a later phase) still reads its English sentence from here.
+// revokeNote uses the caller's words when the Users screen provides them; other callers keep English.
 const english = createTranslator(ENGLISH);
 
 // The TV's own name for itself is untrusted text and is shown as text only (React escapes it). A TV that calls itself just "TV"
@@ -36,7 +36,7 @@ export function tvConnectedLine(s, when, t = english) {
 // has a TV in the list, which is when it can be true, and nothing when it cannot. A TV row itself never gets it (a TV pairs
 // nothing). `siblings` is the list the row is in; for the admin's all-accounts list the caller passes one account's sessions.
 export const REVOKE_TV_NOTE = 'This also disconnects any TV it connected.';
-export function revokeNote(session, siblings) {
+export function revokeNote(session, siblings, t = english) {
   if (!session || isTvSession(session)) return null;
-  return (siblings || []).some(isTvSession) ? REVOKE_TV_NOTE : null;
+  return (siblings || []).some(isTvSession) ? t('users.revokeTvNote') : null;
 }

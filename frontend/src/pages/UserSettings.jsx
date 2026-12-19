@@ -13,6 +13,8 @@ import { useDraftKey, useFormDraft } from '../lib/useFormDraft.js';
 import { fileToAvatarDataUrl } from '../lib/imageResize.js';
 import { holdReload } from '../lib/reloadGuard.js';
 import InvitePanel from '../components/InvitePanel.jsx';
+import { useT } from '../lib/I18nContext.jsx';
+import { bold, boldParts } from '../lib/i18nParts.jsx';
 
 const BLANK = { username: '', password: '', role: 'caregiver', first_name: '', last_name: '', photo: null };
 
@@ -38,6 +40,7 @@ export default function UserSettings() {
 // hub or Users. Admin-only (gated by the route). The username stays editable here (an
 // admin action), unlike self-service on the Account screen.
 function UserSettingsForm() {
+  const t = useT();
   const { id } = useParams();
   const isNew = !id || id === 'new';
   const navigate = useNavigate();
@@ -128,7 +131,7 @@ function UserSettingsForm() {
     persistPhoto(null);
   }
 
-  const back = { to: '/settings/users', label: 'Users' };
+  const back = { to: '/settings/users', label: t('userSettings.users') };
 
   useEffect(() => {
     // Reset immediately, not just on success below: this effect re-runs when `id` changes (this is a
@@ -289,14 +292,14 @@ function UserSettingsForm() {
     }
   }
 
-  const fullName = [form.first_name, form.last_name].filter(Boolean).join(' ') || form.username || 'Caregiver';
+  const fullName = [form.first_name, form.last_name].filter(Boolean).join(' ') || form.username || t('userSettings.role.caregiver');
 
   return (
     <>
-      <AppHeader title={isNew ? 'Add user' : (fullName || 'Caregiver')} back={back} />
+      <AppHeader title={isNew ? t('userSettings.addUser') : fullName} back={back} />
       <main className="app-main">
         {!loaded ? (
-          <div className="empty-state">Loading…</div>
+          <div className="empty-state">{t('userSettings.loading')}</div>
         ) : invitePanel ? (
           <>
             {error && <div className="error-banner" role="alert">{error}</div>}
@@ -310,53 +313,53 @@ function UserSettingsForm() {
             {error && <div className="error-banner" role="alert">{error}</div>}
             {unsaved && (
               <UnsavedNotice restored={restored} onDiscard={discardDraft}
-                note={(isNew && !inviteMode) || form.password ? 'The password is not kept if this page reloads; enter it again.' : ''} />
+                note={(isNew && !inviteMode) || form.password ? t('userSettings.passwordDraftNote') : ''} />
             )}
 
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, marginBottom: 16 }}>
               <AvatarEditor name={fullName} src={form.photo} size={88} onChange={onPhoto} />
               {form.photo && (
-                <button type="button" className="icon-btn" onClick={removePhoto}>Remove</button>
+                <button type="button" className="icon-btn" onClick={removePhoto}>{t('userSettings.removePhoto')}</button>
               )}
               {photoStatus && (
                 <div className="camera-tile__sub" style={{ color: 'var(--accent-text)' }}>
-                  {photoStatus === 'saving' ? 'Saving photo…' : 'Photo saved ✓'}
+                  {photoStatus === 'saving' ? t('userSettings.savingPhoto') : t('userSettings.photoSaved')}
                 </div>
               )}
             </div>
 
             {/* Identity fields live in their own titled tile, matching the other settings pages. */}
             <div className="card">
-              <h2 className="card-heading">Details</h2>
+              <h2 className="card-heading">{t('userSettings.details')}</h2>
               <div className="onvif-box__row">
                 <div className="field">
-                  <label htmlFor="u-first">First name</label>
+                  <label htmlFor="u-first">{t('userSettings.firstName')}</label>
                   <input id="u-first" value={form.first_name} onChange={(e) => setForm({ ...form, first_name: e.target.value })} />
                 </div>
                 <div className="field">
-                  <label htmlFor="u-last">Last name</label>
+                  <label htmlFor="u-last">{t('userSettings.lastName')}</label>
                   <input id="u-last" value={form.last_name} onChange={(e) => setForm({ ...form, last_name: e.target.value })} />
                 </div>
               </div>
 
               <div className="field">
-                <label htmlFor="u-username">Username (login)</label>
+                <label htmlFor="u-username">{t('userSettings.username')}</label>
                 <input id="u-username" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })}
                   required autoCapitalize="none" autoCorrect="off" spellCheck={false} />
               </div>
 
               {isNew && (
                 <div className="field">
-                  <div className="seg-track" role="group" aria-label="How they get a password">
+                  <div className="seg-track" role="group" aria-label={t('userSettings.passwordMethod')}>
                     <button type="button" aria-pressed={!inviteMode} className={`seg-track__btn${!inviteMode ? ' seg-track__btn--active' : ''}`}
-                      onClick={() => setMode(MODE_PASSWORD)}>Set a password</button>
+                      onClick={() => setMode(MODE_PASSWORD)}>{t('userSettings.setPassword')}</button>
                     <button type="button" aria-pressed={inviteMode} className={`seg-track__btn${inviteMode ? ' seg-track__btn--active' : ''}`}
                       // The typed password is dropped: a hidden field must not keep a secret the person can no longer see.
-                      onClick={() => { setMode(MODE_INVITE); setForm((f) => ({ ...f, password: '' })); }}>Send an invite</button>
+                      onClick={() => { setMode(MODE_INVITE); setForm((f) => ({ ...f, password: '' })); }}>{t('userSettings.sendInvite')}</button>
                   </div>
                   {inviteMode && (
                     <div className="camera-tile__sub" style={{ marginTop: 6 }}>
-                      You get a link and a QR code to give them. They open it and choose their own password.
+                      {t('userSettings.inviteExplanation')}
                     </div>
                   )}
                 </div>
@@ -364,15 +367,15 @@ function UserSettingsForm() {
 
               {!inviteMode && (
                 <div className="field">
-                  <label htmlFor="u-password">{isNew ? 'Password' : 'Reset password (optional)'}</label>
+                  <label htmlFor="u-password">{isNew ? t('userSettings.password') : t('userSettings.resetPasswordOptional')}</label>
                   <input id="u-password" type="password" minLength={8} value={form.password}
                     onChange={(e) => setForm({ ...form, password: e.target.value })}
-                    required={isNew} placeholder={isNew ? '' : 'Leave blank to keep current password'} />
+                    required={isNew} placeholder={isNew ? '' : t('userSettings.keepPassword')} />
                 </div>
               )}
 
               <div className="field" style={{ marginBottom: 0 }}>
-                <label htmlFor="u-role">Role</label>
+                <label htmlFor="u-role">{t('userSettings.roleLabel')}</label>
                 {/* An invite always makes a caregiver, so the select shows that and cannot be changed (the server refuses an
                     invite for an admin: a leaked link must never be an admin account). */}
                 <select id="u-role" value={inviteMode ? 'caregiver' : form.role} disabled={inviteMode}
@@ -380,17 +383,17 @@ function UserSettingsForm() {
                   {/* Disabled, not omitted: the account IS a caregiver-eligible role in general, just not
                       from here while it's the only admin - a caregiver option no one can currently pick
                       would be more confusing than one that's visibly there but greyed out. */}
-                  <option value="caregiver" disabled={onlyAdmin}>Caregiver</option>
-                  <option value="admin">Admin</option>
+                  <option value="caregiver" disabled={onlyAdmin}>{t('userSettings.role.caregiver')}</option>
+                  <option value="admin">{t('userSettings.role.admin')}</option>
                 </select>
                 <div className="camera-tile__sub" style={{ marginTop: 6 }}>
                   {inviteMode
-                    ? 'Invites are for caregivers.'
-                    : 'Caregivers can view cameras and manage children/cameras, but can\'t manage accounts or change app-wide settings.'}
+                    ? t('userSettings.inviteRoleNote')
+                    : t('userSettings.roleNote')}
                 </div>
                 {onlyAdmin && (
                   <div className="camera-tile__sub" style={{ marginTop: 6 }}>
-                    This is the only admin. Make another account an admin before changing this one to caregiver.
+                    {t('userSettings.onlyAdmin')}
                   </div>
                 )}
               </div>
@@ -398,19 +401,19 @@ function UserSettingsForm() {
 
             {!isNew && pending && (
               <div className="card">
-                <h2 className="card-heading">Invite</h2>
+                <h2 className="card-heading">{t('userSettings.invite')}</h2>
                 <div className="camera-tile__sub" style={{ marginBottom: 10 }} role="status">
                   {pending.expires
-                    ? `Waiting for ${form.first_name.trim() || form.username} to choose a password`
-                    : 'No usable invite'}
+                    ? t('userSettings.waitingForPassword', { name: form.first_name.trim() || form.username || '' })
+                    : t('userSettings.noUsableInvite')}
                 </div>
                 <div className="camera-tile__sub" style={{ marginBottom: 10 }}>
-                  This account cannot sign in yet. Setting a password below makes it a normal account and ends any open invite.
+                  {t('userSettings.inviteAccountNote')}
                 </div>
                 <div className="form-actions" style={{ marginTop: 0 }}>
-                  <button className="btn btn-secondary" type="button" onClick={reissueInvite} disabled={inviteBusy}>Show a new invite</button>
+                  <button className="btn btn-secondary" type="button" onClick={reissueInvite} disabled={inviteBusy}>{t('userSettings.showNewInvite')}</button>
                   {pending.expires && (
-                    <button className="btn btn-secondary" type="button" onClick={() => revokeInvite(id, { leave: false })} disabled={inviteBusy}>Revoke invite</button>
+                    <button className="btn btn-secondary" type="button" onClick={() => revokeInvite(id, { leave: false })} disabled={inviteBusy}>{t('userSettings.revokeInvite')}</button>
                   )}
                 </div>
               </div>
@@ -418,13 +421,12 @@ function UserSettingsForm() {
 
             {!isNew && mfaEnabled && (
               <div className="card">
-                <h2 className="card-heading">Two-factor</h2>
+                <h2 className="card-heading">{t('userSettings.twoFactor')}</h2>
                 <div className="camera-tile__sub" style={{ marginBottom: 10 }}>
-                  This account has two-factor enabled. If they've lost their authenticator and backup
-                  codes, reset it so they can sign in with just their password and set it up again.
+                  {t('userSettings.twoFactorNote')}
                 </div>
                 <button className="btn btn-danger" type="button" onClick={() => { setResetError(''); setResettingMfa(true); }}>
-                  Reset two-factor
+                  {t('userSettings.resetTwoFactor')}
                 </button>
               </div>
             )}
@@ -434,19 +436,19 @@ function UserSettingsForm() {
                 at the bottom: it is reversible, and the bottom of the page is where the permanent action lives. */}
             {!isNew && formReady && id !== me?.id && (
               <div className="card">
-                <h2 className="card-heading">Account access</h2>
+                <h2 className="card-heading">{t('userSettings.accountAccess')}</h2>
                 <div className="camera-tile__sub" style={{ marginBottom: 10 }} role="status">
                   {accountDisabled
-                    ? 'This account is disabled. It cannot sign in until you enable it again.'
-                    : 'Disabling signs this person out everywhere and stops them signing in, without removing the account. You can enable it again later.'}
+                    ? t('userSettings.disabledNote')
+                    : t('userSettings.enabledNote')}
                 </div>
                 {accountDisabled ? (
                   <button className="btn btn-secondary" type="button" onClick={() => { setAccessError(''); setAccessDialog('enable'); }}>
-                    Enable account
+                    {t('userSettings.enableAccount')}
                   </button>
                 ) : (
                   <button className="btn btn-danger" type="button" onClick={() => { setAccessError(''); setAccessDialog('disable'); }}>
-                    Disable account
+                    {t('userSettings.disableAccount')}
                   </button>
                 )}
               </div>
@@ -455,7 +457,7 @@ function UserSettingsForm() {
             {/* Save sits below the two-factor tile, per the settings layout. */}
             <div className="form-actions">
               <button className="btn btn-primary" type="submit" disabled={busy}>
-                {inviteMode ? (busy ? 'Creating…' : 'Create and show invite') : busy ? 'Saving…' : isNew ? 'Add user' : 'Save changes'}
+                {inviteMode ? (busy ? t('userSettings.creating') : t('userSettings.createAndShowInvite')) : busy ? t('userSettings.saving') : isNew ? t('userSettings.addUser') : t('userSettings.saveChanges')}
               </button>
             </div>
 
@@ -470,7 +472,7 @@ function UserSettingsForm() {
             {!isNew && formReady && id !== me?.id && (
               <div className="form-actions" style={{ marginTop: 10 }}>
                 <button className="btn btn-danger" type="button" onClick={() => { setRemoveError(''); setRemoving(true); }}>
-                  Remove user
+                  {t('userSettings.removeUser')}
                 </button>
               </div>
             )}
@@ -479,27 +481,26 @@ function UserSettingsForm() {
       </main>
 
       {resettingMfa && (
-        <Modal title="Reset two-factor" placement="top" error={resetError} onClose={() => (mfaResetBusy ? null : setResettingMfa(false))}>
+        <Modal title={t('userSettings.resetTwoFactor')} placement="top" error={resetError} onClose={() => (mfaResetBusy ? null : setResettingMfa(false))}>
           <p style={{ marginTop: 0 }}>
-            Turn off two-factor for <strong>{fullName}</strong>? They'll be able to sign in with just their
-            password and will need to set two-factor up again.
+            {boldParts(t('userSettings.resetTwoFactorBody', { name: bold(fullName) }))}
           </p>
           <ModalActions>
-            <button className="btn btn-secondary" type="button" onClick={() => setResettingMfa(false)} disabled={mfaResetBusy}>Cancel</button>
+            <button className="btn btn-secondary" type="button" onClick={() => setResettingMfa(false)} disabled={mfaResetBusy}>{t('userSettings.cancel')}</button>
             <button className="btn btn-danger" type="button" onClick={confirmResetMfa} disabled={mfaResetBusy}>
-              {mfaResetBusy ? 'Resetting…' : 'Reset two-factor'}
+              {mfaResetBusy ? t('userSettings.resetting') : t('userSettings.resetTwoFactor')}
             </button>
           </ModalActions>
         </Modal>
       )}
 
       {removing && (
-        <Modal title="Remove user" placement="top" error={removeError} onClose={() => (removeBusy ? null : setRemoving(false))}>
-          <p style={{ marginTop: 0 }}>Remove <strong>{fullName}</strong>? They'll be signed out everywhere and can no longer log in.</p>
+        <Modal title={t('userSettings.removeUser')} placement="top" error={removeError} onClose={() => (removeBusy ? null : setRemoving(false))}>
+          <p style={{ marginTop: 0 }}>{boldParts(t('userSettings.removeBody', { name: bold(fullName) }))}</p>
           <ModalActions>
-            <button className="btn btn-secondary" type="button" onClick={() => setRemoving(false)} disabled={removeBusy}>Cancel</button>
+            <button className="btn btn-secondary" type="button" onClick={() => setRemoving(false)} disabled={removeBusy}>{t('userSettings.cancel')}</button>
             <button className="btn btn-danger" type="button" onClick={confirmRemove} disabled={removeBusy}>
-              {removeBusy ? 'Removing…' : 'Remove'}
+              {removeBusy ? t('userSettings.removing') : t('userSettings.remove')}
             </button>
           </ModalActions>
         </Modal>
@@ -508,35 +509,31 @@ function UserSettingsForm() {
       {/* #1233. What disabling does, said plainly, including what it does NOT stop (Codex plan review): Pushover, ntfy and
           Gotify are one destination for the whole household, so a person subscribed there still gets those alerts. */}
       {accessDialog === 'disable' && (
-        <Modal title="Disable account" placement="top" error={accessError} onClose={() => (accessBusy ? null : setAccessDialog(null))}>
+        <Modal title={t('userSettings.disableAccount')} placement="top" error={accessError} onClose={() => (accessBusy ? null : setAccessDialog(null))}>
           <p style={{ marginTop: 0 }}>
-            Disable <strong>{fullName}</strong>? They'll be signed out on every device now and can't sign in until an admin
-            enables the account again. The Nightlight app on their devices stops getting alerts. Their history and settings
-            are kept.
+            {boldParts(t('userSettings.disableBody', { name: bold(fullName) }))}
           </p>
           <p>
-            Pushover, ntfy and Gotify alerts go to everyone subscribed to them, so if this person gets those, remove them
-            there too.
+            {t('userSettings.sharedAlertsNote')}
           </p>
           <ModalActions>
-            <button className="btn btn-secondary" type="button" onClick={() => setAccessDialog(null)} disabled={accessBusy}>Cancel</button>
+            <button className="btn btn-secondary" type="button" onClick={() => setAccessDialog(null)} disabled={accessBusy}>{t('userSettings.cancel')}</button>
             <button className="btn btn-danger" type="button" onClick={confirmAccess} disabled={accessBusy}>
-              {accessBusy ? 'Disabling…' : 'Disable'}
+              {accessBusy ? t('userSettings.disabling') : t('userSettings.disable')}
             </button>
           </ModalActions>
         </Modal>
       )}
 
       {accessDialog === 'enable' && (
-        <Modal title="Enable account" placement="top" error={accessError} onClose={() => (accessBusy ? null : setAccessDialog(null))}>
+        <Modal title={t('userSettings.enableAccount')} placement="top" error={accessError} onClose={() => (accessBusy ? null : setAccessDialog(null))}>
           <p style={{ marginTop: 0 }}>
-            Enable <strong>{fullName}</strong>? They'll be able to sign in again. Their devices were signed out when the account
-            was disabled, so they need to sign in on each one.
+            {boldParts(t('userSettings.enableBody', { name: bold(fullName) }))}
           </p>
           <ModalActions>
-            <button className="btn btn-secondary" type="button" onClick={() => setAccessDialog(null)} disabled={accessBusy}>Cancel</button>
+            <button className="btn btn-secondary" type="button" onClick={() => setAccessDialog(null)} disabled={accessBusy}>{t('userSettings.cancel')}</button>
             <button className="btn btn-primary" type="button" onClick={confirmAccess} disabled={accessBusy}>
-              {accessBusy ? 'Enabling…' : 'Enable'}
+              {accessBusy ? t('userSettings.enabling') : t('userSettings.enable')}
             </button>
           </ModalActions>
         </Modal>
