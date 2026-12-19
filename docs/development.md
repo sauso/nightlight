@@ -26,7 +26,9 @@ New text a person reads in the web app goes through the words layer, not into th
 `frontend/src/locales/en.json`. A label that lives in a list of data (a tab bar, a settings row) stores a key marked
 `tk('area.name')` and is looked up with `t()` where it is drawn. `frontend/test/i18nKeys.test.js` fails when a key is used
 but missing from `en.json`, when a phrase in `en.json` is never used, and when a key is built at run time (it could not
-be checked). It cannot see a string typed straight into JSX, so reviewers check for that. A screen that has not been
+be checked). `frontend/test/noTypedEnglish.test.js` fails when a word is typed straight into a screen (JSX text, a string
+child, or an `aria-label`, `title`, `placeholder` or `alt`); it cannot see English built in a helper and passed in, so
+reviewers still check for that. A screen that has not been
 moved over yet stays in English until its turn; do not move one while fixing something else. The details, with
 placeholders and plurals, are in [translating.md](translating.md#adding-a-string).
 

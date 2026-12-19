@@ -64,7 +64,7 @@ The contributor's three, plus the ones this design adds. Each names what fails w
 5. An unknown language code from the server, from storage or from the URL is ignored and English is used.
 6. Plurals: for every key that takes a count, a language supplies **every category in `Intl.PluralRules(code).resolvedOptions().pluralCategories`**, and every count from 0 to 25 plus a few large ones selects a defined phrase (a count of 100000 must not fall off the end).
 7. The voice test (no pronoun for the child, no sleep stage, no advice) runs per language against a **list that language's contributor supplies**; it cannot be written by someone who does not read the language, so the registry's `status` stays `partial` until a native reader has signed the list.
-8. A rule for contributors in `CLAUDE.md` and `docs/development.md`: new user-facing text goes through `t()` into `en.json`. A test cannot reliably detect a hard-coded string in JSX, so this stays a review rule, not a lint (per the proportionate-testing rules).
+8. A rule for contributors in `CLAUDE.md` and `docs/development.md`: new user-facing text goes through `t()` into `en.json`. A regex cannot reliably detect a hard-coded string in JSX, so this started as a review rule, not a lint (per the proportionate-testing rules). Update, phase 2h: once every screen had moved, `frontend/test/noTypedEnglish.test.js` was added; it parses the JSX (not a regex), found only 48 deliberate leftovers across 200 source files (brand names, units, example values, and the load-notice nouns), and has an exact, reasoned allowlist. English built in a helper and passed in is still a review rule.
 
 ## Documentation this needs
 
