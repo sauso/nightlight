@@ -229,7 +229,7 @@ This does not work end to end yet: only the navigation bar, the Settings menu, t
 guide, the Account page, the live view with the camera list, the camera settings screens, the children and alert
 screens, the sleep screens, the recording, detection and clip screens, the Integrations hub, the Logs page and its log
 and diagnostics cards, the room climate history card, MQTT and ESPHome settings, a camera's Room climate settings,
-and Remote access read the word files so far, and no language file ships.
+Remote access and the push notification settings read the word files so far, and no language file ships.
 Once more screens do, adding a language will be:
 
 1. Copy `frontend/src/locales/en.json` to `frontend/src/locales/<code>.json` and translate the phrases. Keep every

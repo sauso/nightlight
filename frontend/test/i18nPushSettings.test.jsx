@@ -119,7 +119,7 @@ describe('#1282 phase 2f-3: ★ the hub', () => {
     vi.spyOn(api, 'get').mockResolvedValue(ALL);
     open(<SettingsPush />);
     await ready();
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(`${M}Push notifications`);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(`${M}Push notifications`);
     expect(screen.getByTitle(`${M}Integrations`)).toBeInTheDocument();
     // Exact text: the two bold words are separate nodes, so only a whole-element assertion catches a typed English tail.
     expect(document.querySelector('.page-intro').textContent).toBe(`${M}Get alerted on your phone when a camera with motion or sound detection is triggered, even when the app is closed. Set up one or more providers below — an alert is sent to ${M}every one you enable. Detection and the in-app ${M}Recent alerts work with or without any of these.`);
@@ -160,7 +160,7 @@ describe('#1282 phase 2f-3: ★ the hub', () => {
     const view = open(<Routes><Route path="/" element={<SettingsPush />} /><Route path="/settings/integrations/notifications/:p" element={<Probe />} /></Routes>);
     await ready();
     await view.user.click(screen.getByText('Gotify').closest('.nav-row'));
-    expect(screen.getByTestId('probe')).toHaveTextContent(`${M}Notifications`);
+    expect(screen.getByTestId('probe').textContent).toBe(`${M}Notifications`);
   });
 
   test('a language that arrives after the badges were drawn re-translates them (no finished word is kept in state)', async () => {
@@ -187,7 +187,7 @@ describe('#1282 phase 2f-3: ★ Firebase', () => {
     fb(status({ configured: false }));
     open(<SettingsPushFirebase />);
     await ready();
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Firebase');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Firebase');
     expect(screen.getByTitle(`${M}Notifications`)).toBeInTheDocument();
     expect(document.querySelector('.page-intro').textContent).toBe(`${M}Delivers alerts straight to the Nightlight Android app via your own Firebase project — drop firebase-service-account.json and google-services.json into the data directory first; the next start moves them into its private folder (see docs/notifications.md). Android only.`);
     expect([...document.querySelectorAll('.page-intro strong')].map((el) => el.textContent)).toEqual(['firebase-service-account.json', 'google-services.json', 'docs/notifications.md']);
@@ -260,7 +260,7 @@ describe('#1282 phase 2f-3: ★ Gotify, ntfy and Pushover', () => {
     open(<SettingsPushGotify />);
     await ready();
     await screen.findByDisplayValue('https://gotify.example.com');
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Gotify');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Gotify');
     expect(screen.getByTitle(`${M}Notifications`)).toBeInTheDocument();
     expect(document.querySelector('.page-intro').textContent).toBe(`${M}Sends alerts to your self-hosted Gotify server. In Gotify, create an ${M}application and copy its token below. Text only (Gotify doesn't show images); tapping an alert opens the camera.`);
     expect([...document.querySelectorAll('.page-intro strong')].map((el) => el.textContent)).toEqual(['Gotify', `${M}application`]);
@@ -294,7 +294,7 @@ describe('#1282 phase 2f-3: ★ Gotify, ntfy and Pushover', () => {
     open(<SettingsPushNtfy />);
     await ready();
     await screen.findByDisplayValue('nursery-abc');
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('ntfy');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('ntfy');
     expect(screen.getByTitle(`${M}Notifications`)).toBeInTheDocument();
     expect(document.querySelector('.page-intro').textContent).toBe(`${M}Sends alerts to an ntfy topic (ntfy.sh or your own server). Subscribe to the topic in the ntfy app or a browser; snapshots are attached inline. On a public server, pick a long, hard-to-guess topic name — anyone who knows it can read your alerts.`);
     expect(document.querySelector('.page-intro strong')).toHaveTextContent('ntfy');
@@ -324,7 +324,7 @@ describe('#1282 phase 2f-3: ★ Gotify, ntfy and Pushover', () => {
     open(<SettingsPushPushover />);
     await ready();
     await screen.findByDisplayValue('phone-a');
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Pushover');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Pushover');
     expect(screen.getByTitle(`${M}Notifications`)).toBeInTheDocument();
     expect(document.querySelector('.page-intro').textContent).toBe(`${M}Install the Pushover app (iOS/Android), create a Pushover application to get an ${M}API token, and paste it below with your ${M}user or group key (a group key alerts multiple caregivers). Motion/sound alerts include a snapshot.`);
     expect([...document.querySelectorAll('.page-intro strong')].map((el) => el.textContent)).toEqual(['Pushover', `${M}API token`, `${M}user or group key`]);
@@ -357,7 +357,10 @@ describe('#1282 phase 2f-3: ★ Gotify, ntfy and Pushover', () => {
     await view.user.type(field, 'x');
     const note = { [GOTIFY_PAGE.url]: 'The application token is not kept if this page reloads; enter it again.', [NTFY_PAGE.url]: 'The topic, access token and password are not kept if this page reloads; enter them again.', [PUSHOVER_PAGE.url]: 'The API token and user key are not kept if this page reloads; enter them again.' }[page.url];
     const notice = document.querySelector('[role="status"]');
-    expect(notice.textContent).toContain(`${M}${note}`);
+    // The note ends the notice's text: an English tail typed after it (inside the shared notice's bold-bearing span, which the walker
+    // does not read word by word) would not be at the end of the marked note, so this is an end check, not a "contains" one.
+    expect(notice.querySelector('span').textContent.endsWith(` ${M}${note}`)).toBe(true);
+    expect(notice.querySelector('span').textContent).toContain(`${M}${note}`);
     expect(document.querySelector('.camera-tile__sub[id$="-test-hint"]').textContent).toBe(`${M}Save your changes first — Send test uses the settings you last saved, not what is on screen.`);
     expect(sendTest()).toBeDisabled();
     assertMarked(document.querySelector('.app-main'));
@@ -516,6 +519,14 @@ describe('#1282 phase 2f-3: late words and fallback', () => {
     expect(screen.getAllByText('Status unavailable')).toHaveLength(3);
     renderAs(ADMIN, <SettingsPushFirebase />);
     expect(await screen.findByText("Firebase files aren't detected in the data directory yet — add them, then enable.")).toBeInTheDocument();
+    // The three provider pages as well (round-1 review): each draws its English words with no provider around it.
+    for (const page of PROVIDER_PAGES) {
+      provider(page);
+      renderAs(ADMIN, <page.Page />);
+      expect(await screen.findByDisplayValue(page.loaded)).toBeInTheDocument();
+      expect(screen.getAllByRole('button', { name: /^Save changes$/ }).length).toBeGreaterThan(0);
+      vi.restoreAllMocks();
+    }
   });
 });
 
