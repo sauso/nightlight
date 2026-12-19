@@ -7,7 +7,7 @@
 > the Motion, Sound and Alert schedule settings, Clip management, the recordings and timelapse cards, the Integrations hub,
 > the Logs page and its log and diagnostics cards, the room climate history card, MQTT and ESPHome settings,
 > a camera's Room climate settings, Remote access, the push notification settings, the Users list and each user's settings,
-> the About page and the shared notices
+> the About page, the TV monitor and pairing pages, and the shared notices
 > and dialogs already do), and there are two
 > language pickers, but both stay hidden while English is the only language on the list, so nothing looks different yet.
 > The steps for adding a language are marked as planned: they start working once more screens use the word files, in

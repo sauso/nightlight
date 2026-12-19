@@ -92,7 +92,8 @@ test('TV pairing code, QR, busy and unreachable states use the word file', async
   clean(document.querySelector('.tv-pair'), ['---- ----']);
   await act(async () => { start({ device_code: 'opaque', user_code: 'BCDF-GHJK', expires_in: 600, interval: 30 }); });
   await ready(fill('tvPair.waiting'));
-  expect(screen.getByText(fill('tvPair.expiresIn', { time: '10:00' }))).toBeInTheDocument();
+  // The countdown ticks on a real timer: a slow machine may already read 9:59, so accept the first second too.
+  expect(screen.getByText((text) => text === fill('tvPair.expiresIn', { time: '10:00' }) || text === fill('tvPair.expiresIn', { time: '9:59' }))).toBeInTheDocument();
   expect(screen.getByRole('img', { name: fill('tvPair.scanQr') })).toBeInTheDocument();
   clean(document.querySelector('.tv-pair'), ['BCDF-GHJK', 'B C D F   G H J K', '---- ----', 'Nightlight']);
   fireEvent.click(screen.getByRole('button', { name: fill('tvPair.usePassword') }));
@@ -123,6 +124,14 @@ test('TV password form, verification step and button states use the word file', 
   await ready(fill('tvPair.mfaLead'));
   clean(document.querySelector('.tv-pair'));
   expect(screen.getByRole('button', { name: fill('tvPair.verify') })).toBeInTheDocument();
+  // The busy label: exact accessible name, so a typed "Checking…" (which equals the phone page's English) cannot pass.
+  let finish;
+  vi.mocked(api.post).mockImplementation((path) => path === '/auth/login/mfa' ? new Promise((resolve) => { finish = resolve; }) : Promise.resolve({ status: 'pending' }));
+  fireEvent.change(screen.getByLabelText(fill('tvPair.verificationCode')), { target: { value: '123456' } });
+  fireEvent.click(screen.getByRole('button', { name: fill('tvPair.verify') }));
+  await waitFor(() => expect(screen.getByRole('button', { name: fill('tvPair.checking') })).toBeDisabled());
+  clean(document.querySelector('.tv-pair'), ['123456']);
+  await act(async () => { finish({}); });
 });
 
 test('phone approval enter, review, refusal, approval and server text use the word file', async () => {
@@ -139,6 +148,7 @@ test('phone approval enter, review, refusal, approval and server text use the wo
   clean(document.querySelector('.app-main'), ['“TV”', 'Device', 'BCDF-GHJK'], [warning]);
   fireEvent.click(screen.getByRole('button', { name: fill('pairTv.deny') }));
   await ready(fill('pairTv.refused'));
+  clean(document.querySelector('.app-main'));
   fireEvent.click(screen.getByRole('button', { name: fill('pairTv.enterAnother') }));
   fireEvent.change(screen.getByLabelText(fill('pairTv.codeLabel')), { target: { value: 'BCDF-GHJK' } });
   fireEvent.click(screen.getByRole('button', { name: fill('pairTv.continue') }));
@@ -154,6 +164,32 @@ test('phone approval enter, review, refusal, approval and server text use the wo
   fireEvent.change(screen.getByLabelText(fill('pairTv.codeLabel')), { target: { value: 'BCDF-GHJK' } });
   fireEvent.click(screen.getByRole('button', { name: fill('pairTv.continue') }));
   await ready(fill('pairTv.notWaiting'));
+  clean(document.querySelector('.app-main'), ['BCDF-GHJK']);
+});
+
+test('answering a code that stopped waiting or that the server refuses shows the right words', async () => {
+  const pending = { label: 'TV', device: 'Device', created_at: 'invalid' };
+  const review = async (answerError) => {
+    vi.spyOn(api, 'post').mockImplementation((path) => path.endsWith('/pending') ? Promise.resolve(pending) : Promise.reject(answerError));
+    const view = open(<Routes><Route path="/pair" element={<PairTv />} /></Routes>, ADMIN, { route: '/pair' });
+    await ready(fill('pairTv.instructions'));
+    fireEvent.change(screen.getByLabelText(fill('pairTv.codeLabel')), { target: { value: 'BCDF-GHJK' } });
+    fireEvent.click(screen.getByRole('button', { name: fill('pairTv.continue') }));
+    await ready(fill('pairTv.reviewTitle'));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: fill('pairTv.approve') })); });
+    return view;
+  };
+  // 404 on Approve: the TV was answered elsewhere or expired. Exact text, so a typed English sentence cannot pass.
+  const gone = await review(Object.assign(new Error('gone'), { status: 404 }));
+  await waitFor(() => expect(screen.getByText(fill('pairTv.notWaiting'))).toBeInTheDocument());
+  clean(document.querySelector('.app-main'), ['BCDF-GHJK']);
+  gone.unmount();
+  vi.restoreAllMocks();
+  // Any other failure: the server's own words, as received (phase 4 gives errors codes).
+  const refused = await review(new Error('server refusal'));
+  await waitFor(() => expect(screen.getByText('server refusal')).toBeInTheDocument());
+  expect(screen.queryByText(fill('pairTv.notWaiting'))).toBeNull();
+  refused.unmount();
 });
 
 test('a phone-side limit notice set before the language arrives translates later', async () => {
@@ -197,6 +233,7 @@ test('the TV refusal notice uses the word file after a denied poll', async () =>
   expect(screen.getByText(ENGLISH['tvPair.denied'])).toBeInTheDocument();
   await act(async () => { delayed.release(); });
   expect(screen.getByText(fill('tvPair.denied'))).toBeInTheDocument();
+  clean(document.querySelector('.tv-pair'), ['BCDF-GHJK', 'B C D F   G H J K', '---- ----', 'Nightlight']);
 });
 
 test('every TV phrase is reached as a whole marked phrase', () => {
