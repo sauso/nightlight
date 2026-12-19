@@ -9,6 +9,8 @@ import Logo from '../components/Logo.jsx';
 import NavRow from '../components/NavRow.jsx';
 import useSetupStatus from '../lib/useSetupStatus.js';
 import { useT } from '../lib/I18nContext.jsx';
+import { useDisplay } from '../lib/useHomeTime.js';
+import { dateFormatter } from '../lib/displayLocale.js';
 import { tk } from '../lib/i18n.js';
 
 // UI consistency (PR-C): each outside link is a NavRow (the shared row, with the external-link mark), so it needs an icon chip.
@@ -39,6 +41,7 @@ const DONATE_URL ='https://www.paypal.com/donate/?hosted_button_id=VGCB7WFYPJQ3G
 
 export default function About() {
   const t = useT();
+  const display = useDisplay();
   const { settings } = useSettings();
   const { user } = useAuth();
   const [info, setInfo] = useState(null);
@@ -64,7 +67,7 @@ export default function About() {
     ? [
         info.gitRef,
         info.gitSha ? info.gitSha.slice(0, 7) : null,
-        info.buildTime ? t('about.built', { date: new Date(info.buildTime).toLocaleDateString() }) : null,
+        info.buildTime ? t('about.built', { date: dateFormatter(display).format(new Date(info.buildTime)) }) : null,
       ].filter(Boolean)
     : [];
 

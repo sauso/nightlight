@@ -1089,9 +1089,9 @@ function Timeline({ night, fmtTime, tz, tempUnit }) {
     if (rect.width <= 0) return;
     const f = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
     const ms = startMs + f * totalMs;
-    // `stateName`, not the word for it: the bubble is state, and a finished English word kept in state would not follow a language
-    // that arrives while the bubble is open (it is worded where it is drawn, below).
-    setHover({ pct: f * 100, time: fmtMs(ms), stateName: stateAt(ms), temp: tempAt(ms), hr: vitalAt(ms, 'hr'), rr: vitalAt(ms, 'rr') });
+    // `stateName` and `ms`, not the finished words: the bubble is state, and a finished English word or time kept in state would not
+    // follow a language that arrives while the bubble is open (both are worded where they are drawn, below).
+    setHover({ pct: f * 100, ms, stateName: stateAt(ms), temp: tempAt(ms), hr: vitalAt(ms, 'hr'), rr: vitalAt(ms, 'rr') });
   }
 
   useLayoutEffect(() => {
@@ -1188,7 +1188,7 @@ function Timeline({ night, fmtTime, tz, tempUnit }) {
         </div>
         {hover && (
           <div className="sleep-tl__tip" ref={tipRef} style={{ left: tipLeft == null ? `${hover.pct}%` : `${tipLeft}px` }} aria-hidden="true">
-            <span className="sleep-tl__tip-time">{hover.time}</span>
+            <span className="sleep-tl__tip-time">{fmtMs(hover.ms)}</span>
             <span className="sleep-tl__tip-status">{labelFor(hover.stateName, t)}</span>
             {hover.temp && <span className="sleep-tl__tip-temp"><Thermometer size={11} aria-hidden="true" />{hover.temp}</span>}
             {hover.hr != null && <span className="sleep-tl__tip-hr"><HeartPulse size={11} aria-hidden="true" />{hover.hr} bpm</span>}

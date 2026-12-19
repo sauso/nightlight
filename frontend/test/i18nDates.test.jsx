@@ -9,17 +9,31 @@
 //   - a language that finishes loading AFTER the first render still reaches the formatters (the display is in the memo's
 //     dependencies)                                                                                  "reaches a language that loads late"
 //   - the clip date picker's month and weekday initials are French, and English keeps its S M T W T F S      "the clip date picker"
-//   - the report range and the night strip's weekday are French                                       "the report title and a slot"
+//   - the report range and a slot's name are French                                                   "the report title and a slot"
+//   - the WHOLE report page under the real provider: the two extreme nights, the "changes are against" line     "the report page"
+//   - a typical bedtime tile and the "changes are against" sentence take the display                    "typical times"
+//   - the timelapse card's date, on the hero button and in its accessible name                          "the timelapse card"
+//   - the hook's time() and dateTime() are bound to the display too                                    "useHomeTime follows the language"
 //
 // NOT TESTED: a real browser's own language list (jsdom answers en-US), the staging build, a real French reader, the week start (it
-// stays on the browser and is not touched), the PDF (phase 7), relative ages, durations and decimals (3b, 3c).
-import { describe, test, expect } from 'vitest';
+// stays on the browser and is not touched), the PDF (phase 7), relative ages, durations and decimals (3b, 3c); the About page's
+// build date (numeric, and the suite's pinned en-AU is day-first like French, so no fixture here can tell the two apart); the
+// score card's "final at" time and SleepDetail's timeline ticks (their four stub-French test files pin English dates on purpose and
+// the real ticks need a full night fixture: read, not run, here).
+afterEach(() => vi.restoreAllMocks());
+import { describe, test, expect, vi, afterEach } from 'vitest';
 import { render, renderHook, screen, fireEvent, waitFor } from '@testing-library/react';
+import { Routes, Route } from 'react-router-dom';
+import { renderAs, ADMIN } from './helpers/render.jsx';
+import { weekReport } from './helpers/reportFixtures.js';
+import { api } from '../src/lib/api.js';
+import SleepReport from '../src/pages/SleepReport.jsx';
+import TimelapseCard from '../src/components/TimelapseCard.jsx';
 import { I18nProvider } from '../src/lib/I18nContext.jsx';
 import { useHomeTime } from '../src/lib/useHomeTime.js';
 import { DEVICE_LANGUAGE_KEY } from '../src/lib/i18n.js';
 import { displayLocale } from '../src/lib/displayLocale.js';
-import { periodTitle, slotLabel, slotName } from '../src/lib/reportFormat.js';
+import { periodTitle, slotLabel, slotName, typicalText, comparedWithText } from '../src/lib/reportFormat.js';
 import ClipDatePicker from '../src/components/ClipDatePicker.jsx';
 
 // A device whose last choice was French; no auth, so the provider reads the device's language.
@@ -46,6 +60,10 @@ describe('#1282 phase 3a: dates follow the app language', () => {
     const when = new Date(Date.UTC(2026, 0, 5, 15, 12));
     expect(french.result.current.day(when, { weekday: 'long' })).toBe('lundi');
     expect(french.result.current.dayKey(when)).toBe('2026-01-05');
+    // time() and dateTime() are bound to it as well, and the clock form is the browser's (the pinned en-AU suite is 12-hour).
+    expect(french.result.current.time(when)).toMatch(/3.12/);
+    expect(french.result.current.dateTime(when, { weekday: 'long', hour: 'numeric', minute: '2-digit' })).toMatch(/^lundi/);
+    expect(english.result.current.dateTime(when, { weekday: 'long', hour: 'numeric', minute: '2-digit' })).toMatch(/^Monday/);
   });
 
   test('★ the formatters reach a language that loads late (the display sits in the memo\'s dependencies)', async () => {
@@ -87,5 +105,48 @@ describe('#1282 phase 3a: dates follow the app language', () => {
     expect(slotLabel('week', '2026-01-05', 0, fr)).toEqual({ top: 'lun.', bottom: '5' });
     expect(slotLabel('week', '2026-01-05', 0).top).toMatch(/^Mon/);
     expect(slotName({ date: '2026-01-05', kind: 'gap', words: 'x' }, fr)).toMatch(/^lun\. 5, 5 janv\./);
+  });
+
+  test('★ typical times: a bedtime tile and the "changes are against" sentence take the display (English with none)', () => {
+    // 450 minutes after noon is 19:30. A 24-hour French display prints it so; with no display the English path is untouched.
+    const fr24 = { locale: 'fr', hourCycle: 'h23' };
+    expect(typicalText('onset_clock', 450, fr24)).toMatch(/19.30/);
+    expect(typicalText('onset_clock', 450)).toMatch(/7:30/);
+    expect(typicalText('wake_clock', 450, fr24)).toMatch(/19.30/);
+    // Numbers that are not clocks never depend on the display.
+    expect(typicalText('score', 81.4, fr24)).toBe('81');
+    const report = weekReport();
+    expect(comparedWithText(report, 'week', displayLocale('fr', { languages: [], hourCycle: 'h12' }))).toMatch(/oct\./);
+    expect(comparedWithText(report, 'week')).toMatch(/Oct/);
+    expect(comparedWithText(report, 'week')).not.toMatch(/oct\./);
+  });
+
+  test('★ the report page under the real provider: the two extreme nights and the comparison line are French, with no mocks', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue(weekReport());
+    const Wrapper = frenchProvider();
+    const view = renderAs({ ...ADMIN, language: 'fr' }, <Wrapper><Routes><Route path="/children/:id/reports" element={<SleepReport />} /></Routes></Wrapper>,
+      { kids: [{ id: 'kid-1', name: 'Child' }], settings: { timezone: 'UTC', language: 'fr' }, route: '/children/kid-1/reports' });
+    // The best night is Saturday 7 November, the worst Thursday 5 November (reportFixtures).
+    await waitFor(() => expect(view.container.querySelector('.report-links')).not.toBeNull());
+    await waitFor(() => expect(view.container.querySelector('.report-links').textContent).toMatch(/sam\. 7 nov\./));
+    const links = view.container.querySelector('.report-links').textContent;
+    expect(links).toMatch(/jeu\. 5 nov\./);
+    expect(links).not.toMatch(/Sat|Thu|Nov\b/);
+    // The line under the figures: the previous week's range, 26 Oct to 1 Nov, in French.
+    const hints = [...view.container.querySelectorAll('.report-hint')].map((el) => el.textContent).join(' | ');
+    expect(hints).toMatch(/oct\./);
+    expect(hints).not.toMatch(/\bOct\b/);
+  });
+
+  test('★ the timelapse card: the night\'s date on the hero button and in its accessible name is French', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue([{ id: 't-1', night_date: '2026-09-01', duration_s: 42 }]);
+    vi.spyOn(api, 'url').mockImplementation((p) => `http://host${p}`);
+    const Wrapper = frenchProvider();
+    const view = renderAs({ ...ADMIN, language: 'fr' }, <Wrapper><TimelapseCard childId="kid-1" nightDate="2026-09-01" /></Wrapper>, { settings: { timezone: 'UTC', language: 'fr' } });
+    // Tuesday 1 September: "mar. 1 sept." in French (never "Tue, 1 Sept").
+    await waitFor(() => expect(view.container.querySelector('.timelapse-hero__meta')?.textContent).toMatch(/mar\./));
+    const meta = view.container.querySelector('.timelapse-hero__meta').textContent;
+    expect(meta).not.toMatch(/Tue|Sept?\b/);
+    expect(view.container.querySelector('.timelapse-hero').getAttribute('aria-label')).toMatch(/mar\./);
   });
 });

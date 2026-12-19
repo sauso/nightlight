@@ -3,7 +3,7 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { ArrowDown, ArrowRight, ArrowUp, ChevronLeft, ChevronRight, Download, Minus, Moon } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useCameras } from '../lib/CamerasContext.jsx';
-import { useHomeTime } from '../lib/useHomeTime.js';
+import { useDisplay, useHomeTime } from '../lib/useHomeTime.js';
 import AppHeader from '../components/AppHeader.jsx';
 import LoadFailed from '../components/LoadFailed.jsx';
 import NavRow from '../components/NavRow.jsx';
@@ -214,6 +214,7 @@ function EmptyReport() {
 
 function ReportBody({ report, kind, childId }) {
   const t = useT();
+  const display = useDisplay();
   const { summary, nights } = report;
   const model = useMemo(() => chartModel(report), [report]);
   const gaps = gapSummary(model.slots);
@@ -235,7 +236,7 @@ function ReportBody({ report, kind, childId }) {
             <dl className="report-tiles">
               {tiles.map((tile) => <Tile key={tile.spec.key} spec={tile.spec} figure={tile.figure} comparison={tile.comparison} counted={counted} />)}
             </dl>
-            <p className="report-hint">{comparedWithText(report, kind)}</p>
+            <p className="report-hint">{comparedWithText(report, kind, display)}</p>
           </section>
           <Extremes summary={summary} childId={childId} />
         </>
@@ -274,7 +275,8 @@ function Insufficient({ text }) {
 // the server calls not ready says why in words (notReadyWords), never a dash or a zero.
 function Tile({ spec, figure, comparison, counted }) {
   const t = useT();
-  const text = figure?.ready ? typicalText(spec.key, figure.value) : null;
+  const display = useDisplay();
+  const text = figure?.ready ? typicalText(spec.key, figure.value, display) : null;
   if (text === null) {
     return (
       <div className="report-tile">
@@ -309,13 +311,14 @@ function Tile({ spec, figure, comparison, counted }) {
 // The two ends of the period, each a link to that night. Hidden when the server sends neither (fewer nights than it will rank).
 // Which rows and what they say is extremeRows (lib/reportFormat.js), shared with the PDF.
 function Extremes({ summary, childId }) {
+  const display = useDisplay();
   const rows = extremeRows(summary);
   if (!rows.length) return null;
   return (
     <div className="card report-links">
       {rows.map(({ night, label, value }) => (
         <NavRow key={label} to={`/children/${childId}/sleep?date=${night.date}`} Icon={Moon} label={label}
-          sub={formatDayKey(night.date, { weekday: 'short', day: 'numeric', month: 'short' })} value={value} />
+          sub={formatDayKey(night.date, { weekday: 'short', day: 'numeric', month: 'short' }, display)} value={value} />
       ))}
     </div>
   );

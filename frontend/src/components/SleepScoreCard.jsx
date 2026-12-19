@@ -198,7 +198,7 @@ function ScoreBreakdown({ night, score, fromSaved, zone, unit, onClose }) {
   const capped = cappedText(score, t);
   const lowConfidence = lowConfidenceText(score, t);
   const end = utcDate(night.window_end);
-  const finalAt = end ? formatInZone(new Date(end.getTime() + PROVISIONAL_CHECK_HOURS * 60 * 60 * 1000), zone, TIME) : null;
+  const finalAt = end ? formatInZone(new Date(end.getTime() + PROVISIONAL_CHECK_HOURS * 60 * 60 * 1000), zone, TIME, false, display) : null;
   const numbers = nightNumbers(night, score, zone, unit, t, display);
   return (
     <Modal title={t('sleepScoreCard.why')} onClose={onClose} wide>

@@ -5,7 +5,8 @@
 // shape of date the app prints ("English is byte-identical" below). Another language gets its own names and order, and keeps the
 // BROWSER's clock form ("a French app on an English browser keeps 12 hours").
 //
-// NOT TESTED: a real browser's language list (the lists here are injected; jsdom answers en-US); the week start (untouched, it
+// NOT TESTED: a real browser's language list (the lists here are injected; jsdom answers en-US); an engine that reports only
+// `hour12` and not `hourCycle` (that fallback in browserHourCycle is read, not run: it needs a fake Intl); the week start (untouched, it
 // still comes from the browser in reportFormat.localeWeekStart); right-to-left languages (none are listed).
 import { describe, test, expect } from 'vitest';
 import { displayLocale, dateFormatter, weekdayInitials, ENGLISH_DISPLAY } from '../src/lib/displayLocale.js';
@@ -21,10 +22,20 @@ describe('#1282 displayLocale: which locale', () => {
     expect(ENGLISH_DISPLAY.hourCycle).toBeUndefined();
   });
 
-  test('★ another language uses the browser\'s own tag for that language, so its region keeps its conventions, and lends no hour cycle', () => {
+  test('★ another language uses the browser\'s own tag for that language, so its region keeps its conventions, AND still lends the browser\'s clock form', () => {
+    // The review of phase 3a found the first version lent nothing here: fr-CA is 24-hour, so an English-US browser that merely LISTS
+    // French second flipped from 12 to 24 hours the moment French was picked. The hour cycle is the browser's primary, always.
     const d = displayLocale('fr', { languages: ['en-US', 'fr-CA', 'fr'], hourCycle: 'h12' });
     expect(d.locale).toBe('fr-CA');
-    expect(d.hourCycle).toBeUndefined();
+    expect(d.hourCycle).toBe('h12');
+    expect(dateFormatter(d, { timeZone: 'UTC', hour: 'numeric', minute: '2-digit' }).format(NOON)).toMatch(/^3\D+12\D+p\.m\./);
+  });
+
+  test('with no injected environment it reads the real browser: a French display with a real locale and a real hour cycle', () => {
+    const d = displayLocale('fr');
+    expect(d).not.toBe(ENGLISH_DISPLAY);
+    expect(String(d.locale)).toMatch(/^fr/);
+    expect(d.hourCycle).toMatch(/^h(11|12|23|24)$/);
   });
 
   test('★ a language the browser does not list uses the bare code and borrows the BROWSER\'s clock form (12 or 24 hour)', () => {
@@ -37,6 +48,8 @@ describe('#1282 displayLocale: which locale', () => {
     expect(displayLocale('fr', { languages: [null, 7, {}, 'fr-FR'], hourCycle: 'h12' }).locale).toBe('fr-FR');
     expect(displayLocale('zz', { languages: ['en-US'], hourCycle: 'h12' })).toBe(ENGLISH_DISPLAY);
     expect(displayLocale('fr', { languages: ['fr-ZZ-bogus-@@'], hourCycle: 'h12' }).locale).toBe('fr');
+    // A malformed tag does not hide a good one that comes after it in the same language.
+    expect(displayLocale('fr', { languages: ['fr-ZZ-bogus-@@', 'fr-CA'], hourCycle: 'h12' }).locale).toBe('fr-CA');
   });
 });
 
@@ -89,8 +102,18 @@ describe('#1282 dateFormatter: what it prints', () => {
     // A caller that asks for hour12 / hourCycle itself keeps it.
     expect(dateFormatter({ locale: 'fr', hourCycle: 'h12' }, { ...time, hour12: false }).format(NOON)).toMatch(/15.12/);
     expect(dateFormatter({ locale: 'fr', hourCycle: 'h12' }, { ...time, hourCycle: 'h23' }).format(NOON)).toMatch(/15.12/);
-    // No hour in the format: nothing to lend, and the date prints as it does without it.
-    expect(dateFormatter({ locale: 'fr', hourCycle: 'h12' }, { timeZone: 'UTC', month: 'long' }).format(NOON)).toBe('janvier');
+    // No hour in the format: nothing is lent (the formatter really has no hour cycle), and the date prints as it does without it.
+    const dateOnly = dateFormatter({ locale: 'fr', hourCycle: 'h12' }, { timeZone: 'UTC', month: 'long' });
+    expect(dateOnly.format(NOON)).toBe('janvier');
+    expect(dateOnly.resolvedOptions().hourCycle).toBeUndefined();
+    // No options at all (the About page's build date) is a plain date in the language, not a throw.
+    expect(dateFormatter({ locale: 'fr', hourCycle: 'h12' }).format(NOON)).toBe(new Intl.DateTimeFormat('fr').format(NOON));
+  });
+
+  test('a timeStyle counts as asking for a time, so the browser\'s clock form is lent to it too', () => {
+    const styled = dateFormatter({ locale: 'fr', hourCycle: 'h12' }, { timeZone: 'UTC', timeStyle: 'short' });
+    expect(styled.format(NOON)).toMatch(/PM/i);
+    expect(dateFormatter({ locale: 'fr', hourCycle: 'h23' }, { timeZone: 'UTC', timeStyle: 'short' }).format(NOON)).toMatch(/15.12/);
   });
 });
 

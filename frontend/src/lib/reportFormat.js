@@ -132,13 +132,13 @@ const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const tenths = (v) => String(Math.round(v * 10) / 10);
 
 // The typical value as printed in a tile, or null when there is none (never "0", never "NaN").
-export function typicalText(key, value) {
+export function typicalText(key, value, display = ENGLISH_DISPLAY) {
   if (!isNum(value)) return null;
   switch (key) {
     case 'score': return String(Math.round(value));
     case 'wake_count': return tenths(value);
     case 'onset_clock':
-    case 'wake_clock': return clockText(value);
+    case 'wake_clock': return clockText(value, display);
     default: return minutesText(value);
   }
 }
@@ -389,9 +389,9 @@ export function insufficientText(kind, { counted, inPeriod }) {
 }
 
 // The line under the figures: which period the changes are against.
-export const comparedWithText = (report, kind) => (
+export const comparedWithText = (report, kind, display = ENGLISH_DISPLAY) => (
   report.previous
-    ? `Changes are against ${periodTitle(kind, report.previous.from, report.previous.to)}.`
+    ? `Changes are against ${periodTitle(kind, report.previous.from, report.previous.to, display)}.`
     : `There is no earlier ${periodWord(kind)} with saved nights to compare with.`
 );
 
