@@ -128,7 +128,7 @@ const M = MARKED;
 const SEAMS = [
   'Nursery cam', 'Spare room', 'Hall cam', 'Garage cam', 'Camera A', 'Camera B', 'Camera C', 'Robin', 'Child B', 'nacho',
   'A server message', 'This move cannot be saved.', 'Failed to fetch',
-  '22.5°C', '45%', '1:05', 'ONVIF', 'PTZ', '·', '0', '4', 'rtsp://192.168.1.2/main',
+  '22,5°C', '45%', '1:05', 'ONVIF', 'PTZ', '·', '0', '4', 'rtsp://192.168.1.2/main',
   'Back to § Settings', 'English', 'Français', 'Chrome on Windows', 'Safari on iPhone', 'Nacho Leone', 'Leone',
   '✓', '✕', '×', 'NL', 'NA', 'C', 'S', 'SA', 'R', 'Y',
 ];

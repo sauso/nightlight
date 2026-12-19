@@ -329,7 +329,7 @@ describe('#1282 phase 2f-2: ★ ESPHome page, every state', () => {
     expect(list).toHaveTextContent(fill('esphome.on'));
     expect(list).toHaveTextContent(fill('esphome.off'));
     expect(list.textContent).not.toContain(`${M}something_new`); // a category the page does not know is not shown at all
-    assertMarked(document.body, [...entities.map((e) => e.name), 'idle', '70 bpm', '14.3', '20 s ago', '2 min ago', '1 min ago', '5 s ago', '59 s ago', '1 s ago', '2 s ago', '3 s ago']);
+    assertMarked(document.body, [...entities.map((e) => e.name), 'idle', '70 bpm', '14,3', '20 s ago', '2 min ago', '1 min ago', '5 s ago', '59 s ago', '1 s ago', '2 s ago', '3 s ago']);
     view.unmount();
     vi.restoreAllMocks();
 
@@ -529,8 +529,8 @@ describe('#1282 phase 2f-2: ★ ESPHome page, every state', () => {
     expect(box.querySelector('.camera-tile__sub code')).toHaveTextContent('device');
     expect(within(box).getByLabelText(fill('esphome.export.from'))).toBeInTheDocument();
     expect(within(box).getByLabelText(fill('esphome.export.to'))).toBeInTheDocument();
-    // 7 sensors for 7 days is a few MB: the figure and its unit are a formatted size and stay as they are.
-    expect(box).toHaveTextContent(/§ 7 days, roughly [\d.]+ MB\./);
+    // 7 sensors for 7 days is a few MB: the size is a phrase (size.mb) with the language's decimal separator.
+    expect(box).toHaveTextContent(/§ 7 days, roughly [\d,.]+ MB\./);
     assertMarked(document.body, ['7 days']);
 
     const from = within(box).getByLabelText(fill('esphome.export.from'));
@@ -901,7 +901,7 @@ describe('#1282 phase 2f-2: ★ room climate page, every state', () => {
       await ready();
       await screen.findByLabelText(fill('roomClimate.temperatureSensor'));
       expect(screen.getByLabelText(fill('roomClimate.humiditySensor'))).toBeInTheDocument();
-      const [temp, hum] = info.status.temperature === 'ok' ? [fill('roomClimate.reporting', { reading: '22.0°C' }), fill('roomClimate.reporting', { reading: '45%' })]
+      const [temp, hum] = info.status.temperature === 'ok' ? [fill('roomClimate.reporting', { reading: '22,0°C' }), fill('roomClimate.reporting', { reading: '45%' })]
         : [info.status.temperature === 'waiting' ? fill('roomClimate.waiting') : fill('roomClimate.missing'), info.status.humidity === 'waiting' ? fill('roomClimate.waiting') : fill('roomClimate.missing')];
       expect(document.body).toHaveTextContent(temp);
       expect(document.body).toHaveTextContent(hum);
