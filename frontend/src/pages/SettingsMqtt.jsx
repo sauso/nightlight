@@ -7,6 +7,7 @@ import MqttDiscovery from '../components/MqttDiscovery.jsx';
 import UnsavedNotice from '../components/UnsavedNotice.jsx';
 import { loadDraft } from '../lib/formDraft.js';
 import { useDraftKey, useFormDraft } from '../lib/useFormDraft.js';
+import { useT } from '../lib/I18nContext.jsx';
 
 // What a reload-surviving draft may store (#377). NOT the password, and NOT the certificate text: the box takes
 // arbitrary pasted text and the page itself warns against pasting a private key into it, so it is kept out of
@@ -14,6 +15,7 @@ import { useDraftKey, useFormDraft } from '../lib/useFormDraft.js';
 const DRAFT_FIELDS = ['mqtt_enabled', 'mqtt_host', 'mqtt_port', 'mqtt_username', 'mqtt_tls', 'mqtt_tls_verify'];
 
 export default function SettingsMqtt() {
+  const t = useT();
   const draftKey = useDraftKey('settings:mqtt');
   // Read once on mount: edits typed before a background reload, or before a visit to another screen.
   const [restoredDraft] = useState(() => loadDraft(draftKey, DRAFT_FIELDS));
@@ -125,18 +127,17 @@ export default function SettingsMqtt() {
 
   return (
     <>
-      <AppHeader title="MQTT" back={{ to: '/settings/integrations', label: 'Integrations' }} />
+      <AppHeader title="MQTT" back={{ to: '/settings/integrations', label: t('settings.hub.integrations.label') }} />
       <main className="app-main">
         {error && <div className="error-banner">{error}</div>}
-        {saved && <div className="saved-banner">Saved ✓</div>}
+        {saved && <div className="saved-banner">{t('mqtt.saved')}</div>}
         {unsaved && (
           <UnsavedNotice restored={restored} onDiscard={discardChanges}
-            note="The password and the certificate text are not kept if this page reloads; enter them again." />
+            note={t('mqtt.draftNotice')} />
         )}
 
         <div className="page-intro">
-              Optional — connects to your existing MQTT broker (e.g. from Home Assistant /
-              Zigbee2MQTT) to show temperature and humidity on each camera.
+              {t('mqtt.intro')}
         </div>
         {/* Find my broker. A pick only FILLS the form (host, port, TLS); nothing is saved until Save, and the login is always typed
             by the person (the search never tries one). `picked` is forgotten as soon as the host box no longer holds what was picked. */}
@@ -148,19 +149,19 @@ export default function SettingsMqtt() {
             matches it (code review of #1261: after a port edit it still said the old port). */}
         {picked && form.mqtt_host === picked.ip && String(form.mqtt_port) === String(picked.port) && !!form.mqtt_tls === picked.tls && (
           <div className="page-intro" role="status">
-            Filled in from your search: {picked.ip}:{picked.port}{picked.tls ? ' with TLS' : ''}. Nothing is saved until you press Save.
-            {picked.needsLogin && ' This broker needs a username and password. For the Home Assistant Mosquitto add-on, use a Home Assistant user.'}
-            {picked.open && ' This broker accepts connections with no login at all, so anyone on your network can publish to it.'}
-            {picked.tls && ' Nightlight checks the broker’s certificate: if it is self-signed, add its certificate below or turn off checking.'}
+            {picked.tls ? t('mqtt.pickedTls', { host: picked.ip ?? '', port: picked.port ?? '' }) : t('mqtt.picked', { host: picked.ip ?? '', port: picked.port ?? '' })}
+            {picked.needsLogin && t('mqtt.pickedLogin')}
+            {picked.open && t('mqtt.pickedOpen')}
+            {picked.tls && t('mqtt.pickedCertificate')}
           </div>
         )}
         <form onSubmit={save}>
           <div className="card">
-            <h2 className="card-heading">Broker</h2>
-            <SwitchRow label="Enable MQTT" checked={!!form.mqtt_enabled}
+            <h2 className="card-heading">{t('mqtt.broker')}</h2>
+            <SwitchRow label={t('mqtt.enable')} checked={!!form.mqtt_enabled}
               onChange={(e) => setForm({ ...form, mqtt_enabled: e.target.checked })} />
             <div className="field">
-              <label htmlFor="mqtt-host">Broker host</label>
+              <label htmlFor="mqtt-host">{t('mqtt.host')}</label>
               <input
                 id="mqtt-host"
                 placeholder="e.g. 192.168.1.50"
@@ -169,7 +170,7 @@ export default function SettingsMqtt() {
               />
             </div>
             <div className="field">
-              <label htmlFor="mqtt-port">Broker port</label>
+              <label htmlFor="mqtt-port">{t('mqtt.port')}</label>
               <input
                 id="mqtt-port"
                 type="number"
@@ -184,7 +185,7 @@ export default function SettingsMqtt() {
               />
             </div>
             <div className="field">
-              <label htmlFor="mqtt-username">Username (optional)</label>
+              <label htmlFor="mqtt-username">{t('mqtt.username')}</label>
               <input
                 id="mqtt-username"
                 value={form.mqtt_username || ''}
@@ -192,31 +193,29 @@ export default function SettingsMqtt() {
               />
             </div>
             <div className="field">
-              <label htmlFor="mqtt-password">Password (optional)</label>
+              <label htmlFor="mqtt-password">{t('mqtt.password')}</label>
               <input
                 id="mqtt-password"
                 type="password"
-                placeholder={passwordSet ? 'Leave blank to keep current password' : ''}
+                placeholder={passwordSet ? t('mqtt.keepPassword') : ''}
                 value={form.mqtt_password || ''}
                 onChange={(e) => setForm({ ...form, mqtt_password: e.target.value })}
               />
             </div>
 
             {/* TLS (#537). Off by default: a plain mqtt:// connection, as before. */}
-            <SwitchRow label="Use TLS (mqtts://)" checked={!!form.mqtt_tls}
+            <SwitchRow label={t('mqtt.useTls')} checked={!!form.mqtt_tls}
               onChange={(e) => setForm({ ...form, mqtt_tls: e.target.checked })}>
-              Encrypts the connection, including the username and password. Your broker must have TLS turned on,
-              usually on port 8883. With the port left blank, 8883 is used when this is on.
+              {t('mqtt.tlsHelp')}
             </SwitchRow>
             {form.mqtt_tls && (
               <>
-                <SwitchRow label="Verify the broker's certificate" checked={!!form.mqtt_tls_verify}
+                <SwitchRow label={t('mqtt.verifyCertificate')} checked={!!form.mqtt_tls_verify}
                   onChange={(e) => setForm({ ...form, mqtt_tls_verify: e.target.checked })}>
-                  Keep this on. Turned off, the connection is still encrypted but Nightlight no longer checks who
-                  it is talking to, so anyone on your network who answers as the broker is trusted.
+                  {t('mqtt.verifyHelp')}
                 </SwitchRow>
                 <div className="field" style={{ marginBottom: 0 }}>
-                  <label htmlFor="mqtt-tls-ca">CA certificate (optional)</label>
+                  <label htmlFor="mqtt-tls-ca">{t('mqtt.caCertificate')}</label>
                   <textarea
                     id="mqtt-tls-ca"
                     rows={6}
@@ -231,11 +230,7 @@ export default function SettingsMqtt() {
                   />
                   {caError && <div className="error-banner" role="alert" style={{ marginTop: 8 }}>{caError}</div>}
                   <div id="mqtt-tls-ca-help" className="camera-tile__sub" style={{ marginTop: 6 }}>
-                    Only needed when your broker uses a certificate from your own authority or a self-signed one.
-                    Paste the certificate of the authority that signed it (or, for a self-signed broker, the broker's
-                    own certificate) in PEM form. Leave blank to
-                    trust the usual public authorities. When filled in, only this certificate is trusted for this
-                    connection. A certificate is not a secret; never paste a private key here.
+                    {t('mqtt.caHelp')}
                   </div>
                 </div>
               </>
@@ -245,18 +240,18 @@ export default function SettingsMqtt() {
           {/* Why it is not connected, in words (#537). Nothing is shown while it is connected or switched off. */}
           {status?.enabled && !status.connected && status.error && (
             <div className="error-banner" role="status" style={{ marginBottom: 12 }}>
-              Not connected: {status.error}
+              {t('mqtt.notConnected', { reason: status.error ?? '' })}
             </div>
           )}
           {status?.enabled && status.connected && (
             <div className="camera-tile__sub" style={{ marginBottom: 12 }}>
-              Connected{status.tls ? ' over TLS' : ''}.
+              {status.tls ? t('mqtt.connectedTls') : t('mqtt.connected')}
             </div>
           )}
 
           <div className="form-actions">
             <button className="btn btn-primary" type="submit" disabled={busy}>
-              {busy ? 'Saving…' : 'Save changes'}
+              {busy ? t('mqtt.saving') : t('mqtt.saveChanges')}
             </button>
           </div>
         </form>

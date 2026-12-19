@@ -1,5 +1,7 @@
 // Pure helpers for the ESPHome settings page and the Integrations hub row (#506). No React, no network, so every rule
 // here can be tested on its own.
+import { createTranslator, ENGLISH, tk } from './i18n.js';
+const english = createTranslator(ENGLISH);
 
 // The server's cap on devices (routes/esphome.js: "A maximum of 8 devices is supported."). The server enforces it;
 // this only lets the page say so before Add instead of after.
@@ -19,17 +21,18 @@ export function validRetention(value) {
 // there) the server may not retry. An unknown state is shown as plain text rather than hidden, so a state a newer
 // server adds is visible instead of silently blank.
 const STATE_BADGES = {
-  connected: { text: 'Connected', cls: 'status-badge--ok' },
-  connecting: { text: 'Connecting', cls: 'status-badge--off' },
-  disconnected: { text: 'Disconnected', cls: 'status-badge--bad' },
-  failed: { text: 'Failed', cls: 'status-badge--bad' },
-  disabled: { text: 'Off', cls: 'status-badge--off' },
+  connected: { text: tk('integrations.connected'), cls: 'status-badge--ok' },
+  connecting: { text: tk('esphome.state.connecting'), cls: 'status-badge--off' },
+  disconnected: { text: tk('integrations.disconnected'), cls: 'status-badge--bad' },
+  failed: { text: tk('esphome.state.failed'), cls: 'status-badge--bad' },
+  disabled: { text: tk('integrations.off'), cls: 'status-badge--off' },
 };
-export function stateBadge(device) {
-  if (device?.enabled === false) return STATE_BADGES.disabled;
+export function stateBadge(device, t = english) {
+  if (device?.enabled === false) return { ...STATE_BADGES.disabled, text: t(STATE_BADGES.disabled.text) };
   const state = device?.status?.state;
-  if (!state) return { text: 'Unknown', cls: 'status-badge--off' };
-  return STATE_BADGES[state] || { text: String(state), cls: 'status-badge--off' };
+  if (!state) return { text: t('esphome.state.unknown'), cls: 'status-badge--off' };
+  const badge = Object.hasOwn(STATE_BADGES, state) ? STATE_BADGES[state] : null;
+  return badge ? { ...badge, text: t(badge.text) } : { text: String(state), cls: 'status-badge--off' };
 }
 
 // Off and an unrecognised state have no connection activity to animate.
@@ -46,14 +49,14 @@ export function stateDot(device) {
 // while connecting, disconnected, failed and disabled EVEN WITH a key configured (a plan-review finding, verified in
 // esphomeManager.js). So "not encrypted: readings can be read on your network" is claimed only for a connected plaintext
 // session, and every other state reports what is configured instead of what is not (yet) happening.
-export function encryptionNote(device) {
+export function encryptionNote(device, t = english) {
   const status = device?.status;
   if (status?.state === 'connected') {
     return status.encrypted === true
-      ? { text: 'Encrypted', warn: false }
-      : { text: 'Not encrypted: anyone on your network can read these readings.', warn: true };
+      ? { text: t('esphome.encrypted'), warn: false }
+      : { text: t('esphome.notEncrypted'), warn: true };
   }
-  return { text: device?.key_set ? 'Encryption key set' : 'No encryption key', warn: false };
+  return { text: device?.key_set ? t('esphome.keySet') : t('esphome.noKey'), warn: false };
 }
 
 // The badge on the Integrations hub row, from the whole device list: nothing to monitor -> Off; every ENABLED device
@@ -118,18 +121,18 @@ export const dayString = (ms) => new Date(ms).toISOString().slice(0, 10);
 // The request for a range of whole UTC days, both included. The server's `to` is EXCLUSIVE, so the day AFTER the last
 // one is sent. Dates are UTC days on purpose: the file's own times are UTC, and nothing here may assume the timezone
 // of whoever installed this. Returns { ok: true, from, to, days, bytes } or { ok: false, error }.
-export function exportRange(fromDay, toDay, entityCount) {
+export function exportRange(fromDay, toDay, entityCount, t = english) {
   const from = parseDay(fromDay);
   const to = parseDay(toDay);
-  if (!Number.isFinite(from) || !Number.isFinite(to)) return { ok: false, error: 'Choose a start and an end date.' };
-  if (to < from) return { ok: false, error: 'The end date is before the start date.' };
+  if (!Number.isFinite(from) || !Number.isFinite(to)) return { ok: false, error: t('esphome.export.chooseDates') };
+  if (to < from) return { ok: false, error: t('esphome.export.endBeforeStart') };
   const days = Math.round((to - from) / DAY_MS) + 1;
-  if (days > EXPORT_MAX_DAYS) return { ok: false, error: `Choose no more than ${EXPORT_MAX_DAYS} days.` };
+  if (days > EXPORT_MAX_DAYS) return { ok: false, error: t('esphome.export.tooManyDays', { count: EXPORT_MAX_DAYS }) };
   const bytes = exportBytesPerDay(entityCount) * days;
   if (bytes > EXPORT_BUDGET_BYTES) {
     const longest = exportLongestDays(entityCount);
     const n = Math.max(1, Number(entityCount) || 0);
-    return { ok: false, error: `This device has ${n} entities, so ${days} days could be too large to open here. Try up to ${longest} day${longest === 1 ? '' : 's'}, or use the API for a longer range.` };
+    return { ok: false, error: t('esphome.export.tooLarge', { count: longest, entities: n, days, longest }) };
   }
   return { ok: true, from: fromDay, to: dayString(to + DAY_MS), days, bytes };
 }

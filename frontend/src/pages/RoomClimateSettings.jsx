@@ -7,6 +7,9 @@ import AppHeader from '../components/AppHeader.jsx';
 import NotFound from './NotFound.jsx';
 import LoadFailed from '../components/LoadFailed.jsx';
 import { loadState } from '../lib/loadState.js';
+import { useT } from '../lib/I18nContext.jsx';
+import { tk } from '../lib/i18n.js';
+import { bold, markedParts } from '../lib/i18nParts.jsx';
 
 // Where one camera's room temperature and humidity come from: its MQTT topic (the default) or ESPHome sensors. One source
 // per camera, no fallback: an ESPHome camera never also reads its MQTT topic, so a silent sensor leaves a gap in the chart
@@ -14,8 +17,8 @@ import { loadState } from '../lib/loadState.js';
 // Instant-save like the Nightlight Camera screen (no Save button): each change is one request, sent in order. Choosing
 // "MQTT topic" clears both ESPHome sensors on the server; the topic itself was never removed.
 const STATUS_WORDS = {
-  waiting: 'Not reporting right now. Nothing is stored until it does; Nightlight does not switch to the MQTT topic.',
-  missing: 'No ESPHome device reports this sensor any more. Pick another, or switch back to the MQTT topic.',
+  waiting: tk('roomClimate.waiting'),
+  missing: tk('roomClimate.missing'),
 };
 
 function reading(kind, value, tempUnit) {
@@ -24,9 +27,10 @@ function reading(kind, value, tempUnit) {
   return `${(tempUnit === 'F' ? (value * 9) / 5 + 32 : value).toFixed(1)}°${tempUnit}`;
 }
 
-const optionText = (e) => `${e.name || 'Sensor'} · ${e.device}${Number.isFinite(e.value) ? ` (${e.value} ${e.unit})` : ''}`;
+const optionText = (e, t) => `${e.name || t('roomClimate.sensor')} · ${e.device}${Number.isFinite(e.value) ? ` (${e.value} ${e.unit})` : ''}`;
 
 export default function RoomClimateSettings() {
+  const t = useT();
   const { id } = useParams();
   const { cameras, loaded: camerasLoaded, error: camerasError, refresh } = useCameras();
   const { settings } = useSettings();
@@ -96,17 +100,17 @@ export default function RoomClimateSettings() {
     });
   }
 
-  const back = { to: `/cameras/${id}`, label: 'Camera' };
+  const back = { to: `/cameras/${id}`, label: t('roomClimate.camera') };
   const missing = !cam ? loadState({ loaded: camerasLoaded, error: camerasError, count: 0 }) : null;
   if (missing === 'empty') return <NotFound />;
   if (missing === 'error') {
-    return (<><AppHeader title="Room climate" back={back} /><main className="app-main"><LoadFailed what="this camera" error={camerasError} onRetry={refresh} /></main></>);
+    return (<><AppHeader title={t('roomClimate.title')} back={back} /><main className="app-main"><LoadFailed what={t('roomClimate.thisCamera')} error={camerasError} onRetry={refresh} /></main></>);
   }
   if (!cam || (!info && !loadError)) {
-    return (<><AppHeader title="Room climate" back={back} /><main className="app-main"><div className="empty-state">Loading…</div></main></>);
+    return (<><AppHeader title={t('roomClimate.title')} back={back} /><main className="app-main"><div className="empty-state">{t('roomClimate.loading')}</div></main></>);
   }
   if (!info) {
-    return (<><AppHeader title="Room climate" back={back} /><main className="app-main"><LoadFailed what="this camera's room climate" error={loadError} onRetry={load} /></main></>);
+    return (<><AppHeader title={t('roomClimate.title')} back={back} /><main className="app-main"><LoadFailed what={t('roomClimate.thisClimate')} error={loadError} onRetry={load} /></main></>);
   }
 
   const tempUnit = settings?.temp_unit || 'C';
@@ -121,16 +125,15 @@ export default function RoomClimateSettings() {
         <label htmlFor={`rc-${kind}`}>{label}</label>
         <select id={`rc-${kind}`} value={chosen == null ? '' : String(chosen)}
           onChange={(e) => send({ [`${kind}_entity`]: e.target.value === '' ? null : Number(e.target.value) })}>
-          <option value="">{optional ? 'None' : 'Choose a sensor'}</option>
-          {gone && <option value={String(chosen)}>Sensor no longer reported</option>}
-          {list.map((e) => <option key={e.id} value={String(e.id)}>{optionText(e)}</option>)}
+          <option value="">{optional ? t('roomClimate.none') : t('roomClimate.chooseSensor')}</option>
+          {gone && <option value={String(chosen)}>{t('roomClimate.gone')}</option>}
+          {list.map((e) => <option key={e.id} value={String(e.id)}>{optionText(e, t)}</option>)}
         </select>
-        {status === 'ok' && <p className="camera-tile__sub room-climate__note" role="status">Reporting now: {reading(kind, info.now?.[kind], tempUnit)}</p>}
-        {(status === 'waiting' || status === 'missing') && <p className="camera-tile__sub room-climate__note" role="status">{STATUS_WORDS[status]}</p>}
+        {status === 'ok' && <p className="camera-tile__sub room-climate__note" role="status">{t('roomClimate.reporting', { reading: reading(kind, info.now?.[kind], tempUnit) ?? '' })}</p>}
+        {(status === 'waiting' || status === 'missing') && <p className="camera-tile__sub room-climate__note" role="status">{t(STATUS_WORDS[status])}</p>}
         {list.length === 0 && !gone && (
           <p className="camera-tile__sub room-climate__note">
-            No ESPHome {kind} sensors found. Add the device in Settings, Integrations, ESPHome. The sensor needs its
-            device class set to {kind} in the device&rsquo;s own configuration, and a unit of {kind === 'temperature' ? '°C or °F' : '%'}.
+            {t('roomClimate.noSensors', { kind: kind === 'temperature' ? t('roomClimate.temperature') : t('roomClimate.humidity'), unit: kind === 'temperature' ? '°C or °F' : '%' })}
           </p>
         )}
       </div>
@@ -139,30 +142,27 @@ export default function RoomClimateSettings() {
 
   return (
     <>
-      <AppHeader title="Room climate" back={back} />
+      <AppHeader title={t('roomClimate.title')} back={back} />
       <main className="app-main">
         {save.state === 'failed' ? (
-          <div className="error-banner" role="alert">Not saved. {save.message}</div>
+          <div className="error-banner" role="alert">{t('roomClimate.notSaved', { reason: save.message ?? '' })}</div>
         ) : (
-          <div className="save-flag">{save.state === 'saving' ? 'Saving…' : save.state === 'saved' ? 'Saved ✓' : ''}</div>
+          <div className="save-flag">{save.state === 'saving' ? t('roomClimate.saving') : save.state === 'saved' ? t('roomClimate.saved') : ''}</div>
         )}
-        {loadError && <div className="error-banner" role="alert">Couldn&rsquo;t refresh this page. What is shown may be out of date.</div>}
+        {loadError && <div className="error-banner" role="alert">{t('roomClimate.refreshFailed')}</div>}
 
-        <section className="card" aria-label="Where the room climate comes from">
-          <h2 className="card-heading">Where it comes from</h2>
+        <section className="card" aria-label={t('roomClimate.sourceAria')}>
+          <h2 className="card-heading">{t('roomClimate.sourceHeading')}</h2>
           <p className="camera-tile__sub">
-            The room temperature and humidity shown for this camera, charted, and averaged into each night. A camera uses one
-            source: choosing ESPHome sensors replaces its MQTT topic for both readings, and if a sensor goes quiet there is a gap,
-            not a switch back.
+            {t('roomClimate.sourceHelp')}
           </p>
           {info.overridden_by_nightlight_camera && (
             <p className="camera-tile__sub" role="status">
-              This camera&rsquo;s own sensors are on and supply its room climate. This choice takes effect once you switch that off
-              on the camera&rsquo;s Sensors screen.
+              {t('roomClimate.overridden')}
             </p>
           )}
           <div className="field">
-            <label htmlFor="rc-source">Source</label>
+            <label htmlFor="rc-source">{t('roomClimate.source')}</label>
             <select id="rc-source" value={mode} onChange={(e) => {
               const next = e.target.value;
               const prev = modeRef.current;
@@ -176,14 +176,13 @@ export default function RoomClimateSettings() {
               else if (next === 'mqtt') send({ off: false, temperature_entity: null, humidity_entity: null });
               else if (prev === 'off' && hasSensors) send({ off: false });
             }}>
-              <option value="mqtt">MQTT topic{info.has_mqtt_topic ? '' : ' (none set)'}</option>
-              <option value="esphome">ESPHome sensors</option>
-              <option value="off">Off</option>
+              <option value="mqtt">{info.has_mqtt_topic ? t('roomClimate.mqttTopic') : t('roomClimate.mqttTopicNone')}</option>
+              <option value="esphome">{t('roomClimate.esphomeSensors')}</option>
+              <option value="off">{t('roomClimate.off')}</option>
             </select>
             {mode === 'off' && (
               <p className="camera-tile__sub room-climate__note">
-                Nothing is read or stored for this camera&rsquo;s room climate, and no temperature or humidity is shown for it.
-                Your MQTT topic and ESPHome sensors are kept for when you switch it back on.
+                {t('roomClimate.offHelp')}
               </p>
             )}
           </div>
@@ -196,23 +195,21 @@ export default function RoomClimateSettings() {
               const sent = shownTopic;
               if (topicDirty) send({ mqtt_topic: sent.trim() }, () => setTopic((current) => (current === sent ? null : current)));
             }}>
-              <label htmlFor="rc-topic">MQTT topic for temperature and humidity</label>
+              <label htmlFor="rc-topic">{t('roomClimate.topicLabel')}</label>
               <input id="rc-topic" value={shownTopic} onChange={(e) => setTopic(e.target.value)}
                 placeholder="e.g. zigbee2mqtt/nursery-sensor" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
               <p className="camera-tile__sub room-climate__note">
-                A JSON payload with numeric <code>temperature</code> and/or <code>humidity</code>. Leave it empty if this camera
-                has no sensor. See Settings, Integrations, MQTT for the broker.
+                {markedParts(t('roomClimate.topicHelp', { temperature: bold('temperature'), humidity: bold('humidity') }), (value, key) => <code key={key}>{value}</code>)}
               </p>
-              <button className="btn btn-sm" type="submit" disabled={!topicDirty}>Save topic</button>
+              <button className="btn btn-sm" type="submit" disabled={!topicDirty}>{t('roomClimate.saveTopic')}</button>
             </form>
           )}
           {mode === 'esphome' && (
             <>
-              {picker('temperature', 'Temperature sensor', info.temperature_entity, false)}
-              {picker('humidity', 'Humidity sensor (optional)', info.humidity_entity, true)}
+              {picker('temperature', t('roomClimate.temperatureSensor'), info.temperature_entity, false)}
+              {picker('humidity', t('roomClimate.humiditySensor'), info.humidity_entity, true)}
               <p className="camera-tile__sub">
-                Sensor estimates, not for medical use. Nightlight is not a safety device. A sensor that reports an
-                implausible value (below -40 or above 85 °C, outside 0 to 100 %) is ignored.
+                {t('roomClimate.sensorWarning')}
               </p>
             </>
           )}
