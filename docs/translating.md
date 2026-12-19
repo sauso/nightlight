@@ -5,7 +5,8 @@
 > live view, the camera list, the camera settings screens, the Children tab and a child's page, a child's settings,
 > the two logs under Settings, the sleep detail page, the rest of the sleep screens, General settings, Recording settings,
 > the Motion, Sound and Alert schedule settings, Clip management, the recordings and timelapse cards, the Integrations hub,
-> the Logs page and its log and diagnostics cards, and the room climate history card already do), and there are two
+> the Logs page and its log and diagnostics cards, the room climate history card, MQTT and ESPHome settings,
+> a camera's Room climate settings, and Remote access already do), and there are two
 > language pickers, but both stay hidden while English is the only language on the list, so nothing looks different yet.
 > The steps for adding a language are marked as planned: they start working once more screens use the word files, in
 > later updates.
@@ -165,9 +166,10 @@ dialog included), the **Motion detection**, **Sound detection** and **Alert sche
 **Recordings** and **Timelapse** cards, the date filter on the clip list, the "Delete clip" and "Delete recording"
 questions, and a camera's **Recording and alerts** panel read the word files. What stays English for now:
 
-- **MQTT, ESPHome, room climate and push settings, and remote access** are translated in a later update.
-  The Integrations hub, the Logs page, its log controls and diagnostics card, and the room climate history card
-  already read the word files. The server card on Logs stays English with the other shared parts.
+- **Push settings** are translated in a later update. The Integrations hub, MQTT and ESPHome settings, a camera's Room
+  climate settings, Remote access, the Logs page and its log and diagnostics cards, and the room climate history card
+  already read the word files. The server card on Logs stays English with the other shared parts. ESPHome discovery,
+  MQTT discovery and the Tailscale card already read the word files; Tailscale's data hook still supplies English errors.
 - **Parts shared with other screens**: the "couldn't load" notice ("Couldn't load clips" and its Retry), the dialog's
   close button, the "unsaved changes" notice, the clip and recording players' own buttons (download, close), and the
   protect and unprotect buttons with the line that explains protection. They move when the shared parts do.
@@ -181,6 +183,14 @@ questions, and a camera's **Recording and alerts** panel read the word files. Wh
 - **Names that are not words**: the "Nightlight" choice under Detection source (the app's own name), the web address
   shown as an example in the alert image field, the timezone names in the General settings list, and the name of a
   camera or child.
+- **Connection and sensor values** stay as supplied: ESPHome, MQTT, Tailscale, Home Assistant, ports, hosts, topics,
+  certificate text, commands, example addresses and sensor units. Relative ages ("2 min ago", "less than a minute
+  ago"), sensor readings, the figure and unit of a CSV size ("5.3 MB") and dates still use the current formatting
+  (phase 3); the phrases around them ("no update yet", "under 1 MB", "e.g. 192.168.1.60") are translated. The device
+  class in the "No ESPHome sensors found" line (`temperature` or `humidity`) is what ESPHome's own configuration must
+  say, so it stays English in every language, while the word for the kind of sensor beside it is translated. Server
+  refusal text and shared load, modal and unsaved notices still appear as supplied: the room climate page's "Couldn't
+  load this camera" notice is wholly English with the shared notice, noun included.
 
 ## What the sleep detail page does not translate yet
 
@@ -213,7 +223,8 @@ and its dialog, "Update past nights", the report link and the "Protected" badge 
 This does not work end to end yet: only the navigation bar, the Settings menu, the screens before sign-in, the setup
 guide, the Account page, the live view with the camera list, the camera settings screens, the children and alert
 screens, the sleep screens, the recording, detection and clip screens, the Integrations hub, the Logs page and its log
-and diagnostics cards, and the room climate history card read the word files so far, and no language file ships.
+and diagnostics cards, the room climate history card, MQTT and ESPHome settings, a camera's Room climate settings,
+and Remote access read the word files so far, and no language file ships.
 Once more screens do, adding a language will be:
 
 1. Copy `frontend/src/locales/en.json` to `frontend/src/locales/<code>.json` and translate the phrases. Keep every

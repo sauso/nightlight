@@ -6,6 +6,10 @@ import Modal from '../components/Modal.jsx';
 import ModalActions from '../components/ModalActions.jsx';
 import Switch from '../components/Switch.jsx';
 import { saveTextDownload } from '../lib/saveTextDownload.js';
+import { UPDATE_APP_MESSAGE } from '../lib/saveBlobDownload.js';
+import { useT } from '../lib/I18nContext.jsx';
+import { tk } from '../lib/i18n.js';
+import { bold, boldParts, markedParts, messageText, fromServer } from '../lib/i18nParts.jsx';
 import EsphomeDiscovery from '../components/EsphomeDiscovery.jsx';
 import MoreMenu from '../components/MoreMenu.jsx';
 import BreathingDot from '../components/BreathingDot.jsx';
@@ -46,7 +50,7 @@ function usePolled(path) {
       setError('');
     } catch (err) {
       if (!alive.current || mine !== seq.current) return;
-      setError(err.message || 'Could not load.');
+      setError(err.message ? fromServer(err.message) : { key: tk('esphome.loadFailed') });
     } finally {
       if (mine === seq.current) inFlight.current = false;
     }
@@ -75,7 +79,17 @@ function usePolled(path) {
 // An IPv6 address is shown and edited in brackets, the form the server's host check expects (routes/esphome.js).
 const hostLabel = (host) => (String(host).includes(':') ? `[${host}]` : host);
 
+// The file helper also serves the native app. Keep its existing three-argument contract and identify only its own
+// fixed messages here, so a server refusal remains server text and a late language still reaches a saved result.
+const DOWNLOAD_COPY = {
+  'Saved to your Downloads folder.': tk('esphome.export.savedDownloads'),
+  'Shared — pick "Save to Files" to keep a copy.': tk('esphome.export.shared'),
+  "Couldn't save the file on this device.": tk('esphome.export.deviceFailed'),
+  [UPDATE_APP_MESSAGE]: tk('esphome.export.updateApp'),
+};
+
 export default function SettingsEsphome() {
+  const t = useT();
   const devices = usePolled('/esphome/devices');
   const [children, setChildren] = useState([]);
   const [childrenFailed, setChildrenFailed] = useState(false);
@@ -91,7 +105,7 @@ export default function SettingsEsphome() {
 
   const list = Array.isArray(devices.data) ? devices.data : null;
   const full = !!list && list.length >= MAX_DEVICES;
-  const childName = (id) => (id ? (children.find((c) => c.id === id)?.name || 'A child') : 'No child');
+  const childName = (id) => (id ? (children.find((c) => c.id === id)?.name || t('esphome.aChild')) : t('esphome.noChild'));
 
   function flash(message) {
     setSaved(message);
@@ -103,7 +117,7 @@ export default function SettingsEsphome() {
     setDialog(null);
     if (editedId) setCardVersion((v) => ({ ...v, [editedId]: (v[editedId] || 0) + 1 }));
     devices.reload();
-    flash('Saved ✓');
+    flash(tk('esphome.saved'));
   }
   function afterDelete(id) {
     setDialog(null);
@@ -111,26 +125,21 @@ export default function SettingsEsphome() {
     // device back; the reload below takes a newer number, so that answer is dropped (tested).
     devices.setData((d) => (Array.isArray(d) ? d.filter((x) => x.id !== id) : d));
     devices.reload();
-    flash('Device deleted');
+    flash(tk('esphome.deleted'));
   }
 
   return (
     <>
-      <AppHeader title="ESPHome" back={{ to: '/settings/integrations', label: 'Integrations' }} />
+      <AppHeader title="ESPHome" back={{ to: '/settings/integrations', label: t('settings.hub.integrations.label') }} />
       <main className="app-main">
-        {saved && <div className="saved-banner">{saved}</div>}
+        {saved && <div className="saved-banner">{t(saved)}</div>}
 
         <div className="esp-about">
-          <p>Reads sensor data straight from your ESPHome devices. For comparison only: it changes no wake time, figure or alert.</p>
+          <p>{t('esphome.intro')}</p>
           <button type="button" aria-expanded={aboutOpen} aria-controls="esp-about-detail"
-            onClick={() => setAboutOpen((open) => !open)}>About this data <ChevronDown size={16} aria-hidden="true" /></button>
+            onClick={() => setAboutOpen((open) => !open)}>{t('esphome.about')} <ChevronDown size={16} aria-hidden="true" /></button>
           <div id="esp-about-detail" className="camera-tile__sub" hidden={!aboutOpen}>
-            Connects straight to an ESPHome device (its Native API, port 6053 unless you change it) and records what
-            its sensors report, so you can see whether the readings are useful. Nightlight only reads: it never sends
-            anything to the device. A sensor-based wake time is stored beside each night for comparison only; it
-            changes no wake time, figure, notification or alert. The readings are what the
-            sensor reports, not a medical measurement, and Nightlight is not a medical or safety device. Give the
-            device a fixed IP address; names ending in <code>.local</code> do not work from inside the container.
+            {markedParts(t('esphome.aboutDetail', { suffix: bold('.local') }), (value, key) => <code key={key}>{value}</code>)}
           </div>
         </div>
 
@@ -141,22 +150,22 @@ export default function SettingsEsphome() {
           }} />
 
         {/* No "n of 8" counter (owner, 2026-11-15): it read as "2 of 8 devices found were added". The limit is still stated when it is reached (below). */}
-        <h2 className="section-title">Your devices</h2>
+        <h2 className="section-title">{t('esphome.yourDevices')}</h2>
 
-        {list === null && !devices.error && <div className="camera-tile__sub" role="status">Loading…</div>}
+        {list === null && !devices.error && <div className="camera-tile__sub" role="status">{t('esphome.loading')}</div>}
         {list === null && devices.error && (
           <div className="error-banner" role="alert">
-            {devices.error}{' '}
-            <button type="button" className="btn btn-secondary btn-sm" style={{ width: 'auto' }} onClick={devices.reload}>Try again</button>
+            {messageText(t, devices.error)}{' '}
+            <button type="button" className="btn btn-secondary btn-sm" style={{ width: 'auto' }} onClick={devices.reload}>{t('esphome.tryAgain')}</button>
           </div>
         )}
         {list && devices.error && (
           <div className="camera-tile__sub" role="status" style={{ marginBottom: 8 }}>
-            Could not refresh just now. Showing the last status received.
+            {t('esphome.refreshFailed')}
           </div>
         )}
         {list && list.length === 0 && (
-          <div className="card camera-tile__sub">No devices yet. Search above, or add one by IP address.</div>
+          <div className="card camera-tile__sub">{t('esphome.noDevices')}</div>
         )}
         {list && list.map((device) => (
           <DeviceCard key={device.id} version={cardVersion[device.id] || 0} device={device} childName={childName(device.child_id)}
@@ -168,10 +177,10 @@ export default function SettingsEsphome() {
         {list && (
           <div className="esp-add">
             <button type="button" className="btn btn-secondary" disabled={full} onClick={() => setDialog({ kind: 'form' })}>
-              <Plus size={18} aria-hidden="true" /> Add by IP address
+              <Plus size={18} aria-hidden="true" /> {t('esphome.addByIp')}
             </button>
-            {!full && <div className="camera-tile__sub">Use this if the search finds nothing.</div>}
-            {full && <div className="camera-tile__sub" style={{ marginTop: 6 }}>You have reached the limit of {MAX_DEVICES} devices.</div>}
+            {!full && <div className="camera-tile__sub">{t('esphome.addHint')}</div>}
+            {full && <div className="camera-tile__sub" style={{ marginTop: 6 }}>{t('esphome.limit', { count: MAX_DEVICES })}</div>}
           </div>
         )}
 
@@ -191,15 +200,16 @@ export default function SettingsEsphome() {
 }
 
 function DeviceCard({ device, version, childName, onEdit, onDelete, onExport }) {
+  const t = useT();
   const [entitiesOpen, setEntitiesOpen] = useState(false);
   const [test, setTest] = useState(null);
   // An edit changes the address or key that a Test result described, so the result is dropped when `version` changes. The
   // card is NOT remounted for it (it used to be, through its key): a remount destroys the ⋯ button that the Edit dialog
   // returns focus to, and focus fell to the top of the page after every save (found in the #1075 review).
   useEffect(() => { setTest(null); }, [version]);
-  const badge = stateBadge(device);
+  const badge = stateBadge(device, t);
   const dot = stateDot(device);
-  const enc = encryptionNote(device);
+  const enc = encryptionNote(device, t);
   const status = device.status || {};
   const age = relativeAge(status.last_row_at);
   const showError = status.error && (status.state === 'failed' || status.state === 'disconnected');
@@ -228,61 +238,69 @@ function DeviceCard({ device, version, childName, onEdit, onDelete, onExport }) 
             {enc.warn ? <LockOpen size={14} aria-hidden="true" /> : <Lock size={14} aria-hidden="true" />}{enc.text}
           </div>
           {showError && <div className="dev-card__error" role="status">{status.error}</div>}
-          <div className="dev-card__line">Last reading: {age || 'none yet'} · {status.rows_last_hour ?? 0} in the last hour</div>
+          <div className="dev-card__line">{t('esphome.lastReading', { age: age || t('esphome.noneYet'), count: status.rows_last_hour ?? 0 })}</div>
           {test && <TestResult result={test} />}
         </div>
-        <MoreMenu className="more-menu--card" label={`More for ${device.name}`} menuLabel={`Actions for ${device.name}`}>
-          <button type="button" role="menuitem" className="more-menu__item" onClick={onEdit}><Pencil size={16} aria-hidden="true" />Edit</button>
-          <button type="button" role="menuitem" className="more-menu__item" onClick={runTest} disabled={test === 'running'}><Wifi size={16} aria-hidden="true" />Test connection</button>
-          <button type="button" role="menuitem" className="more-menu__item" onClick={onExport}><Download size={16} aria-hidden="true" />Download CSV</button>
+        <MoreMenu className="more-menu--card" label={t('esphome.moreFor', { name: device.name ?? '' })} menuLabel={t('esphome.actionsFor', { name: device.name ?? '' })}>
+          <button type="button" role="menuitem" className="more-menu__item" onClick={onEdit}><Pencil size={16} aria-hidden="true" />{t('esphome.edit')}</button>
+          <button type="button" role="menuitem" className="more-menu__item" onClick={runTest} disabled={test === 'running'}><Wifi size={16} aria-hidden="true" />{t('esphome.testConnection')}</button>
+          <button type="button" role="menuitem" className="more-menu__item" onClick={onExport}><Download size={16} aria-hidden="true" />{t('esphome.downloadCsv')}</button>
           <div className="dev-card__menu-divider" />
-          <button type="button" role="menuitem" className="more-menu__item dev-card__delete" onClick={onDelete}><Trash2 size={16} aria-hidden="true" />Delete device</button>
+          <button type="button" role="menuitem" className="more-menu__item dev-card__delete" onClick={onDelete}><Trash2 size={16} aria-hidden="true" />{t('esphome.deleteDevice')}</button>
         </MoreMenu>
       </div>
       <button type="button" className="dev-card__sensors" aria-expanded={entitiesOpen}
-        onClick={() => setEntitiesOpen((o) => !o)}>Sensors <span>{status.entity_count ?? 0}</span><ChevronRight size={18} aria-hidden="true" /></button>
+        onClick={() => setEntitiesOpen((o) => !o)}>{t('esphome.sensors')} <span>{status.entity_count ?? 0}</span><ChevronRight size={18} aria-hidden="true" /></button>
       {entitiesOpen && <Entities device={device} />}
     </div>
   );
 }
 
 function TestResult({ result }) {
-  if (result === 'running') return <div className="camera-tile__sub" role="status" style={{ marginTop: 8 }}>Testing the connection…</div>;
-  if (!result.ok) return <div className="error-banner" role="status" style={{ marginTop: 8 }}>{result.error || 'The test failed.'}</div>;
+  const t = useT();
+  if (result === 'running') return <div className="camera-tile__sub" role="status" style={{ marginTop: 8 }}>{t('esphome.testingConnection')}</div>;
+  // A server answer or a refusal arrives as a plain string (its own text); our own wording is a kept { key } or { text }.
+  // An empty or missing message is "no message" either way, so the page's own phrase is shown, as `result.error || 'The test failed.'`
+  // always did (a banner with nothing in it would be a regression).
+  const shown = typeof result.error === 'string' ? result.error : messageText(t, result.error);
+  if (!result.ok) return <div className="error-banner" role="status" style={{ marginTop: 8 }}>{shown || t('esphome.testFailed')}</div>;
   const n = Array.isArray(result.entities) ? result.entities.length : null;
   return (
     <div className={`camera-tile__sub${result.encrypted ? '' : ' esphome-warn'}`} role="status" style={{ marginTop: 8 }}>
-      Connected{result.encrypted ? ' and encrypted' : ', but the connection is not encrypted: anyone on your network can read it'}
-      {n !== null ? ` · ${n} sensors found` : ''}.
+      {result.encrypted
+        ? (n !== null ? t('esphome.testEncryptedWithSensors', { count: n }) : t('esphome.testEncrypted'))
+        : (n !== null ? t('esphome.testPlainWithSensors', { count: n }) : t('esphome.testPlain'))}
     </div>
   );
 }
 
 // What the server's category guess is called on screen. Anything else falls back to the entity's own name alone.
 const CATEGORY_LABELS = {
-  heart_rate: 'Heart rate', respiratory_rate: 'Breathing rate', target_number: 'Targets', occupancy: 'Presence',
-  distance: 'Distance', illuminance: 'Light', temperature: 'Temperature', humidity: 'Humidity',
+  heart_rate: tk('esphome.category.heartRate'), respiratory_rate: tk('esphome.category.breathingRate'), target_number: tk('esphome.category.targets'), occupancy: tk('esphome.category.presence'),
+  distance: tk('esphome.category.distance'), illuminance: tk('esphome.category.light'), temperature: tk('esphome.category.temperature'), humidity: tk('esphome.category.humidity'),
 };
-function ageText(seconds) {
-  if (seconds == null) return 'no update yet';
+// "no update yet" is a phrase; "{n} s ago" and "{n} min ago" are a formatted duration and stay as they are (phase 3).
+function ageText(seconds, t) {
+  if (seconds == null) return t('esphome.noUpdateYet');
   if (seconds < 60) return `${seconds} s ago`;
   return `${Math.floor(seconds / 60)} min ago`;
 }
-function valueText(entity) {
+function valueText(entity, t) {
   const v = entity.value;
-  if (v === null || v === undefined) return 'no reading yet';
-  if (typeof v === 'boolean') return v ? 'on' : 'off';
+  if (v === null || v === undefined) return t('esphome.noReading');
+  if (typeof v === 'boolean') return v ? t('esphome.on') : t('esphome.off');
   if (typeof v === 'number') return `${Number.isInteger(v) ? v : v.toFixed(1)}${entity.unit ? ` ${entity.unit}` : ''}`;
   return String(v);
 }
 
 function Entities({ device }) {
+  const t = useT();
   const entities = usePolled(`/esphome/devices/${device.id}/entities`);
   if (entities.data === null) {
-    return <div className="camera-tile__sub" role="status" style={{ marginTop: 8 }}>{entities.error || 'Loading…'}</div>;
+    return <div className="camera-tile__sub" role="status" style={{ marginTop: 8 }}>{messageText(t, entities.error) || t('esphome.loading')}</div>;
   }
   if (entities.data.length === 0) {
-    return <div className="camera-tile__sub" style={{ marginTop: 8 }}>No sensors found yet. They appear once the device connects.</div>;
+    return <div className="camera-tile__sub" style={{ marginTop: 8 }}>{t('esphome.noSensors')}</div>;
   }
   return (
     <ul className="esphome-entities">
@@ -290,9 +308,9 @@ function Entities({ device }) {
         <li key={e.id}>
           <span className="esphome-entities__name">
             {e.name || e.object_id}
-            {CATEGORY_LABELS[e.category] ? <span className="camera-tile__sub"> · {CATEGORY_LABELS[e.category]}</span> : null}
+            {Object.hasOwn(CATEGORY_LABELS, e.category) ? <span className="camera-tile__sub"> · {t(CATEGORY_LABELS[e.category])}</span> : null}
           </span>
-          <span className="camera-tile__sub">{valueText(e)} · {ageText(e.age_s)}</span>
+          <span className="camera-tile__sub">{valueText(e, t)} · {ageText(e.age_s, t)}</span>
         </li>
       ))}
     </ul>
@@ -303,6 +321,7 @@ function Entities({ device }) {
 // the dialog is open: never in a stored draft (the MQTT page keeps its password out of browser storage the same way),
 // never in a URL, never read back (the server returns `key_set`, not the key), and gone when the dialog closes.
 function DeviceFormModal({ device, prefill, childOptions, childrenFailed, onClose, onSaved }) {
+  const t = useT();
   const editing = !!device;
   const [name, setName] = useState(device?.name || prefill?.name || '');
   const [host, setHost] = useState(device ? hostLabel(device.host) : prefill?.host || '');
@@ -322,7 +341,7 @@ function DeviceFormModal({ device, prefill, childOptions, childrenFailed, onClos
   function portProblem() {
     if (port.trim() === '') return '';
     const n = Number(port);
-    return Number.isInteger(n) && n >= 1 && n <= 65535 ? '' : 'The port must be a whole number from 1 to 65535.';
+    return Number.isInteger(n) && n >= 1 && n <= 65535 ? '' : { key: tk('esphome.portInvalid') };
   }
   function body() {
     const out = { host: host.trim() };
@@ -334,8 +353,8 @@ function DeviceFormModal({ device, prefill, childOptions, childrenFailed, onClos
 
   async function submit(e) {
     e.preventDefault();
-    if (!name.trim()) return setError('Give the device a name.');
-    if (!host.trim()) return setError("Enter the device's IP address.");
+    if (!name.trim()) return setError({ key: tk('esphome.nameRequired') });
+    if (!host.trim()) return setError({ key: tk('esphome.hostRequired') });
     const problem = portProblem();
     if (problem) return setError(problem);
     if (submitting.current) return;
@@ -348,7 +367,7 @@ function DeviceFormModal({ device, prefill, childOptions, childrenFailed, onClos
       else await api.post('/esphome/devices', payload);
       onSaved(editing ? device.id : null);
     } catch (err) {
-      setError(err.message);
+      setError(fromServer(err.message));
     } finally {
       submitting.current = false;
       setBusy(false);
@@ -356,78 +375,76 @@ function DeviceFormModal({ device, prefill, childOptions, childrenFailed, onClos
   }
 
   async function runTest() {
-    const problem = host.trim() ? portProblem() : "Enter the device's IP address.";
+    const problem = host.trim() ? portProblem() : { key: tk('esphome.hostRequired') };
     if (problem) return setTest({ ok: false, error: problem });
     setTest('running');
     try {
       setTest(await api.post('/esphome/test', body()));
     } catch (err) {
-      setTest({ ok: false, error: err.message });
+      setTest({ ok: false, error: fromServer(err.message) });
     }
   }
 
   return (
-    <Modal title={editing ? 'Edit device' : 'Add a device'} onClose={onClose} error={error}>
+    <Modal title={editing ? t('esphome.editDevice') : t('esphome.addDevice')} onClose={onClose} error={messageText(t, error)}>
       <form onSubmit={submit}>
-        {prefill && <span className="esp-from-search"><Wifi size={12} aria-hidden="true" />From your search</span>}
+        {prefill && <span className="esp-from-search"><Wifi size={12} aria-hidden="true" />{t('esphome.fromSearch')}</span>}
         <div className="field">
-          <label htmlFor="esphome-name">Name</label>
-          <input id="esphome-name" maxLength={100} placeholder="Your own label for it" data-autofocus
+          <label htmlFor="esphome-name">{t('esphome.name')}</label>
+          <input id="esphome-name" maxLength={100} placeholder={t('esphome.namePlaceholder')} data-autofocus
             value={name} onChange={(e) => setName(e.target.value)} />
         </div>
         <div className="field">
-          <label htmlFor="esphome-host">IP address</label>
-          <input id="esphome-host" placeholder="e.g. 192.168.1.60" autoComplete="off" spellCheck={false}
+          <label htmlFor="esphome-host">{t('esphome.ipAddress')}</label>
+          <input id="esphome-host" placeholder={t('esphome.hostPlaceholder')} autoComplete="off" spellCheck={false}
             value={host} onChange={(e) => setHost(e.target.value)} />
         </div>
         <div className="field">
-          <label htmlFor="esphome-port">Port</label>
+          <label htmlFor="esphome-port">{t('esphome.port')}</label>
           <input id="esphome-port" type="number" min="1" max="65535" placeholder="6053"
             value={port} onChange={(e) => setPort(e.target.value)} />
         </div>
         <div className="field">
-          <label htmlFor="esphome-key">Encryption key (optional)</label>
-          {prefill?.encrypted && <div className="esp-encryption-callout"><Lock size={16} aria-hidden="true" />This device says it uses encryption. Paste its key below; you'll find it in the device's configuration.</div>}
+          <label htmlFor="esphome-key">{t('esphome.encryptionKey')}</label>
+          {prefill?.encrypted && <div className="esp-encryption-callout"><Lock size={16} aria-hidden="true" />{t('esphome.encryptionCallout')}</div>}
           <input id="esphome-key" type="password" autoComplete="off" spellCheck={false}
-            placeholder={editing && device.key_set ? 'Leave blank to keep the stored key' : 'Paste the key from the device’s configuration'}
+            placeholder={editing && device.key_set ? t('esphome.keepKey') : t('esphome.pasteKey')}
             value={key} onChange={(e) => setKey(e.target.value)} />
           <div className="camera-tile__sub" style={{ marginTop: 6 }}>
-            Found in the device’s YAML under <code>api: encryption: key:</code>. With a key, Nightlight refuses a
-            connection that is not encrypted. Without one, anyone on your network can read the readings.
+            {markedParts(t('esphome.keyHelp', { path: bold('api: encryption: key:') }), (value, key) => <code key={key}>{value}</code>)}
           </div>
         </div>
         {editing && device.key_set && (
           <label className="log-viewer__toggle" style={{ marginBottom: 12 }}>
             <input type="checkbox" checked={clearKey && !key.trim()} disabled={!!key.trim()}
               onChange={(e) => setClearKey(e.target.checked)} />
-            Remove the stored key
+            {t('esphome.removeKey')}
           </label>
         )}
         <div className="field">
-          <label htmlFor="esphome-child">Child</label>
+          <label htmlFor="esphome-child">{t('esphome.child')}</label>
           <select id="esphome-child" value={childId} onChange={(e) => setChildId(e.target.value)}>
-            <option value="">No child</option>
+            <option value="">{t('esphome.noChild')}</option>
             {childOptions.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
           <div className="camera-tile__sub" style={{ marginTop: 6 }}>
-            {childrenFailed ? 'Children could not be loaded, so none can be chosen right now. ' : ''}
-            Readings are kept under this child. Moving the device to another child later leaves its earlier readings with the first.
+            {childrenFailed ? t('esphome.childHelpFailed') : t('esphome.childHelp')}
           </div>
         </div>
         <label className="log-viewer__toggle" style={{ marginBottom: 12 }}>
           <Switch checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
-          Collect readings from this device
+          {t('esphome.collect')}
         </label>
         {!editing && (
           <div style={{ marginBottom: 12 }}>
             <button type="button" className="btn btn-secondary btn-sm" style={{ width: 'auto' }}
-              onClick={runTest} disabled={test === 'running'}>Test connection</button>
+              onClick={runTest} disabled={test === 'running'}>{t('esphome.testConnection')}</button>
             {test && <TestResult result={test} />}
           </div>
         )}
         <ModalActions>
-          <button className="btn btn-secondary" type="button" onClick={onClose}>Cancel</button>
-          <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
+          <button className="btn btn-secondary" type="button" onClick={onClose}>{t('esphome.cancel')}</button>
+          <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? t('esphome.saving') : t('esphome.save')}</button>
         </ModalActions>
       </form>
     </Modal>
@@ -435,6 +452,7 @@ function DeviceFormModal({ device, prefill, childOptions, childrenFailed, onClos
 }
 
 function DeleteModal({ device, onClose, onDeleted }) {
+  const t = useT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   async function confirm() {
@@ -444,32 +462,33 @@ function DeleteModal({ device, onClose, onDeleted }) {
       await api.del(`/esphome/devices/${device.id}`);
       onDeleted();
     } catch (err) {
-      setError(err.message);
+      setError(fromServer(err.message));
       setBusy(false);
     }
   }
   return (
-    <Modal title="Delete this device?" placement="top" onClose={onClose} error={error}>
+    <Modal title={t('esphome.deleteTitle')} placement="top" onClose={onClose} error={messageText(t, error)}>
       <p style={{ marginTop: 0 }}>
-        This stops collecting from “{device.name}” and <strong>deletes all the readings stored for it</strong>. This
-        cannot be undone. Download a CSV first if you want to keep them.
+        {boldParts(t('esphome.deleteHelp', { name: device.name ?? '', warning: bold(t('esphome.deleteWarning')) }))}
       </p>
       <ModalActions>
-        <button className="btn btn-secondary" type="button" data-autofocus onClick={onClose}>Cancel</button>
+        <button className="btn btn-secondary" type="button" data-autofocus onClick={onClose}>{t('esphome.cancel')}</button>
         <button className="btn btn-danger" type="button" disabled={busy} onClick={confirm}>
-          {busy ? 'Deleting…' : 'Delete device and readings'}
+          {busy ? t('esphome.deleting') : t('esphome.deleteButton')}
         </button>
       </ModalActions>
     </Modal>
   );
 }
 
-const mb = (bytes) => (bytes < 1048576 ? 'under 1 MB' : `${(bytes / 1048576).toFixed(1)} MB`);
+// "under 1 MB" is a phrase; the figure with its unit ("2.3 MB") is a formatted size and stays as it is (phase 3).
+const mb = (bytes, t) => (bytes < 1048576 ? t('esphome.export.underOneMb') : `${(bytes / 1048576).toFixed(1)} MB`);
 
 // A CSV of one device's readings for up to 31 UTC days. The dates are UTC days on purpose (the file's own times are
 // UTC, and nothing here may assume the timezone of whoever installed this); the last day is included. What the size
 // guard does and why is in lib/esphomeUi.js.
 function ExportModal({ device, onClose }) {
+  const t = useT();
   const [from, setFrom] = useState(dayString(Date.now() - 6 * 86400000)); // the last 7 days by default
   const [to, setTo] = useState(dayString(Date.now()));
   const [state, setState] = useState('idle'); // idle | busy | done
@@ -477,55 +496,59 @@ function ExportModal({ device, onClose }) {
   const [message, setMessage] = useState('');
   const busyRef = useRef(false);
   const later = useLater();
-  const range = exportRange(from, to, device.status?.entity_count);
+  const range = exportRange(from, to, device.status?.entity_count, t);
 
   async function download() {
     if (busyRef.current) return; // a second tap while the file is being prepared
-    if (!range.ok) { setError(range.error); return; }
+    if (!range.ok) { setError({ range: [from, to, device.status?.entity_count] }); return; }
     busyRef.current = true;
     setState('busy');
     setError('');
+    let savingFile = false;
     try {
       const text = await api.getText(`/esphome/export?device=${device.id}&from=${range.from}&to=${range.to}`);
-      setMessage(await saveTextDownload(`esphome-${device.id}-${from}-to-${to}.csv`, text, 'text/csv'));
+      savingFile = true;
+      const result = await saveTextDownload(`esphome-${device.id}-${from}-to-${to}.csv`, text, 'text/csv');
+      setMessage(Object.hasOwn(DOWNLOAD_COPY, result) ? { key: DOWNLOAD_COPY[result] } : fromServer(result));
       setState('done');
       // Stay disabled for a moment, so a slow save on a phone does not look like nothing happened.
       later(() => { setState('idle'); setMessage(''); busyRef.current = false; }, 4000);
     } catch (err) {
-      setError(err.message || 'Could not download the file.');
+      setError(savingFile && Object.hasOwn(DOWNLOAD_COPY, err.message)
+        ? { key: DOWNLOAD_COPY[err.message] }
+        : err.message ? fromServer(err.message) : { key: tk('esphome.export.downloadFailed') });
       setState('idle');
       busyRef.current = false;
     }
   }
 
   return (
-    <Modal title="Download readings" onClose={onClose} error={error}>
+    <Modal title={t('esphome.export.title')} onClose={onClose} error={error?.range ? exportRange(...error.range, t).error : messageText(t, error)}>
       <div className="camera-tile__sub" style={{ marginBottom: 10 }}>
-        A CSV file of this device’s readings, one row per sensor per minute, up to {EXPORT_MAX_DAYS} days at a time. Days
-        are UTC, and so are the times in the file. The <code>device</code> column is the device’s number, not its name.
+        {markedParts(t('esphome.export.help', { count: EXPORT_MAX_DAYS, column: bold('device') }), (value, key) => <code key={key}>{value}</code>)}
       </div>
       <div className="esphome-dates">
         <div className="field">
-          <label htmlFor="esphome-from">From (UTC day)</label>
+          <label htmlFor="esphome-from">{t('esphome.export.from')}</label>
           <input id="esphome-from" type="date" value={from} onChange={(e) => { setError(''); setFrom(e.target.value); }} />
         </div>
         <div className="field">
-          <label htmlFor="esphome-to">To (UTC day, included)</label>
+          <label htmlFor="esphome-to">{t('esphome.export.to')}</label>
           <input id="esphome-to" type="date" value={to} onChange={(e) => { setError(''); setTo(e.target.value); }} />
         </div>
       </div>
       {range.ok && (
         <div className="camera-tile__sub" style={{ marginBottom: 10 }}>
-          {range.days} day{range.days === 1 ? '' : 's'}, roughly {mb(range.bytes)}.
+          {t('esphome.export.estimate', { count: range.days, size: mb(range.bytes, t) })}
         </div>
       )}
       {!range.ok && <div className="camera-tile__sub" role="status" style={{ marginBottom: 10 }}>{range.error}</div>}
-      {message && <div className="camera-tile__sub" role="status" style={{ marginBottom: 10 }}>{message}</div>}
+      {message && <div className="camera-tile__sub" role="status" style={{ marginBottom: 10 }}>{messageText(t, message)}</div>}
       <ModalActions>
-        <button className="btn btn-secondary" type="button" onClick={onClose}>Close</button>
+        <button className="btn btn-secondary" type="button" onClick={onClose}>{t('esphome.close')}</button>
         <button className="btn btn-primary" type="button" data-autofocus
           disabled={state !== 'idle' || !range.ok} onClick={download}>
-          {state === 'busy' ? 'Preparing…' : state === 'done' ? 'Downloaded ✓' : 'Download'}
+          {state === 'busy' ? t('esphome.export.preparing') : state === 'done' ? t('esphome.export.downloaded') : t('esphome.export.download')}
         </button>
       </ModalActions>
     </Modal>
@@ -533,6 +556,7 @@ function ExportModal({ device, onClose }) {
 }
 
 function RetentionCard({ flash }) {
+  const t = useT();
   const [value, setValue] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -548,14 +572,14 @@ function RetentionCard({ flash }) {
 
   async function save(e) {
     e.preventDefault();
-    if (!validRetention(value)) return setError(`Enter a whole number of days from ${RETENTION_MIN_DAYS} to ${RETENTION_MAX_DAYS}.`);
+    if (!validRetention(value)) return setError({ key: tk('esphome.retention.invalid'), params: { min: RETENTION_MIN_DAYS, max: RETENTION_MAX_DAYS } });
     setBusy(true);
     setError('');
     try {
       await api.put('/esphome/settings', { retention_days: Number(value) });
-      flash('Saved ✓');
+      flash(tk('esphome.saved'));
     } catch (err) {
-      setError(err.message);
+      setError(fromServer(err.message));
     } finally {
       setBusy(false);
     }
@@ -563,19 +587,18 @@ function RetentionCard({ flash }) {
 
   return (
     <form className="card esp-retention" onSubmit={save}>
-      <h2 className="card-heading">Keeping readings</h2>
+      <h2 className="card-heading">{t('esphome.retention.heading')}</h2>
       <div className="camera-tile__sub" style={{ marginBottom: 10 }}>
-        Older readings are deleted automatically. A device with 5 numeric sensors and 1 on/off sensor adds roughly 0.4 MB
-        a day (an estimate, not a measurement of your sensors).
+        {t('esphome.retention.help')}
       </div>
-      {loadFailed && <div className="error-banner" role="alert">Could not load this setting.</div>}
-      {error && <div className="error-banner" role="alert">{error}</div>}
+      {loadFailed && <div className="error-banner" role="alert">{t('esphome.retention.loadFailed')}</div>}
+      {error && <div className="error-banner" role="alert">{messageText(t, error)}</div>}
       <div className="field">
-        <label htmlFor="esphome-retention">Days to keep ({RETENTION_MIN_DAYS}–{RETENTION_MAX_DAYS}, default {RETENTION_DEFAULT_DAYS})</label>
+        <label htmlFor="esphome-retention">{t('esphome.retention.days', { min: RETENTION_MIN_DAYS, max: RETENTION_MAX_DAYS, default: RETENTION_DEFAULT_DAYS })}</label>
         <input id="esphome-retention" type="number" min={RETENTION_MIN_DAYS} max={RETENTION_MAX_DAYS} step="1"
           value={value} disabled={!loaded} onChange={(e) => setValue(e.target.value)} />
       </div>
-      <button className="btn btn-primary" type="submit" disabled={!loaded || busy}>{busy ? 'Saving…' : 'Save'}</button>
+      <button className="btn btn-primary" type="submit" disabled={!loaded || busy}>{busy ? t('esphome.saving') : t('esphome.save')}</button>
     </form>
   );
 }
