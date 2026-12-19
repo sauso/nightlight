@@ -10,6 +10,7 @@ import SessionLines from '../components/SessionLines.jsx';
 import Modal from '../components/Modal.jsx';
 import ModalActions from '../components/ModalActions.jsx';
 import { revokeNote } from '../lib/tvSessions.js';
+import { useT } from '../lib/I18nContext.jsx';
 
 function timeAgo(iso) {
   const seconds = Math.floor((Date.now() - new Date(iso + 'Z').getTime()) / 1000);
@@ -36,18 +37,18 @@ function timeAgo(iso) {
 // one would read "No active invite" although the invite is kept and works again once the account is enabled. Grey (`--off`), the
 // neutral colour a disabled camera also gets: a choice an admin made, not a fault. `=== true`, so a server older than this
 // feature (no `disabled` key) shows no pill for it.
-function statusPill(u, formatDay) {
-  if (u.disabled === true) return { text: 'Disabled', cls: 'status-badge--off' };
+function statusPill(u, formatDay, t) {
+  if (u.disabled === true) return { text: t('users.disabled'), cls: 'status-badge--off' };
   if (u.password_set === false) {
     return u.invite_expires_at
-      ? { text: 'Invite pending', cls: 'status-badge--highlight' }
-      : { text: 'No active invite', cls: 'status-badge--off' };
+      ? { text: t('users.invitePending'), cls: 'status-badge--highlight' }
+      : { text: t('users.noActiveInvite'), cls: 'status-badge--off' };
   }
   if (u.invite_accepted_at) {
     // UTC text with no zone marker; the `T` and `Z` make it a real instant (Safari refuses a space before the Z).
     const when = new Date(`${u.invite_accepted_at.replace(' ', 'T')}Z`);
     const day = formatDay(when);
-    return { text: day ? `Joined ${day}` : 'Joined', cls: 'status-badge--ok' };
+    return { text: day ? t('users.joinedOn', { day }) : t('users.joined'), cls: 'status-badge--ok' };
   }
   return null;
 }
@@ -56,6 +57,7 @@ function statusPill(u, formatDay) {
 // that account's active sessions underneath it (they used to be one separate card listing everyone's).
 // Adding / editing a caregiver happens on its own routed screen (UserSettings.jsx) rather than a modal.
 export default function SettingsUsers() {
+  const t = useT();
   const { logout } = useAuth();
   const { day } = useHomeTime();
   const navigate = useNavigate();
@@ -112,7 +114,7 @@ export default function SettingsUsers() {
   // TV in its list; only then is the extra step asked, so ending an ordinary session stays one tap.
   const [revoking, setRevoking] = useState(null); // { session, userId }
   function askToTerminate(s, userId, accountSessions) {
-    if (revokeNote(s, accountSessions)) { setRevoking({ session: s, userId }); return; }
+    if (revokeNote(s, accountSessions, t)) { setRevoking({ session: s, userId }); return; }
     terminateSession(s, userId);
   }
 
@@ -128,19 +130,19 @@ export default function SettingsUsers() {
 
   return (
     <>
-      <AppHeader title="Users" back={{ to: '/settings', label: 'Settings' }} />
+      <AppHeader title={t('users.title')} back={{ to: '/settings', label: t('users.settings') }} />
       <main className="app-main">
         {error && <div className="error-banner">{error}</div>}
 
         <div className="card tight">
-          <h2 className="card-heading">Accounts</h2>
+          <h2 className="card-heading">{t('users.accounts')}</h2>
           {users.map((u) => {
             const open = () => navigate(`/settings/users/${u.id}`);
             // #1093, Codex plan review 2026-11-17: the stable owner id survives a rename between API reads.
             const sessions = allSessions.filter((s) => s.user_id === u.id);
             const isOpen = expanded.has(u.id);
             const panelId = `user-sessions-${u.id}`;
-            const pill = statusPill(u, (d) => day(d, { month: 'short', day: 'numeric' }));
+            const pill = statusPill(u, (d) => day(d, { month: 'short', day: 'numeric' }), t);
             return (
               <div className="user-row" key={u.id}>
                 {/* The row is two SIBLING controls, not one button holding another: a button inside a role=button
@@ -158,7 +160,7 @@ export default function SettingsUsers() {
                       <Avatar name={displayName(u)} src={u.photo} size={50} />
                       <div style={{ minWidth: 0 }}>
                         <div style={{ fontWeight: 500 }}>{displayName(u)}</div>
-                        <div className="camera-tile__sub">{u.username} · {u.role}</div>
+                        <div className="camera-tile__sub">{u.username} · {u.role === 'admin' ? t('users.role.admin') : u.role === 'caregiver' ? t('users.role.caregiver') : u.role}</div>
                         {pill && <span className={`status-badge status-badge--sm ${pill.cls}`} style={{ marginTop: 4 }}>{pill.text}</span>}
                       </div>
                     </div>
@@ -172,7 +174,7 @@ export default function SettingsUsers() {
                       className="user-row__toggle"
                       aria-expanded={isOpen}
                       aria-controls={panelId}
-                      aria-label={`Show sessions for ${displayName(u)}, ${sessions.length} active`}
+                      aria-label={t('users.showSessions', { name: displayName(u) ?? '', count: sessions.length })}
                       onClick={() => toggleSessions(u.id)}
                     >
                       <ChevronDown size={18} className="user-row__toggle-chev" aria-hidden="true" />
@@ -184,9 +186,9 @@ export default function SettingsUsers() {
                     {sessions.map((s) => (
                       <div className="list-row" key={s.id}>
                         <div className="list-row__main">
-                          <SessionLines session={s} activeText={`Active ${timeAgo(s.last_seen_at)}`} />
+                          <SessionLines session={s} activeText={t('users.activeWhen', { when: timeAgo(s.last_seen_at) })} />
                         </div>
-                        <button type="button" className="icon-btn" onClick={() => askToTerminate(s, u.id, sessions)}>{s.kind === 'tv' ? 'Disconnect' : 'Sign out'}</button>
+                        <button type="button" className="icon-btn" onClick={() => askToTerminate(s, u.id, sessions)}>{s.kind === 'tv' ? t('users.disconnect') : t('users.signOut')}</button>
                       </div>
                     ))}
                   </div>
@@ -195,16 +197,17 @@ export default function SettingsUsers() {
             );
           })}
           <button type="button" className="btn btn-primary" onClick={() => navigate('/settings/users/new')} style={{ marginTop: 12 }}>
-            <Plus size={16} aria-hidden="true" /> Add user
+            <Plus size={16} aria-hidden="true" /> {t('users.addUser')}
           </button>
         </div>
       </main>
       {revoking && (
-        <Modal title="Sign out this device?" onClose={() => setRevoking(null)}>
-          <p>{revoking.session.device} will have to sign in again. {revokeNote(revoking.session, allSessions.filter((x) => x.user_id === revoking.userId))}</p>
+        <Modal title={t('users.revokeTitle')} onClose={() => setRevoking(null)}>
+          {/* A session from an older server may have no device name; t() must not print {device}. */}
+          <p>{t('users.revokeBody', { device: revoking.session.device ?? '', note: revokeNote(revoking.session, allSessions.filter((x) => x.user_id === revoking.userId), t) ?? '' })}</p>
           <ModalActions>
-            <button className="btn btn-secondary" type="button" onClick={() => setRevoking(null)}>Cancel</button>
-            <button className="btn btn-danger" type="button" onClick={() => { const { session, userId } = revoking; setRevoking(null); terminateSession(session, userId); }}>Sign out</button>
+            <button className="btn btn-secondary" type="button" onClick={() => setRevoking(null)}>{t('users.cancel')}</button>
+            <button className="btn btn-danger" type="button" onClick={() => { const { session, userId } = revoking; setRevoking(null); terminateSession(session, userId); }}>{t('users.signOut')}</button>
           </ModalActions>
         </Modal>
       )}

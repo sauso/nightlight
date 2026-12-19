@@ -6,7 +6,8 @@
 > the two logs under Settings, the sleep detail page, the rest of the sleep screens, General settings, Recording settings,
 > the Motion, Sound and Alert schedule settings, Clip management, the recordings and timelapse cards, the Integrations hub,
 > the Logs page and its log and diagnostics cards, the room climate history card, MQTT and ESPHome settings,
-> a camera's Room climate settings, Remote access, the push notification settings, the About page and the shared notices
+> a camera's Room climate settings, Remote access, the push notification settings, the Users list and each user's settings,
+> the About page and the shared notices
 > and dialogs already do), and there are two
 > language pickers, but both stay hidden while English is the only language on the list, so nothing looks different yet.
 > The steps for adding a language are marked as planned: they start working once more screens use the word files, in
@@ -89,7 +90,7 @@ read the word files. Some text on or around them stays English for now, and none
   the server (or, for a photo that cannot be read, by the app itself in `frontend/src/lib/imageResize.js` and
   `frontend/src/lib/api.js`) and shown as it arrives. The app's own invite messages ("too many attempts", "just a
   moment") are translated.
-- **The TV pairing page embeds the sign-in form.** The form is translated; the page around it (`PairTv`) and the other TV pages are not yet.
+- **The TV pairing page embeds the sign-in form.** The form is translated; the other TV pages are not yet.
 - **The crash screen ("Something went wrong") stays English on purpose.** `ErrorBoundary` sits outside the language
   provider in `App.jsx`, so that a failure in the provider itself can still show an error screen; it has words in the
   file for the day that changes, but nothing reads a language there. The server-switch prompt used to sit outside
@@ -110,8 +111,7 @@ for now:
 - **The shared "couldn't load" notice, back link and dialog close button** read the word files. A screen still passes
   its own noun (such as "clips") as written until that caller gives the notice a translated noun key.
 - **Error text** worded by the server, or by the app's request code, is shown as it arrives. Tailscale's own error line
-  (from the Tailscale card's data hook) and the note shown when revoking a TV sign-in on the Users page also stay
-  English.
+  (from the Tailscale card's data hook) stays English.
 - **Dates, times and numbers are left as they are**, such as the "active 5 minutes ago" wording on a session, the dates
   on an invite and the time a TV was last seen. These are phase 3 (relative-time wording and date formats).
 - **A letter shown in a round avatar**, when a child or person has no name yet, is a decorative fallback hidden from
@@ -233,8 +233,8 @@ This does not work end to end yet: only the navigation bar, the Settings menu, t
 guide, the Account page, the live view with the camera list, the camera settings screens, the children and alert
 screens, the sleep screens, the recording, detection and clip screens, the Integrations hub, the Logs page and its log
 and diagnostics cards, the room climate history card, MQTT and ESPHome settings, a camera's Room climate settings,
-Remote access, the push notification settings, the About page and shared notices, dialogs and media controls read the
-word files so far, and no language file ships. Users and TV management pages, notification text, PDF reports, server
+Remote access, the push notification settings, the Users list and each user's settings, the About page and shared notices,
+dialogs and media controls read the word files so far, and no language file ships. TV management pages, notification text, PDF reports, server
 errors, native prompts, and date and number formatting remain English. A shared load notice may include an English noun
 supplied by its caller.
 Once more screens do, adding a language will be:
