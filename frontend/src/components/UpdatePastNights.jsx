@@ -4,14 +4,14 @@ import { api, SLOW_REQUEST_TIMEOUT_MS } from '../lib/api.js';
 import { useHomeTime } from '../lib/useHomeTime.js';
 import { useT } from '../lib/I18nContext.jsx';
 import { tk } from '../lib/i18n.js';
+import { durationText } from '../lib/timeWords.js';
 import { fromServer, messageText } from '../lib/i18nParts.jsx';
 import Modal from './Modal.jsx';
 import ModalActions from './ModalActions.jsx';
 
 // Words (#1282, phase 2d-2): every phrase of this card and its two dialogs reads from the word files (`updatePast.*`). A message held
 // in state is a KEY (or `{ text }` for what the server said, English until phase 4), resolved where it is drawn, so a language that
-// arrives while the dialog is open still reaches it. LEFT ENGLISH on purpose: the durations ("7h 12m"), the clock times, the day
-// label and every count's digits (formatting: phase 3), a child's name (data), and a skip reason this build does not know (the
+// arrives while the dialog is open still reaches it. LEFT ENGLISH on purpose: every count's digits (formatting: phase 3c), a child's name (data), and a skip reason this build does not know (the
 // server's own key, shown as it came).
 const reasons = {
   tracking_off: tk('updatePast.reason.trackingOff'),
@@ -27,15 +27,13 @@ const reasons = {
   error: tk('updatePast.reason.error'),
 };
 
-function fmtDur(min) {
+function fmtDur(min, t) {
   if (min == null) return '—';
-  const hours = Math.floor(min / 60);
-  const minutes = min % 60;
-  return hours ? `${hours}h ${minutes}m` : `${minutes}m`;
+  return durationText(t, min);
 }
 // One night's figures as one phrase; each figure is already formatted (a duration, a count, a time), so the phrase only orders them.
 function summary(row, fmtTime, t) {
-  return t('updatePast.summary', { asleep: fmtDur(row.asleep_minutes), wakes: row.wake_count ?? '—', onset: fmtTime(row.onset_at), wake: fmtTime(row.wake_at) });
+  return t('updatePast.summary', { asleep: fmtDur(row.asleep_minutes, t), wakes: row.wake_count ?? '—', onset: fmtTime(row.onset_at), wake: fmtTime(row.wake_at) });
 }
 
 export default function UpdatePastNights() {

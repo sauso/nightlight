@@ -16,6 +16,7 @@
 
 import { formatInZone, resolveZone, zonesDiffer, TIME, ENGLISH_DISPLAY } from './homeTime.js';
 import { createTranslator, ENGLISH, tk } from './i18n.js';
+import { durationText } from './timeWords.js';
 
 // THE WORDS (#1282, translations phase 2d-2). Every function here that returns words takes the translator as an OPTIONAL last
 // argument and answers English without one, exactly as lib/cameraStatus.js did. That is what lets the PDF report (reportFormat.js,
@@ -112,12 +113,9 @@ export function scoreLabel(score, t = english) {
 
 // Minutes as "10h 5m" / "45m": the same form the two sleep screens already print (fmtDur in SleepDetail.jsx and
 // SleepSummaryCard.jsx). Rounded first, because a usual is a median and can be a half minute.
-export function minutesText(min) {
+export function minutesText(min, t = english) {
   if (typeof min !== 'number' || !Number.isFinite(min)) return null;
-  const whole = Math.max(0, Math.round(min));
-  const h = Math.floor(whole / 60);
-  const m = whole % 60;
-  return h ? `${h}h ${m}m` : `${m}m`;
+  return durationText(t, Math.max(0, Math.round(min)));
 }
 
 const percentText = (frac) => (typeof frac === 'number' && Number.isFinite(frac) ? `${Math.round(frac * 100)}%` : null);
@@ -233,18 +231,18 @@ export function componentDetail(c, t = english, display = ENGLISH_DISPLAY) {
   // a whole, not "<figures>." plus a tail we bolt on. `usual` is already formatted (a duration, a percentage, a number: phase 3).
   switch (c.key) {
     case 'duration': {
-      const value = minutesText(c.value);
+      const value = minutesText(c.value, t);
       if (!value) return '';
       // WHICH comparison it was (sleepScore.js `basis`): minutes asleep against the child's usual minutes asleep,
       // or, before there is a usual, the whole span against a published figure for the child's age.
       if (c.basis === 'span_vs_age') {
-        const ref = minutesText(c.usual);
+        const ref = minutesText(c.usual, t);
         return ref
           ? t('sleepScore.detail.duration.spanVsAgeRef', { value, ref })
           : t('sleepScore.detail.duration.spanVsAge', { value });
       }
       if (c.basis === 'asleep_vs_usual') {
-        const usual = minutesText(c.usual);
+        const usual = minutesText(c.usual, t);
         return usual ? t('sleepScore.detail.duration.asleepUsual', { value, usual }) : t('sleepScore.detail.duration.asleep', { value });
       }
       return t('sleepScore.detail.valueOnly', { value });
@@ -256,9 +254,9 @@ export function componentDetail(c, t = english, display = ENGLISH_DISPLAY) {
       return usual ? t('sleepScore.detail.continuity.fullUsual', { value, usual }) : t('sleepScore.detail.continuity.full', { value });
     }
     case 'settling': {
-      const value = minutesText(c.value);
+      const value = minutesText(c.value, t);
       if (!value) return '';
-      const usual = minutesText(c.usual);
+      const usual = minutesText(c.usual, t);
       return usual ? t('sleepScore.detail.settling.usual', { value, usual }) : t('sleepScore.detail.settling.plain', { value });
     }
     case 'restlessness': {
@@ -305,7 +303,7 @@ export function droppedTerms(c, t = english) {
 export function lowConfidenceText(score, t = english) {
   if (!score || !score.low_confidence) return '';
   const reasons = Array.isArray(score.low_confidence_reasons) ? score.low_confidence_reasons : [];
-  const unwatched = minutesText(score.unwatched_minutes);
+  const unwatched = minutesText(score.unwatched_minutes, t);
   const parts = [];
   if (reasons.includes('low_coverage')) parts.push(t('sleepScore.lowConfidence.lowCoverage'));
   if (reasons.includes('unwatched')) parts.push(unwatched ? t('sleepScore.lowConfidence.unwatchedMinutes', { minutes: unwatched }) : t('sleepScore.lowConfidence.unwatchedSome'));

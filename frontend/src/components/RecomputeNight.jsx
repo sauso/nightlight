@@ -6,6 +6,7 @@ import { useAuth } from '../lib/AuthContext.jsx';
 import { nightDetailPath, settingsParts } from '../lib/nightView.js';
 import { useT } from '../lib/I18nContext.jsx';
 import { tk } from '../lib/i18n.js';
+import { durationText } from '../lib/timeWords.js';
 import { bold, boldParts, fromServer, messageText } from '../lib/i18nParts.jsx';
 import Modal from './Modal.jsx';
 import ModalActions from './ModalActions.jsx';
@@ -14,15 +15,13 @@ import ModalActions from './ModalActions.jsx';
 // the component keeps in state is a KEY (`{ key, params }`) or the server's text (`{ text }`, English until phase 4), resolved where it
 // is drawn, so a language that arrives while the dialog is open still reaches it. The two sentences that name the review button quote
 // its words by taking `reviewNight.changeTold` as a placeholder, so the sentence and the button can never disagree. LEFT ENGLISH on
-// purpose: the figures in the table (clock times from `fmtTime`, durations, counts: formatting, phase 3) and the camera names and
+// purpose: the counts in the table (formatting, phase 3c; the clock times and durations follow the language) and the camera names and
 // window and zone the settings line quotes (data).
 
 // Durations read as "9h 01m" here, matching the summary card this dialog is comparing against.
-function fmtDur(min) {
+function fmtDur(min, t) {
   if (min == null) return null;
-  const h = Math.floor(min / 60);
-  const m = min % 60;
-  return h ? `${h}h ${m}m` : `${m}m`;
+  return durationText(t, min);
 }
 
 // A night today's settings cannot score (PR 3, plan R1): its dialog offers only the stored-settings re-score.
@@ -276,8 +275,8 @@ export default function RecomputeNight({ childId, date, night, fmtTime, onRecomp
   const rows = open && stored && showTable ? [
     [t('recompute.row.fellAsleep'), fmtTime(stored.onset_at), fmtTime(afterNight.onset_at)],
     [t('recompute.row.woke'), fmtTime(stored.wake_at), fmtTime(afterNight.wake_at)],
-    [t('recompute.row.asleep'), fmtDur(stored.asleep_minutes), fmtDur(afterNight.asleep_minutes)],
-    [t('recompute.row.awake'), fmtDur(stored.awake_minutes), fmtDur(afterNight.awake_minutes)],
+    [t('recompute.row.asleep'), fmtDur(stored.asleep_minutes, t), fmtDur(afterNight.asleep_minutes, t)],
+    [t('recompute.row.awake'), fmtDur(stored.awake_minutes, t), fmtDur(afterNight.awake_minutes, t)],
     [t('recompute.row.wakeUps'), String(stored.wake_count ?? 0), String(afterNight.wake_count ?? 0)],
   ] : [];
   const changed = !locked && rows.some(([, before, after]) => before !== after);

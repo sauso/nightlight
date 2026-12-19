@@ -132,14 +132,14 @@ const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const tenths = (v) => String(Math.round(v * 10) / 10);
 
 // The typical value as printed in a tile, or null when there is none (never "0", never "NaN").
-export function typicalText(key, value, display = ENGLISH_DISPLAY) {
+export function typicalText(key, value, display = ENGLISH_DISPLAY, t) {
   if (!isNum(value)) return null;
   switch (key) {
     case 'score': return String(Math.round(value));
     case 'wake_count': return tenths(value);
     case 'onset_clock':
     case 'wake_clock': return clockText(value, display);
-    default: return minutesText(value);
+    default: return minutesText(value, t);
   }
 }
 
@@ -403,13 +403,13 @@ export const ESTIMATE_NOTE = 'Estimated from movement & sound over each night wi
 // The two ends of the period: [{ night, label, value }], empty when the server sends neither. With scores: the highest and the
 // lowest score. Without (the child's score switch is off, so the server ranks by time asleep): the most and the least sleep.
 // "Best" and "worst" are the API's names; in print they would judge a night, so it says what was measured.
-export function extremeRows(summary) {
+export function extremeRows(summary, t) {
   const { best_night: best, worst_night: worst } = summary;
   const rows = [];
   const row = (night, label) => {
     if (!night || typeof night.date !== 'string') return;
     const byScore = Number.isFinite(night.score);
-    const value = byScore ? String(Math.round(night.score)) : minutesText(night.asleep_minutes);
+    const value = byScore ? String(Math.round(night.score)) : minutesText(night.asleep_minutes, t);
     if (value === null) return;
     rows.push({ night, label, value });
   };

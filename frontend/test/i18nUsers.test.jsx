@@ -103,14 +103,15 @@ test('Users sessions and the TV revocation question translate as whole sentences
   const toggle = screen.getByRole('button', { name: text('users.showSessions', { name: 'Care Person', count: 2 }) });
   await view.user.click(toggle);
   const activeLines = [...document.querySelectorAll('.user-row__sessions *')].map((el) => el.textContent);
-  expect(activeLines).toContain(text('users.activeWhen', { when: 'just now' }));
+  // The age inside it is a phrase of its own now (phase 3b: time.ago.now), so it is marked too.
+  expect(activeLines).toContain(text('users.activeWhen', { when: text('time.ago.now') }));
   await view.user.click(screen.getByRole('button', { name: text('users.signOut') }));
   const dialog = screen.getByRole('dialog');
   expect(within(dialog).getByText(text('users.revokeBody', { device: 'Tablet', note: text('users.revokeTvNote') }))).toBeInTheDocument();
   clean(dialog, ['Tablet']);
   await view.user.click(within(dialog).getByRole('button', { name: text('users.cancel') }));
   expect(screen.queryByRole('dialog')).toBeNull();
-  clean(document.querySelector('.app-main'), ['CP', 'Care Person', 'care', '·', 'just now', 'Tablet', 'TV']);
+  clean(document.querySelector('.app-main'), ['CP', 'Care Person', 'care', '·', 'Tablet', 'TV']);
 });
 
 test('the one-session label uses the marked singular and a missing device does not leak a placeholder', async () => {

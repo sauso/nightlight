@@ -1,6 +1,7 @@
 // Pure helpers for the ESPHome settings page and the Integrations hub row (#506). No React, no network, so every rule
 // here can be tested on its own.
 import { createTranslator, ENGLISH, tk } from './i18n.js';
+import { agoLong } from './timeWords.js';
 const english = createTranslator(ENGLISH);
 
 // The server's cap on devices (routes/esphome.js: "A maximum of 8 devices is supported."). The server enforces it;
@@ -70,18 +71,18 @@ export function hubBadge(devices) {
     : { text: 'Disconnected', cls: 'status-badge--bad' };
 }
 
-// "3 min ago" for the last stored reading. `iso` is the server's ISO time.
-export function relativeAge(iso, now = Date.now()) {
+// "3 min ago" for the last stored reading. `iso` is the server's ISO time. `t` is the page's translator (English without one).
+export function relativeAge(iso, now = Date.now(), t = english) {
   if (!iso) return null;
-  const t = Date.parse(iso);
-  if (!Number.isFinite(t)) return null;
-  const s = Math.max(0, Math.round((now - t) / 1000));
-  if (s < 60) return 'less than a minute ago';
+  const then = Date.parse(iso); // (not `t`: that is the translator)
+  if (!Number.isFinite(then)) return null;
+  const s = Math.max(0, Math.round((now - then) / 1000));
+  if (s < 60) return agoLong(t, 'less');
   const m = Math.floor(s / 60);
-  if (m < 60) return `${m} min ago`;
+  if (m < 60) return agoLong(t, 'm', m);
   const h = Math.floor(m / 60);
-  if (h < 48) return `${h} h ago`;
-  return `${Math.floor(h / 24)} days ago`;
+  if (h < 48) return agoLong(t, 'h', h);
+  return agoLong(t, 'd', Math.floor(h / 24));
 }
 
 // ---- The CSV download ------------------------------------------------------------------------------------------------

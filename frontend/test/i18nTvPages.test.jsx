@@ -236,13 +236,32 @@ test('the TV refusal notice uses the word file after a denied poll', async () =>
   clean(document.querySelector('.tv-pair'), ['BCDF-GHJK', 'B C D F   G H J K', '---- ----', 'Nightlight']);
 });
 
+test('★ the request age on the review card is a marked phrase: "just now", and a counted one (phase 3b)', async () => {
+  const sql = (ms) => new Date(Date.now() - ms).toISOString().replace('T', ' ').replace(/\.\d+Z$/, '');
+  for (const [ms, expected] of [[5e3, M + 'requested just now'], [60e3, M + 'requested 1 minute ago'], [3 * 60e3, M + 'requested 3 minutes ago']]) {
+    const pending = { label: 'TV', device: 'Device', created_at: sql(ms) };
+    vi.spyOn(api, 'post').mockImplementation((path) => path.endsWith('/pending') ? Promise.resolve(pending) : Promise.resolve({}));
+    const view = open(<Routes><Route path="/pair" element={<PairTv />} /></Routes>, ADMIN, { route: '/pair' });
+    await ready(fill('pairTv.instructions'));
+    fireEvent.change(screen.getByLabelText(fill('pairTv.codeLabel')), { target: { value: 'BCDF-GHJK' } });
+    fireEvent.click(screen.getByRole('button', { name: fill('pairTv.continue') }));
+    await ready(fill('pairTv.reviewTitle'));
+    const lines = [...document.querySelectorAll('.camera-tile__sub')].map((el) => el.textContent);
+    expect(lines).toContain(expected);
+    view.unmount();
+    vi.restoreAllMocks();
+  }
+});
+
 test('every TV phrase is reached as a whole marked phrase', () => {
   const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const pattern = (phrase) => new RegExp(`^${escape(M)}${phrase.startsWith('{') ? '[^§]{1,40}?' : ''}${phrase.replace(/^\{[A-Za-z]+\}/, '').split(/\{[A-Za-z]+\}/).map(escape).join('[\\s\\S]*?')}$`, 'u');
   const missing = [];
   for (const [key, value] of Object.entries(ENGLISH)) {
     if (!AREAS.test(key)) continue;
-    if (![...seen].some((line) => pattern(squash(value)).test(line))) missing.push(key);
+    // A counted phrase is an object of forms (English: one, other); every form must be reached by some scenario above.
+    const forms = typeof value === 'string' ? [value] : Object.values(value);
+    if (!forms.every((form) => [...seen].some((line) => pattern(squash(form)).test(line)))) missing.push(key);
   }
   expect(missing).toEqual([]);
 });

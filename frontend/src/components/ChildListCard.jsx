@@ -8,8 +8,8 @@ import { scoreOf, scoreLabel, bandOf, bandWord } from '../lib/sleepScoreText.js'
 import { useT } from '../lib/I18nContext.jsx';
 
 // Words (#1282, phase 2c): every phrase here reads from the word files. LEFT ENGLISH, on purpose, because each is formatting or a
-// shared helper that belongs to another phase: the child's age ("5 months", lib/age.js: phase 3), the duration ("8h 12m",
-// lib/duration.js: phase 3). The band word and the spoken score ("Good", "82, Good": lib/sleepScoreText.js, shared with the sleep
+// shared helper that belongs to another phase: the child's age ("5 months", lib/age.js: a later phase). The duration
+// ("8h 12m", lib/duration.js) reads the word files since phase 3b. The band word and the spoken score ("Good", "82, Good": lib/sleepScoreText.js, shared with the sleep
 // screens) are given this `t` since phase 2d-2. Each sits inside a sentence of ours as a {placeholder}.
 export default function ChildListCard({ child, cameraCount, onOpen }) {
   const t = useT();
@@ -23,7 +23,7 @@ export default function ChildListCard({ child, cameraCount, onOpen }) {
   const hasSleep = night?.status === 'ok' && night.asleep_minutes != null;
   const tonight = data?.scope === 'tonight' || night?.in_progress;
   const caption = tonight ? t('childList.tonightSoFar') : t('childList.lastNight');
-  const duration = hasSleep ? t('childList.asleep', { duration: fmtDur(night.asleep_minutes) }) : '';
+  const duration = hasSleep ? t('childList.asleep', { duration: fmtDur(night.asleep_minutes, t) }) : '';
   const score = hasSleep && !tonight ? scoreOf(night) : null;
   const word = score ? (score.early_estimate ? t('childList.early') : bandWord(score, t)) : null;
   // `child.name ?? ''`: the translator leaves a literal {name} in the text when the value is missing, where the old template

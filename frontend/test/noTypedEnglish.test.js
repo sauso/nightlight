@@ -50,8 +50,6 @@ export const ALLOWED = [
   { file: 'pages/SettingsPushNtfy.jsx', kind: 'title', text: 'ntfy', why: BRAND },
   { file: 'pages/SettingsPushPushover.jsx', kind: 'title', text: 'Pushover', why: BRAND },
   // unit symbols (phase 3 formats them)
-  { file: 'components/ClipPlayerModal.jsx', kind: 'child', text: 's', why: UNIT },
-  { file: 'pages/ClipManagement.jsx', kind: 'child', text: 's', why: UNIT },
   { file: 'pages/NightReview.jsx', kind: 'text', text: 'm', why: UNIT },
   { file: 'pages/SettingsGeneral.jsx', kind: 'text', text: '°C', why: UNIT },
   { file: 'pages/SettingsGeneral.jsx', kind: 'text', text: '°F', why: UNIT },

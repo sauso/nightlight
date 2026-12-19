@@ -7,9 +7,10 @@ import { useDisplay } from '../lib/useHomeTime.js';
 import MediaPlayerModal from './MediaPlayerModal.jsx';
 import ModalActions from './ModalActions.jsx';
 import { useT } from '../lib/I18nContext.jsx';
+import { secondsText } from '../lib/timeWords.js';
 
 // Words (#1282, phase 2e): `timelapse.*`. What stays English on purpose: MediaPlayerModal's own buttons and the Modal's close button
-// (shared parts: phase 2g), the clip's length beside the date (phase 3b: "42s"; the date itself follows the language since 3a), and the file name a
+// (shared parts: phase 2g), nothing (the clip's length beside the date reads the word files since phase 3b, the date itself since 3a), and the file name a
 // download is saved under.
 //
 // "Timelapse" card on a NIGHT's page (pages/SleepDetail.jsx, directly under the Timeline card): the sleep timelapse of THAT
@@ -69,7 +70,7 @@ export default function TimelapseCard({ childId, nightDate }) {
   const sel = list.find((row) => row && row.night_date === nightDate);
   if (!sel) return null;
   const confirming = del === 'confirm' || del === 'deleting' || del === 'error';
-  const heroMeta = `${nightLabel(sel.night_date, display)}${sel.duration_s ? ` · ${sel.duration_s}s` : ''}`;
+  const heroMeta = `${nightLabel(sel.night_date, display)}${sel.duration_s ? ` · ${secondsText(t, sel.duration_s)}` : ''}`;
 
   function closePlayer() {
     setDel('');

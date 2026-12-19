@@ -4,6 +4,7 @@ import { api } from '../lib/api.js';
 import SimulatedBadge from './SimulatedBadge.jsx';
 import { useSettings } from '../lib/SettingsContext.jsx';
 import { useT } from '../lib/I18nContext.jsx';
+import { hoursText } from '../lib/timeWords.js';
 import { bold, boldParts } from '../lib/i18nParts.jsx';
 
 // Last-24h temperature & humidity for a camera that has an MQTT sensor topic, shown on the Child
@@ -94,7 +95,7 @@ export default function SensorHistoryCard({ camera }) {
     <div className="card sensor-card">
       {/* Icon and 15px bold title, the same heading as Timelapse, Recent alerts and Recordings (owner, staging phone 2026-11-13: this
           one was still the 12px grey label). */}
-      <div className="sensor-card__title"><Thermometer size={16} aria-hidden="true" /> {t('sensorHistory.title', { period: '24h' })}
+      <div className="sensor-card__title"><Thermometer size={16} aria-hidden="true" /> {t('sensorHistory.title', { period: hoursText(t, 24) })}
         {anySimulated && <SimulatedBadge className="sensor-card__badge" />}
       </div>
       {!hasData ? (

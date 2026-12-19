@@ -13,6 +13,7 @@ import WakeClipPlayerModal from '../components/WakeClipPlayerModal.jsx';
 import { ProtectedBadge } from '../components/ClipProtection.jsx';
 import { audioLabelText } from '../lib/audioLabel.js';
 import { useT } from '../lib/I18nContext.jsx';
+import { secondsText } from '../lib/timeWords.js';
 import { tk } from '../lib/i18n.js';
 import { bold, boldParts, fromServer, messageText } from '../lib/i18nParts.jsx';
 
@@ -21,8 +22,8 @@ import { bold, boldParts, fromServer, messageText } from '../lib/i18nParts.jsx';
 //
 // Words (#1282, phase 2e): `clipManagement.*` (and the two type words, `clip.type.*`, which ClipPlayerModal reads too). What stays
 // English on purpose: the shared "couldn't load" notice (LoadFailed), the dialog's own close button (Modal), the two clip players
-// (ClipPlayerModal is translated, WakeClipPlayerModal and the protect button's note are shared parts: phase 2g), the sizes, times,
-// dates and durations on each row (phase 3), the " · " that joins the facts on a row, and what the server said when a call failed.
+// (ClipPlayerModal is translated, WakeClipPlayerModal and the protect button's note are shared parts: phase 2g), the sizes on each row
+// (phase 3c; the times, dates and clip lengths follow the language), the " · " that joins the facts on a row, and what the server said when a call failed.
 // The three messages the page keeps in state (the list's failure, a delete's failure, the note about protected clips) hold a KEY or
 // { text }, resolved where they are drawn, so a language that arrives late reaches them.
 //
@@ -297,7 +298,7 @@ export default function ClipManagement() {
                           <Icon size={13} className="alert-item__ico" aria-hidden="true" />
                           {kindLabel} · {home.time(when, { hour: '2-digit', minute: '2-digit' })}
                           {audioLabel && <span className="clip-protected-badge">{audioLabel}</span>}
-                          {c.clip_duration_s ? ` · ${c.clip_duration_s}s` : ''}{c.clip_bytes ? ` · ${fmtBytes(c.clip_bytes)}` : ''}
+                          {c.clip_duration_s ? ` · ${secondsText(t, c.clip_duration_s)}` : ''}{c.clip_bytes ? ` · ${fmtBytes(c.clip_bytes)}` : ''}
                            {!!c.protected && <ProtectedBadge />}
                         </div>
                       </div>

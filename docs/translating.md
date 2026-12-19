@@ -11,8 +11,8 @@
 > and dialogs already do). There are two language pickers (**Settings → Account → Language** for you, **Settings →
 > General → Default language** for an admin); they show once the list holds more than one language, which it now does.
 > French (`fr`) is listed as `partial`: a machine translation of those screens that no native reader has checked yet, so
-> expect stiff or wrong phrases, and report them. Weekday and month names and the date order follow the language. Times such as
-> "3m ago", durations ("7h 12m"), sizes ("1.20 GB") and decimal numbers, notification text, PDF reports, server errors and the
+> expect stiff or wrong phrases, and report them. Weekday and month names and the date order follow the language. Ages ("3m ago"), durations
+> ("7h 12m") and clip lengths ("42s") follow the language too. Sizes ("1.20 GB") and decimal numbers, notification text, PDF reports, server errors and the
 > sleep summaries' sentences are still English whatever language is picked (the "do not translate yet" sections below list them).
 
 The plan, step by step, is in [planning/translations-scope.md](../planning/translations-scope.md). The documentation
@@ -90,6 +90,7 @@ month and year go. In English nothing changes: the browser's own language still 
 | Weekday and month names, date order | The app's language. If the browser lists a variant of the same language (`fr-CA` for `fr`), that variant's conventions are used | A French screen with English weekdays is wrong. |
 | 12-hour or 24-hour clock | **The browser** | A French app on an English browser keeps "3:12 PM"; this is the person's own device setting, not a language one. |
 | First day of the week (the weekly report) | **The browser** | A reported figure depends on it, so choosing a language never moves a week boundary. |
+| Ages ("3m ago"), durations ("7h 12m"), clip lengths ("42s") | The app's language, as words (`time.*` in the word files; `lib/timeWords.js`) | French reads "il y a 3 min", "7 h 12 min", "42 s". English is unchanged, and each screen keeps its own rounding: only the words moved. |
 | Time zone | The household's timezone setting | Unchanged. |
 | The PDF report | English | Its labels are English until the PDF phase. |
 
@@ -107,7 +108,7 @@ read the word files. Some text on or around them stays English for now, and none
   `frontend/src/lib/api.js`) and shown as it arrives. The app's own invite messages ("too many attempts", "just a
   moment") are translated.
 - **The TV monitor, the pairing screen on the TV and the phone approval page** read the word files, including the TV password form. The phone approval page embeds the translated sign-in form.
-  The approval card's "requested N minutes ago" line and the TV code countdown keep their current time formatting for the later date and number phase.
+  The approval card's "requested N minutes ago" line is translated; the TV code countdown keeps its current time formatting for the later number phase.
 - **The crash screen ("Something went wrong") stays English on purpose.** `ErrorBoundary` sits outside the language
   provider in `App.jsx`, so that a failure in the provider itself can still show an error screen; it has words in the
   file for the day that changes, but nothing reads a language there. The server-switch prompt used to sit outside
@@ -129,8 +130,8 @@ for now:
   its own noun (such as "clips") as written until that caller gives the notice a translated noun key.
 - **Error text** worded by the server, or by the app's request code, is shown as it arrives. Tailscale's own error line
   (from the Tailscale card's data hook) stays English.
-- **Dates, times and numbers are left as they are**, such as the "active 5 minutes ago" wording on a session, the dates
-  on an invite and the time a TV was last seen. These are phase 3 (relative-time wording and date formats).
+- **Dates and ages follow the language** (see "How dates and times are written", below): the "active 5 minutes ago"
+  wording on a session, the dates on an invite and the time a TV was last seen. Numbers (decimals, sizes) are still left as they are.
 - **A letter shown in a round avatar**, when a child or person has no name yet, is a decorative fallback hidden from
   screen readers.
 
@@ -155,8 +156,8 @@ drag-to-reorder announcements and the empty states), the two video players' own 
 - **The note on a GitHub issue the report box opens** is English on purpose: the project's maintainers read it, whatever
   language the person reporting speaks.
 - **The names of two standards** ("ONVIF", "PTZ") on a camera card, like the app's own name, are not translated.
-- **Numbers, units and times are left as they are**: the temperature and humidity chips on a tile, the recording timer
-  and the time a silence ends (phase 3). A sentence around one takes it as a value.
+- **Numbers and units are left as they are**: the temperature and humidity chips on a tile and the recording timer
+  (phase 3c). The time a silence ends follows the language. A sentence around one takes it as a value.
 - **The native app's own prompts** (the background-audio notification, the permission dialogs) are the native app's.
 
 ## What the children and alert screens do not translate yet
@@ -169,9 +170,8 @@ two logs under **Settings** (camera history and recent alerts) read the word fil
   line) read the word files. The sleep card on a child's page, the score words on a Children card
   ("Good", "Great"), the spoken score ("82, Good"), the "Protected" badge on an alert and what a sound was heard as
   ("Crying") read the word files.
-- **Ages, durations, times and relative times** are left as they are ("5 months", "7h 12m", the clock time beside an
-  alert, "3m ago" in the logs). A sentence around one takes it as a value. These are the date and number
-  formatting update.
+- **A child's age** ("5 months") is left as it is for now. Durations ("7h 12m" / "7 h 12 min"), the "3m ago" in the logs
+  and the clock time beside an alert follow the language. A sentence around one takes it as a value.
 - **Text that comes from the server**: an alert's own detail line, and why a save or a clear was refused (also the two-word
   "Request failed" a child's page shows when a request fails with no message at all: it sits inside the shared "couldn't
   load" notice and stays English until error text is moved). The example
@@ -202,17 +202,17 @@ questions, and a camera's **Recording and alerts** panel read the word files. Wh
 - **Messages from the server** are shown as they arrive: why a save or a delete was refused (including the reason a
   clip could not be deleted because it is protected). When a request fails and the server said nothing, the sentence
   shown is the app's own and is translated.
-- **Times, dates, sizes, durations and units are left as they are**: the sizes in the storage card and the clip list
-  ("1.20 GB"), the day of the oldest clip in the delete question, the clip times and "12s" lengths, the schedule window and
-  its timezone, the time a silence ends, the decibel figures, "°C" and "°F" (phase 3). The weekday initials and the month name
-  on the date filter follow the language. A sentence around one takes it as a value.
+- **Sizes and units are left as they are**: the sizes in the storage card and the clip list ("1.20 GB"), the decibel
+  figures, "°C" and "°F" (phase 3c). The clip lengths ("12s" / "12 s"), the day of the oldest clip in the delete question,
+  the clip times, the weekday initials and the month name on the date filter follow the language. The schedule window's
+  timezone is a name, shown as it is. A sentence around one takes it as a value.
 - **Names that are not words**: the "Nightlight" choice under Detection source (the app's own name), the web address
   shown as an example in the alert image field, the timezone names in the General settings list, and the name of a
   camera or child.
 - **Connection and sensor values** stay as supplied: ESPHome, MQTT, Tailscale, Home Assistant, ports, hosts, topics,
   certificate text, commands, example addresses and sensor units. Relative ages ("2 min ago", "less than a minute
-  ago"), sensor readings, the figure and unit of a CSV size ("5.3 MB") and dates still use the current formatting
-  (phase 3); the phrases around them ("no update yet", "under 1 MB", "e.g. 192.168.1.60") are translated. The device
+  ago") and dates follow the language; sensor readings and the figure and unit of a CSV size ("5.3 MB") still use the
+  current formatting (phase 3c); the phrases around them ("no update yet", "under 1 MB", "e.g. 192.168.1.60") are translated. The device
   class in the "No ESPHome sensors found" line (`temperature` or `humidity`) is what ESPHome's own configuration must
   say, so it stays English in every language, while the word for the kind of sensor beside it is translated. Server
   refusal text still appears as supplied. The room climate page's "Couldn't load this camera" notice has a translated
@@ -235,9 +235,10 @@ and its dialog, "Update past nights", the report link and the "Protected" badge 
   its caller. Their titles on this page ("Wake-up", "Bed transition") are translated. The protect and unprotect buttons
   and the line that explains protection read the word files. The label a sound clip carries ("Crying", "Coughing", "Talking") is translated
   on this page and on the clip management page.
-- **Times, dates, durations and units are left as they are**: the clock times, "7h 12m", "30s", "bpm" and "/min",
-  the temperature units, the dash between two times, and the score as a number (phase 3). The weekday and month names in the
-  report follow the language. A sentence around one takes it as a value. The timezone and the window in "Bed cam, 19:30–07:00,
+- **Units and decimal numbers are left as they are**: "bpm" and "/min", the temperature units, the dash between two
+  times, and the score as a number (phase 3c). The clock times, the durations ("7h 12m" / "7 h 12 min"), the clip lengths
+  ("30s") and the weekday and month names in the report follow the language, except in the PDF and the English sentences
+  the report shares with it. A sentence around one takes it as a value. The timezone and the window in "Bed cam, 19:30–07:00,
   Australia/Melbourne" are values in the same way; the sentence that joins them, and the words for a camera that is
   switched off or gone, are translated.
 - **Messages from the server** are shown as they arrive, and so is the two-word "Request failed" the sleep detail page
@@ -301,11 +302,11 @@ A second test, `noTypedEnglish.test.js`, fails when a word is typed straight int
 string child (`{'Save'}`, either side of `cond ? 'a' : 'b'`, a template or a `+` sentence), or an `aria-label`,
 `title`, `placeholder`, `alt`, `what`, or one of our own components' word props (`label`, `sub`, `hint`, `note`). The message names the file and line. Move the phrase to `en.json` and
 read it with `t()`. A few things are English on purpose: a product or protocol name (Tailscale, MQTT), a unit symbol
-(°C, bpm; phase 3 formats them), an example value in a placeholder (a URL, a sample code), and the noun a shared load
+(°C, bpm; phase 3c formats them), an example value in a placeholder (a URL, a sample code), and the noun a shared load
 notice is given (`what="this camera"`). Those are listed in `ALLOWED` in that test, each with its reason, matched by
 file and exact text; an entry that no longer matches anything fails too, so the list cannot rot. Never add an entry
 to get past the test for a sentence: translate it.
 
 Not covered by a test: English built in a plain helper and passed in as a variable, words kept in a data array and
-drawn later, and a native `confirm()`. Reviewers look for those. Relative-time wording ("3m ago"), durations, sizes, decimal numbers, and messages from the server are later
-phases and are not translated yet.
+drawn later, and a native `confirm()`. Reviewers look for those. Sizes, decimal numbers and messages from the server are later phases and are not translated yet. Write
+an age, a duration or a number of seconds through `lib/timeWords.js` (the `time.*` words), never as a typed string.

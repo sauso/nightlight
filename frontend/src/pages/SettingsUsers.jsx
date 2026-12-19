@@ -11,15 +11,18 @@ import Modal from '../components/Modal.jsx';
 import ModalActions from '../components/ModalActions.jsx';
 import { revokeNote } from '../lib/tvSessions.js';
 import { useT } from '../lib/I18nContext.jsx';
+import { agoShort } from '../lib/timeWords.js';
 
-function timeAgo(iso) {
+// Rounds DOWN (a session last seen 59 s ago is "just now", 119 s is "1m ago"); EventLog and RecentAlerts round to the nearest. The
+// words are lib/timeWords.js.
+function timeAgo(iso, t) {
   const seconds = Math.floor((Date.now() - new Date(iso + 'Z').getTime()) / 1000);
-  if (seconds < 60) return 'just now';
+  if (seconds < 60) return agoShort(t, 'now');
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 60) return agoShort(t, 'm', minutes);
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  return `${Math.floor(hours / 24)}d ago`;
+  if (hours < 24) return agoShort(t, 'h', hours);
+  return agoShort(t, 'd', Math.floor(hours / 24));
 }
 
 // The small status pill on a row: a disabled account (#1233, below) or the caregiver invite feature (#1094), or null for an
@@ -186,7 +189,7 @@ export default function SettingsUsers() {
                     {sessions.map((s) => (
                       <div className="list-row" key={s.id}>
                         <div className="list-row__main">
-                          <SessionLines session={s} activeText={t('users.activeWhen', { when: timeAgo(s.last_seen_at) })} />
+                          <SessionLines session={s} activeText={t('users.activeWhen', { when: timeAgo(s.last_seen_at, t) })} />
                         </div>
                         <button type="button" className="icon-btn" onClick={() => askToTerminate(s, u.id, sessions)}>{s.kind === 'tv' ? t('users.disconnect') : t('users.signOut')}</button>
                       </div>
