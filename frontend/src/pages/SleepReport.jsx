@@ -144,7 +144,7 @@ export default function SleepReport() {
   const go = (next) => setSearchParams(next);
   const pickKind = (next) => { if (next !== kind) go(reportQuery(next, date)); };
 
-  const back = { to: `/children/${id}`, label: kid?.name || 'Child' };
+  const back = { to: `/children/${id}`, label: kid?.name || t('sleepReport.child') };
   const prevOk = Boolean(report) && !empty && canGoPrevious(report);
   const nextOk = Boolean(report) && !empty && canGoNext(report);
   const word = periodWord(kind);

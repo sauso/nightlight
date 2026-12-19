@@ -984,6 +984,7 @@
   "sleepDetail.wakeClip.title": "Recorded at the start of this wake",
   "sleepReport.barHint.score": "Bar height is the sleep score, and its colour is the score band.",
   "sleepReport.barHint.time": "Bar height is the time asleep.",
+  "sleepReport.child": "Child",
   "sleepReport.download": "Download PDF",
   "sleepReport.error.request": "Request failed",
   "sleepReport.error.unreadable": "The server sent an answer this page could not read.",

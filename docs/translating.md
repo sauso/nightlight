@@ -166,18 +166,21 @@ and its dialog, "Update past nights", the report link and the "Protected" badge 
 
 - **The app's night-summary sentences** (the headline and the short lines under the score) and the timelapse card.
 - **The PDF report** (the file you save from the weekly and monthly report): its layout, headings and sentences are
-  built outside the screen and stay English.
+  built outside the screen and stay English. So do the sentences the report page shares with it (the figures and notes
+  under the tiles and the slot names in the charts, from `lib/reportFormat.js`): they move together, with the PDF.
 - **The clip and picture viewers' own buttons**, the "couldn't load this night" notice, the back button's "Back to"
   wording, the dialog's close button and the "unsaved changes" line are shared parts, moved later. Their titles on this
-  page ("Wake-up", "Bed transition") are translated. So are the protect and unprotect buttons and the line that explains
-  protection, and the label a sound clip carries on the clip management page ("Crying", "Coughing", "Talking").
+  page ("Wake-up", "Bed transition") are translated. The protect and unprotect buttons and the line that explains
+  protection stay English with them, and so does the label a sound clip carries on the clip management page
+  ("Crying", "Coughing", "Talking"); on this page that label is translated.
 - **Times, dates, durations and units are left as they are**: the clock times, "7h 12m", "30s", "bpm" and "/min",
   the temperature units, the dash between two times, the weekday and month names in the report, and the score as a
   number (phase 3). A sentence around one takes it as a value. The timezone and the window in "Bed cam, 19:30–07:00,
   Australia/Melbourne" are values in the same way; the sentence that joins them, and the words for a camera that is
   switched off or gone, are translated.
-- **Messages from the server** are shown as they arrive, and so is the two-word "Request failed" the page shows when a
-  request fails with no message at all: it sits inside the shared "couldn't load" notice and moves with it.
+- **Messages from the server** are shown as they arrive, and so is the two-word "Request failed" the sleep detail page
+  shows when a request fails with no message at all: it sits inside the shared "couldn't load" notice and moves with it.
+  (The weekly and monthly report's own "Request failed" is translated.)
 
 ## Adding a language (planned)
 

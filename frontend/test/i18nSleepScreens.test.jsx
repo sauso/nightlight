@@ -838,9 +838,9 @@ describe('#1282 phase 2d-2: ★ every phrase of the report page and its charts c
   const page = <Routes><Route path="/children/:id/reports" element={<SleepReport />} /></Routes>;
   const serve = (answer) => vi.spyOn(api, 'get').mockImplementation((path) => (typeof answer === 'function' ? answer(String(path)) : Promise.resolve(answer)));
   const byPeriod = (path) => Promise.resolve(path.includes('period=month') ? monthReport() : weekReport());
-  async function report(answer = byPeriod, { query = '', wrap = allWords } = {}) {
+  async function report(answer = byPeriod, { query = '', wrap = allWords, kids = [KID] } = {}) {
     serve(answer);
-    const view = renderAs(FR_ADMIN, wrap(page), { kids: [KID], route: `/children/kid-1/reports${query}` });
+    const view = renderAs(FR_ADMIN, wrap(page), { kids, route: `/children/kid-1/reports${query}` });
     await ready();
     await flush();
     return view;
@@ -851,6 +851,11 @@ describe('#1282 phase 2d-2: ★ every phrase of the report page and its charts c
   const ownLeftovers = (extra = []) => OWN.flatMap((selector) => [...document.querySelectorAll(selector)].flatMap((el) => leftovers(el, extra)))
     // the chart's slot names and labels (slotName, slotLabel: reportFormat.js, phase 7), the day names in the hidden table, and the clock times
     .filter((text) => !/^aria-label: (Mon|Tue|Wed|Thu|Fri|Sat|Sun)/.test(text) && !/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)/.test(text));
+
+  test('with no child on file the back label is the language\'s word for "Child" (a phrase), not English typed in', async () => {
+    await report(byPeriod, { kids: [] });
+    expect(screen.getByRole('button', { name: `Back to ${M}Child` })).toBeInTheDocument();
+  });
 
   test('a week: the title, the length group, the download, the arrows, the headings, the hint, the bars and the drift card', async () => {
     const { container } = await report();
@@ -1416,7 +1421,9 @@ describe('#1282 phase 2d-2: a count of exactly one is the singular, and a missin
     const none = renderAs(FR_ADMIN, allWords(<SleepScoreCard night={{ ...NIGHT, wake_count: null, awake_minutes: null }} />));
     await ready();
     await none.user.click(screen.getByRole('button', { name: new RegExp(`^${M}Sleep score`) }));
-    expect((await screen.findByRole('dialog')).textContent).not.toMatch(/d+ wake-ups?/);
+    const noneDialog = (await screen.findByRole('dialog')).textContent;
+    expect(noneDialog).not.toMatch(/\d+ wake-ups?/);
+    expect(noneDialog).not.toMatch(/\{/);
   });
 
   test('★ the report\'s drift description, one night: "1 night shown" (both singular forms)', async () => {
@@ -1515,7 +1522,7 @@ describe('#1282 phase 2d-2: reads in French (the stub), the way a person would',
     expect([...compare.querySelectorAll('strong')].map((el) => el.textContent)).toEqual(['Bed cam', 'Door cam']);
   });
 
-  test('Update past nights: a count in French\'s form (0 and 1 are "one"), the skip reason the stub has, and one it lacks', async () => {
+  test('Update past nights: the undo result counts in French\'s form (0 and 1 are "one")', async () => {
     vi.spyOn(api, 'get').mockResolvedValue({ batch_id: 'b', undoable: true });
     vi.spyOn(api, 'post').mockResolvedValue({ restored: 0, skipped: { x: 1 } });
     const { user } = renderAs(FR_ADMIN, wrapped(<UpdatePastNights />));
