@@ -7,6 +7,8 @@ import { nextFocus } from '../lib/tvNav.js';
 import { tvColumns, tvRows } from '../lib/tvLayout.js';
 import { setBackHandler } from '../lib/backInterceptor.js';
 import { markTvMode, useNightLook } from '../lib/tvMode.js';
+import { useT } from '../lib/I18nContext.jsx';
+import { createTranslator, ENGLISH } from '../lib/i18n.js';
 import Logo from '../components/Logo.jsx';
 import WhepPlayer from '../components/WhepPlayer.jsx';
 import HlsPlayer from '../components/HlsPlayer.jsx';
@@ -66,11 +68,12 @@ function readHintDismissed() {
 
 // Status line wording. `statusLevel` comes from CamerasContext ('live' | 'connecting' | 'offline'), the same
 // word the phone's tile dot is built from; a status check that timed out is "unknown" there, never "offline".
-export function tvStatus(cam) {
-  if (cam.statusUnknown) return { word: 'Status unknown', tone: 'unknown' };
-  if (cam.statusLevel === 'live') return { word: 'Live', tone: 'live' };
-  if (cam.statusLevel === 'offline') return { word: 'Offline', tone: 'offline' };
-  return { word: 'Reconnecting', tone: 'connecting' };
+const english = createTranslator(ENGLISH);
+export function tvStatus(cam, t = english) {
+  if (cam.statusUnknown) return { word: t('tvMonitor.statusUnknown'), tone: 'unknown' };
+  if (cam.statusLevel === 'live') return { word: t('tvMonitor.live'), tone: 'live' };
+  if (cam.statusLevel === 'offline') return { word: t('tvMonitor.offline'), tone: 'offline' };
+  return { word: t('tvMonitor.reconnecting'), tone: 'connecting' };
 }
 
 function usePageVisible() {
@@ -127,10 +130,11 @@ function useScreenWakeLock() {
 }
 
 function TvTile({ camera, listening, focused, full, hidden, active, refreshNonce, register, onFocus, onClick }) {
+  const t = useT();
   // 'live' (WebRTC) until the first connection attempt fails, then 'compat' (HLS): the same rule as CameraTile,
   // minus its manual override, which a TV has no way to offer.
   const [mode, setMode] = useState('live');
-  const status = tvStatus(camera);
+  const status = tvStatus(camera, t);
   const muted = !listening;
   return (
     <div
@@ -175,7 +179,7 @@ function TvTile({ camera, listening, focused, full, hidden, active, refreshNonce
         {/* Text AND icon: the state must not rest on a colour or a glyph a person across the room cannot make out. */}
         <div className={`tv-badge ${listening ? 'tv-badge--on' : 'tv-badge--off'}`} data-testid={`tv-badge-${camera.id}`}>
           {listening ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}
-          <span>{listening ? 'Listening' : 'Muted'}</span>
+          <span>{listening ? t('tvMonitor.listening') : t('tvMonitor.muted')}</span>
         </div>
       </div>
       <div className="tv-tile__info">
@@ -190,6 +194,7 @@ function TvTile({ camera, listening, focused, full, hidden, active, refreshNonce
 }
 
 export default function TvMonitor() {
+  const t = useT();
   const { cameras = [], error, loaded, refresh } = useCameras() || {};
   const { settings } = useSettings() || {};
   const pageVisible = usePageVisible();
@@ -384,7 +389,7 @@ export default function TvMonitor() {
   const rows = tvRows(visible.length);
 
   return (
-    <main className="tv-screen" aria-label="Live cameras">
+    <main className="tv-screen" aria-label={t('tvMonitor.liveCameras')}>
       <header className="tv-bar">
         {/* The logo tile in vh, not px (the page's rule: a TV's CSS viewport depends on its panel). 7.5vh is just under the bar's
             8vh minimum height, so the bar, and with it the tile arithmetic in index.css (.tv-grid --tv-avail), does not grow.
@@ -406,7 +411,7 @@ export default function TvMonitor() {
             >
               {/* Words AND an icon, as the badge: the action must not rest on a glyph alone. */}
               {allListening ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}
-              {allListening ? 'Mute all' : 'Listen to all'}
+              {allListening ? t('tvMonitor.muteAll') : t('tvMonitor.listenAll')}
             </button>
           )}
           <button
@@ -418,7 +423,7 @@ export default function TvMonitor() {
             onFocus={noteFocus(RECONNECT)}
             onClick={reconnectAll}
           >
-            <RefreshCw aria-hidden="true" /> Reconnect
+            <RefreshCw aria-hidden="true" /> {t('tvMonitor.reconnect')}
           </button>
         </div>
       </header>
@@ -428,23 +433,23 @@ export default function TvMonitor() {
       {(listState === 'loading' || listState === 'error' || listState === 'empty') && (
         <div className="tv-state">
           <Logo size="12vh" glow className="tv-logo" />
-          {listState === 'loading' && <p className="tv-message">Loading…</p>}
+          {listState === 'loading' && <p className="tv-message">{t('tvMonitor.loading')}</p>}
 
           {listState === 'error' && (
             <p className="tv-message tv-message--error" role="alert">
-              <strong>Couldn’t load the cameras.</strong> {error} Check the connection, then choose Reconnect.
+              <strong>{t('tvMonitor.loadFailed')}</strong> {error} {t('tvMonitor.checkConnection')}
             </p>
           )}
 
           {listState === 'empty' && (
-            <p className="tv-message">No cameras yet. Add one in the Nightlight app or website.</p>
+            <p className="tv-message">{t('tvMonitor.noCameras')}</p>
           )}
         </div>
       )}
 
       {listState === 'stale' && (
         <p className="tv-message tv-message--stale" role="alert">
-          Couldn’t refresh the camera list. Showing what we had.
+          {t('tvMonitor.refreshFailed')}
         </p>
       )}
 
@@ -478,10 +483,10 @@ export default function TvMonitor() {
           onFocus={noteFocus(HINT)}
           onClick={dismissHint}
         >
-          <span>OK: sound on/off</span>
-          <span>Hold OK: full screen</span>
-          <span>Back: exit</span>
-          <span className="tv-hint__hide"><X aria-hidden="true" /> Hide</span>
+          <span>{t('tvMonitor.hintSound')}</span>
+          <span>{t('tvMonitor.hintFull')}</span>
+          <span>{t('tvMonitor.hintExit')}</span>
+          <span className="tv-hint__hide"><X aria-hidden="true" /> {t('tvMonitor.hide')}</span>
         </button>
       )}
     </main>

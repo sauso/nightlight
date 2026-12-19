@@ -8,6 +8,7 @@ import { nextFocus } from '../lib/tvNav.js';
 import { setBackHandler } from '../lib/backInterceptor.js';
 import { markTvMode, useNightLook } from '../lib/tvMode.js';
 import { pairingLink } from '../lib/pairLink.js';
+import { useT } from '../lib/I18nContext.jsx';
 import Logo from '../components/Logo.jsx';
 import QrCode from '../components/QrCode.jsx';
 
@@ -180,17 +181,19 @@ function usePairing(onApproved) {
 }
 
 function Countdown({ expiresAt }) {
+  const t = useT();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     setNow(Date.now());
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, [expiresAt]);
-  return <>{formatRemaining(expiresAt - now)}</>;
+  return <>{t('tvPair.expiresIn', { time: formatRemaining(expiresAt - now) })}</>;
 }
 
 // The password form: sign in, and the two-factor step when the account has one. Always `tv: true` (see the header).
 function PasswordForm({ onDone, onCancel, focusProps }) {
+  const t = useT();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [mfaToken, setMfaToken] = useState(null);
@@ -235,9 +238,9 @@ function PasswordForm({ onDone, onCancel, focusProps }) {
   if (mfaToken) {
     return (
       <form className="tv-pair__form" onSubmit={submitCode}>
-        <p className="tv-pair__lead">Enter the 6-digit code from your authenticator app.</p>
+        <p className="tv-pair__lead">{t('tvPair.mfaLead')}</p>
         {error && <p className="tv-message tv-message--error tv-pair__error" role="alert">{error}</p>}
-        <label className="tv-pair__label" htmlFor="tv-mfa-code">Verification code</label>
+        <label className="tv-pair__label" htmlFor="tv-mfa-code">{t('tvPair.verificationCode')}</label>
         <input
           id="tv-mfa-code"
           className="tv-input"
@@ -250,17 +253,17 @@ function PasswordForm({ onDone, onCancel, focusProps }) {
           autoFocus
           {...focusProps('mfa-code')}
         />
-        <button type="submit" className="tv-btn" disabled={busy} {...focusProps('verify')}>{busy ? 'Checking…' : 'Verify'}</button>
-        <button type="button" className="tv-btn" onClick={onCancel} {...focusProps('back')}>Back to the code</button>
+        <button type="submit" className="tv-btn" disabled={busy} {...focusProps('verify')}>{busy ? t('tvPair.checking') : t('tvPair.verify')}</button>
+        <button type="button" className="tv-btn" onClick={onCancel} {...focusProps('back')}>{t('tvPair.backToCode')}</button>
       </form>
     );
   }
 
   return (
     <form className="tv-pair__form" onSubmit={submit}>
-      <p className="tv-pair__lead">Sign in with your Nightlight username and password.</p>
+      <p className="tv-pair__lead">{t('tvPair.passwordLead')}</p>
       {error && <p className="tv-message tv-message--error tv-pair__error" role="alert">{error}</p>}
-      <label className="tv-pair__label" htmlFor="tv-username">Username</label>
+      <label className="tv-pair__label" htmlFor="tv-username">{t('tvPair.username')}</label>
       <input
         id="tv-username"
         className="tv-input"
@@ -274,7 +277,7 @@ function PasswordForm({ onDone, onCancel, focusProps }) {
         required
         {...focusProps('username')}
       />
-      <label className="tv-pair__label" htmlFor="tv-password">Password</label>
+      <label className="tv-pair__label" htmlFor="tv-password">{t('tvPair.password')}</label>
       <input
         id="tv-password"
         className="tv-input"
@@ -285,13 +288,14 @@ function PasswordForm({ onDone, onCancel, focusProps }) {
         required
         {...focusProps('password')}
       />
-      <button type="submit" className="tv-btn" disabled={busy} {...focusProps('sign-in')}>{busy ? 'Please wait…' : 'Sign in'}</button>
-      <button type="button" className="tv-btn" onClick={onCancel} {...focusProps('back')}>Back to the code</button>
+      <button type="submit" className="tv-btn" disabled={busy} {...focusProps('sign-in')}>{busy ? t('tvPair.pleaseWait') : t('tvPair.signIn')}</button>
+      <button type="button" className="tv-btn" onClick={onCancel} {...focusProps('back')}>{t('tvPair.backToCode')}</button>
     </form>
   );
 }
 
 function Pairing() {
+  const t = useT();
   const { login } = useAuth();
   const { settings } = useSettings() || {};
   const navigate = useNavigate();
@@ -383,13 +387,13 @@ function Pairing() {
 
   const appName = settings?.app_name || 'Nightlight';
   const statusLine = problem === 'busy'
-    ? 'Too many TVs are waiting to connect. Try again in a few minutes, or use a password.'
+    ? t('tvPair.busy')
     : problem === 'unreachable'
-      ? 'Can’t reach Nightlight. Trying again…'
-      : pairing ? 'Waiting for approval' : 'Getting a code…';
+      ? t('tvPair.unreachable')
+      : pairing ? t('tvPair.waiting') : t('tvPair.gettingCode');
 
   return (
-    <main className="tv-screen tv-pair" aria-label="Connect this TV">
+    <main className="tv-screen tv-pair" aria-label={t('tvPair.connectThisTv')}>
       {/* The hero: the first thing a person sees on a new TV, so it is the brand's. The logo is 14vh on the code screen (the owner's
           brief was 14 to 18vh) and 9vh on the form, where the fields below need the height: this screen scrolls, but a sign-in
           form that has to be scrolled on a remote is worse than a smaller logo. The line under the name is code-screen only for the
@@ -398,7 +402,7 @@ function Pairing() {
         <Logo size={showForm ? '9vh' : '14vh'} glow className="tv-logo" />
         <div>
           <h1 className="tv-pair__name">{appName}</h1>
-          {!showForm && <p className="tv-pair__tagline">Watch your cameras on the big screen.</p>}
+          {!showForm && <p className="tv-pair__tagline">{t('tvPair.tagline')}</p>}
         </div>
       </header>
 
@@ -412,7 +416,7 @@ function Pairing() {
         <>
           <div className="tv-pair__body">
             <div className="tv-pair__main">
-              <p className="tv-pair__lead">On your phone, open Nightlight and go to Settings, then Connect a TV, and enter this code</p>
+              <p className="tv-pair__lead">{t('tvPair.phoneInstructions')}</p>
               {showCode ? (
                 // Spelled out for a screen reader, which would otherwise read "BCDF-GHJK" as a word.
                 <p className="tv-pair__code" aria-label={pairing.userCode.replace(/[^A-Z]/gi, ' ').trim().split('').join(' ')}>{pairing.userCode}</p>
@@ -420,20 +424,20 @@ function Pairing() {
                 <p className="tv-pair__code tv-pair__code--empty" aria-hidden="true">----&nbsp;----</p>
               )}
               {pairing && (
-                <p className="tv-pair__expires">Code runs out in <Countdown expiresAt={pairing.expiresAt} /></p>
+                <p className="tv-pair__expires"><Countdown expiresAt={pairing.expiresAt} /></p>
               )}
               {notice === 'denied' && (
-                <p className="tv-pair__notice" role="status">That request was refused. Here is a new code.</p>
+                <p className="tv-pair__notice" role="status">{t('tvPair.denied')}</p>
               )}
               <p className="tv-pair__status" role="status">{statusLine}</p>
             </div>
             <div className="tv-pair__qr">
               {/* The code is in the link, so the caption no longer says "then enter the code". */}
-              <QrCode value={qrValue} label="or scan this with your phone" />
+              <QrCode value={qrValue} label={t('tvPair.scanQr')} />
             </div>
           </div>
           <button type="button" className="tv-btn tv-pair__alt" onClick={() => setShowForm(true)} {...focusProps('use-password')}>
-            <KeyRound aria-hidden="true" /> Sign in with a password instead
+            <KeyRound aria-hidden="true" /> {t('tvPair.usePassword')}
           </button>
         </>
       )}

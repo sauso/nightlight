@@ -5,6 +5,9 @@ import { useAuth } from '../lib/AuthContext.jsx';
 import { holdReload } from '../lib/reloadGuard.js';
 import { linkUserCode, waitingLinkCode, forgetWaitingLinkCode } from '../lib/pairLink.js';
 import { useTvMode } from '../lib/tvMode.js';
+import { useT } from '../lib/I18nContext.jsx';
+import { ENGLISH, tk } from '../lib/i18n.js';
+import { bold, boldParts, fromServer, messageText } from '../lib/i18nParts.jsx';
 import AppHeader from '../components/AppHeader.jsx';
 import Login from './Login.jsx';
 
@@ -58,7 +61,6 @@ const cleanText = (value) => (typeof value === 'string' ? value.replace(CONTROL_
 
 // The one answer for every code that names no pairing (unknown, mistyped, expired, already answered): the server answers all of
 // them with the same 404 so a guess learns nothing (design §3 row 11), and this page words them the same way.
-const NOT_WAITING = 'That code isn’t waiting. Check the code on your TV.';
 
 // What the person typed, shown the way the TV shows it: capitals, with the dash in the middle. Anything that is not eight letters is
 // shown as typed (in capitals); the server decides whether it names a TV.
@@ -80,11 +82,12 @@ export function requestedAgo(createdAt, now = Date.now()) {
 
 // Said on the review card only when the code came from a link (see the header): the one place the page can remind a person that
 // a link is not proof the TV is theirs.
-export const FROM_LINK = 'You opened this from a link or QR code. Only approve if you scanned it from your own TV’s screen.';
+export const FROM_LINK = ENGLISH['pairTv.fromLink'];
 
 // `linkCode`: the code a link brought (`BCDF-GHJK`), or null. With one, the page skips the box and looks the TV up at once.
 // `onLinkUsed`: called once the server has answered that look-up (the TV, or "not waiting"), so the page forgets the code.
 function Approve({ linkCode, onLinkUsed }) {
+  const t = useT();
   // A typed code or a TV waiting for an answer is state a reload would lose (the app reloads itself after a spell in the
   // background, and the person is looking at the TV, not this page): hold it off while the page is open (lib/reloadGuard.js).
   useEffect(() => holdReload(), []);
@@ -128,7 +131,7 @@ function Approve({ linkCode, onLinkUsed }) {
       setStage('review');
     } catch (err) {
       if (viaLink && err.status === 404) onLinkUsed();
-      setError(err.status === 404 ? NOT_WAITING : err.message);
+      setError(err.status === 404 ? { key: tk('pairTv.notWaiting') } : fromServer(err.message));
       // A link's code that is not waiting ends on the empty box (the typed path keeps what was typed, to correct it).
       if (viaLink) setStage('enter');
     } finally {
@@ -154,13 +157,13 @@ function Approve({ linkCode, onLinkUsed }) {
     } catch (err) {
       if (err.status === 409 && err.data?.error === 'tv_limit') {
         // The pairing stays waiting (the server does not touch it), so the person can disconnect one and press Approve again.
-        setError('You already have 5 TVs connected (or waiting). Disconnect one in Account, under Signed in on, then try again.');
+        setError({ key: tk('pairTv.tvLimit') });
       } else if (err.status === 404) {
         // It expired, or was answered from somewhere else, while this page was open.
         start(false);
-        setError(NOT_WAITING);
+        setError({ key: tk('pairTv.notWaiting') });
       } else {
-        setError(err.message);
+        setError(fromServer(err.message));
       }
     } finally {
       setBusy(false);
@@ -173,24 +176,24 @@ function Approve({ linkCode, onLinkUsed }) {
 
   return (
     <>
-      <AppHeader title="Connect a TV" back={{ to: '/settings', label: 'Settings' }} />
+      <AppHeader title={t('pairTv.title')} back={{ to: '/settings', label: t('pairTv.settings') }} />
       <main className="app-main">
-        {error && <div className="error-banner" role="alert">{error}</div>}
+        {error && <div className="error-banner" role="alert">{messageText(t, error)}</div>}
 
         {stage === 'checking' && (
           <div className="card" role="status">
-            <p style={{ margin: 0 }}>Looking up the TV…</p>
+            <p style={{ margin: 0 }}>{t('pairTv.lookingUp')}</p>
           </div>
         )}
 
         {stage === 'enter' && (
           <div className="card">
             <p className="camera-tile__sub" style={{ marginTop: 0 }}>
-              Open Nightlight on your TV. It shows a code. Type that code here to sign the TV in.
+              {t('pairTv.instructions')}
             </p>
             <form onSubmit={(e) => { e.preventDefault(); lookUp(code.trim(), false); }}>
               <div className="field">
-                <label htmlFor="pair-code">Code on the TV</label>
+                <label htmlFor="pair-code">{t('pairTv.codeLabel')}</label>
                 <input
                   id="pair-code"
                   value={code}
@@ -204,7 +207,7 @@ function Approve({ linkCode, onLinkUsed }) {
                 />
               </div>
               <button className="btn btn-primary" type="submit" disabled={busy || !code.trim()}>
-                {busy ? 'Checking…' : 'Continue'}
+                {busy ? t('pairTv.checking') : t('pairTv.continue')}
               </button>
             </form>
           </div>
@@ -212,41 +215,41 @@ function Approve({ linkCode, onLinkUsed }) {
 
         {stage === 'review' && pending && (
           <div className="card" data-testid="pair-review">
-            <h2 className="card-heading">A TV wants to sign in</h2>
+            <h2 className="card-heading">{t('pairTv.reviewTitle')}</h2>
             <p className="pair-review__who">
               {/* The label in quotes, the device text in its own element: never one joined string (see the header comment). */}
-              <span className="pair-review__label">{label ? `“${label}”` : 'A TV with no name'}</span>
+              <span className="pair-review__label">{label ? `“${label}”` : t('pairTv.unnamedTv')}</span>
               {' '}
               <span className="pair-review__device">{device}</span>
             </p>
             {ago && <p className="camera-tile__sub">{ago[0].toUpperCase() + ago.slice(1)}</p>}
             <p>
-              Only approve if this is your TV and the code on its screen is <strong>{shownCode}</strong>.
+              {boldParts(t('pairTv.approveWarning', { code: bold(shownCode) }))}
             </p>
-            {fromLink && <p data-testid="pair-from-link">{FROM_LINK}</p>}
+            {fromLink && <p data-testid="pair-from-link">{t('pairTv.fromLink')}</p>}
             <p className="camera-tile__sub">
-              The TV signs in as you, but it can only watch and listen to the cameras. Nothing else.
+              {t('pairTv.viewOnly')}
             </p>
             <div className="modal-actions">
-              <button className="btn btn-primary" type="button" disabled={busy} onClick={() => answer('approve')}>Approve</button>
-              <button className="btn btn-secondary" type="button" disabled={busy} onClick={() => answer('deny')}>Deny</button>
+              <button className="btn btn-primary" type="button" disabled={busy} onClick={() => answer('approve')}>{t('pairTv.approve')}</button>
+              <button className="btn btn-secondary" type="button" disabled={busy} onClick={() => answer('deny')}>{t('pairTv.deny')}</button>
             </div>
           </div>
         )}
 
         {stage === 'approved' && (
           <div className="card" role="status">
-            <h2 className="card-heading">Done</h2>
-            <p>Your TV is connected. You can disconnect it any time in Account, under Signed in on.</p>
-            <button className="btn btn-secondary" type="button" onClick={() => start(true)}>Connect another TV</button>
+            <h2 className="card-heading">{t('pairTv.done')}</h2>
+            <p>{t('pairTv.connected')}</p>
+            <button className="btn btn-secondary" type="button" onClick={() => start(true)}>{t('pairTv.connectAnother')}</button>
           </div>
         )}
 
         {stage === 'denied' && (
           <div className="card" role="status">
-            <h2 className="card-heading">Refused</h2>
-            <p>That TV was not connected, and it has been told so.</p>
-            <button className="btn btn-secondary" type="button" onClick={() => start(true)}>Enter another code</button>
+            <h2 className="card-heading">{t('pairTv.refused')}</h2>
+            <p>{t('pairTv.notConnected')}</p>
+            <button className="btn btn-secondary" type="button" onClick={() => start(true)}>{t('pairTv.enterAnother')}</button>
           </div>
         )}
       </main>

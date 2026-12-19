@@ -90,7 +90,8 @@ read the word files. Some text on or around them stays English for now, and none
   the server (or, for a photo that cannot be read, by the app itself in `frontend/src/lib/imageResize.js` and
   `frontend/src/lib/api.js`) and shown as it arrives. The app's own invite messages ("too many attempts", "just a
   moment") are translated.
-- **The TV pairing page embeds the sign-in form.** The form is translated; the page around it (`PairTv`) and the other TV pages are not yet.
+- **The TV monitor, the pairing screen on the TV and the phone approval page** read the word files, including the TV password form. The phone approval page embeds the translated sign-in form.
+  The approval card's "requested N minutes ago" line and the TV code countdown keep their current time formatting for the later date and number phase.
 - **The crash screen ("Something went wrong") stays English on purpose.** `ErrorBoundary` sits outside the language
   provider in `App.jsx`, so that a failure in the provider itself can still show an error screen; it has words in the
   file for the day that changes, but nothing reads a language there. The server-switch prompt used to sit outside
@@ -233,8 +234,8 @@ This does not work end to end yet: only the navigation bar, the Settings menu, t
 guide, the Account page, the live view with the camera list, the camera settings screens, the children and alert
 screens, the sleep screens, the recording, detection and clip screens, the Integrations hub, the Logs page and its log
 and diagnostics cards, the room climate history card, MQTT and ESPHome settings, a camera's Room climate settings,
-Remote access, the push notification settings, the Users list and each user's settings, the About page and shared notices,
-dialogs and media controls read the word files so far, and no language file ships. TV management pages, notification text, PDF reports, server
+Remote access, the push notification settings, the Users list and each user's settings, the About page, the TV monitor and pairing pages, and shared notices,
+dialogs and media controls read the word files so far, and no language file ships. Notification text, PDF reports, server
 errors, native prompts, and date and number formatting remain English. A shared load notice may include an English noun
 supplied by its caller.
 Once more screens do, adding a language will be:
