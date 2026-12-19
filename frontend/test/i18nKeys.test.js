@@ -16,8 +16,8 @@
 // checking the day a language file is added. The guard's own failure modes (a deleted key, an unused key) are proven on
 // fixtures too, not by editing en.json.
 //
-// NOT CHECKED, and cannot be by reading text: a string typed straight into JSX instead of going through t(). That stays a
-// review rule (CLAUDE.md, docs/development.md), as the scope document decided.
+// NOT CHECKED HERE: a string typed straight into JSX instead of going through t(). A regex cannot tell it from code; test/
+// noTypedEnglish.test.js (phase 2h) parses the JSX and does. English built in a helper and passed in stays a review rule.
 import { describe, test, expect } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';

@@ -280,5 +280,15 @@ For contributors changing the app, not translators. New text a person reads in t
 8. Run the frontend tests. `i18nKeys.test.js` fails on a key that is used but not in `en.json`, one that is in
    `en.json` but unused, and a computed key.
 
-Not covered by a test: a string typed straight into the screen. Reviewers look for those. Date and time wording,
+A second test, `noTypedEnglish.test.js`, fails when a word is typed straight into a screen: text between JSX tags, a
+string child (`{'Save'}`, either side of `cond ? 'a' : 'b'`, the fixed pieces of a template), or an `aria-label`,
+`title`, `placeholder`, `alt` or `what` attribute. The message names the file and line. Move the phrase to `en.json` and
+read it with `t()`. A few things are English on purpose: a product or protocol name (Tailscale, MQTT), a unit symbol
+(°C, bpm; phase 3 formats them), an example value in a placeholder (a URL, a sample code), and the noun a shared load
+notice is given (`what="this camera"`). Those are listed in `ALLOWED` in that test, each with its reason, matched by
+file and exact text; an entry that no longer matches anything fails too, so the list cannot rot. Never add an entry
+to get past the test for a sentence: translate it.
+
+Not covered by a test: English built in a plain helper and passed in as a variable, words kept in a data array and
+drawn later, and a native `confirm()`. Reviewers look for those. Date and time wording,
 weekday and month names, and messages from the server are later phases and are not translated yet.

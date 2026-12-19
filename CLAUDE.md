@@ -48,8 +48,9 @@ you teach the test to create a row in it. A fix gets a regression test you have 
 - **New user-facing text in the web app goes through `t()` into `frontend/src/locales/en.json`**
   (`const t = useT()`, then `t('area.name')`; a label kept in a list of data is marked `tk('area.name')` and looked
   up with `t()` where it is drawn), not typed into the JSX (#1282). `frontend/test/i18nKeys.test.js` fails on a key
-  used but missing, a key left unused, and a key built at run time. It cannot see a string typed straight into
-  JSX, so that stays a review rule. Screens not yet moved over keep their English until their phase (see
+  used but missing, a key left unused, and a key built at run time. `frontend/test/noTypedEnglish.test.js` fails on a
+  word typed straight into a screen (JSX text, a string child, `aria-label`, `title`, `placeholder`, `alt`); it cannot see a string
+  built elsewhere and passed in, so reviewers still check for that. Screens not yet moved over keep their English until their phase (see
   `planning/translations-scope.md`); do not move one as a side effect of another change. How: `docs/translating.md`.
 
 **Comments** carry the **why**, in the code, beside the code — and where a number or a rule came from a
