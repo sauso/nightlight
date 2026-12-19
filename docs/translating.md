@@ -164,8 +164,8 @@ dialog included), the **Motion detection**, **Sound detection** and **Alert sche
 **Recordings** and **Timelapse** cards, the date filter on the clip list, the "Delete clip" and "Delete recording"
 questions, and a camera's **Recording and alerts** panel read the word files. What stays English for now:
 
-- **The camera's own recording, MQTT, ESPHome, room climate and push settings, remote access, and the logs and
-  diagnostics screens** are translated in a later update, together with the other camera-side settings.
+- **MQTT, ESPHome, room climate and push settings, remote access, and the logs and diagnostics screens** are
+  translated in a later update, together with the other camera-side settings.
 - **Parts shared with other screens**: the "couldn't load" notice ("Couldn't load clips" and its Retry), the dialog's
   close button, the "unsaved changes" notice, the clip and recording players' own buttons (download, close), and the
   protect and unprotect buttons with the line that explains protection. They move when the shared parts do.

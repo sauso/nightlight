@@ -290,6 +290,9 @@ describe('#1282 phase 2e: ★ every phrase of Recording settings comes from the 
     expect(own.parentElement.textContent).toContain(`${M}Oldest clips are deleted once either limit is passed`);
     const scope = [...container.querySelectorAll('strong')].find((el) => el.textContent === `${M}Track sleep`);
     expect(scope).toBeTruthy();
+    // The words around the bold name are the language's too (leftovers() lists a sentence that holds bold whole, so only this pins them).
+    expect(scope.parentElement.textContent).toContain(`${M}Only for children with ${M}Track sleep on, and only once your child is asleep`);
+    expect(scope.parentElement.textContent).toContain(`Longer clips use proportionally more disk (0 days keeps them forever).`);
     // The word "before" sits in an <em> inside its sentence, as it always did.
     const before = container.querySelector('em');
     expect(before.textContent).toBe(`${M}before`);
@@ -635,6 +638,12 @@ describe('#1282 phase 2e: ★ every phrase of the detection settings comes from 
       expect(screen.getByText(`${M}${lead}`)).toBeInTheDocument();
     }
     expect(screen.getByText(`${M}After an alert there is a 200-second wait`, { exact: false })).toBeInTheDocument();
+    // Each limit is a bold lead and a body, and leftovers() lists a line that holds bold whole: the body of every one is asserted as a
+    // marked phrase here, so a body typed back into the JSX as English fails.
+    for (const body of ['It can’t tell a cry from speech', 'That takes about 5 seconds of listening.', 'A sound that stays well above the alert level',
+      'After an alert there is a 200-second wait', 'If the detector restarts, for example when the camera reconnects']) {
+      expect(document.body.textContent, body).toContain(`${M}${body}`);
+    }
     expect(leftovers(document.body, CAM_DATA)).toEqual([]);
   });
 
@@ -1523,6 +1532,11 @@ describe('#1282 phase 2e: ★ composed phrases have their inner phrases translat
     const first = renderAs(FR_ADMIN, wrapped(<TimelapseCard childId="kid-1" nightDate="2026-09-01" />), { settings: { language: 'fr' } });
     expect(await screen.findByText('Accéléré')).toBeInTheDocument();
     expect(first.container.querySelector('.timelapse-hero').getAttribute('aria-label')).toMatch(/, lire l’accéléré$/);
+    first.unmount();
+    // The Recordings card reads the same stub: its title is the language's (the failure lines of this card are in the late-language tests).
+    vi.spyOn(api, 'get').mockResolvedValue(RECORDINGS);
+    renderAs(FR_ADMIN, wrapped(<RecordingsCard childId="kid-1" />), { settings: { language: 'fr' } });
+    expect(await screen.findByText('Enregistrements')).toBeInTheDocument();
   });
 
   test('the panel in French: a few rows in the translator\'s words, and the rest in English where the language has nothing yet', async () => {
@@ -1745,10 +1759,16 @@ describe('#1282 phase 2e: ★ a message the screen keeps re-translates when the 
 describe('#1282 phase 2e: ★ every phrase of these screens was reached by the tests above', () => {
   // A phrase no test can put on screen, with the reason. Each is a branch the data cannot reach from this component, and the test below
   // fails if one of these is reached after all (so the list cannot rot).
-  const UNREACHABLE = {};
+  const UNREACHABLE = {
+    'clipDatePicker.days (one)': 'one selected day shows that day\'s own label (labelFor), so the count phrase is only drawn for two or more: the "one" form is for a language whose rule puts 2 there',
+  };
   const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   // The English phrase as a pattern: every {placeholder} is anything (a value), the words around it must be on screen.
-  const pattern = (phrase) => new RegExp(phrase.split(/\{[A-Za-z]+\}/).map(escape).join('[\\s\\S]*?'));
+  // The phrase must END at a word boundary ("{count} day" is not "2 days": the 'one' form of a plural must be on a screen itself) and
+  // must be a MARKED phrase (it starts with the stub's marker), so English typed into the JSX cannot stand in for a phrase.
+  // A value at the very start of a phrase ("{count} day", "{meta}, play timelapse") is a short value with no marker in it, not any text,
+  // or "§ Keep clips for … no day limit" would count as the phrase "1 day".
+  const pattern = (phrase) => new RegExp(`${escape(M)}${phrase.startsWith('{') ? '[^§]{1,40}?' : ''}${phrase.replace(/^\{[A-Za-z]+\}/, '').split(/\{[A-Za-z]+\}/).map(escape).join('[\\s\\S]*?')}(?![\\p{L}])`, 'u');
   const reached = (phrase) => { const re = pattern(squash(phrase)); return [...seen].some((text) => re.test(text)); };
   const forms = (value) => (typeof value === 'string' ? [value] : [value.one, value.other]);
 
@@ -1762,7 +1782,7 @@ describe('#1282 phase 2e: ★ every phrase of these screens was reached by the t
       });
     }
     const unexpected = missing.filter((entry) => !Object.keys(UNREACHABLE).some((key) => entry.startsWith(key)));
-    expect(unexpected.join(', ')).toBe('');
+    expect(unexpected).toEqual([]);
     // Nothing on the list is stale: every entry really is unreached.
     for (const key of Object.keys(UNREACHABLE)) expect(missing.some((entry) => entry.startsWith(key)), key).toBe(true);
   });
