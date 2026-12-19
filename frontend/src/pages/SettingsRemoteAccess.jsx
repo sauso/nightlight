@@ -119,8 +119,11 @@ export default function SettingsRemoteAccess() {
               <ul>{setup.public_hosts.map((entry) => <li key={entry.host}>{hostSentence(entry, t)}</li>)}</ul>}
           </div>
           <p className="about-card__text"><strong>{t('remoteAccess.advertisedAddresses')}</strong> {setup.advertised_hosts.join(', ') || t('remoteAccess.none')}</p>
-          <p className="about-card__text">{markedParts(t('remoteAccess.trustedProxyLine', { label: bold(t('remoteAccess.trustedProxies')), proxy: setup.trust_proxy ?? '', loopback: setup.trust_proxy === 'loopback' ? t('remoteAccess.loopback') : '', docs: bold(t('remoteAccess.docs')) }), (value, key) => key === 1 ? <strong key={key}>{value}</strong> : <DocsLink key={key} href={TRUST_PROXY_DOCS}>{value}</DocsLink>)}</p>
-          <p className="about-card__text"><strong>STUN:</strong> {setup.stun.enabled ? t('remoteAccess.on') : t('remoteAccess.off')}</p>
+          {/* The bold label sits outside the sentence, like "Advertised addresses:" above, so the one marked part inside is the docs
+              link whatever order a translation puts the words in (it used to be told apart from the label by its position). The
+              space before the loopback note is drawn here so a translation cannot lose it. */}
+          <p className="about-card__text"><strong>{t('remoteAccess.trustedProxies')}</strong> {markedParts(t('remoteAccess.trustedProxyLine', { proxy: setup.trust_proxy ?? '', loopback: setup.trust_proxy === 'loopback' ? ` ${t('remoteAccess.loopback')}` : '', docs: bold(t('remoteAccess.docs')) }), (value, key) => <DocsLink key={key} href={TRUST_PROXY_DOCS}>{value}</DocsLink>)}</p>
+          <p className="about-card__text"><strong>{t('remoteAccess.stunLabel')}</strong> {setup.stun.enabled ? t('remoteAccess.on') : t('remoteAccess.off')}</p>
           {setup.stun.enabled && <p className="about-card__text">{markedParts(t('remoteAccess.stunNotice', { docs: bold(t('remoteAccess.docs')) }), (value, key) => <DocsLink key={key} href={STUN_DOCS}>{value}</DocsLink>)}</p>}
         </section>
         <section className="card about-card" aria-labelledby="remote-checklist-title">

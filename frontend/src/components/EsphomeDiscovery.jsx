@@ -1,19 +1,22 @@
 import { Lock } from 'lucide-react';
 import DiscoveryCard from './DiscoveryCard.jsx';
+import { useT } from '../lib/I18nContext.jsx';
 
-const HELP = 'No devices found. Discovery needs Nightlight on the same network segment as the devices. The default Docker bridge does not expose LAN multicast; another VLAN needs an mDNS relay. You can always add a device manually.';
-
+// Words (#1282, phase 2f-2): `esphomeDiscovery.*`. `noun` is the word "devices" in "Looking for devices", given to the card in
+// its own right (the card otherwise cuts it out of the English results label, which cannot work in another language).
+// The device name, ip:port, board and firmware version in each row are the device's own data, not words.
 export default function EsphomeDiscovery({ onPick, onAddManually, full = false, loading = false }) {
-  return <DiscoveryCard scanPath="/esphome/discover" title="Find devices" subtitle="ESPHome devices on your network"
-    idleLabel="Find devices on my network" help={HELP} manualLabel="Add by IP address"
+  const t = useT(); // first hook
+  return <DiscoveryCard scanPath="/esphome/discover" title={t('esphomeDiscovery.title')} subtitle={t('esphomeDiscovery.subtitle')}
+    idleLabel={t('esphomeDiscovery.idleLabel')} help={t('esphomeDiscovery.help')} manualLabel={t('esphomeDiscovery.manualLabel')}
     onAddManually={onAddManually} full={full} loading={loading}
-    limitNote="You have 8 devices, which is the limit. Delete one to add another."
-    resultsLabel="Devices found" onPick={onPick}
+    limitNote={t('esphomeDiscovery.limitNote')}
+    resultsLabel={t('esphomeDiscovery.resultsLabel')} noun={t('esphomeDiscovery.noun')} onPick={onPick}
     describe={(candidate) => ({
       name: candidate.name,
       line: `${candidate.ip}:${candidate.port}${candidate.board ? ` · ${candidate.board}` : ''}`,
       extra: candidate.version,
-      chips: candidate.encrypted ? [{ text: 'Encryption advertised', icon: Lock }] : [],
+      chips: candidate.encrypted ? [{ text: t('esphomeDiscovery.encrypted'), icon: Lock }] : [],
       added: candidate.alreadyAdded === true,
     })} />;
 }

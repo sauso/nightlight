@@ -150,9 +150,10 @@ export default function SettingsMqtt() {
         {picked && form.mqtt_host === picked.ip && String(form.mqtt_port) === String(picked.port) && !!form.mqtt_tls === picked.tls && (
           <div className="page-intro" role="status">
             {picked.tls ? t('mqtt.pickedTls', { host: picked.ip ?? '', port: picked.port ?? '' }) : t('mqtt.picked', { host: picked.ip ?? '', port: picked.port ?? '' })}
-            {picked.needsLogin && t('mqtt.pickedLogin')}
-            {picked.open && t('mqtt.pickedOpen')}
-            {picked.tls && t('mqtt.pickedCertificate')}
+            {/* The space between the sentences is drawn here, not carried by the phrases, so a translation cannot lose it. */}
+            {picked.needsLogin && <>{' '}{t('mqtt.pickedLogin')}</>}
+            {picked.open && <>{' '}{t('mqtt.pickedOpen')}</>}
+            {picked.tls && <>{' '}{t('mqtt.pickedCertificate')}</>}
           </div>
         )}
         <form onSubmit={save}>
@@ -164,7 +165,7 @@ export default function SettingsMqtt() {
               <label htmlFor="mqtt-host">{t('mqtt.host')}</label>
               <input
                 id="mqtt-host"
-                placeholder="e.g. 192.168.1.50"
+                placeholder={t('mqtt.hostPlaceholder')}
                 value={form.mqtt_host || ''}
                 onChange={(e) => setForm({ ...form, mqtt_host: e.target.value })}
               />

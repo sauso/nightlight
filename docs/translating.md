@@ -184,9 +184,13 @@ questions, and a camera's **Recording and alerts** panel read the word files. Wh
   shown as an example in the alert image field, the timezone names in the General settings list, and the name of a
   camera or child.
 - **Connection and sensor values** stay as supplied: ESPHome, MQTT, Tailscale, Home Assistant, ports, hosts, topics,
-  certificate text, commands, example addresses and sensor units. Relative ages, sensor readings, CSV sizes and
-  dates still use the current formatting (phase 3). Server refusal text and shared load, modal and unsaved notices
-  still appear as supplied.
+  certificate text, commands, example addresses and sensor units. Relative ages ("2 min ago", "less than a minute
+  ago"), sensor readings, the figure and unit of a CSV size ("5.3 MB") and dates still use the current formatting
+  (phase 3); the phrases around them ("no update yet", "under 1 MB", "e.g. 192.168.1.60") are translated. The device
+  class in the "No ESPHome sensors found" line (`temperature` or `humidity`) is what ESPHome's own configuration must
+  say, so it stays English in every language, while the word for the kind of sensor beside it is translated. Server
+  refusal text and shared load, modal and unsaved notices still appear as supplied: the room climate page's "Couldn't
+  load this camera" notice is wholly English with the shared notice, noun included.
 
 ## What the sleep detail page does not translate yet
 

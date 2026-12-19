@@ -101,16 +101,18 @@ export default function RoomClimateSettings() {
   }
 
   const back = { to: `/cameras/${id}`, label: t('roomClimate.camera') };
+  // `what` below is a noun phrase inside the shared LoadFailed's own English sentence ("Couldn't load {what}. ..."). LoadFailed
+  // moves in phase 2g, so the noun stays English with it: a translated noun inside an English sentence would be a mixed line.
   const missing = !cam ? loadState({ loaded: camerasLoaded, error: camerasError, count: 0 }) : null;
   if (missing === 'empty') return <NotFound />;
   if (missing === 'error') {
-    return (<><AppHeader title={t('roomClimate.title')} back={back} /><main className="app-main"><LoadFailed what={t('roomClimate.thisCamera')} error={camerasError} onRetry={refresh} /></main></>);
+    return (<><AppHeader title={t('roomClimate.title')} back={back} /><main className="app-main"><LoadFailed what="this camera" error={camerasError} onRetry={refresh} /></main></>);
   }
   if (!cam || (!info && !loadError)) {
     return (<><AppHeader title={t('roomClimate.title')} back={back} /><main className="app-main"><div className="empty-state">{t('roomClimate.loading')}</div></main></>);
   }
   if (!info) {
-    return (<><AppHeader title={t('roomClimate.title')} back={back} /><main className="app-main"><LoadFailed what={t('roomClimate.thisClimate')} error={loadError} onRetry={load} /></main></>);
+    return (<><AppHeader title={t('roomClimate.title')} back={back} /><main className="app-main"><LoadFailed what="this camera's room climate" error={loadError} onRetry={load} /></main></>);
   }
 
   const tempUnit = settings?.temp_unit || 'C';
@@ -133,7 +135,13 @@ export default function RoomClimateSettings() {
         {(status === 'waiting' || status === 'missing') && <p className="camera-tile__sub room-climate__note" role="status">{t(STATUS_WORDS[status])}</p>}
         {list.length === 0 && !gone && (
           <p className="camera-tile__sub room-climate__note">
-            {t('roomClimate.noSensors', { kind: kind === 'temperature' ? t('roomClimate.temperature') : t('roomClimate.humidity'), unit: kind === 'temperature' ? '°C or °F' : '%' })}
+            {/* `kind` is the word for the sentence; `deviceClass` is what ESPHome's YAML must say for the sensor, which is always
+                the English word whatever the language, so it is passed as a value and never looked up. */}
+            {t('roomClimate.noSensors', {
+              kind: kind === 'temperature' ? t('roomClimate.temperature') : t('roomClimate.humidity'),
+              deviceClass: kind,
+              unit: kind === 'temperature' ? t('roomClimate.temperatureUnits') : '%',
+            })}
           </p>
         )}
       </div>
@@ -197,7 +205,7 @@ export default function RoomClimateSettings() {
             }}>
               <label htmlFor="rc-topic">{t('roomClimate.topicLabel')}</label>
               <input id="rc-topic" value={shownTopic} onChange={(e) => setTopic(e.target.value)}
-                placeholder="e.g. zigbee2mqtt/nursery-sensor" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
+                placeholder={t('roomClimate.topicPlaceholder')} autoCapitalize="none" autoCorrect="off" spellCheck={false} />
               <p className="camera-tile__sub room-climate__note">
                 {markedParts(t('roomClimate.topicHelp', { temperature: bold('temperature'), humidity: bold('humidity') }), (value, key) => <code key={key}>{value}</code>)}
               </p>

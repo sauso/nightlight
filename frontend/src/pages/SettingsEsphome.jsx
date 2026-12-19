@@ -259,7 +259,11 @@ function DeviceCard({ device, version, childName, onEdit, onDelete, onExport }) 
 function TestResult({ result }) {
   const t = useT();
   if (result === 'running') return <div className="camera-tile__sub" role="status" style={{ marginTop: 8 }}>{t('esphome.testingConnection')}</div>;
-  if (!result.ok) return <div className="error-banner" role="status" style={{ marginTop: 8 }}>{typeof result.error === 'string' ? result.error : messageText(t, result.error) || t('esphome.testFailed')}</div>;
+  // A server answer or a refusal arrives as a plain string (its own text); our own wording is a kept { key } or { text }.
+  // An empty or missing message is "no message" either way, so the page's own phrase is shown, as `result.error || 'The test failed.'`
+  // always did (a banner with nothing in it would be a regression).
+  const shown = typeof result.error === 'string' ? result.error : messageText(t, result.error);
+  if (!result.ok) return <div className="error-banner" role="status" style={{ marginTop: 8 }}>{shown || t('esphome.testFailed')}</div>;
   const n = Array.isArray(result.entities) ? result.entities.length : null;
   return (
     <div className={`camera-tile__sub${result.encrypted ? '' : ' esphome-warn'}`} role="status" style={{ marginTop: 8 }}>
@@ -275,8 +279,9 @@ const CATEGORY_LABELS = {
   heart_rate: tk('esphome.category.heartRate'), respiratory_rate: tk('esphome.category.breathingRate'), target_number: tk('esphome.category.targets'), occupancy: tk('esphome.category.presence'),
   distance: tk('esphome.category.distance'), illuminance: tk('esphome.category.light'), temperature: tk('esphome.category.temperature'), humidity: tk('esphome.category.humidity'),
 };
-function ageText(seconds) {
-  if (seconds == null) return 'no update yet';
+// "no update yet" is a phrase; "{n} s ago" and "{n} min ago" are a formatted duration and stay as they are (phase 3).
+function ageText(seconds, t) {
+  if (seconds == null) return t('esphome.noUpdateYet');
   if (seconds < 60) return `${seconds} s ago`;
   return `${Math.floor(seconds / 60)} min ago`;
 }
@@ -305,7 +310,7 @@ function Entities({ device }) {
             {e.name || e.object_id}
             {Object.hasOwn(CATEGORY_LABELS, e.category) ? <span className="camera-tile__sub"> · {t(CATEGORY_LABELS[e.category])}</span> : null}
           </span>
-          <span className="camera-tile__sub">{valueText(e, t)} · {ageText(e.age_s)}</span>
+          <span className="camera-tile__sub">{valueText(e, t)} · {ageText(e.age_s, t)}</span>
         </li>
       ))}
     </ul>
@@ -391,7 +396,7 @@ function DeviceFormModal({ device, prefill, childOptions, childrenFailed, onClos
         </div>
         <div className="field">
           <label htmlFor="esphome-host">{t('esphome.ipAddress')}</label>
-          <input id="esphome-host" placeholder="e.g. 192.168.1.60" autoComplete="off" spellCheck={false}
+          <input id="esphome-host" placeholder={t('esphome.hostPlaceholder')} autoComplete="off" spellCheck={false}
             value={host} onChange={(e) => setHost(e.target.value)} />
         </div>
         <div className="field">
@@ -476,7 +481,8 @@ function DeleteModal({ device, onClose, onDeleted }) {
   );
 }
 
-const mb = (bytes) => (bytes < 1048576 ? 'under 1 MB' : `${(bytes / 1048576).toFixed(1)} MB`);
+// "under 1 MB" is a phrase; the figure with its unit ("2.3 MB") is a formatted size and stays as it is (phase 3).
+const mb = (bytes, t) => (bytes < 1048576 ? t('esphome.export.underOneMb') : `${(bytes / 1048576).toFixed(1)} MB`);
 
 // A CSV of one device's readings for up to 31 UTC days. The dates are UTC days on purpose (the file's own times are
 // UTC, and nothing here may assume the timezone of whoever installed this); the last day is included. What the size
@@ -533,7 +539,7 @@ function ExportModal({ device, onClose }) {
       </div>
       {range.ok && (
         <div className="camera-tile__sub" style={{ marginBottom: 10 }}>
-          {t('esphome.export.estimate', { count: range.days, size: mb(range.bytes) })}
+          {t('esphome.export.estimate', { count: range.days, size: mb(range.bytes, t) })}
         </div>
       )}
       {!range.ok && <div className="camera-tile__sub" role="status" style={{ marginBottom: 10 }}>{range.error}</div>}
