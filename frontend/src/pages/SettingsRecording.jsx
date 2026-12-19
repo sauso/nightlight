@@ -11,6 +11,15 @@ import ModalActions from '../components/ModalActions.jsx';
 import { useHomeTime } from '../lib/useHomeTime.js';
 import { loadDraft } from '../lib/formDraft.js';
 import { useDraftKey, useFormDraft } from '../lib/useFormDraft.js';
+import { useT } from '../lib/I18nContext.jsx';
+import { tk } from '../lib/i18n.js';
+import { bold, boldParts, markedParts, fromServer, messageText } from '../lib/i18nParts.jsx';
+
+// Words (#1282, phase 2e): `settingsRecording.*`. What stays English on purpose: the byte sizes (fmtBytes: "1.20 GB", phase 3: a
+// sentence takes one as a value), the day the oldest clip is from (home.day: a date, phase 3), "UnsavedNotice" and the dialog's own
+// close button (shared parts: phase 2g), and what the server said when a save failed (err.message, shown as it came: phase 4).
+// A message kept in state (the page's error, the dialog's) holds a KEY or { text }, resolved where it is drawn (messageText), so a
+// language that arrives while it is on screen reaches it.
 
 // Recording settings — split into the app's two genuinely different kinds of recording:
 //   * Automatic clips: captured for you when a detection fires, and aged out by retention.
@@ -26,14 +35,13 @@ function fmtBytes(b) {
   return `${(b / 1024).toFixed(0)} KB`;
 }
 
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-
 // #392: the Storage card. Three MUTUALLY EXCLUSIVE categories and a total made of exactly those three. The old readout
 // printed "recordings" (which already contained the wake clips) and then "wake clips" again, and a "used" headline that
 // was alert clips only, so it read 0 beside non-zero recordings. Manual recordings come from the server's own subtotal;
 // a server that predates it (an older image behind a newer UI) is derived as all-recordings minus wake clips, the same
 // split. The Storage cap and Keep-clips-for limits delete ALERT clips only, hence the closing sentence.
 function StorageCard({ storage }) {
+  const t = useT();
   const wake = storage.wakeClips || { count: 0, bytes: 0 };
   const protectedCount = (storage.protectedAlertClips || 0) + (storage.protectedWakeClips || 0);
   const protectedBytes = (storage.protectedAlertBytes || 0) + (storage.protectedWakeBytes || 0);
@@ -45,24 +53,33 @@ function StorageCard({ storage }) {
   const total = alertKnown ? storage.usedBytes + (manual.bytes || 0) + (wake.bytes || 0) : null;
   return (
     <div className="card">
-      <h2 className="card-heading">Storage</h2>
+      <h2 className="card-heading">{t('settingsRecording.storage.heading')}</h2>
+      {/* Each line is ONE whole sentence per variant (a count and a size are values inside it, the size in bold), never a lead plus
+          a tail joined in code: a language may order the pieces differently. The sizes are formatted by fmtBytes (phase 3). */}
       <div className="storage-readout">
-        <div>Alert clips: <strong>{fmtBytes(storage.usedBytes)}</strong>
-          {typeof storage.clipCount === 'number' ? ` · ${plural(storage.clipCount, 'clip')}` : ''}</div>
-        <div>Manual recordings: <strong>{fmtBytes(manual.bytes)}</strong> · {plural(manual.count || 0, 'recording')}</div>
-        <div>Wake clips: <strong>{fmtBytes(wake.bytes)}</strong> · {plural(wake.count || 0, 'clip')}
-          {storage.protectedWakeClips > 0 ? ` (of which ${storage.protectedWakeClips} protected)` : ''}</div>
-        {protectedCount > 0 && <div>Protected: {plural(protectedCount, 'clip')}, <strong>{fmtBytes(protectedBytes)}</strong> (not counted toward the cap)</div>}
-        <div>Total of the three: <strong>{fmtBytes(total)}</strong>
-          {typeof storage.freeBytes === 'number' && isFinite(storage.freeBytes) ? ` · ${fmtBytes(storage.freeBytes)} free` : ''}</div>
+        <div>{typeof storage.clipCount === 'number'
+          ? boldParts(t('settingsRecording.storage.alertClipsCounted', { size: bold(fmtBytes(storage.usedBytes)), count: storage.clipCount }))
+          : boldParts(t('settingsRecording.storage.alertClips', { size: bold(fmtBytes(storage.usedBytes)) }))}</div>
+        <div>{boldParts(t('settingsRecording.storage.manualRecordings', { size: bold(fmtBytes(manual.bytes)), count: manual.count || 0 }))}</div>
+        <div>{storage.protectedWakeClips > 0
+          ? boldParts(t('settingsRecording.storage.wakeClipsProtected', { size: bold(fmtBytes(wake.bytes)), count: wake.count || 0, protected: storage.protectedWakeClips }))
+          : boldParts(t('settingsRecording.storage.wakeClips', { size: bold(fmtBytes(wake.bytes)), count: wake.count || 0 }))}</div>
+        {protectedCount > 0 && <div>{boldParts(t('settingsRecording.storage.protected', { size: bold(fmtBytes(protectedBytes)), count: protectedCount }))}</div>}
+        <div>{typeof storage.freeBytes === 'number' && isFinite(storage.freeBytes)
+          ? boldParts(t('settingsRecording.storage.totalFree', { size: bold(fmtBytes(total)), free: fmtBytes(storage.freeBytes) }))
+          : boldParts(t('settingsRecording.storage.total', { size: bold(fmtBytes(total)) }))}</div>
         <div className="camera-tile__sub">
-          The Storage cap and Keep clips for limits apply to alert clips only. Manual recordings are kept until you
-          delete them, and wake clips follow their own retention. The total does not include protected alert clips, timelapses, pictures or
-          the live recording buffer.
+          {t('settingsRecording.storage.help')}
         </div>
         <div className="camera-tile__sub" style={{ wordBreak: 'break-all' }}>
-          Saving to <code>{storage.path}</code>
-          {storage.ok ? '' : ' — ⚠ not a mapped volume; recording is disabled until this path is mounted'}
+          {/* The path is a value shown as code, cut out of the sentence by the marker (a translator can move it). A path that is
+              missing reads as nothing, as the old <code>{storage.path}</code> did. */}
+          {markedParts(
+            storage.ok
+              ? t('settingsRecording.storage.savingTo', { path: bold(storage.path ?? '') })
+              : t('settingsRecording.storage.savingToUnmapped', { path: bold(storage.path ?? '') }),
+            (text, index) => <code key={index}>{text}</code>,
+          )}
         </div>
       </div>
     </div>
@@ -113,6 +130,7 @@ function wholeLimit(v, max) {
 }
 
 export default function SettingsRecording() {
+  const t = useT();
   const { settings, refresh, commit, loaded } = useSettings();
   const home = useHomeTime();
   // Server settings vs. this screen's own unsaved edits, kept separate (#449) — see
@@ -177,12 +195,13 @@ export default function SettingsRecording() {
     const maxGb = wholeLimit(payload.clip_retention_max_gb, 2000);
     // Same wording as the server's own 400s. Refused here so a value the server would read differently from this
     // screen (see wholeLimit) is never sent.
+    // (Held as keys, not sentences: see the note at the top of the file.)
     if (days === null) {
-      setError('Keep clips for must be a whole number between 0 and 365 days (0 = no day limit)');
+      setError({ key: tk('settingsRecording.error.keepDays') });
       return undefined;
     }
     if (maxGb === null) {
-      setError('Storage cap must be a whole number between 0 and 2000 GB (0 = no size limit)');
+      setError({ key: tk('settingsRecording.error.storageCap') });
       return undefined;
     }
     // Send a limit ONLY if the person changed it from the loaded value, and let the server keep the other one. The
@@ -244,8 +263,10 @@ export default function SettingsRecording() {
       later(() => setSaved(false), 2500);
     } catch (err) {
       // From the confirmation dialog the failure is shown inside it; otherwise on the page.
-      if (deletePrompt) setConfirmError(err.message || 'Could not save');
-      else setError(err.message || 'Could not save');
+      // The server's reason as it came (phase 4), or our own sentence as a key when it said nothing.
+      const failure = fromServer(err.message) || { key: tk('settingsRecording.error.couldNotSave') };
+      if (deletePrompt) setConfirmError(failure);
+      else setError(failure);
     } finally {
       setBusy(false);
     }
@@ -257,44 +278,40 @@ export default function SettingsRecording() {
 
   return (
     <>
-      <AppHeader title="Recording" back={{ to: '/settings/camera-recording', label: 'Camera settings' }} />
+      <AppHeader title={t('settingsRecording.title')} back={{ to: '/settings/camera-recording', label: t('settingsCamera.backLabel') }} />
       <main className="app-main">
-        {error && <div className="error-banner">{error}</div>}
-        {saved && <div className="saved-banner">Saved ✓</div>}
+        {error && <div className="error-banner">{messageText(t, error)}</div>}
+        {saved && <div className="saved-banner">{t('settingsRecording.saved')}</div>}
         {unsaved && <UnsavedNotice restored={restored} onDiscard={discardChanges} />}
 
         <form onSubmit={save}>
           {/* --- Automatic clips (detection-triggered) --- */}
           <div className="card">
-            <h2 className="card-heading">Automatic clips</h2>
+            <h2 className="card-heading">{t('settingsRecording.auto.heading')}</h2>
             <div className="camera-tile__sub" style={{ marginBottom: 12 }}>
-              Recorded for you when motion or sound is detected, for cameras with “Save a clip when
-              triggered” on (set per camera under its Motion/Sound settings). Each clip is shown on the
-              alert it belongs to. A silenced camera or the alert schedule stops the alert and its clip too.
-              To see what one camera is set up to record, and whether it is ready, open Cameras → edit →
-              Recording and alerts.
+              {t('settingsRecording.auto.intro')}
             </div>
             <div className="field-row">
               <div className="field">
-                <label htmlFor="clip-pre">Pre-roll (seconds)</label>
+                <label htmlFor="clip-pre">{t('settingsRecording.auto.preRoll')}</label>
                 <input id="clip-pre" type="number" min="0" max="30"
                   value={form.clip_pre_roll_s ?? 5}
                   onChange={(e) => setField('clip_pre_roll_s', e.target.value)} />
               </div>
               <div className="field">
-                <label htmlFor="clip-post">Post-roll (seconds)</label>
+                <label htmlFor="clip-post">{t('settingsRecording.auto.postRoll')}</label>
                 <input id="clip-post" type="number" min="5" max="120"
                   value={form.clip_post_roll_s ?? 15}
                   onChange={(e) => setField('clip_post_roll_s', e.target.value)} />
               </div>
             </div>
             <div className="camera-tile__sub" style={{ marginTop: 10 }}>
-              How much video to keep before and after the moment that triggered the alert.
+              {t('settingsRecording.auto.rollHelp')}
             </div>
 
             <div className="field-row" style={{ marginTop: 16 }}>
               <div className="field">
-                <label htmlFor="clip-days">Keep clips for (days)</label>
+                <label htmlFor="clip-days">{t('settingsRecording.auto.keepDays')}</label>
                 {/* Locked while the dry run is out or the confirmation is open: the values previewed are the values
                     saved (#395 review), so they must not move underneath the dialog. */}
                 <input id="clip-days" type="number" min="0" max="365" disabled={busy || !!deletePrompt}
@@ -302,31 +319,28 @@ export default function SettingsRecording() {
                   onChange={(e) => setField('clip_retention_days', e.target.value)} />
               </div>
               <div className="field">
-                <label htmlFor="clip-gb">Storage cap (GB)</label>
+                <label htmlFor="clip-gb">{t('settingsRecording.auto.storageCap')}</label>
                 <input id="clip-gb" type="number" min="0" max="2000" disabled={busy || !!deletePrompt}
                   value={form.clip_retention_max_gb ?? 5}
                   onChange={(e) => setField('clip_retention_max_gb', e.target.value)} />
               </div>
             </div>
             <div className="camera-tile__sub" style={{ marginTop: 10 }}>
-              Oldest clips are deleted once either limit is passed (0 turns that limit off). The alert
-              and its snapshot stay — only the video is removed. <strong>This does not apply to your own
-              recordings below</strong>, which are kept until you delete them.
-              {' '}Whatever you set here, Recent alerts keeps at most 30 days and 2,000 unprotected entries: older unprotected alerts, with their clips and pictures, are removed as new alerts are recorded.
+              {/* ONE sentence group with the bold clause inside it (a phrase of its own, wrapped in the marker and cut out again), so a
+                  language can word the sentence around it. */}
+              {boldParts(t('settingsRecording.auto.retentionHelp', { ownRecordings: bold(t('settingsRecording.auto.retentionOwnRecordings')) }))}
             </div>
-            <SwitchRow label="Listen for crying, coughing and talking in alert clips"
+            <SwitchRow label={t('settingsRecording.auto.classifyLabel')}
               checked={!!shown.classify_alert_audio} disabled={busy}
               onChange={(e) => setField('classify_alert_audio', Number(e.target.checked))}>
-              After an alert clip is saved, the server listens to it on this device (nothing is sent anywhere) and adds a badge to the alert.
-              Needs “Record clips” on for the camera. Crying also helps sleep tracking: a sound with no movement only counts as awake
-              if a cry was heard. Crying, coughing and talking are best guesses.
+              {t('settingsRecording.auto.classifyHelp')}
             </SwitchRow>
           </div>
 
           {/* --- Wake clips (sleep-tracker triggered, deliberately silent) --- */}
           <div className="card">
-            <h2 className="card-heading">Wake clips</h2>
-            <SwitchRow label="Record wake-ups without alerting" sub="Save a short clip when your child wakes, and send nothing."
+            <h2 className="card-heading">{t('settingsRecording.wake.heading')}</h2>
+            <SwitchRow label={t('settingsRecording.wake.label')} sub={t('settingsRecording.wake.sub')}
               checked={wakeClipsOn} disabled={busy}
               onChange={(e) => setField('wake_clips_enabled', e.target.checked)} />
 
@@ -334,29 +348,24 @@ export default function SettingsRecording() {
               <>
                 <div className="field-row" style={{ marginTop: 16 }}>
                   <div className="field">
-                    <label htmlFor="wake-secs">Clip length (seconds)</label>
+                    <label htmlFor="wake-secs">{t('settingsRecording.wake.clipLength')}</label>
                     <input id="wake-secs" type="number" min="5" max="120"
                       value={form.wake_clip_seconds ?? 30}
                       onChange={(e) => setField('wake_clip_seconds', e.target.value)} />
                   </div>
                   <div className="field">
-                    <label htmlFor="wake-days">Keep wake clips for (days)</label>
+                    <label htmlFor="wake-days">{t('settingsRecording.wake.keepDays')}</label>
                     <input id="wake-days" type="number" min="0" max="365"
                       value={form.wake_clip_retention_days ?? 14}
                       onChange={(e) => setField('wake_clip_retention_days', e.target.value)} />
                   </div>
                 </div>
                 <div className="camera-tile__sub" style={{ marginTop: 10 }}>
-                  Most wake-ups never raise an alert — an alert waits for a couple of seconds of
-                  sustained noise or movement before disturbing you, while sleep tracking reacts to the
-                  first flicker. This records those wake-ups instead of announcing them, so there is
-                  something to look at in the morning. Open a night on the child’s page and a wake-up
-                  with a clip can be expanded to play it.
+                  {t('settingsRecording.wake.help')}
                 </div>
                 <div className="camera-tile__sub" style={{ marginTop: 8 }}>
-                  Only for children with <strong>Track sleep</strong> on, and only once your child is
-                  asleep — settling at bedtime is never recorded, and a brief stir is ignored. Longer
-                  clips use proportionally more disk (0 days keeps them forever).
+                  {/* The name of the child setting is a phrase of its own (the same words as the setting's label), in bold. */}
+                  {boldParts(t('settingsRecording.wake.scope', { trackSleep: bold(t('childSettings.trackSleep')) }))}
                 </div>
               </>
             )}
@@ -364,8 +373,8 @@ export default function SettingsRecording() {
 
           {/* --- On-demand (the Record button) --- */}
           <div className="card">
-            <h2 className="card-heading">On-demand recording</h2>
-            <SwitchRow label="Show a Record button on each camera" sub="Capture a moment yourself, whenever you want."
+            <h2 className="card-heading">{t('settingsRecording.ondemand.heading')}</h2>
+            <SwitchRow label={t('settingsRecording.ondemand.label')} sub={t('settingsRecording.ondemand.sub')}
               checked={ondemandOn} disabled={busy}
               onChange={(e) => setField('ondemand_enabled', e.target.checked)} />
 
@@ -373,23 +382,21 @@ export default function SettingsRecording() {
               <>
                 <div className="field-row" style={{ marginTop: 16 }}>
                   <div className="field">
-                    <label htmlFor="ond-pre">Capture before (seconds)</label>
+                    <label htmlFor="ond-pre">{t('settingsRecording.ondemand.captureBefore')}</label>
                     <input id="ond-pre" type="number" min="0" max="60"
                       value={form.ondemand_pre_roll_s ?? 30}
                       onChange={(e) => setField('ondemand_pre_roll_s', e.target.value)} />
                   </div>
                   <div className="field">
-                    <label htmlFor="ond-max">Auto-stop after (seconds)</label>
+                    <label htmlFor="ond-max">{t('settingsRecording.ondemand.autoStop')}</label>
                     <input id="ond-max" type="number" min="5" max="600"
                       value={form.ondemand_max_duration_s ?? 120}
                       onChange={(e) => setField('ondemand_max_duration_s', e.target.value)} />
                   </div>
                 </div>
                 <div className="camera-tile__sub" style={{ marginTop: 10 }}>
-                  Pressing Record also saves the seconds <em>before</em> you pressed, so you can catch a
-                  moment just after it happens. To manage that, the server keeps a short rolling buffer
-                  for every camera — switching this off stops that buffering. Your recordings appear on
-                  the child’s page and are kept until you delete them.
+                  {markedParts(t('settingsRecording.ondemand.help', { before: bold(t('settingsRecording.ondemand.beforeWord')) }),
+                    (text, index) => <em key={index}>{text}</em>)}
                 </div>
               </>
             )}
@@ -398,11 +405,11 @@ export default function SettingsRecording() {
           {storage && <StorageCard storage={storage} />}
           {!storage && storageFailed && (
             <div className="card">
-              <h2 className="card-heading">Storage</h2>
+              <h2 className="card-heading">{t('settingsRecording.storage.heading')}</h2>
               <div className="storage-readout">
-                <div>Storage details unavailable.</div>
+                <div>{t('settingsRecording.storage.unavailable')}</div>
                 <button type="button" className="btn btn-secondary" style={{ marginTop: 8 }} onClick={loadStorage}>
-                  Retry
+                  {t('settingsRecording.storage.retry')}
                 </button>
               </div>
             </div>
@@ -410,22 +417,22 @@ export default function SettingsRecording() {
 
           <div className="form-actions">
             <button className="btn btn-primary" type="submit" disabled={busy}>
-              {busy ? 'Saving…' : saved ? 'Saved ✓' : 'Save changes'}
+              {busy ? t('settingsRecording.saving') : saved ? t('settingsRecording.saved') : t('settingsRecording.saveChanges')}
             </button>
           </div>
         </form>
         {deletePrompt && (
-          <Modal title="Delete saved clips?" onClose={() => setDeletePrompt(null)} error={confirmError}>
+          <Modal title={t('settingsRecording.delete.title')} onClose={() => setDeletePrompt(null)} error={messageText(t, confirmError)}>
             <DeleteSummary preview={deletePrompt.preview} home={home} />
             <div className="camera-tile__sub" style={{ margin: '8px 0 12px' }}>
-              The alerts and their pictures stay; only the video goes. Deleted clips can't be got back.
+              {t('settingsRecording.delete.help')}
             </div>
             <ModalActions>
               <button type="button" className="btn btn-secondary" onClick={() => setDeletePrompt(null)} disabled={busy}>
-                Cancel
+                {t('settingsRecording.delete.cancel')}
               </button>
               <button type="button" className="btn btn-danger" onClick={() => doSave(deletePrompt.payload)} disabled={busy}>
-                {busy ? 'Saving…' : 'Save and delete clips'}
+                {busy ? t('settingsRecording.saving') : t('settingsRecording.delete.confirm')}
               </button>
             </ModalActions>
           </Modal>
@@ -439,11 +446,11 @@ export default function SettingsRecording() {
 // before Save and each size is the one recorded when the clip was cut. With no preview (the request failed) it says
 // so instead of guessing a number.
 function DeleteSummary({ preview, home }) {
+  const t = useT();
   if (!preview) {
     return (
       <p style={{ marginTop: 0 }}>
-        We couldn't check how many clips these limits would delete. Saving a changed limit deletes the clips outside
-        it straight away.
+        {t('settingsRecording.delete.noPreview')}
       </p>
     );
   }
@@ -452,17 +459,20 @@ function DeleteSummary({ preview, home }) {
   if (preview.storageReady === false) {
     return (
       <p style={{ marginTop: 0 }}>
-        Clip storage isn't available right now, so nothing is deleted until it is. Once it is back, clips outside
-        these limits are deleted.
+        {t('settingsRecording.delete.storageDown')}
       </p>
     );
   }
   const oldest = preview.oldestAt ? home.day(new Date(`${preview.oldestAt.replace(' ', 'T')}Z`)) : null;
+  // ONE sentence per variant (with and without the oldest clip's day). The count and the size are values in bold; the count's own
+  // noun is a plural phrase (inside the bold), and the day is a formatted date (phase 3) taken as a value.
+  const values = { clips: bold(t('settingsRecording.delete.clips', { count: preview.count })), size: bold(fmtBytes(preview.bytes)) };
   return (
     <>
       <p style={{ marginTop: 0 }}>
-        Saving these limits deletes <strong>{preview.count} alert clip{preview.count === 1 ? '' : 's'}</strong>
-        {' '}(about <strong>{fmtBytes(preview.bytes)}</strong>) right away{oldest ? <>; the oldest is from {oldest}</> : ''}.
+        {boldParts(oldest
+          ? t('settingsRecording.delete.summaryOldest', { ...values, oldest })
+          : t('settingsRecording.delete.summary', values))}
       </p>
     </>
   );

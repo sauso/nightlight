@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useHomeTime } from '../lib/useHomeTime.js';
+import { useT } from '../lib/I18nContext.jsx';
 
+// Words (#1282, phase 2e): `clipDatePicker.*`. What stays English on purpose, all of it date formatting (phase 3, and it can move which
+// day a clip is filed under): the weekday initials above the grid (S M T W T F S, and a week that starts on Sunday), the month's
+// name and year, and the day names inside each day's label.
+//
 // Popup calendar for filtering clips by day — multi-select. Only days that actually have clips are
 // enabled (shown with a dot); tapping days toggles them in/out of the filter (the list shows clips
 // from every selected day), and "Clear" resets to all. Works in stable HOME-zone day keys 'YYYY-MM-DD'
@@ -19,6 +24,7 @@ const ymOf = (k) => { const [y, m] = String(k).split('-'); return { y: Number(y)
 const monthNum = (k) => { const { y, m } = ymOf(k); return y * 12 + m; };
 
 export default function ClipDatePicker({ selected, onToggle, onClear, availableDays, labelFor }) {
+  const t = useT();
   const home = useHomeTime();
   const [open, setOpen] = useState(false);
   const [ym, setYm] = useState(() => ymOf(home.todayKey()));
@@ -62,9 +68,9 @@ export default function ClipDatePicker({ selected, onToggle, onClear, availableD
   const monthLabel = home.dayLabel(keyOf(ym.y, ym.m, 1), { month: 'long', year: 'numeric' });
 
   const triggerLabel =
-    selected.size === 0 ? 'All dates'
+    selected.size === 0 ? t('clipDatePicker.allDates')
       : selected.size === 1 ? (labelFor([...selected][0]) || [...selected][0])
-        : `${selected.size} days`;
+        : t('clipDatePicker.days', { count: selected.size });
 
   return (
     <div className="clip-datepicker" ref={ref}>
@@ -74,13 +80,13 @@ export default function ClipDatePicker({ selected, onToggle, onClear, availableD
       </button>
 
       {open && (
-        <div className="clip-cal" role="dialog" aria-label="Filter clips by date">
+        <div className="clip-cal" role="dialog" aria-label={t('clipDatePicker.dialog')}>
           <div className="clip-cal__head">
-            <button type="button" className="clip-cal__nav" onClick={() => setYm((s) => { const d = new Date(s.y, s.m - 1, 1); return { y: d.getFullYear(), m: d.getMonth() }; })} disabled={!canPrev} aria-label="Previous month">
+            <button type="button" className="clip-cal__nav" onClick={() => setYm((s) => { const d = new Date(s.y, s.m - 1, 1); return { y: d.getFullYear(), m: d.getMonth() }; })} disabled={!canPrev} aria-label={t('clipDatePicker.prevMonth')}>
               <ChevronLeft size={18} />
             </button>
             <div className="clip-cal__title">{monthLabel}</div>
-            <button type="button" className="clip-cal__nav" onClick={() => setYm((s) => { const d = new Date(s.y, s.m + 1, 1); return { y: d.getFullYear(), m: d.getMonth() }; })} disabled={!canNext} aria-label="Next month">
+            <button type="button" className="clip-cal__nav" onClick={() => setYm((s) => { const d = new Date(s.y, s.m + 1, 1); return { y: d.getFullYear(), m: d.getMonth() }; })} disabled={!canNext} aria-label={t('clipDatePicker.nextMonth')}>
               <ChevronRight size={18} />
             </button>
           </div>
@@ -103,7 +109,7 @@ export default function ClipDatePicker({ selected, onToggle, onClear, availableD
                   disabled={!has}
                   aria-pressed={has ? isSel : undefined}
                   onClick={() => onToggle(k)}
-                  aria-label={has ? `${home.dayLabel(k)} — clips available` : undefined}
+                  aria-label={has ? t('clipDatePicker.dayAvailable', { day: home.dayLabel(k) }) : undefined}
                 >
                   {d}
                 </button>
@@ -113,10 +119,10 @@ export default function ClipDatePicker({ selected, onToggle, onClear, availableD
 
           <div className="clip-cal__foot">
             <button type="button" className="clip-cal__all" onClick={onClear} disabled={selected.size === 0}>
-              Clear
+              {t('clipDatePicker.clear')}
             </button>
             <button type="button" className="clip-cal__done" onClick={() => setOpen(false)}>
-              Done
+              {t('clipDatePicker.done')}
             </button>
           </div>
         </div>

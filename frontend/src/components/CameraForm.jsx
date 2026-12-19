@@ -28,13 +28,13 @@ import { bold, boldParts, messageText, fromServer } from '../lib/i18nParts.jsx';
 //     sentences; it is protocol data for the most part, and a finished sentence that never changes language. Listed in the PR.
 //   - everything the server or the browser said (err.message): shown as it came, until phase 4.
 //   - UnsavedNotice, RemoveCameraDialog, LoadFailed, NotFound and BackLink (shared with other screens: phases 2g and later), and
-//     RecordingScopePanel (phase 2e).
+//     RecordingScopePanel (translated in phase 2e: it reads `scopePanel.*` and `recordingScope.*` through its own useT()).
 //   - `minToHHMM` and the schedule range built from it (a time: phase 3), and the names MQTT and ESPHome.
 // The two messages the form raises ITSELF are kept in state as a KEY, never as the finished sentence: a language that finishes
 // loading after the message was set must still reach it (messageText resolves it where it is drawn).
 
 // The link on the "detection change was not saved" banner, one WHOLE sentence per screen ("Open Motion detection"), not "Open " plus
-// the screen's title: DetectionSettings' TITLES (phase 2e) are English until then, and a translator words "Open {title}" in their own
+// the screen's title: DetectionSettings' TITLES are keys since phase 2e, but a translator still words "Open {title}" in their own
 // order. The kinds are exactly TITLES' keys; a kind with no entry here shows no link, as one with no title did.
 const OPEN_DETECTION = {
   motion: tk('cameraForm.openMotion'),
