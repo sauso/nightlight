@@ -10,7 +10,6 @@ import NavRow from '../components/NavRow.jsx';
 import { useT } from '../lib/I18nContext.jsx';
 import { tk } from '../lib/i18n.js';
 
-const BACK = { state: { from: { to: '/settings/integrations', label: 'Integrations' } } };
 const ITEMS = [
   { key: 'notifications', to: '/settings/integrations/notifications', Icon: Bell, labelKey: tk('integrations.push'), descKey: tk('integrations.pushDesc') },
   { key: 'mqtt', to: '/settings/integrations/mqtt', Icon: MqttIcon, label: 'MQTT', descKey: tk('integrations.mqttDesc') },
@@ -27,6 +26,9 @@ const BADGE_KEYS = {
 export default function SettingsIntegrations() {
   const t = useT();
   const navigate = useNavigate();
+  // state.from returns a visit through this hub to the sub-pages' back link. Built here, not at module level: the label is a word, drawn in
+  // the language now showing and stored in router state as the word the person saw (BackLink's own "Back to" is phase 2g), as Settings does.
+  const BACK = { state: { from: { to: '/settings/integrations', label: t('settings.hub.integrations.label') } } };
   const [mqtt, setMqtt] = useState(null);
   const [esphome, setEsphome] = useState(null);
 

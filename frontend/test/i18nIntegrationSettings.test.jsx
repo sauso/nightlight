@@ -14,6 +14,10 @@ import LogViewer from '../src/components/LogViewer.jsx';
 import DiagnosticsCard from '../src/components/DiagnosticsCard.jsx';
 import SensorHistoryCard from '../src/components/SensorHistoryCard.jsx';
 
+// The hub navigates with the back label in router state: the spy lets a test read what label it stored.
+const navigateSpy = vi.hoisted(() => vi.fn());
+vi.mock('react-router-dom', async (importOriginal) => ({ ...(await importOriginal()), useNavigate: () => navigateSpy }));
+
 // These neighbours have their own phases. The Logs page test exercises its own headings and
 // the components this phase moves; the server card belongs to phase 2g.
 vi.mock('../src/components/ServerCard.jsx', () => ({ default: () => null }));
@@ -72,6 +76,26 @@ describe('phase 2f: phrases reach integrations and logs', () => {
     expect(screen.getAllByText(`${MARKED}Off`)).toHaveLength(2);
   });
 
+  test('the other badge words: MQTT connected, ESPHome disconnected', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (path) => path === '/esphome/devices'
+      ? [{ enabled: true, status: { state: 'error' } }]
+      : { enabled: true, connected: true });
+    mount(<SettingsIntegrations />);
+    await ready();
+    expect(await within(screen.getByText('MQTT').closest('.nav-row')).findByText(`${MARKED}Connected`)).toBeInTheDocument();
+    expect(await within(screen.getByText('ESPHome').closest('.nav-row')).findByText(`${MARKED}Disconnected`)).toBeInTheDocument();
+    expect(leftovers()).toEqual([]);
+  });
+
+  test('★ a row takes the person on with the hub\'s name as the back label, in the language now showing (not typed English)', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue(null);
+    const { user } = mount(<SettingsIntegrations />);
+    await ready();
+    await user.click(screen.getByText('MQTT').closest('.nav-row'));
+    expect(navigateSpy).toHaveBeenCalledWith('/settings/integrations/mqtt', { state: { from: { to: '/settings/integrations', label: `${MARKED}Integrations` } } });
+    navigateSpy.mockClear();
+  });
+
   test('the Logs page and LogViewer translate the empty, filtered and clear states', async () => {
     vi.spyOn(api, 'get').mockResolvedValue({ lines: [] });
     vi.spyOn(api, 'del').mockResolvedValue({});
@@ -123,6 +147,10 @@ describe('phase 2f: phrases reach integrations and logs', () => {
     expect(help.textContent).toContain(`${MARKED}${MARKED}No passwords or tokens are included, and children, cameras and user accounts appear as Child 1, Camera 1 and User 1, with birthdays left out.`);
     expect(help.textContent).toContain(`${MARKED}It ${MARKED}does still include your camera and MQTT addresses and topics, your timezone, and the time of each event, which shows when a child slept, so open the file and review it before sharing.`);
     expect(help.textContent).toContain(`${MARKED}${MARKED}Report it privately instead of a public issue.`);
+    // leftovers() lists a line that holds bold, code or a link whole, so the three plain sentences around them are pinned here.
+    expect(help.textContent).toContain(`${MARKED}Hit a bug?`);
+    expect(help.textContent).toContain(`${MARKED}Download a diagnostics bundle and attach it to a GitHub issue`);
+    expect(help.textContent).toContain(`${MARKED}Found something sensitive in it anyway, or have a security concern?`);
     await user.click(screen.getByRole('button', { name: `${MARKED}Download diagnostics` }));
     expect(await screen.findByRole('button', { name: `${MARKED}Downloaded ✓` })).toBeInTheDocument();
     expect(api.get).toHaveBeenCalledWith('/diagnostics', expect.any(Object));
@@ -144,6 +172,47 @@ describe('phase 2f: phrases reach integrations and logs', () => {
     await ready();
     await user.click(screen.getByRole('button', { name: `${MARKED}Download diagnostics` }));
     expect(await screen.findByText(expected)).toBeInTheDocument();
+    expect(leftovers()).toEqual([]);
+  });
+
+  test('diagnostics: the busy label while the bundle is built, and the server\'s own failure text shown as it came', async () => {
+    vi.spyOn(nativeBridge, 'isNativeApp').mockReturnValue(false);
+    let fail;
+    vi.spyOn(api, 'get').mockImplementation(() => new Promise((resolve, reject) => { fail = reject; }));
+    const { user } = mount(<DiagnosticsCard />);
+    await ready();
+    await user.click(screen.getByRole('button', { name: `${MARKED}Download diagnostics` }));
+    expect(screen.getByRole('button', { name: `${MARKED}Preparing…` })).toBeDisabled();
+    await act(async () => { fail(new Error('the server said no')); });
+    expect(await screen.findByText('the server said no')).toBeInTheDocument();
+    expect(leftovers(document.body, ['the server said no'])).toEqual([]);
+  });
+
+  test('diagnostics: a failure with no message at all is the page\'s own phrase', async () => {
+    vi.spyOn(nativeBridge, 'isNativeApp').mockReturnValue(false);
+    vi.spyOn(api, 'get').mockRejectedValue(new Error(''));
+    const { user } = mount(<DiagnosticsCard />);
+    await ready();
+    await user.click(screen.getByRole('button', { name: `${MARKED}Download diagnostics` }));
+    expect(await screen.findByText(`${MARKED}Failed to build diagnostics`)).toBeInTheDocument();
+    expect(leftovers()).toEqual([]);
+  });
+
+  test('the log viewer shows the server\'s own failure text as it came', async () => {
+    vi.spyOn(api, 'get').mockRejectedValue(new Error('log service unavailable'));
+    mount(<LogViewer />);
+    await ready();
+    expect(await screen.findByText('log service unavailable')).toBeInTheDocument();
+    expect(leftovers(document.body, ['log service unavailable'])).toEqual([]);
+  });
+
+  test('sensor history: the collecting line with a camera name in it, walked while it is on screen', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({ readings: [] });
+    mount(<SensorHistoryCard camera={{ id: 'cam', name: 'Camera A' }} />, { settings: { temp_unit: 'C' } });
+    await ready();
+    const line = await screen.findByText(/Collecting data/);
+    expect(line.textContent).toContain(`${MARKED}Collecting data — temperature and humidity will chart here once a few readings come in from `);
+    expect(line.textContent).toContain('Camera A');
     expect(leftovers()).toEqual([]);
   });
 
@@ -212,8 +281,10 @@ describe('phase 2f: fallback and late language', () => {
 
 describe('phase 2f: every owned phrase is reached', () => {
   const escape = (word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // The phrase must be a MARKED one (the stub's marker first, so English typed into the JSX cannot stand in for it) and must END at a word
+  // boundary ("does" is not "doesn't"); a value at its very start is a short value with no marker in it.
   const reached = (phrase) => {
-    const pattern = new RegExp(phrase.split(/\{[A-Za-z]+\}/).map(escape).join('[\\s\\S]*?'));
+    const pattern = new RegExp(`${escape(MARKED)}${phrase.startsWith('{') ? '[^§]{1,40}?' : ''}${phrase.replace(/^\{[A-Za-z]+\}/, '').split(/\{[A-Za-z]+\}/).map(escape).join('[\\s\\S]*?')}(?![\\p{L}'’])`, 'u');
     return [...seen].some((text) => pattern.test(text));
   };
   const UNREACHABLE = {};
