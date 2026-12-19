@@ -189,9 +189,10 @@ describe('#1282 loadMessages', () => {
     }
     expect(fileOfHostile).not.toHaveBeenCalled();
     // A language the shipped registry does not list is not loaded even when the map has a file for it.
-    files['../locales/fr.json'].mockClear();
-    await expect(loadMessages('pl', { files })).resolves.toEqual(english);
-    expect(files['../locales/fr.json']).not.toHaveBeenCalled();
+    // The spy is on the UNLISTED language's own file: a spy on French's would stay quiet whatever the registry check did.
+    const polishFile = vi.fn(async () => ({ default: { 'live.title': 'Na żywo' } }));
+    await expect(loadMessages('pl', { files: { ...files, '../locales/pl.json': polishFile } })).resolves.toEqual(english);
+    expect(polishFile).not.toHaveBeenCalled();
     // Listed, but no file in the map.
     await expect(loadMessages('fr', { registry: FRENCH, files: {} })).resolves.toEqual(english);
     // The chunk fails to load, or loads something that is not an object of phrases.

@@ -5,9 +5,9 @@
   "about.donate": "Faire un don via PayPal",
   "about.githubMobile": "GitHub — Application mobile",
   "about.githubNightlight": "GitHub — Nightlight",
-  "about.gotIdea": "Une idée ?",
+  "about.gotIdea": "Une idée ",
   "about.isolationExplanation": "Les programmes de la caméra (FFmpeg et MediaMTX) s’exécutent sans la protection supplémentaire, avec le même utilisateur que l’application.",
-  "about.isolationFailed": "L’isolation du média n’a pas pu démarrer.",
+  "about.isolationFailed": "L’isolation des médias n’a pas pu démarrer.",
   "about.isolationHelp": "Ce que cela signifie et comment corriger",
   "about.links": "Liens",
   "about.notSaved": "Non enregistré",
@@ -21,7 +21,7 @@
   "about.supportExplanation": "Nightlight est gratuit et open source. S’il vous aide à veiller sur vos petits, pensez à soutenir son développement.",
   "about.supportTitle": "Soutenir le projet",
   "about.tagline": "Babyphone auto-hébergé — sans cloud, sans abonnement.",
-  "about.tailscale.different": "Cette adresse appartient à un autre serveur ; elle n’a donc pas été enregistrée.",
+  "about.tailscale.different": "Cette adresse appartient à un autre serveur  elle n’a donc pas été enregistrée.",
   "about.tailscale.refused": "L’application n’a pas accepté l’adresse proposée par le serveur.",
   "about.tailscale.serverNone": "Ce serveur n’en propose pas. Un administrateur peut l’activer dans Paramètres → Accès à distance.",
   "about.tailscale.unknown": "Le serveur n’a pas pu répondre à l’instant. L’application redemande à chaque démarrage.",
@@ -84,7 +84,7 @@
   "addCamera.manualSub": "Saisir une adresse RTSP ou ONVIF",
   "addCamera.manualTitle": "Ajouter une caméra manuellement",
   "addCamera.name": "Nom",
-  "addCamera.nightlightDetected": "Caméra Nightlight détectée",
+  "addCamera.nightlightDetected": "Nightlight Camera détectée",
   "addCamera.password": "Mot de passe",
   "addCamera.saveAnyway": "Enregistrer quand même",
   "addCamera.unassigned": "Non attribuée",
@@ -122,7 +122,7 @@
   "camera.detectionToggles": "Réglages de détection",
   "camera.done": "Terminé",
   "camera.exitFullscreen": "Quitter le plein écran",
-  "camera.hintReboot": "Redémarrer le flux recharge l’image ; Redémarrer la caméra coupe puis rétablit son alimentation (~30–60 s hors ligne).",
+  "camera.hintReboot": "Redémarrer le flux recharge l’image  Redémarrer la caméra coupe puis rétablit son alimentation (~30–60 s hors ligne).",
   "camera.hintRestart": "Recharge l’image pour tout le monde — à utiliser si elle est figée ou en retard.",
   "camera.lowLatency": "Faible latence",
   "camera.motion": "Mouvement",
@@ -173,7 +173,7 @@
   "camera.tiltUp": "Incliner vers le haut",
   "camera.unassigned": "Non attribuée",
   "camera.viewFullscreen": "Afficher {name} en plein écran",
-  "cameraDiscovery.help": "Aucune caméra trouvée. La recherche nécessite que Nightlight soit sur le même segment réseau que les caméras (réseau hôte, ou réseau avec sa propre adresse) ; le pont Docker par défaut et les caméras sur un autre VLAN ne sont pas visibles, sauf si le routeur relaie le mDNS. Vous pouvez toujours ajouter une caméra manuellement.",
+  "cameraDiscovery.help": "Aucune caméra trouvée. La recherche nécessite que Nightlight soit sur le même segment réseau que les caméras (réseau hôte, ou réseau avec sa propre adresse)  le pont Docker par défaut et les caméras sur un autre VLAN ne sont pas visibles, sauf si le routeur relaie le mDNS. Vous pouvez toujours ajouter une caméra manuellement.",
   "cameraDiscovery.idleLabel": "Rechercher des caméras sur mon réseau",
   "cameraDiscovery.manualLabel": "Ajouter une caméra manuellement",
   "cameraDiscovery.noun": "caméras",
@@ -184,7 +184,7 @@
   "cameraForm.advanced": "Avancé",
   "cameraForm.advancedSubNew": "Chemins de flux, audio bidirectionnel, sujet MQTT",
   "cameraForm.advancedSubSaved": "Chemins de flux, audio bidirectionnel, sujet MQTT, enregistrement et alertes",
-  "cameraForm.alertSchedule": "Programme des alertes",
+  "cameraForm.alertSchedule": "Horaire des alertes",
   "cameraForm.always": "Toujours",
   "cameraForm.checkIpPath": "Vérifiez l’IP, le chemin et l’identifiant — ou, si la caméra est simplement hors ligne en ce moment, enregistrez-la quand même.",
   "cameraForm.child": "Enfant (facultatif)",
@@ -208,13 +208,13 @@
   "cameraForm.notSet": "Non défini",
   "cameraForm.off": "Désactivé",
   "cameraForm.on": "Activé",
-  "cameraForm.onvifHint": "Facultatif : récupère le port du flux, le chemin et les capacités (audio bidirectionnel, PTZ) via ONVIF, à l’aide de l’IP et de l’identifiant ci-dessus. La plupart des caméras n’ont pas besoin d’identifiant pour cela ; si la vôtre en a besoin, renseignez-le d’abord.",
+  "cameraForm.onvifHint": "Facultatif  récupère le port du flux, le chemin et les capacités (audio bidirectionnel, PTZ) via ONVIF, à l’aide de l’IP et de l’identifiant ci-dessus. La plupart des caméras n’ont pas besoin d’identifiant pour cela  si la vôtre en a besoin, renseignez-le d’abord.",
   "cameraForm.openMotion": "Ouvrir la détection de mouvement",
-  "cameraForm.openSchedule": "Ouvrir le programme des alertes",
+  "cameraForm.openSchedule": "Ouvrir l’horaire des alertes",
   "cameraForm.openSound": "Ouvrir la détection de son",
   "cameraForm.password": "Mot de passe",
   "cameraForm.passwordUnchanged": "•••••• (inchangé)",
-  "cameraForm.passwordsNotKept": "Les mots de passe ne sont jamais conservés sur l’appareil ; saisissez-les de nouveau.",
+  "cameraForm.passwordsNotKept": "Les mots de passe ne sont jamais conservés sur l’appareil  saisissez-les de nouveau.",
   "cameraForm.removeCamera": "Retirer la caméra",
   "cameraForm.retry": "Réessayer",
   "cameraForm.retrySave": "Réessayer l’enregistrement",
@@ -226,7 +226,7 @@
   "cameraForm.section.camera": "Caméra",
   "cameraForm.section.climate": "Climat de la pièce",
   "cameraForm.section.detection": "Détection",
-  "cameraForm.section.nightlightCamera": "Caméra Nightlight",
+  "cameraForm.section.nightlightCamera": "Nightlight Camera",
   "cameraForm.sensors": "Capteurs",
   "cameraForm.sensorsSub": "Température de la pièce, radar, lumière et tapis de lit",
   "cameraForm.soundDetection": "Détection de son",
@@ -254,7 +254,7 @@
   "cameraReport.downloaded": "Téléchargé ✓",
   "cameraReport.failed": "Échec de la création du rapport",
   "cameraReport.generate": "Générer le rapport de la caméra",
-  "cameraReport.hint": "Générez un rapport de diagnostic et joignez-le à un ticket GitHub pour que cette caméra puisse être prise en charge. Il capture les codecs du flux et les éventuels détails ONVIF, avec {redacted} — le fichier reste sur votre appareil ; ouvrez-le et vérifiez-le avant de le publier. S’il contient encore des informations sensibles, {link} à la place.",
+  "cameraReport.hint": "Générez un rapport de diagnostic et joignez-le à un ticket GitHub pour que cette caméra puisse être prise en charge. Il capture les codecs du flux et les éventuels détails ONVIF, avec {redacted} — le fichier reste sur votre appareil  ouvrez-le et vérifiez-le avant de le publier. S’il contient encore des informations sensibles, {link} à la place.",
   "cameraReport.passwordsRedacted": "mots de passe masqués",
   "cameraReport.reportIssue": "Signaler un problème",
   "cameraReport.reportPrivately": "signalez-le en privé",
@@ -295,7 +295,7 @@
   "childList.asleep": "{duration} de sommeil",
   "childList.cameras": {
     "one": "{count} caméra",
-    "many": "{count} de caméras",
+    "many": "{count} caméras",
     "other": "{count} caméras"
   },
   "childList.early": "Tôt",
@@ -308,7 +308,7 @@
   "childSettings.adminOnlyAdd": "Seul un administrateur peut ajouter un enfant. Demandez à un administrateur de l’ajouter.",
   "childSettings.bedtime": "Heure du coucher",
   "childSettings.birthday": "Date de naissance (facultatif)",
-  "childSettings.cameraAutomatic": "Automatique (première caméra activée dans l’ordre des vignettes)",
+  "childSettings.cameraAutomatic": "Automatique (première caméra activée dans l’ordre des tuiles)",
   "childSettings.cameraChange": "Un changement s’applique chaque fois qu’une nuit est calculée de nouveau. La page de détail d’une nuit utilise toujours la nouvelle caméra. Un résumé enregistré reste tel quel, sauf que celui de la nuit dernière peut encore être mis à jour pendant quelques heures après l’heure de réveil, et qu’une correction de vérification ou un recalcul fait recalculer une nuit.",
   "childSettings.cameraOff": "{name} (désactivée)",
   "childSettings.cameraUnavailable": "{name} (indisponible)",
@@ -330,7 +330,7 @@
   "childSettings.measuredFrom": "Actuellement mesuré depuis {name}.",
   "childSettings.measuredNone": "Aucune caméra de cet enfant n’est activée ; rien n’est donc mesuré pour le moment.",
   "childSettings.name": "Nom",
-  "childSettings.namePlaceholder": "ex. Alex",
+  "childSettings.namePlaceholder": "p. ex. Alex",
   "childSettings.noColour": "Pas de couleur",
   "childSettings.photoSaved": "Photo enregistrée ✓",
   "childSettings.photoSaving": "Enregistrement de la photo…",
@@ -385,7 +385,7 @@
   "clipDatePicker.dayAvailable": "{day} — clips disponibles",
   "clipDatePicker.days": {
     "one": "{count} jour",
-    "many": "{count} de jours",
+    "many": "{count} jours",
     "other": "{count} jours"
   },
   "clipDatePicker.dialog": "Filtrer les clips par date",
@@ -396,19 +396,19 @@
   "clipManagement.clearSelection": "Effacer la sélection",
   "clipManagement.confirm.clips": {
     "one": "{count} clip",
-    "many": "{count} de clips",
+    "many": "{count} clips",
     "other": "{count} clips"
   },
   "clipManagement.confirm.text": "Supprimer {clips} ? Cela supprime les fichiers vidéo ; les alertes et leurs captures sont conservées. Cette action est irréversible.",
   "clipManagement.confirm.title": "Supprimer des clips",
   "clipManagement.count": {
     "one": "{count} clip",
-    "many": "{count} de clips",
+    "many": "{count} clips",
     "other": "{count} clips"
   },
   "clipManagement.countSize": {
     "one": "{count} clip · {size}",
-    "many": "{count} de clips · {size}",
+    "many": "{count} clips · {size}",
     "other": "{count} clips · {size}"
   },
   "clipManagement.delete": "Supprimer",
@@ -438,7 +438,7 @@
   },
   "clipManagement.skippedProtected": {
     "one": "{count} clip protégé a été conservé",
-    "many": "{count} de clips protégés ont été conservés",
+    "many": "{count} clips protégés ont été conservés",
     "other": "{count} clips protégés ont été conservés"
   },
   "clipManagement.title": "Gestion des clips",
@@ -504,7 +504,7 @@
   "detection.calibration.checking": "Vérification…",
   "detection.calibration.dbAbove": "{db} dB au-dessus",
   "detection.calibration.error": "Impossible de lire les niveaux sonores récents. Le détecteur lui-même n’est pas affecté.",
-  "detection.calibration.levels": "Ces {minutes} dernières minutes, le son s’est situé en moyenne {avg} du niveau de la pièce, avec un pic {peak} de celui-ci. Une alerte exige environ {margin} à cette sensibilité, maintenu pendant le délai de confirmation.",
+  "detection.calibration.levels": "Ces {minutes} dernières minutes, le son s’est situé en moyenne à {avg} du niveau de la pièce, avec un pic à {peak} de celui-ci. Une alerte exige un écart d’environ {margin} à cette sensibilité, maintenu pendant le délai de confirmation.",
   "detection.calibration.listeningBody": "Les mesures sonores arrivent.",
   "detection.calibration.listeningLead": "À l’écoute.",
   "detection.calibration.noReadingsBody": "Après le démarrage du détecteur, ou après la modification d’un réglage ici, il écoute environ 5 secondes pour apprendre le niveau de la pièce avant de rien signaler. Si cela reste vide, la caméra n’a peut-être pas de microphone ou le détecteur n’est peut-être pas en marche.",
@@ -542,8 +542,8 @@
   "detection.motion.sub": "Désactivé par défaut — surveille les mouvements dans la vidéo de cette caméra.",
   "detection.motion.timingHelpCamera": "La temporisation est l’intervalle minimal entre deux alertes (la caméra a déjà confirmé le mouvement). La confirmation et la sensibilité ne s’appliquent pas à cette source.",
   "detection.motion.timingHelpFramediff": "Le mouvement doit persister pendant le délai de confirmation avant de déclencher une alerte, puis n’en déclenchera plus avant la fin de la temporisation.",
-  "detection.motion.topic": "Topic MQTT du mouvement",
-  "detection.motion.topicPlaceholder": "ex. thingino/livingroom/motion",
+  "detection.motion.topic": "Sujet MQTT du mouvement",
+  "detection.motion.topicPlaceholder": "p. ex. thingino/livingroom/motion",
   "detection.motion.value": "Valeur de mouvement (facultatif)",
   "detection.motion.valueHelp": "Laissez vide pour reconnaître automatiquement ON / true / 1 / « motion » / {\"motion\":true}.",
   "detection.motion.valuePlaceholder": "auto : ON / true / {\"motion\":true}",
@@ -551,7 +551,7 @@
   "detection.motion.viaOnvif": "Caméra via ONVIF",
   "detection.notSaved": "Non enregistré.",
   "detection.recordClips.label": "Enregistrer un clip au déclenchement",
-  "detection.recordClips.sub": "Enregistre une courte vidéo autour de chaque alerte (utilise la pré/post-capture réglée dans Paramètres → Caméra et enregistrement → Enregistrement). Désactivé par défaut. Une caméra mise en sourdine ou le calendrier des alertes bloque l’alerte, et donc son clip.",
+  "detection.recordClips.sub": "Enregistre une courte vidéo autour de chaque alerte (utilise la pré/post-capture réglée dans Paramètres → Caméra et enregistrement → Enregistrement). Désactivé par défaut. Une caméra mise en sourdine ou l’horaire des alertes bloque l’alerte, et donc son clip.",
   "detection.recordClips.title": "Enregistrement",
   "detection.retry": "Réessayer",
   "detection.saved": "Enregistré ✓",
@@ -578,7 +578,7 @@
   "detection.timing.cooldown": "Temporisation (secondes)",
   "detection.timing.title": "Délais",
   "detection.title.motion": "Détection de mouvement",
-  "detection.title.schedule": "Horaires des alertes",
+  "detection.title.schedule": "Horaire des alertes",
   "detection.title.sound": "Détection de son",
   "diagnostics.bugQuestion": "Un bogue ?",
   "diagnostics.bundleHelp": "Téléchargez un lot de diagnostic et joignez-le à un ticket GitHub — il regroupe votre version et votre build, les informations sur l’hôte et l’environnement d’exécution, les paramètres des caméras et de la détection, l’état des flux en direct et les journaux récents dans un seul fichier pour aider à cerner le problème.",
@@ -596,7 +596,7 @@
   "diagnostics.reportIssue": "Signaler un problème",
   "diagnostics.savedDownloads": "Enregistré dans votre dossier Téléchargements.",
   "diagnostics.securityQuestion": "Vous y avez malgré tout trouvé quelque chose de sensible, ou vous avez un problème de sécurité ?",
-  "diagnostics.sensitiveContents": "Il inclut {does} vos adresses et topics de caméra et MQTT, votre fuseau horaire et l’heure de chaque événement, ce qui montre quand un enfant a dormi ; ouvrez donc le fichier et relisez-le avant de le partager.",
+  "diagnostics.sensitiveContents": "Il inclut {does} vos adresses et sujets de caméra et MQTT, votre fuseau horaire et l’heure de chaque événement, ce qui montre quand un enfant a dormi ; ouvrez donc le fichier et relisez-le avant de le partager.",
   "diagnostics.shared": "Partagé — choisissez « Enregistrer dans Fichiers » pour en garder une copie.",
   "discovery.added": "Ajouté",
   "discovery.looking": "Recherche… {seconds} s",
@@ -650,13 +650,13 @@
   "esphome.export.endBeforeStart": "La date de fin précède la date de début.",
   "esphome.export.estimate": {
     "one": "{count} jour, environ {size}.",
-    "many": "{count} de jours, environ {size}.",
+    "many": "{count} jours, environ {size}.",
     "other": "{count} jours, environ {size}."
   },
   "esphome.export.from": "Du (jour UTC)",
   "esphome.export.help": {
     "one": "Un fichier CSV des relevés de cet appareil, une ligne par capteur et par minute, jusqu’à {count} jour à la fois. Les jours sont en UTC, tout comme les heures du fichier. La colonne {column} contient le numéro de l’appareil, pas son nom.",
-    "many": "Un fichier CSV des relevés de cet appareil, une ligne par capteur et par minute, jusqu’à {count} de jours à la fois. Les jours sont en UTC, tout comme les heures du fichier. La colonne {column} contient le numéro de l’appareil, pas son nom.",
+    "many": "Un fichier CSV des relevés de cet appareil, une ligne par capteur et par minute, jusqu’à {count} jours à la fois. Les jours sont en UTC, tout comme les heures du fichier. La colonne {column} contient le numéro de l’appareil, pas son nom.",
     "other": "Un fichier CSV des relevés de cet appareil, une ligne par capteur et par minute, jusqu’à {count} jours à la fois. Les jours sont en UTC, tout comme les heures du fichier. La colonne {column} contient le numéro de l’appareil, pas son nom."
   },
   "esphome.export.preparing": "Préparation…",
@@ -666,12 +666,12 @@
   "esphome.export.to": "Au (jour UTC, inclus)",
   "esphome.export.tooLarge": {
     "one": "Cet appareil a {entities} entités, donc {days} jours risquent d’être trop volumineux pour être ouverts ici. Essayez jusqu’à {longest} jour, ou utilisez l’API pour une plage plus longue.",
-    "many": "Cet appareil a {entities} entités, donc {days} jours risquent d’être trop volumineux pour être ouverts ici. Essayez jusqu’à {longest} de jours, ou utilisez l’API pour une plage plus longue.",
+    "many": "Cet appareil a {entities} entités, donc {days} jours risquent d’être trop volumineux pour être ouverts ici. Essayez jusqu’à {longest} jours, ou utilisez l’API pour une plage plus longue.",
     "other": "Cet appareil a {entities} entités, donc {days} jours risquent d’être trop volumineux pour être ouverts ici. Essayez jusqu’à {longest} jours, ou utilisez l’API pour une plage plus longue."
   },
   "esphome.export.tooManyDays": {
     "one": "Choisissez au plus {count} jour.",
-    "many": "Choisissez au plus {count} de jours.",
+    "many": "Choisissez au plus {count} jours.",
     "other": "Choisissez au plus {count} jours."
   },
   "esphome.export.underOneMb": "moins de 1 MB",
@@ -691,7 +691,7 @@
   },
   "esphome.limit": {
     "one": "Vous avez atteint la limite de {count} appareil.",
-    "many": "Vous avez atteint la limite de {count} d’appareils.",
+    "many": "Vous avez atteint la limite de {count} appareils.",
     "other": "Vous avez atteint la limite de {count} appareils."
   },
   "esphome.loadFailed": "Chargement impossible.",
@@ -731,14 +731,14 @@
   "esphome.testEncrypted": "Connecté et chiffré.",
   "esphome.testEncryptedWithSensors": {
     "one": "Connecté et chiffré · {count} capteur trouvé.",
-    "many": "Connecté et chiffré · {count} de capteurs trouvés.",
+    "many": "Connecté et chiffré · {count} capteurs trouvés.",
     "other": "Connecté et chiffré · {count} capteurs trouvés."
   },
   "esphome.testFailed": "Le test a échoué.",
   "esphome.testPlain": "Connecté, mais la connexion n’est pas chiffrée : toute personne sur votre réseau peut la lire.",
   "esphome.testPlainWithSensors": {
     "one": "Connecté, mais la connexion n’est pas chiffrée : toute personne sur votre réseau peut la lire · {count} capteur trouvé.",
-    "many": "Connecté, mais la connexion n’est pas chiffrée : toute personne sur votre réseau peut la lire · {count} de capteurs trouvés.",
+    "many": "Connecté, mais la connexion n’est pas chiffrée : toute personne sur votre réseau peut la lire · {count} capteurs trouvés.",
     "other": "Connecté, mais la connexion n’est pas chiffrée : toute personne sur votre réseau peut la lire · {count} capteurs trouvés."
   },
   "esphome.testingConnection": "Test de la connexion…",
@@ -780,12 +780,12 @@
   "firstRun.password": "Mot de passe",
   "firstRun.passwordHelp": {
     "one": "Au moins {count} caractère.",
-    "many": "Au moins {count} de caractères.",
+    "many": "Au moins {count} caractères.",
     "other": "Au moins {count} caractères."
   },
   "firstRun.passwordTooShort": {
     "one": "Le mot de passe doit contenir au moins {count} caractère",
-    "many": "Le mot de passe doit contenir au moins {count} de caractères",
+    "many": "Le mot de passe doit contenir au moins {count} caractères",
     "other": "Le mot de passe doit contenir au moins {count} caractères"
   },
   "firstRun.photoHelp": "La photo est facultative. Vous pouvez l’ajouter ou la modifier plus tard dans Compte.",
@@ -819,12 +819,12 @@
   "invite.mismatch": "Les deux mots de passe ne correspondent pas.",
   "invite.passwordHelp": {
     "one": "Au moins {count} caractère.",
-    "many": "Au moins {count} de caractères.",
+    "many": "Au moins {count} caractères.",
     "other": "Au moins {count} caractères."
   },
   "invite.passwordShort": {
     "one": "Utilisez au moins {count} caractère.",
-    "many": "Utilisez au moins {count} de caractères.",
+    "many": "Utilisez au moins {count} caractères.",
     "other": "Utilisez au moins {count} caractères."
   },
   "invite.pleaseWait": "Veuillez patienter…",
@@ -976,7 +976,7 @@
   "nightReview.nobodyAction": "Personne n’était dans le lit",
   "nightReview.notQuite": "Pas tout à fait",
   "nightReview.noteLabel": "Autre chose à signaler",
-  "nightReview.notePlaceholder": "par ex. remis dans le lit pour être habillé à 5:45",
+  "nightReview.notePlaceholder": "p. ex. remis dans le lit pour être habillé à 5:45",
   "nightReview.rowAdd": "Ajouter l’heure du coucher et de l’endormissement.",
   "nightReview.rowChange": "Modifier l’heure du coucher ou de l’endormissement, ou indiquer que personne n’était dans le lit.",
   "nightReview.save": "Enregistrer",
@@ -989,12 +989,12 @@
   "nightReview.somethingElse": "Autre chose clochait",
   "nightReview.stepEarlier": {
     "one": "−{count} min, {count} minute plus tôt",
-    "many": "−{count} min, {count} de minutes plus tôt",
+    "many": "−{count} min, {count} minutes plus tôt",
     "other": "−{count} min, {count} minutes plus tôt"
   },
   "nightReview.stepLater": {
     "one": "+{count} min, {count} minute plus tard",
-    "many": "+{count} min, {count} de minutes plus tard",
+    "many": "+{count} min, {count} minutes plus tard",
     "other": "+{count} min, {count} minutes plus tard"
   },
   "nightReview.suggestGroup": "Heures hors du lit enregistrées",
@@ -1073,7 +1073,7 @@
   "pairTv.approveWarning": "N’approuvez que s’il s’agit de votre TV et que le code affiché sur son écran est {code}.",
   "pairTv.checking": "Vérification…",
   "pairTv.codeLabel": "Code affiché sur la TV",
-  "pairTv.connectAnother": "Associer une autre TV",
+  "pairTv.connectAnother": "Connecter une autre TV",
   "pairTv.connected": "Votre TV est connectée. Vous pouvez la déconnecter à tout moment dans Compte, sous Connecté sur.",
   "pairTv.continue": "Continuer",
   "pairTv.deny": "Refuser",
@@ -1087,7 +1087,7 @@
   "pairTv.refused": "Refusée",
   "pairTv.reviewTitle": "Une TV veut se connecter",
   "pairTv.settings": "Paramètres",
-  "pairTv.title": "Associer une TV",
+  "pairTv.title": "Connecter une TV",
   "pairTv.tvLimit": "Vous avez déjà 5 TV connectées (ou en attente). Déconnectez-en une dans Compte, sous Connecté sur, puis réessayez.",
   "pairTv.unnamedTv": "Une TV sans nom",
   "pairTv.viewOnly": "La TV se connecte en tant que vous, mais elle peut seulement regarder et écouter les caméras. Rien d’autre.",
@@ -1213,13 +1213,13 @@
   "recompute.working": "Calcul de la nuit avec les paramètres utilisés lors de son enregistrement…",
   "recordingScope.alertClips.label": "Les alertes enregistrent un clip",
   "recordingScope.alertClips.noteOff": "Les alertes sont toujours consignées avec une capture, sans vidéo. « Enregistrer un clip au déclenchement » se trouve dans Détection de mouvement ou de son.",
-  "recordingScope.alertClips.noteOn": "Un clip n’est découpé que lorsqu’une alerte se déclenche. Une caméra mise en silence, ou hors de son horaire, ne déclenche aucune alerte et n’enregistre donc aucun clip. « Enregistrer un clip au déclenchement » se trouve dans Détection de mouvement ou de son.",
+  "recordingScope.alertClips.noteOn": "Un clip n’est découpé que lorsqu’une alerte se déclenche. Une caméra mise en sourdine, ou hors de son horaire, ne déclenche aucune alerte et n’enregistre donc aucun clip. « Enregistrer un clip au déclenchement » se trouve dans Détection de mouvement ou de son.",
   "recordingScope.alerting.nothing": "Rien à signaler par alerte",
   "recordingScope.alerting.nothingNote": "Les alertes de mouvement et de son sont toutes deux désactivées.",
   "recordingScope.alerting.outside": "Hors de l’horaire",
   "recordingScope.alerting.outsideNote": "Aucune alerte, aucune notification et aucun clip d’alerte jusqu’à l’ouverture de l’horaire.",
-  "recordingScope.alerting.silenced": "En silence",
-  "recordingScope.alerting.silencedNote": "Aucune alerte, aucune notification et aucun clip d’alerte jusqu’à la fin du silence.",
+  "recordingScope.alerting.silenced": "En sourdine",
+  "recordingScope.alerting.silencedNote": "Aucune alerte, aucune notification et aucun clip d’alerte jusqu’à la fin de la sourdine.",
   "recordingScope.buffer.notNeededNote": "Rien n’est configuré pour enregistrer depuis cette caméra : les clips d’alerte, le bouton Enregistrer et les clips de réveil sont tous désactivés pour elle.",
   "recordingScope.buffer.notRunningNote": "Il devrait être en cours d’exécution, mais ne l’est pas. C’est normal un court instant après une modification ; si cela persiste, vérifiez le dossier des clips et les journaux.",
   "recordingScope.buffer.storageNote": "Le dossier des clips est inutilisable (non accessible en écriture, ou volume non associé), donc rien ne peut être enregistré. Voir « Où sont stockés les enregistrements » dans docs/recording.md.",
@@ -1244,9 +1244,9 @@
   "recordingScope.schedule.always": "Toujours",
   "recordingScope.schedule.label": "Horaire et fuseau horaire",
   "recordingScope.schedule.note": "Évalué selon le fuseau horaire de l’application, pas celui de cet appareil.",
-  "recordingScope.snooze.label": "Silence",
-  "recordingScope.snooze.not": "Pas en silence",
-  "recordingScope.snooze.note": "Comme l’horaire, le silence arrête l’alerte elle-même, pas seulement la notification.",
+  "recordingScope.snooze.label": "Sourdine",
+  "recordingScope.snooze.not": "Pas en sourdine",
+  "recordingScope.snooze.note": "Comme l’horaire, la sourdine arrête l’alerte elle-même, pas seulement la notification.",
   "recordingScope.snooze.until": "Jusqu’à {time}",
   "recordingScope.snooze.untilBy": "Jusqu’à {time} par {name}",
   "recordingScope.sound.label": "Alertes de son",
@@ -1264,9 +1264,9 @@
   "recordingScope.wake.eligible": "Éligible",
   "recordingScope.wake.label": "Clips de réveil",
   "recordingScope.wake.noteNot": "Non éligible : {reasons}.",
-  "recordingScope.wake.noteOk": "Déclenché par le suivi du sommeil, pas par une alerte : silencieux, et non interrompu par un silence ou l’horaire.",
-  "recordingScope.wake.whyNoChild": "aucun enfant n’est assigné à cette caméra",
-  "recordingScope.wake.whyNoTracking": "le suivi du sommeil est désactivé pour l’enfant assigné",
+  "recordingScope.wake.noteOk": "Déclenché par le suivi du sommeil, pas par une alerte : silencieux, et non interrompu par une sourdine ou l’horaire.",
+  "recordingScope.wake.whyNoChild": "aucun enfant n’est attribué à cette caméra",
+  "recordingScope.wake.whyNoTracking": "le suivi du sommeil est désactivé pour l’enfant attribué",
   "recordingScope.wake.whyOff": "« Enregistrer les réveils sans alerte » est désactivé dans Paramètres → Caméra et enregistrement → Enregistrement",
   "recordingScope.yes": "Oui",
   "recordings.camera": "Caméra",
@@ -1305,9 +1305,9 @@
   "remoteAccess.check.hostResolves": "{hosts} est résolu.",
   "remoteAccess.check.hostUnchecked": "Le nom d’hôte vidéo n’a pas pu être vérifié. Vérifiez PUBLIC_HOST et ses réponses DNS.",
   "remoteAccess.check.hostsCapped": {
-    "one": "Seul {count} nom d’hôte vidéo sur vos {total} est recherché ici.",
-    "many": "Seuls {count} de vos {total} noms d’hôte vidéo sont recherchés ici.",
-    "other": "Seuls {count} de vos {total} noms d’hôte vidéo sont recherchés ici."
+    "one": "Noms d’hôte vidéo recherchés ici : {count} sur vos {total}.",
+    "many": "Seuls les {count} premiers de vos {total} noms d’hôte vidéo sont recherchés ici.",
+    "other": "Seuls les {count} premiers de vos {total} noms d’hôte vidéo sont recherchés ici."
   },
   "remoteAccess.check.hostsResolve": "{hosts} sont résolus.",
   "remoteAccess.check.httpHome": "Cette page est en http simple, ce qui convient à la maison. Ouvrez Nightlight depuis votre propre domaine pour vérifier HTTPS.",
@@ -1396,17 +1396,17 @@
   "reportCharts.bars.week": "Chaque nuit de cette semaine",
   "reportCharts.drift.descNoTypical": {
     "one": "{count} nuit affichée. Trop peu de nuits pour une heure habituelle.",
-    "many": "{count} de nuits affichées. Trop peu de nuits pour une heure habituelle.",
+    "many": "{count} nuits affichées. Trop peu de nuits pour une heure habituelle.",
     "other": "{count} nuits affichées. Trop peu de nuits pour une heure habituelle."
   },
   "reportCharts.drift.descTypical": {
     "one": "Heure habituelle : {time}. {count} nuit affichée.",
-    "many": "Heure habituelle : {time}. {count} de nuits affichées.",
+    "many": "Heure habituelle : {time}. {count} nuits affichées.",
     "other": "Heure habituelle : {time}. {count} nuits affichées."
   },
   "reportCharts.drift.descTypicalSpread": {
     "one": "Heure habituelle : {time}, {spread}. {count} nuit affichée.",
-    "many": "Heure habituelle : {time}, {spread}. {count} de nuits affichées.",
+    "many": "Heure habituelle : {time}, {spread}. {count} nuits affichées.",
     "other": "Heure habituelle : {time}, {spread}. {count} nuits affichées."
   },
   "reportCharts.drift.fellAsleep": "Endormissement",
@@ -1437,7 +1437,7 @@
   "roomClimate.missing": "Aucun appareil ESPHome ne signale plus ce capteur. Choisissez-en un autre, ou revenez au sujet MQTT.",
   "roomClimate.mqttTopic": "Sujet MQTT",
   "roomClimate.mqttTopicNone": "Sujet MQTT (aucun défini)",
-  "roomClimate.noSensors": "Aucun capteur ESPHome de {kind} trouvé. Ajoutez l’appareil dans Paramètres, Intégrations, ESPHome. La classe d’appareil du capteur doit être définie sur {deviceClass} dans la configuration propre à l’appareil, avec une unité de {unit}.",
+  "roomClimate.noSensors": "Aucun capteur ESPHome de type {kind} trouvé. Ajoutez l’appareil dans Paramètres, Intégrations, ESPHome. La classe d’appareil du capteur doit être définie sur {deviceClass} dans la configuration propre à l’appareil, avec une unité de {unit}.",
   "roomClimate.none": "Aucun",
   "roomClimate.notSaved": "Non enregistré. {reason}",
   "roomClimate.off": "Désactivé",
@@ -1458,7 +1458,7 @@
   "roomClimate.temperatureSensor": "Capteur de température",
   "roomClimate.temperatureUnits": "°C ou °F",
   "roomClimate.title": "Climat de la pièce",
-  "roomClimate.topicHelp": "Une charge JSON avec {temperature} et/ou {humidity} numériques. Laissez vide si cette caméra n’a pas de capteur. Voir Paramètres, Intégrations, MQTT pour le courtier.",
+  "roomClimate.topicHelp": "Une charge JSON avec {temperature} et/ou {humidity} numériques. Laissez vide si cette caméra n’a pas de capteur. Voir Paramètres, Intégrations, MQTT pour le broker.",
   "roomClimate.topicLabel": "Sujet MQTT pour la température et l’humidité",
   "roomClimate.topicPlaceholder": "p. ex. zigbee2mqtt/nursery-sensor",
   "roomClimate.waiting": "Ne signale rien pour le moment. Rien n’est stocké tant qu’il ne le fait pas ; Nightlight ne bascule pas vers le sujet MQTT.",
@@ -1531,9 +1531,9 @@
   "settingsCamera.offlineAlert": "Notifier quand une caméra passe hors ligne",
   "settingsCamera.offlineAlertNote": "Envoie une notification push si une caméra cesse de transmettre de la vidéo plus longtemps que le seuil ci-dessous, puis une autre à son retour. Utilise les canaux push que vous avez configurés (Firebase, Pushover, ntfy, Gotify).",
   "settingsCamera.offlineMinutes": "Hors ligne depuis plus de (minutes)",
-  "settingsCamera.offlineMinutesHint": "Une brève coupure qui se rétablit toute seule ne déclenche pas d’alerte : seule une panne d’au moins cette durée en déclenche une. Une notification par panne.",
+  "settingsCamera.offlineMinutesHint": "Une brève coupure qui se rétablit toute seule ne déclenche pas d’alerte  seule une panne d’au moins cette durée en déclenche une. Une notification par panne.",
   "settingsCamera.ptzStep": "Pas de déplacement PTZ",
-  "settingsCamera.ptzStepHint": "Distance parcourue par la caméra à chaque appui sur les commandes d’orientation (panoramique/inclinaison). Plus grand = sauts plus importants. Ne concerne que les caméras qui prennent en charge le positionnement précis (RelativeMove) ; les autres se déplacent d’une valeur fixe. La bonne valeur dépend de la caméra : environ 12 convient aux caméras Sonoff panoramique/inclinaison courantes.",
+  "settingsCamera.ptzStepHint": "Distance parcourue par la caméra à chaque appui sur les commandes d’orientation (panoramique/inclinaison). Plus grand = sauts plus importants. Ne concerne que les caméras qui prennent en charge le positionnement précis (RelativeMove)  les autres se déplacent d’une valeur fixe. La bonne valeur dépend de la caméra : environ 12 convient aux caméras Sonoff panoramique/inclinaison courantes.",
   "settingsCamera.saveChanges": "Enregistrer les modifications",
   "settingsCamera.saved": "Enregistré ✓",
   "settingsCamera.saving": "Enregistrement…",
@@ -1543,7 +1543,7 @@
   "settingsCamera.silenceMinutesHint": "Les sourdines activées moins de 30 minutes après la fin de la précédente comptent pour une seule, et ces courts intervalles comptent aussi dans la durée : renouveler une sourdine continue donc de s’additionner. Une notification par sourdine, envoyée dès qu’une sourdine dépasse cette durée.",
   "settingsCamera.title": "Commandes de la caméra",
   "settingsCameraRecording.camera.desc": "Pas de déplacement PTZ et alertes de caméra hors ligne",
-  "settingsCameraRecording.clips.desc": "Parcourir les clips enregistrés par date ; suppression groupée",
+  "settingsCameraRecording.clips.desc": "Parcourir les clips enregistrés par date  suppression groupée",
   "settingsCameraRecording.clips.label": "Gestion des clips",
   "settingsCameraRecording.intro": "Gérez les commandes de la caméra, les réglages d’enregistrement et les clips enregistrés.",
   "settingsCameraRecording.recording.desc": "Clips automatiques, enregistrement à la demande, conservation et stockage",
@@ -1559,7 +1559,7 @@
   "settingsRecording.auto.classifyHelp": "Une fois un clip d’alerte enregistré, le serveur l’écoute sur cet appareil (rien n’est envoyé ailleurs) et ajoute un badge à l’alerte. Nécessite que « Enregistrer des clips » soit activé pour la caméra. Les pleurs aident aussi le suivi du sommeil : un son sans mouvement ne compte comme éveil que si des pleurs ont été entendus. Les pleurs, la toux et la parole sont des estimations.",
   "settingsRecording.auto.classifyLabel": "Repérer les pleurs, la toux et la parole dans les clips d’alerte",
   "settingsRecording.auto.heading": "Clips automatiques",
-  "settingsRecording.auto.intro": "Enregistrés automatiquement quand un mouvement ou un son est détecté, pour les caméras où « Enregistrer un clip au déclenchement » est activé (réglage par caméra, dans ses paramètres Mouvement/Son). Chaque clip est affiché sur l’alerte à laquelle il appartient. Une caméra en sourdine ou le planning des alertes arrête aussi l’alerte et son clip. Pour voir ce qu’une caméra est configurée pour enregistrer, et si elle est prête, ouvrez Caméras → modifier → Enregistrement et alertes.",
+  "settingsRecording.auto.intro": "Enregistrés automatiquement quand un mouvement ou un son est détecté, pour les caméras où « Enregistrer un clip au déclenchement » est activé (réglage par caméra, dans ses paramètres Mouvement/Son). Chaque clip est affiché sur l’alerte à laquelle il appartient. Une caméra en sourdine ou l’horaire des alertes arrête aussi l’alerte et son clip. Pour voir ce qu’une caméra est configurée pour enregistrer, et si elle est prête, ouvrez Caméras → modifier → Enregistrement et alertes.",
   "settingsRecording.auto.keepDays": "Conserver les clips pendant (jours)",
   "settingsRecording.auto.postRoll": "Après l’événement (secondes)",
   "settingsRecording.auto.preRoll": "Avant l’événement (secondes)",
@@ -1570,7 +1570,7 @@
   "settingsRecording.delete.cancel": "Annuler",
   "settingsRecording.delete.clips": {
     "one": "{count} clip d’alerte",
-    "many": "{count} de clips d’alerte",
+    "many": "{count} clips d’alerte",
     "other": "{count} clips d’alerte"
   },
   "settingsRecording.delete.confirm": "Enregistrer et supprimer les clips",
@@ -1596,19 +1596,19 @@
   "settingsRecording.storage.alertClips": "Clips d’alerte : {size}",
   "settingsRecording.storage.alertClipsCounted": {
     "one": "Clips d’alerte : {size} · {count} clip",
-    "many": "Clips d’alerte : {size} · {count} de clips",
+    "many": "Clips d’alerte : {size} · {count} clips",
     "other": "Clips d’alerte : {size} · {count} clips"
   },
   "settingsRecording.storage.heading": "Stockage",
   "settingsRecording.storage.help": "Les limites « Plafond de stockage » et « Conserver les clips pendant » ne s’appliquent qu’aux clips d’alerte. Les enregistrements manuels sont conservés jusqu’à ce que vous les supprimiez, et les clips de réveil suivent leur propre durée de conservation. Le total n’inclut pas les clips d’alerte protégés, les timelapses, les images ni le tampon d’enregistrement en direct.",
   "settingsRecording.storage.manualRecordings": {
     "one": "Enregistrements manuels : {size} · {count} enregistrement",
-    "many": "Enregistrements manuels : {size} · {count} d’enregistrements",
+    "many": "Enregistrements manuels : {size} · {count} enregistrements",
     "other": "Enregistrements manuels : {size} · {count} enregistrements"
   },
   "settingsRecording.storage.protected": {
     "one": "Protégés : {count} clip, {size} (non compté dans le plafond)",
-    "many": "Protégés : {count} de clips, {size} (non comptés dans le plafond)",
+    "many": "Protégés : {count} clips, {size} (non comptés dans le plafond)",
     "other": "Protégés : {count} clips, {size} (non comptés dans le plafond)"
   },
   "settingsRecording.storage.retry": "Réessayer",
@@ -1619,13 +1619,13 @@
   "settingsRecording.storage.unavailable": "Détails du stockage indisponibles.",
   "settingsRecording.storage.wakeClips": {
     "one": "Clips de réveil : {size} · {count} clip",
-    "many": "Clips de réveil : {size} · {count} de clips",
+    "many": "Clips de réveil : {size} · {count} clips",
     "other": "Clips de réveil : {size} · {count} clips"
   },
   "settingsRecording.storage.wakeClipsProtected": {
-    "one": "Clips de réveil : {size} · {count} clip (dont {protected} protégés)",
-    "many": "Clips de réveil : {size} · {count} de clips (dont {protected} protégés)",
-    "other": "Clips de réveil : {size} · {count} clips (dont {protected} protégés)"
+    "one": "Clips de réveil : {size} · {count} clip (protégés : {protected})",
+    "many": "Clips de réveil : {size} · {count} clips (protégés : {protected})",
+    "other": "Clips de réveil : {size} · {count} clips (protégés : {protected})"
   },
   "settingsRecording.title": "Enregistrement",
   "settingsRecording.wake.clipLength": "Durée du clip (secondes)",
@@ -1633,7 +1633,7 @@
   "settingsRecording.wake.help": "La plupart des réveils ne déclenchent jamais d’alerte — une alerte attend quelques secondes de bruit ou de mouvement soutenu avant de vous déranger, alors que le suivi du sommeil réagit dès la première agitation. Cette option enregistre ces réveils au lieu de les signaler, pour avoir quelque chose à regarder le matin. Ouvrez une nuit sur la page de l’enfant et un réveil doté d’un clip peut être déplié pour le lire.",
   "settingsRecording.wake.keepDays": "Conserver les clips de réveil pendant (jours)",
   "settingsRecording.wake.label": "Enregistrer les réveils sans alerter",
-  "settingsRecording.wake.scope": "Uniquement pour les enfants dont {trackSleep} est activé, et seulement une fois l’enfant endormi — l’endormissement au coucher n’est jamais enregistré, et une brève agitation est ignorée. Les clips plus longs utilisent proportionnellement plus d’espace disque (0 jour les conserve indéfiniment).",
+  "settingsRecording.wake.scope": "Uniquement pour les enfants pour lesquels l’option {trackSleep} est activée, et seulement une fois l’enfant endormi — l’endormissement au coucher n’est jamais enregistré, et une brève agitation est ignorée. Les clips plus longs utilisent proportionnellement plus d’espace disque (0 jour les conserve indéfiniment).",
   "settingsRecording.wake.sub": "Enregistrer un court clip quand l’enfant se réveille, sans rien envoyer.",
   "setup.adding": "Ajout…",
   "setup.back": "Retour",
@@ -1711,12 +1711,12 @@
   "setupCaregivers.password": "Mot de passe",
   "setupCaregivers.passwordHelp": {
     "one": "Au moins {count} caractère.",
-    "many": "Au moins {count} de caractères.",
+    "many": "Au moins {count} caractères.",
     "other": "Au moins {count} caractères."
   },
   "setupCaregivers.passwordShort": {
     "one": "Le mot de passe doit comporter au moins {count} caractère",
-    "many": "Le mot de passe doit comporter au moins {count} de caractères",
+    "many": "Le mot de passe doit comporter au moins {count} caractères",
     "other": "Le mot de passe doit comporter au moins {count} caractères"
   },
   "setupCaregivers.remove": "Retirer",
@@ -1739,7 +1739,7 @@
   "sleepDetail.climate.label": "Température de la pièce",
   "sleepDetail.empty.detected": {
     "one": "Personne dans le lit cette nuit-là. Les caméras ont surveillé toute la plage ({count} minute couverte) et n’ont vu personne dormir ici, il n’y a donc aucun sommeil à signaler.",
-    "many": "Personne dans le lit cette nuit-là. Les caméras ont surveillé toute la plage ({count} de minutes couvertes) et n’ont vu personne dormir ici, il n’y a donc aucun sommeil à signaler.",
+    "many": "Personne dans le lit cette nuit-là. Les caméras ont surveillé toute la plage ({count} minutes couvertes) et n’ont vu personne dormir ici, il n’y a donc aucun sommeil à signaler.",
     "other": "Personne dans le lit cette nuit-là. Les caméras ont surveillé toute la plage ({count} minutes couvertes) et n’ont vu personne dormir ici, il n’y a donc aucun sommeil à signaler."
   },
   "sleepDetail.empty.flagged": "Vous avez indiqué que personne n’était dans le lit cette nuit-là.",
@@ -1756,33 +1756,33 @@
   "sleepDetail.gotOutOfBed": "Sortie du lit",
   "sleepDetail.insights.asleepNights": {
     "one": "{duration} endormi · {count} nuit",
-    "many": "{duration} endormi · {count} de nuits",
+    "many": "{duration} endormi · {count} nuits",
     "other": "{duration} endormi · {count} nuits"
   },
-  "sleepDetail.insights.avgWakes": "{avg} réveils en moyenne",
+  "sleepDetail.insights.avgWakes": "Réveils en moyenne : {avg}",
   "sleepDetail.insights.collecting": {
     "one": "Collecte des nuits — après environ {count} nuit suivie, les réveils de {name} seront comparés entre nuits plus chaudes et plus fraîches. {done} pour l’instant.",
-    "many": "Collecte des nuits — après environ {count} de nuits suivies, les réveils de {name} seront comparés entre nuits plus chaudes et plus fraîches. {done} pour l’instant.",
+    "many": "Collecte des nuits — après environ {count} nuits suivies, les réveils de {name} seront comparés entre nuits plus chaudes et plus fraîches. {done} pour l’instant.",
     "other": "Collecte des nuits — après environ {count} nuits suivies, les réveils de {name} seront comparés entre nuits plus chaudes et plus fraîches. {done} pour l’instant."
   },
   "sleepDetail.insights.coolerNights": "Nuits plus fraîches",
   "sleepDetail.insights.flat": "La température de la pièce a à peine changé d’une nuit à l’autre, il n’y a donc pas encore de lien clair à signaler.",
   "sleepDetail.insights.foot": {
-    "one": "Basé sur {count} nuit suivie ({cooler} plus fraîches, {warmer} plus chaudes).",
-    "many": "Basé sur {count} de nuits suivies ({cooler} plus fraîches, {warmer} plus chaudes).",
-    "other": "Basé sur {count} nuits suivies ({cooler} plus fraîches, {warmer} plus chaudes)."
+    "one": "Basé sur {count} nuit suivie (plus fraîches : {cooler}, plus chaudes : {warmer}).",
+    "many": "Basé sur {count} nuits suivies (plus fraîches : {cooler}, plus chaudes : {warmer}).",
+    "other": "Basé sur {count} nuits suivies (plus fraîches : {cooler}, plus chaudes : {warmer})."
   },
   "sleepDetail.insights.footHumidity": {
-    "one": "Basé sur {count} nuit suivie ({cooler} plus fraîches, {warmer} plus chaudes). {percent} % d’humidité moyenne.",
-    "many": "Basé sur {count} de nuits suivies ({cooler} plus fraîches, {warmer} plus chaudes). {percent} % d’humidité moyenne.",
-    "other": "Basé sur {count} nuits suivies ({cooler} plus fraîches, {warmer} plus chaudes). {percent} % d’humidité moyenne."
+    "one": "Basé sur {count} nuit suivie (plus fraîches : {cooler}, plus chaudes : {warmer}). {percent} % d’humidité moyenne.",
+    "many": "Basé sur {count} nuits suivies (plus fraîches : {cooler}, plus chaudes : {warmer}). {percent} % d’humidité moyenne.",
+    "other": "Basé sur {count} nuits suivies (plus fraîches : {cooler}, plus chaudes : {warmer}). {percent} % d’humidité moyenne."
   },
   "sleepDetail.insights.noLink": {
     "one": "Aucun lien clair entre la température de la pièce et les réveils de {name} sur {count} nuit.",
-    "many": "Aucun lien clair entre la température de la pièce et les réveils de {name} sur {count} de nuits.",
+    "many": "Aucun lien clair entre la température de la pièce et les réveils de {name} sur {count} nuits.",
     "other": "Aucun lien clair entre la température de la pièce et les réveils de {name} sur {count} nuits."
   },
-  "sleepDetail.insights.notEnough": "Pas encore assez de nuits pour comparer les réveils de {name} entre nuits plus chaudes et plus fraîches. Il en faut {need} de chaque : pour l’instant {cooler} plus fraîches et {warmer} plus chaudes.",
+  "sleepDetail.insights.notEnough": "Pas encore assez de nuits pour comparer les réveils de {name} entre nuits plus chaudes et plus fraîches. Il en faut {need} de chaque : pour l’instant, nuits plus fraîches : {cooler}, nuits plus chaudes : {warmer}.",
   "sleepDetail.insights.pattern": "Une tendance, pas une cause — beaucoup de choses influencent le sommeil.",
   "sleepDetail.insights.thisChild": "cet enfant",
   "sleepDetail.insights.title": "Sommeil et température de la pièce",
@@ -1859,7 +1859,7 @@
   "sleepDetail.vitals.note": "Estimations du capteur radar, pas à usage médical.",
   "sleepDetail.wake.alerts": {
     "one": "{count} alerte",
-    "many": "{count} d’alertes",
+    "many": "{count} alertes",
     "other": "{count} alertes"
   },
   "sleepDetail.wake.clip": "clip",
@@ -1923,7 +1923,7 @@
   "sleepScore.detail.settling.plain": "{value} entre la mise au lit et l’endormissement.",
   "sleepScore.detail.settling.usual": "{value} entre la mise au lit et l’endormissement. Habituel : {usual}.",
   "sleepScore.detail.valueOnly": "{value}.",
-  "sleepScore.dropped": "{term} non pris en compte : {reason}.",
+  "sleepScore.dropped": "{term} (hors calcul) : {reason}.",
   "sleepScore.earlyEstimate": "Estimation préliminaire",
   "sleepScore.lowConfidence.generic": "Confiance faible : certaines parties de cette nuit n’ont pas été bien mesurées.",
   "sleepScore.lowConfidence.lowCoverage": "la caméra n’a pas observé assez de la période de sommeil",
@@ -2010,7 +2010,7 @@
   "sleepScoreCard.numbers.room": "Pièce : {min} à {max}",
   "sleepScoreCard.numbers.wakeUpsAwake": {
     "one": "{count} réveil, {awake} éveillé au total",
-    "many": "{count} de réveils, {awake} éveillé au total",
+    "many": "{count} réveils, {awake} éveillé au total",
     "other": "{count} réveils, {awake} éveillé au total"
   },
   "sleepScoreCard.openLabel": "Score de sommeil {score}. Pourquoi ce score ?",
@@ -2023,7 +2023,7 @@
   "sleepScoreCard.scoreOf100": "{score} / 100",
   "sleepScoreCard.wakeUps": {
     "one": "{count} réveil",
-    "many": "{count} de réveils",
+    "many": "{count} réveils",
     "other": "{count} réveils"
   },
   "sleepScoreCard.wakesAndLongest": "{wakes} · {longest}",
@@ -2106,7 +2106,7 @@
   "tailscale.consent.open": "Ouvrir l’approbation Tailscale",
   "tailscale.demoReadOnly": "Cette démo est en lecture seule : les modifications sont désactivées.",
   "tailscale.deviceName": "Nom de l’appareil",
-  "tailscale.deviceNameHint": "Il fait partie de votre adresse. Restez neutre : Tailscale répertorie publiquement les noms d’appareils lorsqu’il émet des certificats, n’utilisez donc ni noms de proches ni noms d’enfants.",
+  "tailscale.deviceNameHint": "Il fait partie de votre adresse. Restez neutre : Tailscale répertorie publiquement les noms d’appareils lorsqu’il émet des certificats, n’utilisez donc ni noms de famille ni prénoms d’enfants.",
   "tailscale.howTo": "Comment faire",
   "tailscale.loading": "Chargement…",
   "tailscale.logOut": "Se déconnecter de Tailscale",
@@ -2195,7 +2195,7 @@
   "twoFactor.backupCodes": "Codes de secours",
   "twoFactor.backupLeft": {
     "one": "{count} code de secours restant",
-    "many": "{count} de codes de secours restants",
+    "many": "{count} codes de secours restants",
     "other": "{count} codes de secours restants"
   },
   "twoFactor.confirmCode": "Saisissez le code à 6 chiffres pour confirmer",
@@ -2213,7 +2213,7 @@
   "twoFactor.openInApp": "Ouvrir dans votre application d’authentification",
   "twoFactor.password": "Mot de passe",
   "twoFactor.pleaseWait": "Veuillez patienter…",
-  "twoFactor.qrAlt": "QR code de configuration de l’authentification à deux facteurs",
+  "twoFactor.qrAlt": "code QR de configuration de l’authentification à deux facteurs",
   "twoFactor.saveCodes": "Enregistrez vos codes de secours",
   "twoFactor.savedThem": "Je les ai enregistrés",
   "twoFactor.scanHelp": "Scannez ce code avec une application d’authentification (Google Authenticator, Authy, 1Password…) ou saisissez la clé à la main.",
@@ -2224,7 +2224,7 @@
   "twoFactor.status.on": "Activé",
   "twoFactor.status.unknown": "Inconnu",
   "twoFactor.step.restart": "Saisissez votre mot de passe pour créer une nouvelle clé. L’entrée que vous avez peut-être déjà ajoutée à votre application d’authentification cessera de fonctionner.",
-  "twoFactor.step.resume": "Saisissez votre mot de passe pour afficher à nouveau le même QR code et la même clé.",
+  "twoFactor.step.resume": "Saisissez votre mot de passe pour afficher à nouveau le même code QR et la même clé.",
   "twoFactor.step.start": "Saisissez votre mot de passe pour commencer la configuration de l’authentification à deux facteurs.",
   "twoFactor.title": "Authentification à deux facteurs",
   "twoFactor.turnOff": "Désactiver l’authentification à deux facteurs",
@@ -2249,7 +2249,7 @@
   "updatePast.intro": "Après un changement du calcul du sommeil, vérifiez les nuits enregistrées et choisissez de les mettre à jour ou non. Rien ne s’exécute tout seul.",
   "updatePast.leftAsIs": {
     "one": "{count} nuit a été laissée telle quelle.",
-    "many": "{count} de nuits ont été laissées telles quelles.",
+    "many": "{count} nuits ont été laissées telles quelles.",
     "other": "{count} nuits ont été laissées telles quelles."
   },
   "updatePast.neverTouched": "Les nuits corrigées ou vérifiées ne sont jamais modifiées. Les nuits sans les données par minute ou l’historique d’alertes nécessaires sont laissées telles quelles.",
@@ -2268,30 +2268,30 @@
   "updatePast.reason.wouldDowngrade": "Il ne reste pas assez de données pour calculer son score",
   "updatePast.restored": {
     "one": "{count} nuit restaurée.",
-    "many": "{count} de nuits restaurées.",
+    "many": "{count} nuits restaurées.",
     "other": "{count} nuits restaurées."
   },
   "updatePast.skipped": "{reason} : {number}",
   "updatePast.summary": "endormi {asleep}, réveils {wakes}, endormissement {onset}, réveil {wake}",
   "updatePast.title": "Mettre à jour les nuits passées",
-  "updatePast.unchanged": "{number} inchangées",
+  "updatePast.unchanged": "{number} sans changement",
   "updatePast.undo": "Annuler",
   "updatePast.undoBody": "Les nuits enregistrées à nouveau ou corrigées depuis la mise à jour seront laissées telles quelles.",
   "updatePast.undoThese": "Annuler ces modifications",
   "updatePast.undoTitle": "Annuler la dernière mise à jour ?",
   "updatePast.update": {
     "one": "Mettre à jour {count} nuit",
-    "many": "Mettre à jour {count} de nuits",
+    "many": "Mettre à jour {count} nuits",
     "other": "Mettre à jour {count} nuits"
   },
   "updatePast.updated": {
     "one": "{count} nuit mise à jour",
-    "many": "{count} de nuits mises à jour",
+    "many": "{count} nuits mises à jour",
     "other": "{count} nuits mises à jour"
   },
   "updatePast.wouldChange": {
     "one": "{count} nuit changerait",
-    "many": "{count} de nuits changeraient",
+    "many": "{count} nuits changeraient",
     "other": "{count} nuits changeraient"
   },
   "userSettings.accountAccess": "Accès au compte",
@@ -2313,7 +2313,7 @@
   "userSettings.firstName": "Prénom",
   "userSettings.invite": "Inviter",
   "userSettings.inviteAccountNote": "Ce compte ne peut pas encore se connecter. Définir un mot de passe ci-dessous en fait un compte normal et met fin à toute invitation ouverte.",
-  "userSettings.inviteExplanation": "Vous obtenez un lien et un QR code à lui transmettre. Cette personne l’ouvre et choisit son propre mot de passe.",
+  "userSettings.inviteExplanation": "Vous obtenez un lien et un code QR à lui transmettre. Cette personne l’ouvre et choisit son propre mot de passe.",
   "userSettings.inviteRoleNote": "Les invitations sont réservées aux aidants.",
   "userSettings.keepPassword": "Laissez vide pour conserver le mot de passe actuel",
   "userSettings.lastName": "Nom",
