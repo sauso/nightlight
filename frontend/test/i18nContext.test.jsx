@@ -15,9 +15,9 @@
 //   - the two pickers: hidden with one language; the person's saves first and only then changes
 //     anything; the household's sends only { language } and is admin-only                        "the pickers"
 //
-// STUBBED, and why: only English is registered in production, so French (and a right-to-left stub) exist here as a stub
-// registry and stub word files passed to the provider. NOT TESTED: a real browser (nothing visible changes in this phase),
-// right-to-left layout (only the attribute is checked), a real French file (1a ships none).
+// STUBBED, and why: the real French file is a machine draft that changes, so French, German and a right-to-left stub exist
+// here as a stub registry and stub word files passed to the provider. NOT TESTED: a real browser (nothing visible changes in this phase),
+// right-to-left layout (only the attribute is checked); the real French file is checked by i18nKeys.test.js.
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest';
 import { screen, waitFor, act } from '@testing-library/react';
 import { renderAs, renderAsAdmin, renderAsCaregiver, ADMIN } from './helpers/render.jsx';
@@ -290,7 +290,7 @@ describe('#1282 the pickers', () => {
 
   test('★ #1282 pickers: hidden while the registry lists one language (nothing to choose, nothing visible changes)', async () => {
     mockAccountApi();
-    const first = renderAs(ADMIN, <I18nProvider storage={memoryStorage()}><Account /></I18nProvider>, { route: '/account' });
+    const first = renderAs(ADMIN, <I18nProvider registry={[ENGLISH_ENTRY]} storage={memoryStorage()}><Account /></I18nProvider>, { route: '/account' });
     await screen.findByText('Appearance');
     expect(accountPicker()).toBeNull();
     // And with no provider at all.

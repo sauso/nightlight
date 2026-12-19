@@ -120,9 +120,9 @@ test('demo seed is deterministic, timezone-native, safe and stable throughout a 
   const firstHash = databaseHash(midnight.db);
   // #1282: a household language and a guest language set between two seeds (by a visitor on an older build, or by
   // hand) must not survive the reseed. The guest is recreated, but the settings row is only UPDATED, so the seed has to
-  // reset the column by name. 'fr' is not even listed in phase 0: the seed must not depend on the value being valid.
-  midnight.db.prepare("UPDATE settings SET language = 'fr' WHERE id = 'app'").run();
-  midnight.db.prepare("UPDATE users SET language = 'fr'").run();
+  // reset the column by name. 'pl' is not listed: the seed must not depend on the value being valid.
+  midnight.db.prepare("UPDATE settings SET language = 'pl' WHERE id = 'app'").run();
+  midnight.db.prepare("UPDATE users SET language = 'pl'").run();
   const repeated = await seedDemo(() => new Date(justAfterMidnight));
   assert.equal(repeated.db.prepare("SELECT language FROM settings WHERE id = 'app'").get().language, 'en',
     'a household language survived the demo reseed');

@@ -68,8 +68,8 @@ describe('#1282 the registry', () => {
     }
   });
 
-  test('#1282 phase 0 lists English only (French arrives with its words, so no language is listed without a file)', () => {
-    assert.deepEqual(LANGUAGES.map((e) => e.code), ['en']);
+  test('#1282 lists English and French (a language is listed only together with its word file)', () => {
+    assert.deepEqual(LANGUAGES.map((e) => e.code), ['en', 'fr']);
   });
 });
 
@@ -80,8 +80,17 @@ describe('#1282 knownLanguage', () => {
     }
   });
 
-  test('★ #1282 a well-formed code that is not listed is null (French is not listed in phase 0)', () => {
-    for (const value of ['fr', 'fr-CA', 'de', 'zh-Hant-TW', 'toString', 'valueOf']) {
+  test('#1282 French is listed: its regional spellings are read as fr, and a person or household can be set to it', () => {
+    for (const value of ['fr', 'FR', ' fr ', 'fr-CA', 'fr-be']) {
+      assert.equal(knownLanguage(value), 'fr', JSON.stringify(value));
+    }
+    assert.equal(resolveLanguage({ user: 'fr' }), 'fr');
+    assert.equal(resolveLanguage({ user: null, household: 'fr' }), 'fr');
+    assert.equal(resolveLanguage({ user: 'en', household: 'fr' }), 'en');
+  });
+
+  test('★ #1282 a well-formed code that is not listed is null (Polish is not listed)', () => {
+    for (const value of ['pl', 'pl-PL', 'de', 'zh-Hant-TW', 'toString', 'valueOf']) {
       assert.equal(knownLanguage(value), null, JSON.stringify(value));
     }
   });
@@ -153,10 +162,10 @@ describe('#1282 resolveLanguage: the person, then the household, then English', 
     test(`★ #1282 ${name}`, () => assert.equal(resolveLanguage(input, listed), expected));
   }
 
-  test('#1282 no input at all is English, and the shipped registry (English only) answers English for French', () => {
+  test('#1282 no input at all is English, and the shipped registry answers English for a language it does not list', () => {
     assert.equal(resolveLanguage(undefined, listed), 'en');
     assert.equal(resolveLanguage(null, listed), 'en');
-    assert.equal(resolveLanguage({ user: 'fr', household: 'fr' }), 'en');
+    assert.equal(resolveLanguage({ user: 'pl', household: 'pl' }), 'en');
     assert.equal(resolveLanguage({ user: 'en-GB' }), 'en');
   });
 });
