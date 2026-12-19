@@ -8,27 +8,29 @@ import AppHeader from '../components/AppHeader.jsx';
 import Logo from '../components/Logo.jsx';
 import NavRow from '../components/NavRow.jsx';
 import useSetupStatus from '../lib/useSetupStatus.js';
+import { useT } from '../lib/I18nContext.jsx';
+import { tk } from '../lib/i18n.js';
 
 // UI consistency (PR-C): each outside link is a NavRow (the shared row, with the external-link mark), so it needs an icon chip.
 const LINKS = [
-  { Icon: Globe, label: 'Website', url: 'https://nightlightbaby.app/' },
-  { Icon: GitBranch, label: 'GitHub — Nightlight', url: 'https://github.com/sauso/nightlight' },
-  { Icon: Smartphone, label: 'GitHub — Mobile app', url: 'https://github.com/sauso/nightlight-mobile' },
-  { Icon: FileText, label: 'Changelog', url: 'https://github.com/sauso/nightlight/blob/main/CHANGELOG.md' },
-  { Icon: Bug, label: 'Report an issue', url: 'https://github.com/sauso/nightlight/issues' },
+  { Icon: Globe, labelKey: tk('about.website'), url: 'https://nightlightbaby.app/' },
+  { Icon: GitBranch, labelKey: tk('about.githubNightlight'), url: 'https://github.com/sauso/nightlight' },
+  { Icon: Smartphone, labelKey: tk('about.githubMobile'), url: 'https://github.com/sauso/nightlight-mobile' },
+  { Icon: FileText, labelKey: tk('about.changelog'), url: 'https://github.com/sauso/nightlight/blob/main/CHANGELOG.md' },
+  { Icon: Bug, labelKey: tk('about.reportIssue'), url: 'https://github.com/sauso/nightlight/issues' },
   // GitHub loads issue forms from the default branch (main); this opens a plain new issue until the next release.
-  { Icon: Lightbulb, label: 'Got an idea?', url: 'https://github.com/sauso/nightlight/issues/new?template=feature_request.yml' },
+  { Icon: Lightbulb, labelKey: tk('about.gotIdea'), url: 'https://github.com/sauso/nightlight/issues/new?template=feature_request.yml' },
 ];
 
 // Why the Android app has no Tailscale address saved, keyed by the outcome of its last ask (nativeBridge.js tailscaleOutcome).
 // No entry (not asked yet this run, or 'saved') shows no line: the app never guesses a cause. The shell's own refusal is not shown
 // word for word; each line is fixed text a person can act on. "Settings -> Remote access" is the admin-only hub row.
 const TAILSCALE_WHY = {
-  'server-none': "This server isn't offering one. An admin can turn it on in Settings → Remote access.",
-  unknown: "The server couldn't say just now. The app asks again each time it starts.",
-  unreachable: "The server offered one, but this phone couldn't reach it. Turn Tailscale on in the phone, then restart the app.",
-  different: 'That address belongs to a different server, so it was not saved.',
-  refused: 'The app did not accept the address the server offered.',
+  'server-none': tk('about.tailscale.serverNone'),
+  unknown: tk('about.tailscale.unknown'),
+  unreachable: tk('about.tailscale.unreachable'),
+  different: tk('about.tailscale.different'),
+  refused: tk('about.tailscale.refused'),
 };
 
 const ISOLATION_DOCS_URL ='https://github.com/sauso/nightlight/blob/main/docs/operations.md#media-isolation';
@@ -36,13 +38,15 @@ const ISOLATION_DOCS_URL ='https://github.com/sauso/nightlight/blob/main/docs/op
 const DONATE_URL ='https://www.paypal.com/donate/?hosted_button_id=VGCB7WFYPJQ3G';
 
 export default function About() {
+  const t = useT();
   const { settings } = useSettings();
   const { user } = useAuth();
   const [info, setInfo] = useState(null);
   const setupStatus = useSetupStatus(user?.role === 'admin');
 
   useEffect(() => {
-    api.get('/about').then(setInfo).catch(() => setInfo({ version: 'unknown' }));
+    // A failed read is a flag, not the English word: the word is looked up at render so a language that loads late reaches it.
+    api.get('/about').then(setInfo).catch(() => setInfo({ failed: true }));
   }, []);
 
   // A capable phone app only (null elsewhere): which address this session is on, and whether a secure one is saved.
@@ -53,20 +57,20 @@ export default function About() {
     return () => { live = false; };
   }, []);
 
-  const version = info?.version;
+  const version = info?.failed ? t('about.versionUnknown') : info?.version;
   // Build provenance: "<branch> · <short sha> · built <date>" - shown so you can confirm
   // which commit an instance is actually running (staging vs prod, latest dev push, etc.).
   const buildParts = info
     ? [
         info.gitRef,
         info.gitSha ? info.gitSha.slice(0, 7) : null,
-        info.buildTime ? `built ${new Date(info.buildTime).toLocaleDateString()}` : null,
+        info.buildTime ? t('about.built', { date: new Date(info.buildTime).toLocaleDateString() }) : null,
       ].filter(Boolean)
     : [];
 
   return (
     <>
-      <AppHeader title="About" back={{ to: '/settings', label: 'Settings' }} />
+      <AppHeader title={t('about.title')} back={{ to: '/settings', label: t('about.settings') }} />
       <main className="app-main">
         {/* #553: isolation is off although it was asked for: either the host could not give it (`fallback`) or PUID/PGID
             is the media user's id (`id-clash`, which the admin can fix). The camera programs run as the app's own
@@ -76,10 +80,9 @@ export default function About() {
         {user?.role === 'admin' && info?.mediaIsolation === 'off'
           && (info?.mediaIsolationReason === 'fallback' || info?.mediaIsolationReason === 'id-clash') && (
           <div className="form-warning" role="status">
-            <strong>Media isolation could not start.</strong> The camera programs (FFmpeg and MediaMTX) are running
-            without the extra protection, as the same user as the app.
+            <strong>{t('about.isolationFailed')}</strong> {t('about.isolationExplanation')}
             {info.mediaIsolationDetail && <> {info.mediaIsolationDetail}</>}{' '}
-            <a href={ISOLATION_DOCS_URL} target="_blank" rel="noreferrer">What this means and how to fix it</a>
+            <a href={ISOLATION_DOCS_URL} target="_blank" rel="noreferrer">{t('about.isolationHelp')}</a>
           </div>
         )}
         <div className="card about-hero">
@@ -87,7 +90,7 @@ export default function About() {
           <div>
             <div className="about-hero__name">{settings.app_name}</div>
             <div className="camera-tile__sub">
-              Version {version ?? '…'}
+              {t('about.version', { version: version ?? '…' })}
             </div>
             {buildParts.length > 0 && (
               <div className="camera-tile__sub" style={{ fontFamily: 'var(--font-mono)', fontSize: 11 }}>
@@ -95,7 +98,7 @@ export default function About() {
               </div>
             )}
             <div className="camera-tile__sub">
-              Self-hosted baby monitor — no cloud, no subscription.
+              {t('about.tagline')}
             </div>
             {/* Owner 2026-11-06: the header kept growing (media isolation, then the Android connection lines) and was crowded.
                 It is now only who and what this is. The connection lines are the card below; the "Media isolation: on/off"
@@ -114,23 +117,23 @@ export default function About() {
             this card shows the person's tailnet name (docs/remote-access.md). The look lives in index.css next to the
             Remote access rules it shares. */}
         {route && (
-          <section className="card about-card" aria-label="Connection">
+          <section className="card about-card" aria-label={t('about.connection')}>
             <div className="about-card__heading">
-              <h2 className="card-heading">Connection</h2>
+              <h2 className="card-heading">{t('about.connection')}</h2>
               {route.via !== 'other' && (
                 <span className="status-badge status-badge--off">
-                  {route.via === 'tailscale' ? (route.kind === 'custom' ? 'Using your custom address' : 'Using Tailscale') : 'Using local address'}
+                  {route.via === 'tailscale' ? (route.kind === 'custom' ? t('about.usingCustom') : t('about.usingTailscale')) : t('about.usingLocal')}
                 </span>
               )}
             </div>
-            <h3>Your secure address</h3>
-            <p className="tailscale-address">{route.tailscaleSaved ? (route.address || 'Saved') : 'Not saved'}</p>
+            <h3>{t('about.secureAddress')}</h3>
+            <p className="tailscale-address">{route.tailscaleSaved ? (route.address || t('about.saved')) : t('about.notSaved')}</p>
             {/* Owner 2026-11-07: a saved address needs no line ("Saved for use away from home." told nobody anything the
                 address itself did not); the line is only for the reason none is saved. */}
-            {!route.tailscaleSaved && TAILSCALE_WHY[route.why] && (
+            {!route.tailscaleSaved && Object.hasOwn(TAILSCALE_WHY, route.why) && (
               <p className="tailscale-hint">{route.kind === 'custom' && route.why === 'unreachable'
-                ? "The server offered one, but this phone couldn't reach it. Check your HTTPS address, then restart the app."
-                : TAILSCALE_WHY[route.why]}</p>
+                ? t('about.tailscale.unreachableCustom')
+                : t(TAILSCALE_WHY[route.why])}</p>
             )}
           </section>
         )}
@@ -140,36 +143,33 @@ export default function About() {
             While the status is unknown (loading, or the read failed) the row stays hidden, so a finished install never flashes it.
             The cost: a completed install has no menu path back to the picture check (the /setup address still works). */}
         {user?.role === 'admin' && setupStatus && setupStatus !== 'completed' && <div className="card">
-          <NavRow Icon={ClipboardList} label="Setup status and picture check" to="/setup" />
+          <NavRow Icon={ClipboardList} label={t('about.setupStatus')} to="/setup" />
         </div>}
 
         {/* Owner 2026-11-07: Links, Support and the safety notice take the Connection card's look (a 16px bold title, 14px
             text) so the cards on this page read as one set; before, they kept the small grey title and 16px rows. */}
-        <section className="card about-card" aria-label="Links">
-          <div className="about-card__heading"><h2 className="card-heading">Links</h2></div>
-          {LINKS.map(({ Icon, label, url }) => (
-            <NavRow key={url} Icon={Icon} label={label} external={url} />
+        <section className="card about-card" aria-label={t('about.links')}>
+          <div className="about-card__heading"><h2 className="card-heading">{t('about.links')}</h2></div>
+          {LINKS.map(({ Icon, labelKey, url }) => (
+            <NavRow key={url} Icon={Icon} label={t(labelKey)} external={url} />
           ))}
         </section>
 
-        <section className="card about-card" aria-label="Support the project">
-          <div className="about-card__heading"><h2 className="card-heading">Support the project</h2></div>
+        <section className="card about-card" aria-label={t('about.supportTitle')}>
+          <div className="about-card__heading"><h2 className="card-heading">{t('about.supportTitle')}</h2></div>
           <p className="about-card__text">
-            Nightlight is free and open source. If it helps you keep watch over your
-            little ones, consider supporting its development.
+            {t('about.supportExplanation')}
           </p>
           <a className="btn btn-primary" href={DONATE_URL} target="_blank" rel="noreferrer">
             <Heart size={16} aria-hidden="true" />
-            Donate via PayPal
+            {t('about.donate')}
           </a>
         </section>
 
-        <section className="card about-card" aria-label="Not a safety device">
-          <div className="about-card__heading"><h2 className="card-heading">Not a safety device</h2></div>
+        <section className="card about-card" aria-label={t('about.safetyTitle')}>
+          <div className="about-card__heading"><h2 className="card-heading">{t('about.safetyTitle')}</h2></div>
           <p className="about-card__text">
-            Nightlight is a convenience tool — not a medical device, and not certified for
-            safety monitoring of any kind. Streams can drop, apps can be stopped by the
-            operating system, networks fail. Never use it as a substitute for adult supervision.
+            {t('about.safetyExplanation')}
           </p>
         </section>
       </main>

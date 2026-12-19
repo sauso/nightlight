@@ -1,6 +1,9 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import Modal from './Modal.jsx';
 import ModalActions from './ModalActions.jsx';
+import { useT } from '../lib/I18nContext.jsx';
+import { tk } from '../lib/i18n.js';
+import { messageText } from '../lib/i18nParts.jsx';
 import {
   subscribeServerSwitchPrompt,
   getServerSwitchPrompt,
@@ -43,6 +46,7 @@ export default function ServerSwitchPrompt() {
 const ORIGIN_STYLE = { overflowWrap: 'anywhere' };
 
 function ConfirmSwitch({ prompt }) {
+  const t = useT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const stay = () => dismissServerSwitchPrompt(prompt.id);
@@ -55,21 +59,21 @@ function ConfirmSwitch({ prompt }) {
     const switched = await confirmServerSwitch(prompt.id);
     if (!switched) {
       setBusy(false);
-      setError('Couldn’t switch to that server, so the app stayed on this one. Check that it’s running and try again.');
+      setError({ key: tk('serverSwitch.failed') });
     }
   }
 
   return (
-    <Modal title="Switch server?" error={error} onClose={() => (busy ? null : stay())}>
-      <p style={{ marginTop: 0 }}>An alert or link is from another server saved in this app:</p>
+    <Modal title={t('serverSwitch.confirmTitle')} error={messageText(t, error)} onClose={() => (busy ? null : stay())}>
+      <p style={{ marginTop: 0 }}>{t('serverSwitch.confirmIntro')}</p>
       <p><strong style={ORIGIN_STYLE}>{prompt.origin}</strong></p>
-      <p className="muted">Switching stops anything playing here, including background listening.</p>
+      <p className="muted">{t('serverSwitch.stopsPlayback')}</p>
       {/* Stay first in the row AND the one focused when the dialog opens: the safe answer is the default
           one, so a stray Enter or a tap through does not change server. */}
       <ModalActions>
-        <button type="button" className="btn btn-secondary" data-autofocus onClick={stay} disabled={busy}>Stay</button>
+        <button type="button" className="btn btn-secondary" data-autofocus onClick={stay} disabled={busy}>{t('serverSwitch.stay')}</button>
         <button type="button" className="btn btn-primary" onClick={doSwitch} disabled={busy}>
-          {busy ? 'Switching…' : 'Switch'}
+          {busy ? t('serverSwitch.switching') : t('serverSwitch.switch')}
         </button>
       </ModalActions>
     </Modal>
@@ -80,16 +84,16 @@ function ConfirmSwitch({ prompt }) {
 // It only informs: nothing is asked and nothing changes when it is closed. It says what the person needs for it to work, since
 // the phone cannot reach a Tailscale address unless the Tailscale app is on.
 function TailscaleAdded({ prompt }) {
+  const t = useT();
   const close = () => dismissServerSwitchPrompt(prompt.id);
   return (
-    <Modal title="Away from home" onClose={close} focusDialog>
+    <Modal title={t('serverSwitch.awayTitle')} onClose={close} focusDialog>
       <p style={{ marginTop: 0 }}>
-        When your home address does not answer, this app will now open Nightlight through its Tailscale address. At home
-        nothing changes.
+        {t('serverSwitch.awayExplanation')}
       </p>
-      <p className="muted">It needs the Tailscale app on this phone, signed in to the same Tailscale network as your server.</p>
+      <p className="muted">{t('serverSwitch.tailscaleNeeded')}</p>
       <ModalActions>
-        <button type="button" className="btn btn-primary" onClick={close}>OK</button>
+        <button type="button" className="btn btn-primary" onClick={close}>{t('serverSwitch.ok')}</button>
       </ModalActions>
     </Modal>
   );
@@ -98,14 +102,15 @@ function TailscaleAdded({ prompt }) {
 // Deliberately has no "add it" button: adding a server stays a step the person takes on the setup screen,
 // never one an alert or link can lead them into.
 function RefusedSwitch({ prompt }) {
+  const t = useT();
   const close = () => dismissServerSwitchPrompt(prompt.id);
   return (
-    <Modal title="Server not saved in this app" onClose={close} focusDialog>
-      <p style={{ marginTop: 0 }}>An alert or link is from a server this app hasn’t been connected to:</p>
+    <Modal title={t('serverSwitch.refusedTitle')} onClose={close} focusDialog>
+      <p style={{ marginTop: 0 }}>{t('serverSwitch.refusedIntro')}</p>
       <p><strong style={ORIGIN_STYLE}>{prompt.origin}</strong></p>
-      <p>Nothing has changed. If it’s your server, add it first from Settings → Change server.</p>
+      <p>{t('serverSwitch.refusedExplanation')}</p>
       <ModalActions>
-        <button type="button" className="btn btn-primary" onClick={close}>OK</button>
+        <button type="button" className="btn btn-primary" onClick={close}>{t('serverSwitch.ok')}</button>
       </ModalActions>
     </Modal>
   );

@@ -3116,8 +3116,8 @@
   {
     "label": "demo frontend: banner ignores the configured lobby URL",
     "file": "frontend/src/components/DemoBanner.jsx",
-    "find": "<a href={demo.lobbyUrl}>start again</a>",
-    "replace": "<a href=\"https://hard-coded.example.test/\">start again</a>",
+    "find": "<a href={demo.lobbyUrl}>{t('demoBanner.startAgain')}</a>",
+    "replace": "<a href=\"https://hard-coded.example.test/\">{t('demoBanner.startAgain')}</a>",
     "expect": "killed",
     "tests": ["demoMode.test.jsx"],
     "namePattern": "links back to the lobby"
@@ -3125,8 +3125,8 @@
   {
     "label": "demo frontend: start-again link appears without a lobby URL",
     "file": "frontend/src/components/DemoBanner.jsx",
-    "find": "{demo.lobbyUrl && <a href={demo.lobbyUrl}>start again</a>}",
-    "replace": "{<a href={demo.lobbyUrl}>start again</a>}",
+    "find": "{demo.lobbyUrl && <a href={demo.lobbyUrl}>{t('demoBanner.startAgain')}</a>}",
+    "replace": "{<a href={demo.lobbyUrl}>{t('demoBanner.startAgain')}</a>}",
     "expect": "killed",
     "tests": ["demoMode.test.jsx"],
     "namePattern": "no lobby URL"
@@ -18359,15 +18359,15 @@
   {
     "label": "#554 CameraSettings: the Remove dialog stops asking \"Are you sure?\"",
     "file": "frontend/src/components/RemoveCameraDialog.jsx",
-    "find": "<strong>Are you sure?</strong>",
-    "replace": "<strong>Done?</strong>",
+    "find": "t('removeCamera.areYouSure')",
+    "replace": "t('removeCamera.cancel')",
     "expect": "killed",
     "tests": ["cameraSettings.test.jsx"]
   },
   {
     "label": "#554 CameraSettings: the Remove dialog drops the event-log line",
     "file": "frontend/src/components/RemoveCameraDialog.jsx",
-    "find": "        <li>its event log and temperature and humidity history</li>\n",
+    "find": "        <li>{t('removeCamera.eventLog')}</li>\n",
     "replace": "",
     "expect": "killed",
     "tests": ["cameraSettings.test.jsx"]
@@ -18375,8 +18375,8 @@
   {
     "label": "#554 CameraSettings: the Remove dialog promises adding the camera back restores it",
     "file": "frontend/src/components/RemoveCameraDialog.jsx",
-    "find": "You can add the camera again, but none of this comes back.",
-    "replace": "You can add the camera again.",
+    "find": "t('removeCamera.warning', { question: bold(t('removeCamera.areYouSure')) })",
+    "replace": "t('removeCamera.areYouSure')",
     "expect": "killed",
     "tests": ["cameraSettings.test.jsx"]
   },

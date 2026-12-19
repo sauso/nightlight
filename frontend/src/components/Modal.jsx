@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from 'react';
 import { lockScroll } from '../lib/scrollLock.js';
+import { useT } from '../lib/I18nContext.jsx';
 
 // The modals currently open, innermost last. Escape and the Tab trap belong to the TOP one only: a dialog opened
 // from inside another (a confirmation over a form) must not close, or be tabbed out of, the one beneath it.
@@ -124,6 +125,7 @@ function makeRestInert(overlay) {
 // tap or key before it, so the OK button showed a ring nobody asked for (owner, 2026-11-06). The dialog is still announced
 // by a screen reader (role, name), Tab reaches the buttons and shows the ring there, which is what the ring is for.
 export default function Modal({ title, onClose, children, placement = 'bottom', headerAction = null, wide = false, dismissible = true, error = '', focusDialog = false }) {
+  const t = useT();
   const top = placement === 'top';
   const titleId = useId();
   const overlayRef = useRef(null);
@@ -236,7 +238,7 @@ export default function Modal({ title, onClose, children, placement = 'bottom', 
           <div className="modal-card__actions">
             {headerAction}
             {/* `modal-card__close` gives the ✕ a 44px target (see its rule in index.css); `icon-btn` alone is a 6x8px padding. */}
-            {dismissible && <button className="icon-btn modal-card__close" onClick={onClose} aria-label="Close">✕</button>}
+            {dismissible && <button className="icon-btn modal-card__close" onClick={onClose} aria-label={t('modal.close')}>✕</button>}
           </div>
         </div>
         {error && <div className="error-banner" role="alert">{error}</div>}
