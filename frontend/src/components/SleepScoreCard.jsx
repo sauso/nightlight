@@ -171,7 +171,7 @@ export default function SleepScoreCard({ night, reviewAction = null }) {
         {score && <ScoreRing value={score.score} size="xl" surface="dark" band={bandOf(score)} word={score.early_estimate ? t('sleepScoreCard.ringEarly') : scoreQualifier(score, t)} />}
         {pendingLine && <NightPendingRing surface="dark" />}
         <div className="sleep-night-card__story">
-          {measured(night.asleep_minutes) && <div className="sleep-night-card__duration">{t(night.in_progress ? tk('sleepScoreCard.asleepSoFar') : tk('sleepScoreCard.asleep'), { duration: minutesText(night.asleep_minutes) })}</div>}
+          {measured(night.asleep_minutes) && <div className="sleep-night-card__duration">{t(night.in_progress ? tk('sleepScoreCard.asleepSoFar') : tk('sleepScoreCard.asleep'), { duration: minutesText(night.asleep_minutes, t) })}</div>}
           {score?.early_estimate && <div className="sleep-night-card__qualifier">{t('sleepScoreCard.earlyEstimate')}</div>}
           {blurb?.length > 0 && <p className="sleep-night-card__blurb">{blurb.join(' ')}</p>}
           {pendingLine && <p className="sleep-night-card__blurb sleep-night-card__pending">{t('sleepScoreCard.pendingSentence', { line: pendingLine })}</p>}

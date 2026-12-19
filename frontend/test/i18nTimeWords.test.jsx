@@ -28,6 +28,7 @@ import { api } from '../src/lib/api.js';
 import EventLog from '../src/components/EventLog.jsx';
 import Children from '../src/pages/Children.jsx';
 import TimelapseCard from '../src/components/TimelapseCard.jsx';
+import SleepScoreCard from '../src/components/SleepScoreCard.jsx';
 import FR from '../src/locales/fr.json';
 
 afterEach(() => vi.restoreAllMocks());
@@ -130,6 +131,12 @@ describe('#1282 phase 3b: the words around an age, a duration and seconds', () =
     await waitFor(() => expect(kids.container.textContent).toContain(`7${NB}h 12${NB}min`));
     expect(kids.container.textContent).not.toMatch(/7h 12m/);
     kids.unmount();
+
+    // The sleep page's score card: the duration in its heading (the review of this PR found one call that still lacked the translator).
+    vi.restoreAllMocks();
+    const card = renderAs(FR_USER, <Wrapper><SleepScoreCard night={{ status: 'ok', night_date: '2026-09-01', asleep_minutes: 432 }} /></Wrapper>, { settings: { language: 'fr' } });
+    await waitFor(() => expect(card.container.querySelector('.sleep-night-card__duration')?.textContent).toContain(`7${NB}h 12${NB}min`));
+    card.unmount();
 
     // The timelapse card: 42 seconds.
     vi.restoreAllMocks();
