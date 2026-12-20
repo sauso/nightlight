@@ -39,6 +39,7 @@ import { logger } from '../lib/logger.js';
 import { startRecording, stopRecording, recordingState, getOndemandSettings, isRecording } from '../lib/recordings.js';
 import { stripUrlPassword, urlHasPassword, resolveUrlPassword, scrubSecrets, findCredentialLeak, decodeUrlCredential } from '../lib/urlCredentials.js';
 import { asyncHandler } from '../lib/asyncHandler.js';
+import { sendError, sendDetailError, apiErrorBody, detailOf } from '../lib/apiError.js';
 import { clearStalePrimaryPointers, primaryCameraRowFor } from '../lib/primaryCamera.js';
 // For the reorder guard (#675). Not a new import cycle: this file already reaches sleepAnalysis.js through
 // recordingReadiness.js and clipCapture.js, and sleepAnalysis.js imports no route.
@@ -77,7 +78,7 @@ router.get('/alerts/:id/snapshot', requireAuthQueryOrHeader, (req, res) => {
   const file = getEventSnapshotFile(req.params.id);
   // Only while its alert row exists, for the same reason as the bed-transition frame below (#719 review).
   if (!file || !db.prepare('SELECT 1 FROM detection_events WHERE id = ?').get(Number(req.params.id))) {
-    return res.status(404).json({ error: 'No snapshot for this alert' });
+    return sendError(res, 404, 'camera.no_alert_snapshot');
   }
   // { root, path } form: Express jails the send under root and rejects any `..`, on top of the
   // integer-only id validation upstream (belt-and-suspenders against path traversal).
@@ -93,7 +94,7 @@ router.get('/bed-transitions/:id/snapshot', requireAuthQueryOrHeader, (req, res)
   // left behind by any route (a capture that finished after its child or camera was removed, a pre-fix
   // orphan) would otherwise stay viewable by any signed-in user for good.
   if (!file || !db.prepare('SELECT 1 FROM bed_transitions WHERE id = ?').get(Number(req.params.id))) {
-    return res.status(404).json({ error: 'No frame for this transition' });
+    return sendError(res, 404, 'camera.no_transition_frame');
   }
   // transitionSnapshotPath coerces the id to a positive integer and builds the path itself, so nothing
   // user-supplied reaches the filesystem; sendFile's dotfile guard is the second layer.
@@ -105,7 +106,7 @@ router.get('/bed-transitions/:id/snapshot', requireAuthQueryOrHeader, (req, res)
 // requests, so seeking/scrubbing works. 404 until the clip is 'ready'.
 router.get('/alerts/:id/clip', requireAuthQueryOrHeader, (req, res) => {
   const file = getEventClipFile(req.params.id);
-  if (!file) return res.status(404).json({ error: 'No clip for this alert' });
+  if (!file) return sendError(res, 404, 'camera.no_alert_clip');
   // The clip was written by ffmpeg, which may run as another user (#553): it is opened once, checked (not a link, one
   // name, a regular file) and served from that same descriptor, not by path (lib/mediaFiles.js).
   serveMediaFile(req, res, joinPath(file.root, file.path), { contentType: 'video/mp4', root: file.root });
@@ -121,9 +122,9 @@ router.get('/alerts/:id/clip', requireAuthQueryOrHeader, (req, res) => {
 // lib/snapshot.js for why the flight is held until the ffmpeg has EXITED, and why there is no global cap.
 router.get('/:id/snapshot', requireAuthQueryOrHeader, asyncHandler(async (req, res) => {
   const cam = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);
-  if (!cam) return res.status(404).json({ error: 'Camera not found' });
+  if (!cam) return sendError(res, 404, 'camera.not_found');
   const img = await grabLiveFrame(cam);
-  if (!img) return res.status(503).json({ error: 'Could not grab a frame right now' });
+  if (!img) return sendError(res, 503, 'camera.frame_unavailable');
   res.set('Content-Type', 'image/jpeg');
   res.set('Cache-Control', 'no-store');
   res.send(img);
@@ -134,7 +135,7 @@ router.use(requireAuth);
 // A single scan is shared server-wide; this limit also bounds requests from one admin (#945).
 const discoveryLimiter = rateLimit({ windowMs: 60_000, limit: 5, standardHeaders: true,
   legacyHeaders: false, keyGenerator: (req) => `${ipKeyGenerator(req.ip)}|${req.user.id}`,
-  message: { error: 'Too many camera searches. Try again in a minute.' } });
+  message: apiErrorBody('camera.search_limited') });
 // rtsp_host is a public API field derived from the saved URL, not a database column (#945).
 export function existingCameraHostsForDiscovery() {
   return new Set(db.prepare('SELECT rtsp_url FROM cameras').all()
@@ -149,10 +150,10 @@ router.post('/discover', requireAdmin, discoveryLimiter, (req, res) => {
 });
 router.get('/discover/:scanId', requireAdmin, (req, res) => {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.params.scanId)) {
-    return res.status(404).json({ error: 'Camera search not found.' });
+    return sendError(res, 404, 'camera.search_not_found');
   }
   const scan = discoveryScans.get(req.params.scanId);
-  if (!scan) return res.status(404).json({ error: 'Camera search not found.' });
+  if (!scan) return sendError(res, 404, 'camera.search_not_found');
   res.set('Cache-Control', 'private, no-store');
   res.json({ done: scan.done, candidates: scan.candidates, sourceErrors: scan.sourceErrors, endsAt: scan.endsAt });
 });
@@ -290,7 +291,7 @@ function publicCamera(cam, isAdmin) {
 router.post('/onvif-probe', requireAdmin, asyncHandler(async (req, res) => {
   const { host, port, username, id } = req.body || {};
   let { password } = req.body || {};
-  if (!host || !host.trim()) return res.status(400).json({ error: 'Camera IP address is required' });
+  if (!host || !host.trim()) return sendError(res, 400, 'camera.ip_required');
   // On edit, the password field comes back blank (we never return it). Fall back to the stored
   // credential so re-fetching ONVIF on an existing camera works without re-typing the password.
   if (!password && id) {
@@ -333,7 +334,7 @@ router.post('/onvif-probe', requireAdmin, asyncHandler(async (req, res) => {
     // bodiless error page, so the client would only ever see a generic "Request failed (502)"
     // instead of the real reason. A 4xx passes through with our JSON message intact.
     logger.info(`[onvif] probe of ${host} failed: ${err.message}`);
-    res.status(422).json({ error: err.message || 'ONVIF probe failed' });
+    sendDetailError(res, 422, err.message, 'camera.onvif_probe_failed');
   }
 }));
 
@@ -364,7 +365,7 @@ router.post('/probe-report', requireAdmin, asyncHandler(async (req, res) => {
   // argument), leaving only the URL pattern.
   let password = String(b.password || b.rtsp_password || '');
   const id = b.id;
-  if (!host) return res.status(400).json({ error: 'Camera IP address is required to build a report.' });
+  if (!host) return sendError(res, 400, 'camera.report_ip_required');
   // On edit the password comes back blank (never returned); fall back to the stored credentials for
   // whichever field the caller didn't supply, so the probe authenticates like the real camera does.
   if (id && (!username || !password)) {
@@ -446,7 +447,7 @@ router.post('/probe-report', requireAdmin, asyncHandler(async (req, res) => {
     // note a proxy may strip this body (see the Cloudflare note in index.js), which is why the
     // actionable detail goes to the log, not the response.
     logger.error(`[camera-report] REFUSED to send: ${leak}`);
-    return res.status(500).json({ error: 'Could not build a report that is safe to share. Nothing was saved — please report this.' });
+    return sendError(res, 500, 'camera.report_unsafe');
   }
   res.json(safe);
 }));
@@ -458,11 +459,11 @@ router.post('/probe-report', requireAdmin, asyncHandler(async (req, res) => {
 function ptzConnForCamera(id, res) {
   const cam = db.prepare('SELECT * FROM cameras WHERE id = ?').get(id);
   if (!cam) {
-    res.status(404).json({ error: 'Camera not found' });
+    sendError(res, 404, 'camera.not_found');
     return null;
   }
   if (!cam.ptz_supported || !cam.onvif_device_url) {
-    res.status(400).json({ error: 'This camera does not support PTZ' });
+    sendError(res, 400, 'camera.ptz_unsupported');
     return null;
   }
   try {
@@ -478,7 +479,7 @@ function ptzConnForCamera(id, res) {
       },
     };
   } catch {
-    res.status(500).json({ error: 'Stored ONVIF address for this camera is invalid' });
+    sendError(res, 500, 'camera.onvif_address_invalid');
     return null;
   }
 }
@@ -491,19 +492,19 @@ function ptzConnForCamera(id, res) {
 
 router.post('/:id/record/start', (req, res) => {
   const cam = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);
-  if (!cam) return res.status(404).json({ error: 'Camera not found' });
+  if (!cam) return sendError(res, 404, 'camera.not_found');
   try {
     res.json(startRecording(cam, req.user?.id ?? null));
   } catch (err) {
     // 4xx, not 5xx: these are all actionable user-facing conditions (feature off, camera offline,
     // disk full), and a reverse proxy would strip the message off a 5xx (see the onvif-probe note).
-    res.status(409).json({ error: err.message || 'Could not start recording' });
+    sendDetailError(res, 409, err.message, 'camera.recording_start_failed');
   }
 });
 
 router.post('/:id/record/stop', asyncHandler(async (req, res) => {
   const cam = db.prepare('SELECT id FROM cameras WHERE id = ?').get(req.params.id);
-  if (!cam) return res.status(404).json({ error: 'Camera not found' });
+  if (!cam) return sendError(res, 404, 'camera.not_found');
   // Resolves once the clip has been cut, so the client can refresh and see the new recording.
   const id = await stopRecording(req.params.id);
   res.json({ ok: true, recording_id: id });
@@ -541,7 +542,7 @@ router.post('/:id/ptz/nudge', asyncHandler(async (req, res) => {
     res.json({ ok: true });
   } catch (e) {
     logger.info(`[ptz] nudge failed for ${req.params.id}: ${e.message}`);
-    res.status(502).json({ error: e.message || 'PTZ move failed' });
+    sendDetailError(res, 502, e.message, 'camera.ptz_move_failed');
   }
 }));
 
@@ -561,8 +562,8 @@ router.post('/:id/restart', requireAuth, asyncHandler(async (req, res) => {
   // ⚠️ FIRST, before any await (see lib/actor.js): the account can be deleted while this awaits.
   const actor = actorOf(req);
   const cam = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);
-  if (!cam) return res.status(404).json({ error: 'Camera not found' });
-  if (cam.disabled) return res.status(400).json({ error: 'Camera is disabled' });
+  if (!cam) return sendError(res, 404, 'camera.not_found');
+  if (cam.disabled) return sendError(res, 400, 'camera.disabled');
   try {
     await startTranscoder(cam.id, cam.rtsp_url, cam.mediamtx_path, cam.name);
     if (subConfigured(cam)) await startSubStream(cam).catch((e) => logger.error(`[restart] sub: ${e.message}`));
@@ -570,7 +571,7 @@ router.post('/:id/restart', requireAuth, asyncHandler(async (req, res) => {
     res.json({ ok: true });
   } catch (e) {
     recordCameraEvent(cam.id, cam.name, EVENT.RESTART, 'stream restart failed', actor);
-    res.status(502).json({ error: e.message || 'Restart failed' });
+    sendDetailError(res, 502, e.message, 'camera.restart_failed');
   }
 }));
 
@@ -586,16 +587,16 @@ router.post('/:id/reboot', requireAuth, asyncHandler(async (req, res) => {
   // ⚠️ FIRST, before any await (see lib/actor.js).
   const actor = actorOf(req);
   const cam = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);
-  if (!cam) return res.status(404).json({ error: 'Camera not found' });
+  if (!cam) return sendError(res, 404, 'camera.not_found');
   if (!cam.onvif_capable || !cam.onvif_device_url) {
-    return res.status(400).json({ error: 'This camera cannot be rebooted over ONVIF' });
+    return sendError(res, 400, 'camera.reboot_unsupported');
   }
   let conn;
   try {
     const u = new URL(cam.onvif_device_url);
     conn = { host: u.hostname, port: u.port || 80, username: cam.onvif_username, password: cam.onvif_password };
   } catch {
-    return res.status(500).json({ error: 'Stored ONVIF address for this camera is invalid' });
+    return sendError(res, 500, 'camera.onvif_address_invalid');
   }
   try {
     await rebootCamera(conn);
@@ -604,7 +605,7 @@ router.post('/:id/reboot', requireAuth, asyncHandler(async (req, res) => {
   } catch (e) {
     logger.info(`[onvif] reboot failed for ${cam.name}: ${e.message}`);
     recordCameraEvent(cam.id, cam.name, EVENT.RESTART, 'camera reboot requested (ONVIF); the camera did not confirm', actor);
-    res.status(502).json({ error: e.message || 'Camera reboot failed' });
+    sendDetailError(res, 502, e.message, 'camera.reboot_failed');
   }
 }));
 
@@ -628,7 +629,7 @@ const snoozeStmt = db.prepare('UPDATE cameras SET alerts_snoozed_until = ?, aler
 router.post('/:id/snooze', requireAuth, (req, res) => {
   const actor = actorOf(req);
   const cam = db.prepare('SELECT id, name, alerts_snoozed_until FROM cameras WHERE id = ?').get(req.params.id);
-  if (!cam) return res.status(404).json({ error: 'Camera not found' });
+  if (!cam) return sendError(res, 404, 'camera.not_found');
   const minutes = Math.max(0, Math.min(720, Math.round(Number(req.body?.minutes) || 0)));
   // ONE clock reading for the whole request: the episode compares this `now` with the end it stored for the last
   // silence, so the mute's `until`, the not-muted check and the episode must all see the same instant.
@@ -658,7 +659,7 @@ router.post('/:id/snooze', requireAuth, (req, res) => {
     })();
   } catch (err) {
     logger.error(`[snooze] "${cam.name}": not applied, its Camera history row or silence record could not be written (${err.message})`);
-    return res.status(500).json({ error: 'Could not change this camera\'s alerts right now. Nothing was changed; try again.' });
+    return sendError(res, 500, 'camera.alerts_change_failed');
   }
   // After the commit and best-effort: pruning is housekeeping the silence must not depend on. Pinned by
   // who-did-it.test.js ("a silence prunes Camera history back to its cap"). Moving this call INTO the
@@ -734,15 +735,15 @@ router.delete('/alerts', requireAuth, requireAdmin, (req, res) => {
 // and is not affected.
 router.delete('/alerts/:id/clip', requireAuth, requireAdmin, (req, res) => {
   // #932: single-item deletes require an explicit unprotect; the purge uses the lower-level helper.
-  if (isProtectedEvent(req.params.id)) return res.status(409).json({ error: 'This clip is protected. Unprotect it first.' });
+  if (isProtectedEvent(req.params.id)) return sendError(res, 409, 'camera.clip_protected');
   const had = deleteClipForEvent(req.params.id);
-  if (!had) return res.status(404).json({ error: 'No clip for this alert' });
+  if (!had) return sendError(res, 404, 'camera.no_alert_clip');
   res.status(204).end();
 });
 
 router.put('/alerts/:id/protected', requireAuth, requireAdmin, (req, res) => {
-  if (typeof req.body?.protected !== 'boolean') return res.status(400).json({ error: 'protected must be a boolean' });
-  if (!setEventProtected(req.params.id, req.body.protected)) return res.status(404).json({ error: 'No ready clip for this alert' });
+  if (typeof req.body?.protected !== 'boolean') return sendError(res, 400, 'camera.protected_boolean');
+  if (!setEventProtected(req.params.id, req.body.protected)) return sendError(res, 404, 'camera.no_ready_clip');
   res.json({ protected: req.body.protected });
 });
 
@@ -813,7 +814,7 @@ async function nightlightState(cam) {
 
 router.get('/:id/nightlight', requireAdmin, asyncHandler(async (req, res) => {
   const cam = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);
-  if (!cam) return res.status(404).json({ error: 'Camera not found' });
+  if (!cam) return sendError(res, 404, 'camera.not_found');
   res.json(await nightlightState(cam));
 }));
 
@@ -822,20 +823,20 @@ router.get('/:id/nightlight', requireAdmin, asyncHandler(async (req, res) => {
 // a failed login. A refusal is a 4xx with its message (a proxy hides a 5xx body).
 router.put('/:id/nightlight', requireAdmin, asyncHandler(async (req, res) => {
   const cam = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);
-  if (!cam) return res.status(404).json({ error: 'Camera not found' });
+  if (!cam) return sendError(res, 404, 'camera.not_found');
   const { enabled, groups, retry } = req.body || {};
-  if (enabled !== undefined && typeof enabled !== 'boolean') return res.status(400).json({ error: 'enabled must be true or false' });
-  if (retry !== undefined && typeof retry !== 'boolean') return res.status(400).json({ error: 'retry must be true or false' });
+  if (enabled !== undefined && typeof enabled !== 'boolean') return sendError(res, 400, 'camera.enabled_boolean');
+  if (retry !== undefined && typeof retry !== 'boolean') return sendError(res, 400, 'camera.retry_boolean');
   if (groups !== undefined && (!groups || typeof groups !== 'object' || Array.isArray(groups)
     || Object.keys(groups).some((key) => !GROUPS.includes(key) || typeof groups[key] !== 'boolean'))) {
-    return res.status(400).json({ error: `groups must only hold ${GROUPS.join(', ')}, each true or false` });
+    return sendError(res, 400, 'camera.groups_invalid', { params: { groups: GROUPS.join(', ') } });
   }
   if (enabled === true) {
     const host = cameraHost(cam);
     const port = cam.sensor_api_port || NLCAM_PORT;
     const health = isNightlightHost(host) ? await readHealth(host, { port }) : null;
     if (!health) {
-      return res.status(422).json({ error: 'This camera did not answer as a Nightlight Camera. Check that it is on, and that it was added by its IP address.' });
+      return sendError(res, 422, 'camera.not_nightlight_camera');
     }
     db.prepare('UPDATE cameras SET sensor_source = ?, nlcam_device_id = ?, sensor_api_port = ? WHERE id = ?')
       .run(NLCAM_SOURCE, health.device_id, health.api_port, cam.id);
@@ -867,7 +868,7 @@ function climateCandidates() {
 
 router.get('/:id/climate', requireAdmin, (req, res) => {
   const cam = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);
-  if (!cam) return res.status(404).json({ error: 'Camera not found' });
+  if (!cam) return sendError(res, 404, 'camera.not_found');
   const candidates = climateCandidates();
   const now = esphomeClimateReading(cam);
   // 'ok' reporting now; 'waiting' chosen and still offered but nothing current (device off, silent or stale); 'missing'
@@ -900,12 +901,12 @@ router.get('/:id/climate', requireAdmin, (req, res) => {
 const MQTT_TOPIC_MAX = 512;
 router.put('/:id/climate', requireAdmin, (req, res) => {
   const cam = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);
-  if (!cam) return res.status(404).json({ error: 'Camera not found' });
+  if (!cam) return sendError(res, 404, 'camera.not_found');
   const body = req.body || {};
   let topic = cam.mqtt_topic ?? null;
   if (body.mqtt_topic !== undefined && body.mqtt_topic !== null) {
-    if (typeof body.mqtt_topic !== 'string') return res.status(400).json({ error: 'mqtt_topic must be text or null' });
-    if (body.mqtt_topic.trim().length > MQTT_TOPIC_MAX) return res.status(400).json({ error: `The MQTT topic is too long (at most ${MQTT_TOPIC_MAX} characters).` });
+    if (typeof body.mqtt_topic !== 'string') return sendError(res, 400, 'camera.mqtt_topic_text');
+    if (body.mqtt_topic.trim().length > MQTT_TOPIC_MAX) return sendError(res, 400, 'camera.mqtt_topic_too_long', { params: { max: MQTT_TOPIC_MAX } });
     topic = body.mqtt_topic.trim() || null;
   } else if (body.mqtt_topic === null) {
     topic = null;
@@ -913,7 +914,7 @@ router.put('/:id/climate', requireAdmin, (req, res) => {
   // `off` (true/false): switch this camera's room climate off or on again. Absent leaves it alone, EXCEPT that choosing an
   // ESPHome sensor in the same request turns it back on, because picking a sensor is asking for climate: the screen cannot
   // leave a camera Off behind a sensor that was just chosen. An explicit `off` in the same body wins over that.
-  if (body.off !== undefined && typeof body.off !== 'boolean') return res.status(400).json({ error: 'off must be true or false' });
+  if (body.off !== undefined && typeof body.off !== 'boolean') return sendError(res, 400, 'camera.off_boolean');
   let off = cam.climate_off === 1;
   if (typeof body.off === 'boolean') off = body.off;
   else if (Number.isInteger(body.temperature_entity) || Number.isInteger(body.humidity_entity)) off = false;
@@ -922,12 +923,12 @@ router.put('/:id/climate', requireAdmin, (req, res) => {
     const v = body[key];
     if (v === undefined) continue;
     if (v === null) { next[kind] = null; continue; }
-    if (!Number.isInteger(v)) return res.status(400).json({ error: `${key} must be a sensor id or null` });
+    if (!Number.isInteger(v)) return sendError(res, 400, 'camera.sensor_id_invalid', { params: { field: key } });
     const row = getClimateEntity(v);
-    if (!row) return res.status(400).json({ error: 'That sensor is not reported by any ESPHome device.' });
-    if (row.device_class !== CLIMATE_CLASS[kind]) return res.status(400).json({ error: `That sensor is not a ${kind} sensor.` });
+    if (!row) return sendError(res, 400, 'camera.sensor_unknown');
+    if (row.device_class !== CLIMATE_CLASS[kind]) return sendError(res, 400, kind === 'temperature' ? 'camera.sensor_not_temperature' : 'camera.sensor_not_humidity');
     if (!climateEntityUsable(kind, row.device_class, row.unit)) {
-      return res.status(400).json({ error: `Nightlight reads ${kind === 'temperature' ? 'temperature in °C or °F' : 'humidity in %'}. That sensor reports another unit.` });
+      return sendError(res, 400, kind === 'temperature' ? 'camera.sensor_unit_temperature' : 'camera.sensor_unit_humidity');
     }
     next[kind] = v;
   }
@@ -963,7 +964,7 @@ router.get('/:id/activity-history', requireAuth, (req, res) => {
 // Literal suffix after /:id, so it cannot be mistaken for the /alerts or /clips routes above.
 router.get('/:id/recording-readiness', requireAuth, requireAdmin, (req, res) => {
   const cam = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);
-  if (!cam) return res.status(404).json({ error: 'Camera not found' });
+  if (!cam) return sendError(res, 404, 'camera.not_found');
   res.json(recordingReadiness(cam));
 });
 
@@ -1043,7 +1044,7 @@ function sleepCameraPicks(kids) {
 router.put('/reorder', (req, res) => {
   const { order } = req.body || {};
   if (!Array.isArray(order) || order.some((id) => typeof id !== 'string')) {
-    return res.status(400).json({ error: 'order must be an array of camera ids' });
+    return sendError(res, 400, 'camera.order_not_array');
   }
   // Bounded, for everyone (#675 review): the UI sends each camera once, so a longer list is abuse-only input,
   // and without a bound one request runs an UPDATE (and, for a non-admin, the guard) per element for as long as
@@ -1051,7 +1052,7 @@ router.put('/reorder', (req, res) => {
   // camera sends one id too many and gets this 400 (silently, LiveMonitor.jsx); its next poll puts the grid
   // right and the drag can be made again.
   if (order.length > db.prepare('SELECT COUNT(*) AS n FROM cameras').get().n) {
-    return res.status(400).json({ error: 'order lists more cameras than there are' });
+    return sendError(res, 400, 'camera.order_too_long');
   }
   const isAdmin = isAdminRequest(req);
   const setOrder = db.prepare('UPDATE cameras SET sort_order = ? WHERE id = ?');
@@ -1072,11 +1073,9 @@ router.put('/reorder', (req, res) => {
     // Ids, not names: server logs go into the support bundle (the same reason the snooze line has no username).
     logger.info(`[reorder] user ${req.user?.id}: refused, it would change the sleep camera of child ${err.children.map((c) => c.id).join(', ')}`);
     const names = joinNames(err.children.map((c) => c.name));
-    return res.status(409).json({
-      error: `This move would change which camera is used for sleep tracking and the nightly timelapse of ${names}, so the new order was not saved. ` +
-        `An admin can choose a main camera that is turned on for ${names} in their settings, after which tiles can be rearranged freely.`,
-      reason: 'would_change_sleep_camera',
-      children: err.children.map(({ id, name }) => ({ id, name })),
+    return sendError(res, 409, 'camera.reorder_changes_sleep_camera', {
+      params: { names },
+      extra: { reason: 'would_change_sleep_camera', children: err.children.map(({ id, name }) => ({ id, name })) },
     });
   }
   // One line per non-admin reorder (#675 review): a snooze records who did it, and a reorder that can now come
@@ -1090,13 +1089,13 @@ router.put('/reorder', (req, res) => {
 // "blank = keep" rule as elsewhere). Mounted before /:id so "verify-talk" isn't matched as an :id.
 router.post('/verify-talk', requireAdmin, asyncHandler(async (req, res) => {
   const { host, username, password, id } = req.body || {};
-  if (!host || !host.trim()) return res.status(400).json({ error: 'Camera IP address is required' });
+  if (!host || !host.trim()) return sendError(res, 400, 'camera.ip_required');
   let pass = password;
   if (!pass && id) pass = db.prepare('SELECT talk_password FROM cameras WHERE id = ?').get(id)?.talk_password || null;
-  if (!username || !pass) return res.status(400).json({ error: 'Enter the talk username and password first' });
+  if (!username || !pass) return sendError(res, 400, 'camera.talk_credentials_required');
   const result = await verifyTalkCreds({ host: host.trim(), username, password: pass });
   // 422 (not 5xx) so a reverse proxy passes the message through - see the onvif-probe note above.
-  if (!result.ok) return res.status(422).json({ error: result.error || 'Verification failed' });
+  if (!result.ok) return sendDetailError(res, 422, result.error, 'camera.talk_verification_failed');
   res.json({ ok: true, codec: result.codec });
 }));
 
@@ -1110,7 +1109,7 @@ router.post('/', requireAdmin, asyncHandler(async (req, res) => {
   } = req.body || {};
   // typeof first: `name: 5` used to throw on `.trim()` and, with no error middleware, left the request
   // hanging with no response at all (issue #544). A non-string name is the same mistake as a missing one.
-  if (typeof name !== 'string' || !name.trim()) return res.status(400).json({ error: 'Name is required' });
+  if (typeof name !== 'string' || !name.trim()) return sendError(res, 400, 'camera.name_required');
   const rtsp_url = assembleRtspUrl({
     host: rtsp_host,
     port: rtsp_port,
@@ -1119,11 +1118,11 @@ router.post('/', requireAdmin, asyncHandler(async (req, res) => {
     password: rtsp_password,
   });
   if (!isValidRtsp(rtsp_url)) {
-    return res.status(400).json({ error: 'A camera IP address is required' });
+    return sendError(res, 400, 'camera.address_required');
   }
   // Same check as PUT /:id/assign, and BEFORE the stream probe and the MediaMTX registration below so a
   // stale child id cannot leave a half-created camera behind (issue #544).
-  if (!childExists(child_id)) return res.status(400).json({ error: 'Child not found' });
+  if (!childExists(child_id)) return sendError(res, 400, 'child.not_found');
   // Verify the stream actually works before saving (unless the user chose "save anyway"
   // after a failed check). Catches wrong credentials / path / IP instead of storing a dead
   // camera. 422 + needsConfirm lets the UI offer an override for a camera that's just
@@ -1131,7 +1130,7 @@ router.post('/', requireAdmin, asyncHandler(async (req, res) => {
   if (!force) {
     const check = await validateRtspStream(rtsp_url);
     if (!check.ok) {
-      return res.status(422).json({ error: `Couldn't reach the camera stream: ${check.error}`, needsConfirm: true });
+      return sendError(res, 422, 'camera.stream_unreachable', { params: { detail: String(check.error ?? "") }, extra: { needsConfirm: true } });
     }
   }
   const id = uuid();
@@ -1139,7 +1138,7 @@ router.post('/', requireAdmin, asyncHandler(async (req, res) => {
   try {
     await upsertPath(mediamtx_path);
   } catch (e) {
-    return res.status(502).json({ error: `Could not register stream with MediaMTX: ${e.message}` });
+    return sendError(res, 502, 'camera.stream_register_failed', { params: { detail: detailOf(e) } });
   }
   // Record ONVIF provenance when the RTSP URL was auto-filled via the probe above, so
   // later ONVIF work (capability check, PTZ) can reconnect. Defaults to a plain manual add.
@@ -1216,7 +1215,7 @@ router.post('/', requireAdmin, asyncHandler(async (req, res) => {
 // sleep-camera guard for a non-admin, #675; child assignment, below, is admin-only, #552.)
 router.put('/:id', requireAdmin, asyncHandler(async (req, res) => {
   const existing = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);
-  if (!existing) return res.status(404).json({ error: 'Camera not found' });
+  if (!existing) return sendError(res, 404, 'camera.not_found');
   const { name, rtsp_host, rtsp_port, rtsp_path, rtsp_username, rtsp_password, child_id, mqtt_topic, force,
     talk_username, talk_password, sub_rtsp_path,
     discovery_source, onvif_device_url, backchannel_supported, motion_events_supported, ptz_supported, onvif_profile_token } = req.body || {};
@@ -1225,7 +1224,7 @@ router.put('/:id', requireAdmin, asyncHandler(async (req, res) => {
   // fail the foreign key and, with no error middleware, leave the request without any response (issue #544).
   // Answered as a 400 BEFORE any side effect, exactly as PUT /:id/assign already does. Falsy (null, '') still
   // means "unassign" and an absent field still means "leave it alone".
-  if (!childExists(child_id)) return res.status(400).json({ error: 'Child not found' });
+  if (!childExists(child_id)) return sendError(res, 400, 'child.not_found');
 
   // Reassemble the RTSP URL from the edited fields. A field not sent keeps its current
   // value; a blank password specifically means "keep the existing one" (the browser never
@@ -1242,21 +1241,21 @@ router.put('/:id', requireAdmin, asyncHandler(async (req, res) => {
       username: rtsp_username !== undefined ? rtsp_username : cur.username,
       password,
     });
-    if (!isValidRtsp(newRtsp)) return res.status(400).json({ error: 'A camera IP address is required' });
+    if (!isValidRtsp(newRtsp)) return sendError(res, 400, 'camera.address_required');
   }
 
   // Validate the new address before applying it (unless overridden) - same as adding.
   if (newRtsp !== existing.rtsp_url && !force) {
     const check = await validateRtspStream(newRtsp);
     if (!check.ok) {
-      return res.status(422).json({ error: `Couldn't reach the camera stream: ${check.error}`, needsConfirm: true });
+      return sendError(res, 422, 'camera.stream_unreachable', { params: { detail: String(check.error ?? "") }, extra: { needsConfirm: true } });
     }
   }
 
   // #793: validation can wait while DELETE or disable removes the path. Check the current row before
   // registering it again; the later saved-row check is too late to undo a MediaMTX write.
   const afterValidation = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);
-  if (!afterValidation) return res.status(404).json({ error: 'Camera not found' });
+  if (!afterValidation) return sendError(res, 404, 'camera.not_found');
   // A disabled camera has no MediaMTX path or transcoder by design - just save the new
   // address; it takes effect when the camera is re-enabled. Touching MediaMTX here would
   // silently bring a turned-off camera back to life.
@@ -1264,7 +1263,7 @@ router.put('/:id', requireAdmin, asyncHandler(async (req, res) => {
     try {
       await upsertPath(afterValidation.mediamtx_path);
     } catch (e) {
-      return res.status(502).json({ error: `Could not update stream: ${e.message}` });
+      return sendError(res, 502, 'camera.stream_update_failed', { params: { detail: detailOf(e) } });
     }
   }
   // Two-way audio credentials. talk_username not sent => leave unchanged; sent empty => disable
@@ -1345,7 +1344,7 @@ router.put('/:id', requireAdmin, asyncHandler(async (req, res) => {
   // that edit's columns unless this request changed them; its own changed columns win last.
   // Re-sending an old value is indistinguishable from leaving that column untouched.
   const fresh = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);
-  if (!fresh) return res.status(404).json({ error: 'Camera not found' });
+  if (!fresh) return sendError(res, 404, 'camera.not_found');
   const keepFresh = (col, mine) => mine !== existing[col] ? mine : fresh[col];
   // #787: only a changed sub path follows a concurrently edited main address. The edit form also
   // re-sends old paths; rebuilding one would overwrite a newer sub path or a removal from another save.
@@ -1396,7 +1395,7 @@ router.put('/:id', requireAdmin, asyncHandler(async (req, res) => {
     } catch (e) {
       // #787: a delete can stop a pending start, which may reject after its row is gone.
       if (!db.prepare('SELECT 1 FROM cameras WHERE id = ?').get(req.params.id)) {
-        return res.status(404).json({ error: 'Camera not found' });
+        return sendError(res, 404, 'camera.not_found');
       }
       throw e;
     }
@@ -1409,7 +1408,7 @@ router.put('/:id', requireAdmin, asyncHandler(async (req, res) => {
   // direction is deliberate too: a camera enabled during the probe was started by the enable route from a row that
   // may predate this save's sub path, so this save applies the saved one (starts are serialised per camera, #478).
   const updated = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);
-  if (!updated) return res.status(404).json({ error: 'Camera not found' });
+  if (!updated) return sendError(res, 404, 'camera.not_found');
   if (!updated.disabled) {
     try {
       if (subConfigured(updated)) await startSubStream(updated);
@@ -1469,13 +1468,13 @@ async function startCameraLegs(cam) {
 // settings/history) is kept - this is a reversible on/off switch, not a delete.
 router.put('/:id/enabled', requireAdmin, asyncHandler(async (req, res) => {
   const existing = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);
-  if (!existing) return res.status(404).json({ error: 'Camera not found' });
+  if (!existing) return sendError(res, 404, 'camera.not_found');
   const enabled = !!(req.body || {}).enabled;
   if (enabled) {
     try {
       await upsertPath(existing.mediamtx_path);
     } catch (e) {
-      return res.status(502).json({ error: `Could not re-register stream with MediaMTX: ${e.message}` });
+      return sendError(res, 502, 'camera.stream_reregister_failed', { params: { detail: detailOf(e) } });
     }
     // ⚠️ THE START CALLS MUST SEE THE CAMERA AS IT IS ABOUT TO BE, NOT AS IT IS. `existing` was read
     // at the top of this handler, before the UPDATE at the bottom, so its `disabled` is still 1 — and
@@ -1549,7 +1548,7 @@ router.put('/:id/enabled', requireAdmin, asyncHandler(async (req, res) => {
 // the detector to match. `zone` is {x,y,w,h} in 0..1 frame fractions, or null for the whole frame.
 router.put('/:id/detection', requireAdmin, asyncHandler(async (req, res) => {
   const existing = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);
-  if (!existing) return res.status(404).json({ error: 'Camera not found' });
+  if (!existing) return sendError(res, 404, 'camera.not_found');
   const {
     motion_enabled, zone, sensitivity, cooldown_s, confirm_s, schedule_enabled, start, end,
     source, motion_mqtt_topic, motion_mqtt_value, snapshot_url,
@@ -1686,9 +1685,9 @@ router.put('/:id/detection', requireAdmin, asyncHandler(async (req, res) => {
 // `track_sleep` off does, and left open it would let a caregiver do what PUT /api/children/:id refuses.
 router.put('/:id/assign', requireAdmin, asyncHandler(async (req, res) => {
   const existing = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);
-  if (!existing) return res.status(404).json({ error: 'Camera not found' });
+  if (!existing) return sendError(res, 404, 'camera.not_found');
   const { child_id } = req.body || {};
-  if (!childExists(child_id)) return res.status(400).json({ error: 'Child not found' });
+  if (!childExists(child_id)) return sendError(res, 400, 'child.not_found');
   db.prepare('UPDATE cameras SET child_id = ? WHERE id = ?').run(child_id || null, req.params.id);
   // See clearStalePrimaryPointers in lib/primaryCamera.js (#655). Synchronous, straight after the UPDATE, so no other request can
   // run between the two.
@@ -1719,17 +1718,17 @@ router.put('/:id/assign', requireAdmin, asyncHandler(async (req, res) => {
 
 router.delete('/:id', requireAdmin, asyncHandler(async (req, res) => {
   const existing = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);
-  if (!existing) return res.status(404).json({ error: 'Camera not found' });
+  if (!existing) return sendError(res, 404, 'camera.not_found');
   // #719 review: an on-demand recording in progress would be cut AFTER the purge removed its row, leaving a video
   // with no row and, since recordings have no retention, on disk for good. Refused before anything is stopped or
   // deleted. A 409 with a readable reason, not a 5xx (Cloudflare strips 5xx bodies). A recording already stopped
   // and still being cut, and a wake clip, are not refused here: their writers delete their own file when the
   // row has gone (lib/recordings.js).
   if (isRecording(existing.id)) {
-    return res.status(409).json({ error: 'This camera is recording. Stop the recording first, then remove the camera.' });
+    return sendError(res, 409, 'camera.recording_remove_blocked');
   }
-  const refusal = (e) => `Could not delete everything for this camera (${purgeFailureReason(e)}), so the camera was not `
-    + 'removed. Try again, and check the server log if it keeps failing.';
+  // The reason (`purgeFailureReason`, lib/entityPurge.js) is English and stays so; the sentence around it is translated.
+  const refusal = (res, e) => sendError(res, 409, 'camera.delete_refused', { params: { reason: purgeFailureReason(e) } });
   // #719 re-review: the purge's folder check (a link inside the clips folder leading outside it) is pure, so it
   // runs HERE, before any leg is stopped. Found only inside purgeCamera, the refusal came after the stops below,
   // and the camera stayed dark (no stream, no alerts, no activity samples) until the 5-minute reconcile, with
@@ -1738,7 +1737,7 @@ router.delete('/:id', requireAdmin, asyncHandler(async (req, res) => {
     preflightCameraPurge(existing.id);
   } catch (e) {
     logger.error(`Refused to delete camera ${req.params.id}:`, e.message);
-    return res.status(409).json({ error: refusal(e) });
+    return refusal(res, e);
   }
   await stopTranscoder(req.params.id);
   await stopSubStream(existing).catch(() => {});
@@ -1790,7 +1789,7 @@ router.delete('/:id', requireAdmin, asyncHandler(async (req, res) => {
         logger.error(`Could not restart camera ${req.params.id} after the failed delete (the reconcile will):`, re.message);
       }
     }
-    return res.status(409).json({ error: refusal(e) });
+    return refusal(res, e);
   }
   res.status(204).end();
 }));

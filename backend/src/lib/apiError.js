@@ -33,3 +33,15 @@ export function apiErrorBody(key, { params, code, extra, table } = {}) {
 export function sendError(res, status, key, options) {
   return res.status(status).json(apiErrorBody(key, options));
 }
+
+// The text of a thrown value for a `{detail}` param: an Error's message, else the value as a string. errorText refuses an undefined param, and a
+// `throw 'text'` or a library error with no message would otherwise turn a clean refusal into a 500.
+export const detailOf = (e) => String(e?.message ?? e ?? '');
+
+// A device's or library's OWN words ("Login failed (401)", an ONVIF fault), with a fallback of ours for when it said nothing. The words are
+// shown as they arrived, in English, with NO code (a translated phrase would hide the one thing the person needs: what the camera said); only
+// the fallback has a phrase to translate.
+export function sendDetailError(res, status, detail, fallbackKey, options) {
+  if (typeof detail === 'string' && detail) return res.status(status).json({ error: detail });
+  return sendError(res, status, fallbackKey, options);
+}

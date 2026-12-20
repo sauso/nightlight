@@ -629,7 +629,7 @@
   {
     "label": "#787 delete during probe misses 404",
     "file": "backend/src/routes/cameras.js",
-    "find": "  if (!fresh) return res.status(404).json({ error: 'Camera not found' });\r\n",
+    "find": "  if (!fresh) return sendError(res, 404, 'camera.not_found');\r\n",
     "replace": "",
     "expect": "killed",
     "tests": [
@@ -640,7 +640,7 @@
   {
     "label": "#787 delete during transcoder start misses 404",
     "file": "backend/src/routes/cameras.js",
-    "find": "  if (!updated) return res.status(404).json({ error: 'Camera not found' });\r\n",
+    "find": "  if (!updated) return sendError(res, 404, 'camera.not_found');\r\n",
     "replace": "",
     "expect": "killed",
     "tests": [
@@ -14437,8 +14437,8 @@
   {
     "label": "#552 PR2 M02: restart reads the actor AFTER the await (an account deleted mid-restart is named by its stale token claim)",
     "file": "backend/src/routes/cameras.js",
-    "find": "  const actor = actorOf(req);\r\n  const cam = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);\r\n  if (!cam) return res.status(404).json({ error: 'Camera not found' });\r\n  if (cam.disabled) return res.status(400).json({ error: 'Camera is disabled' });\r\n  try {\r\n    await startTranscoder(cam.id, cam.rtsp_url, cam.mediamtx_path, cam.name);",
-    "replace": "  let actor = null;\r\n  const cam = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);\r\n  if (!cam) return res.status(404).json({ error: 'Camera not found' });\r\n  if (cam.disabled) return res.status(400).json({ error: 'Camera is disabled' });\r\n  try {\r\n    await startTranscoder(cam.id, cam.rtsp_url, cam.mediamtx_path, cam.name);\r\n    actor = actorOf(req);",
+    "find": "  const actor = actorOf(req);\r\n  const cam = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);\r\n  if (!cam) return sendError(res, 404, 'camera.not_found');\r\n  if (cam.disabled) return sendError(res, 400, 'camera.disabled');\r\n  try {\r\n    await startTranscoder(cam.id, cam.rtsp_url, cam.mediamtx_path, cam.name);",
+    "replace": "  let actor = null;\r\n  const cam = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);\r\n  if (!cam) return sendError(res, 404, 'camera.not_found');\r\n  if (cam.disabled) return sendError(res, 400, 'camera.disabled');\r\n  try {\r\n    await startTranscoder(cam.id, cam.rtsp_url, cam.mediamtx_path, cam.name);\r\n    actor = actorOf(req);",
     "expect": "killed",
     "tests": [
       "who-did-it.test.js"
@@ -15451,8 +15451,8 @@
   {
     "label": "#552 PR4 single-flight M23 (PR #665 review R13): the no-frame answer is a 500 instead of a 503",
     "file": "backend/src/routes/cameras.js",
-    "find": "if (!img) return res.status(503).json({ error: 'Could not grab a frame right now' });",
-    "replace": "if (!img) return res.status(500).json({ error: 'Could not grab a frame right now' });",
+    "find": "if (!img) return sendError(res, 503, 'camera.frame_unavailable');",
+    "replace": "if (!img) return sendError(res, 500, 'camera.frame_unavailable');",
     "expect": "killed",
     "tests": [
       "snapshot-single-flight.test.js"
@@ -15462,7 +15462,7 @@
   {
     "label": "#552 PR4 single-flight M24 (PR #665 review R13): the no-frame answer's JSON body changes",
     "file": "backend/src/routes/cameras.js",
-    "find": "res.status(503).json({ error: 'Could not grab a frame right now' })",
+    "find": "sendError(res, 503, 'camera.frame_unavailable')",
     "replace": "res.status(503).json({ error: 'No frame' })",
     "expect": "killed",
     "tests": [
@@ -18326,8 +18326,8 @@
   {
     "label": "#554 cameras route: a failed purge answers 5xx (a body Cloudflare strips, so the dialog cannot show it)",
     "file": "backend/src/routes/cameras.js",
-    "find": "      }\n    }\n    return res.status(409).json({ error: refusal(e) });",
-    "replace": "      }\n    }\n    return res.status(500).json({ error: refusal(e) });",
+    "find": "      }\n    }\n    return refusal(res, e);",
+    "replace": "      }\n    }\n    return sendError(res, 500, 'camera.delete_refused', { params: { reason: purgeFailureReason(e) } });",
     "expect": "killed",
     "tests": ["entity-purge.test.js"],
     "namePattern": "a failure part-way"
@@ -25514,8 +25514,8 @@
   {
     "label": "#932 alert single delete ignores protection",
     "file": "backend/src/routes/cameras.js",
-    "find": "if (isProtectedEvent(req.params.id)) return res.status(409).json({ error: 'This clip is protected. Unprotect it first.' });",
-    "replace": "if (false) return res.status(409).json({ error: 'This clip is protected. Unprotect it first.' });",
+    "find": "if (isProtectedEvent(req.params.id)) return sendError(res, 409, 'camera.clip_protected');",
+    "replace": "if (false) return sendError(res, 409, 'camera.clip_protected');",
     "expect": "killed",
     "tests": ["protected-clips.test.js"],
     "namePattern": "admin protect routes validate role"
@@ -25524,7 +25524,7 @@
     "label": "#932 recording single delete ignores protection",
     "file": "backend/src/routes/recordings.js",
     "find": "if (row.protected) return res.status(409).json({ error: 'This clip is protected. Unprotect it first.' });",
-    "replace": "if (false) return res.status(409).json({ error: 'This clip is protected. Unprotect it first.' });",
+    "replace": "if (false) return sendError(res, 409, 'camera.clip_protected');",
     "expect": "killed",
     "tests": ["protected-clips.test.js"],
     "namePattern": "admin protect routes validate role"
@@ -27505,8 +27505,8 @@
   {
     "label": "esphome climate: PUT accepts a sensor of the wrong device class",
     "file": "backend/src/routes/cameras.js",
-    "find": "    if (row.device_class !== CLIMATE_CLASS[kind]) return res.status(400)",
-    "replace": "    if (false) return res.status(400)",
+    "find": "    if (row.device_class !== CLIMATE_CLASS[kind]) return sendError(res, 400",
+    "replace": "    if (false) return sendError(res, 400",
     "expect": "killed",
     "tests": ["cameras-climate-routes.test.js"],
     "namePattern": "PUT refuses what Nightlight could not read"
