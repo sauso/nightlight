@@ -70,7 +70,7 @@ test('#506 adapter is the only client import and no source sends device controls
       `${file} sends device controls`);
   }
   const exports = Object.keys(await import('../src/lib/esphomeTransport.js'));
-  assert.deepEqual(exports.sort(), ['classifyEsphomeError', 'esphomeError', 'openDevice',
+  assert.deepEqual(exports.sort(), ['classifyEsphomeError', 'esphomeError', 'esphomeErrorKey', 'openDevice',
     'publicEsphomeEntity', 'validEsphomeKey'].sort());
 });
 
