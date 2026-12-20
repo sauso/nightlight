@@ -28047,5 +28047,38 @@
     "expect": "killed",
     "tests": ["push-language.test.js"],
     "namePattern": "R5 a detection alert in a French household"
+  },
+  {
+    "label": "#1282 6 the `none` selector: a count of 0 is its own group, not a plural form",
+    "file": "frontend/src/lib/nightSummaryPhrases.js",
+    "find": "count: (params) => (params.count === 0 ? 'none' : 'count'),",
+    "replace": "count: (params) => (params.count === 0 ? 'count' : 'count'),",
+    "expect": "killed",
+    "tests": [
+      "nightSummaryPhrases.test.jsx"
+    ],
+    "namePattern": "0 is the .none. sentence"
+  },
+  {
+    "label": "#1282 6 t.variants falls back to English per key",
+    "file": "frontend/src/lib/i18n.js",
+    "find": "return variantsIn(active, key, activeRules, values) ?? variantsIn(english, key, englishRules, values) ?? [];",
+    "replace": "return variantsIn(active, key, activeRules, values) ?? [];",
+    "expect": "killed",
+    "tests": [
+      "i18n.test.js"
+    ],
+    "namePattern": "a key the language lacks falls back to English"
+  },
+  {
+    "label": "#1282 6 the plural pick: a count that is not a whole number >= 1 is asked as 2 (the `other` sentence)",
+    "file": "frontend/src/lib/nightSummaryPhrases.js",
+    "find": "export const pluralCount = (count) => (Number.isInteger(count) && count >= 1 ? count : 2);",
+    "replace": "export const pluralCount = (count) => (Number.isInteger(count) && count >= 1 ? count : count);",
+    "expect": "killed",
+    "tests": [
+      "nightSummaryPhrases.test.jsx"
+    ],
+    "namePattern": "a count that is not a whole number >= 1 still picks"
   }
 ]

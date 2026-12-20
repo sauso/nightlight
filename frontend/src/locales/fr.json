@@ -2371,6 +2371,230 @@
   "sleepSummary.vitals.rrAvg": "{value}/min en moyenne",
   "sleepSummary.vitals.rrSimulated": "Respiration moyenne : {rr} respirations par minute (estimation du capteur, capteurs simulés)",
   "sleepSummary.youSaidNobody": "Vous avez indiqué que personne n’était dans le lit.",
+  "summary.blurb.stretch_settle": [
+    "La plus longue période a duré {minutes} et l’endormissement a pris {settle_minutes}.",
+    "La plus longue période a duré {minutes} ; l’endormissement a pris {settle_minutes}."
+  ],
+  "summary.blurb.stretch_settle_about_the_same": [
+    "La plus longue période a duré {minutes}, une part proche de l’habituelle ; l’endormissement a pris {settle_minutes}.",
+    "Une période de {minutes} pesait autant que d’habitude dans la nuit ; l’endormissement a pris {settle_minutes}."
+  ],
+  "summary.blurb.stretch_settle_less": [
+    "Plus longue période de {minutes}, une plus petite part que d’habitude ; l’endormissement a pris {settle_minutes}.",
+    "Une période de {minutes} pesait moins dans la nuit que d’habitude ; l’endormissement a pris {settle_minutes}."
+  ],
+  "summary.blurb.stretch_settle_more": [
+    "Plus longue période de {minutes}, une plus grande part que d’habitude ; l’endormissement a pris {settle_minutes}.",
+    "Une période de {minutes} pesait plus dans la nuit que d’habitude ; l’endormissement a pris {settle_minutes}."
+  ],
+  "summary.blurb.usual_about_the_same": [
+    "Le temps de sommeil a été proche de l’habituel ({usual_minutes}).",
+    "Le sommeil a duré à peu près comme d’habitude ({usual_minutes})."
+  ],
+  "summary.blurb.usual_less": [
+    "Le temps de sommeil a été plus court que l’habituel ({usual_minutes}).",
+    "Le sommeil a duré moins longtemps que d’habitude ({usual_minutes})."
+  ],
+  "summary.blurb.usual_more": [
+    "Le temps de sommeil a été plus long que l’habituel ({usual_minutes}).",
+    "Le sommeil a duré plus longtemps que d’habitude ({usual_minutes})."
+  ],
+  "summary.building_baseline.all": [
+    "Pas encore assez de nuits récentes pour dire ce qui est habituel.",
+    "Les nuits récentes ne sont pas encore assez nombreuses pour connaître l’habituel.",
+    "L’habituel de cet enfant est encore en cours d’établissement."
+  ],
+  "summary.headline.mixed": [
+    "Une nuit contrastée.",
+    "Des mesures stables, d’autres non.",
+    "Des moments plus stables que d’autres."
+  ],
+  "summary.headline.neutral_last_night": [
+    "Le sommeil tel que mesuré cette nuit.",
+    "Ce qui a été mesuré cette nuit.",
+    "Un aperçu des mesures de la nuit."
+  ],
+  "summary.headline.neutral_so_far": [
+    "Le sommeil mesuré jusqu’ici cette nuit.",
+    "Mesuré jusqu’ici ; la nuit continue.",
+    "La nuit jusqu’ici, telle que mesurée."
+  ],
+  "summary.headline.settled": [
+    "Une nuit globalement calme.",
+    "Stable presque toute la nuit.",
+    "Une nuit stable et calme."
+  ],
+  "summary.headline.typical": [
+    "Une nuit assez stable.",
+    "Stable, avec quelques moments d’éveil.",
+    "Une nuit plutôt régulière."
+  ],
+  "summary.headline.unsettled": [
+    "Beaucoup d’éveils ou d’agitation.",
+    "Un sommeil souvent interrompu.",
+    "Une nuit plutôt agitée."
+  ],
+  "summary.longest_stretch.all": [
+    "La plus longue période ininterrompue a duré {minutes}.",
+    "Plus longue période sans réveil : {minutes}.",
+    "La plus longue série de sommeil a duré {minutes}."
+  ],
+  "summary.longest_stretch_so_far.all": [
+    "La plus longue période ininterrompue jusqu’ici est de {minutes}.",
+    "Plus longue période sans réveil jusqu’ici : {minutes}.",
+    "La plus longue série de sommeil jusqu’ici a duré {minutes}."
+  ],
+  "summary.longest_stretch_vs_usual.about_the_same": [
+    "La plus longue période ininterrompue a duré {minutes}, soit environ la part habituelle de la nuit.",
+    "Plus longue période sans réveil : {minutes}, environ la part habituelle de la nuit.",
+    "La plus longue série de sommeil a duré {minutes}, une part de la nuit proche de l’habituel."
+  ],
+  "summary.longest_stretch_vs_usual.less": [
+    "La plus longue période ininterrompue a duré {minutes}, une plus petite part de la nuit que d’habitude.",
+    "Plus longue période sans réveil : {minutes}, une plus petite part de la nuit que d’habitude.",
+    "La plus longue série de sommeil a duré {minutes}, une part de la nuit inférieure à l’habituel."
+  ],
+  "summary.longest_stretch_vs_usual.more": [
+    "La plus longue période ininterrompue a duré {minutes}, une plus grande part de la nuit que d’habitude.",
+    "Plus longue période sans réveil : {minutes}, une plus grande part de la nuit que d’habitude.",
+    "La plus longue série de sommeil a duré {minutes}, une part de la nuit supérieure à l’habituel."
+  ],
+  "summary.no_sleep_detected.all": [
+    "Aucun sommeil n’a été détecté pour cette nuit.",
+    "Ni la caméra ni le microphone n’ont repéré de sommeil.",
+    "Aucun sommeil net n’a été mesuré pendant la nuit."
+  ],
+  "summary.nobody_in_bed.all": [
+    "Cette nuit a été marquée comme sans personne dans le lit.",
+    "Personne n’était dans le lit, comme noté pour cette nuit.",
+    "Le lit a été noté comme vide pour cette nuit."
+  ],
+  "summary.reduced_coverage.with_unwatched": [
+    "Environ {coverage_percent} de la fenêtre a été surveillé ; {unwatched_minutes} de sommeil ont échappé à l’observation.",
+    "Surveillé pendant environ {coverage_percent} de la fenêtre, avec {unwatched_minutes} de temps de sommeil non observé.",
+    "{unwatched_minutes} de temps de sommeil non observé, pour environ {coverage_percent} de la fenêtre surveillée."
+  ],
+  "summary.reduced_coverage.without_unwatched": [
+    "La caméra a surveillé environ {coverage_percent} de la fenêtre de sommeil.",
+    "Seulement environ {coverage_percent} de la fenêtre de sommeil a été surveillé.",
+    "La couverture était d’environ {coverage_percent} de la fenêtre de sommeil."
+  ],
+  "summary.room_activity_near_wakes.all": [
+    "Du mouvement hors du lit a été observé lors de {count} des {wakes} réveils.",
+    "Lors de {count} des {wakes} réveils, du mouvement hors du lit a été observé.",
+    "Du mouvement hors du lit a été vu près de {count} des {wakes} réveils."
+  ],
+  "summary.settling_time.all": [
+    "Entre la mise au lit et l’endormissement : {minutes}.",
+    "L’endormissement après la mise au lit a pris {minutes}.",
+    "Le délai d’endormissement après la mise au lit a été de {minutes}."
+  ],
+  "summary.sleep_span.all": [
+    "Sommeil de {onset_at} à {wake_at}.",
+    "Le sommeil s’est étendu de {onset_at} à {wake_at}.",
+    "Les heures saisies étaient {onset_at} pour l’endormissement et {wake_at} pour le lever."
+  ],
+  "summary.temperature_range.range": [
+    "La pièce est restée entre {min_c} et {max_c}.",
+    "La température de la pièce allait de {min_c} à {max_c}.",
+    "La pièce affichait de {min_c} à {max_c} pendant la nuit."
+  ],
+  "summary.temperature_range.single": [
+    "La pièce affichait environ {max_c} pendant la nuit.",
+    "La température de la pièce est restée proche de {max_c}.",
+    "La pièce est restée autour de {max_c}."
+  ],
+  "summary.times_entered_by_hand.all": [
+    "Les heures de cette nuit ont été saisies à la main.",
+    "Ces heures ont été saisies à la main et non mesurées.",
+    "Les heures d’endormissement et de lever de cette nuit ont été saisies à la main."
+  ],
+  "summary.total_sleep.all": [
+    "Durée de sommeil totale : {minutes}.",
+    "Un total de {minutes} de sommeil.",
+    "Le temps de sommeil a atteint {minutes}.",
+    "Au total, {minutes} de sommeil."
+  ],
+  "summary.total_sleep_so_far.all": [
+    "{minutes} de sommeil jusqu’ici.",
+    "Un total de {minutes} de sommeil jusqu’ici.",
+    "Le temps de sommeil jusqu’ici est de {minutes}."
+  ],
+  "summary.total_sleep_vs_usual.about_the_same": [
+    "{minutes} de sommeil, à peu près comme d’habitude ({usual_minutes}).",
+    "Un sommeil de {minutes}, proche de l’habituel ({usual_minutes}).",
+    "Le temps de sommeil a été de {minutes}, conforme à l’habituel ({usual_minutes})."
+  ],
+  "summary.total_sleep_vs_usual.less": [
+    "{minutes} de sommeil, moins que d’habitude ({usual_minutes}).",
+    "Un sommeil de {minutes}, plus court que d’habitude ({usual_minutes}).",
+    "Le temps de sommeil a été de {minutes}, en dessous de l’habituel ({usual_minutes})."
+  ],
+  "summary.total_sleep_vs_usual.more": [
+    "{minutes} de sommeil, plus que d’habitude ({usual_minutes}).",
+    "Un sommeil de {minutes}, plus long que d’habitude ({usual_minutes}).",
+    "Le temps de sommeil a été de {minutes}, au-dessus de l’habituel ({usual_minutes})."
+  ],
+  "summary.wake_clustering.all": [
+    "{count} des réveils sont survenus entre {from_at} et {to_at}.",
+    "La plupart des réveils étaient rapprochés, avec {count} entre {from_at} et {to_at}.",
+    "{count} réveils ont eu lieu dans la fenêtre de {from_at} à {to_at}."
+  ],
+  "summary.wake_ups.count": {
+    "one": [
+      "Un réveil a été compté pendant la nuit.",
+      "La nuit a compté un réveil."
+    ],
+    "many": [
+      "{count} réveils ont été comptés pendant la nuit.",
+      "La nuit a compté {count} réveils.",
+      "Nombre de réveils pendant la nuit : {count}."
+    ],
+    "other": [
+      "{count} réveils ont été comptés pendant la nuit.",
+      "La nuit a compté {count} réveils.",
+      "Nombre de réveils pendant la nuit : {count}."
+    ]
+  },
+  "summary.wake_ups.none": [
+    "Aucun réveil n’a été compté pendant la nuit.",
+    "Aucun réveil compté durant la nuit."
+  ],
+  "summary.wake_ups_so_far.count": {
+    "one": [
+      "Un réveil a été compté jusqu’ici.",
+      "La nuit compte un réveil jusqu’ici."
+    ],
+    "many": [
+      "{count} réveils ont été comptés jusqu’ici.",
+      "La nuit compte {count} réveils jusqu’ici.",
+      "Jusqu’ici, {count} réveils ont été comptés."
+    ],
+    "other": [
+      "{count} réveils ont été comptés jusqu’ici.",
+      "La nuit compte {count} réveils jusqu’ici.",
+      "Jusqu’ici, {count} réveils ont été comptés."
+    ]
+  },
+  "summary.wake_ups_so_far.none": [
+    "Aucun réveil n’a été compté jusqu’ici.",
+    "Jusqu’ici, aucun réveil n’a été compté."
+  ],
+  "summary.wake_ups_vs_usual.about_the_same": [
+    "Le nombre de réveils était de {count}, proche de l’habituel ({usual_count}).",
+    "Les réveils ont été au nombre de {count}, à peu près comme d’habitude ({usual_count}).",
+    "Le nombre de réveils était de {count}, conforme à l’habituel ({usual_count})."
+  ],
+  "summary.wake_ups_vs_usual.less": [
+    "Moins de réveils que d’habitude : {count}, contre environ {usual_count}.",
+    "Les réveils ont été au nombre de {count}, moins que l’habituel ({usual_count}).",
+    "Le nombre de réveils était de {count}, en dessous de l’habituel ({usual_count})."
+  ],
+  "summary.wake_ups_vs_usual.more": [
+    "Plus de réveils que d’habitude : {count}, contre environ {usual_count}.",
+    "Les réveils ont été au nombre de {count}, plus que l’habituel ({usual_count}).",
+    "Le nombre de réveils était de {count}, au-dessus de l’habituel ({usual_count})."
+  ],
   "tailscale.addSomeone.heading": "Ajouter quelqu’un",
   "tailscale.addSomeone.note": "Rejoindre Tailscale ne remplace pas un compte Nightlight. Ajoutez les aidants dans Paramètres → Utilisateurs.",
   "tailscale.addSomeone.step1": "Installez Tailscale sur son téléphone ou son ordinateur.",

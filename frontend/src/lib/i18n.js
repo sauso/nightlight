@@ -163,6 +163,26 @@ function phraseIn(messages, key, rules, params) {
   return typeof phrase === 'string' && phrase !== '' ? phrase : undefined;
 }
 
+// One language's VARIANTS for a key, or undefined when it has none (translations phase 6, the night summary). A variants entry is
+// a list of sentences: an array of non-empty strings, or, for a key that takes a count, a plural object whose leaves are such
+// arrays ({ one: [...], other: [...] }). The category is chosen exactly as phraseIn chooses it, by Intl.PluralRules for `count`.
+// Own properties only ('constructor' is not a key); a member that is not a non-empty string is DROPPED, and a list that ends up
+// empty (or an entry of any other shape, a plain string included) counts as "no phrase", so the next language is asked rather
+// than a blank being shown. Dropping a member shifts the later ones down, which is why the caller picks an index from the
+// length of the list it GOT: it never indexes the file's own array.
+function variantsIn(messages, key, rules, params) {
+  if (!Object.hasOwn(messages, key)) return undefined;
+  const entry = messages[key];
+  let list = entry;
+  if (isPlainObject(entry)) {
+    const category = rules.select(Number(params.count));
+    list = Object.hasOwn(entry, category) ? entry[category] : undefined;
+  }
+  if (!Array.isArray(list)) return undefined;
+  const clean = list.filter((v) => typeof v === 'string' && v !== '');
+  return clean.length > 0 ? clean : undefined;
+}
+
 // `{name}` -> params.name. A placeholder with no value is left as written, so a missing parameter shows as `{name}` on
 // screen (visible, and a test can see it) rather than vanishing into a sentence that silently reads wrong.
 function interpolate(phrase, params) {
@@ -182,11 +202,23 @@ export function createTranslator(messages, { language = DEFAULT_LANGUAGE, fallba
   const english = isPlainObject(fallback) ? fallback : {};
   const activeRules = pluralRules(language);
   const englishRules = pluralRules(DEFAULT_LANGUAGE);
-  return function t(key, params) {
+  function t(key, params) {
     const values = isPlainObject(params) ? params : {};
     const phrase = phraseIn(active, key, activeRules, values) ?? phraseIn(english, key, englishRules, values);
     return phrase === undefined ? String(key) : interpolate(phrase, values);
+  }
+  // t.variants(key, params) -> the LIST of sentences a key holds, for the night summary (phase 6): it says one of several
+  // wordings, picked by a hash of the night, so the caller needs the list and not one string. SEPARATE FROM t() ON PURPOSE:
+  // t() answers one string and, for a key that is missing everywhere, the key's own name; a list has no such honest
+  // fallback (the name of a key is not a sentence, and a list of one name would be picked and shown). So this answers [] when
+  // no language has the key and the caller skips the sentence. The order is t()'s: the active language's list (its plural
+  // category for `count`), else ENGLISH's (English's category), else []. The fallback is PER KEY: a language that has only some
+  // of the summary's keys shows its own sentence for those and English for the rest, never half of a list.
+  t.variants = (key, params) => {
+    const values = isPlainObject(params) ? params : {};
+    return variantsIn(active, key, activeRules, values) ?? variantsIn(english, key, englishRules, values) ?? [];
   };
+  return t;
 }
 
 // A no-op marker for a key that is stored in DATA (an array of tabs or rows) and translated later, where it is shown:

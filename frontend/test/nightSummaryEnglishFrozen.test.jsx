@@ -5,8 +5,9 @@
 // see one sentence differ, and a night that picked the third variant yesterday must pick the third variant tomorrow.
 //
 // THIS FILE WAS WRITTEN FIRST, in its own commit, on the UNMODIFIED code, and passed before anything moved. The two fixtures
-// were generated from that code and have not been edited since; the move changed only how this test READS the words
-// (`englishWords()` below), never what it expects. A reworded sentence, a reordered variant, a dropped variant or a changed
+// were generated from that code and have not been edited since (`git log` on them shows one commit); the move changed only
+// how this test READS the words (`englishWords()` below: from en.json through test/helpers/summaryWords.js), never what it
+// expects. A reworded sentence, a reordered variant, a dropped variant or a changed
 // hash input fails here. A deliberate rewording updates the fixtures in the same commit and says so.
 //
 //   - "every variant of every key": nightSummaryEnglish.json (exact strings, variants in order, the selector of each key)
@@ -14,21 +15,17 @@
 //     (see fixtures/nightSummaryRenderCases.js for what is fed in). Clock times are compared in 24-hour form because the
 //     English display leaves the 12/24-hour choice to the machine running the test.
 import { describe, test, expect } from 'vitest';
-import {
-  HEADLINE_PHRASES, OBSERVATION_PHRASES, BLURB_PHRASES, nightSummaryText, nightBlurbText, headlineText,
-} from '../src/lib/nightSummaryPhrases.js';
+import { nightSummaryText, nightBlurbText, headlineText } from '../src/lib/nightSummaryPhrases.js';
+import { ENGLISH } from '../src/lib/i18n.js';
+import { englishInOldShape } from './helpers/summaryWords.js';
 import WORDS from './fixtures/nightSummaryEnglish.json';
 import RENDERED from './fixtures/nightSummaryEnglishRendered.json';
 import { RENDER_CASES } from './fixtures/nightSummaryRenderCases.js';
 
-// How this test reaches the library's English words, in the shape of the fixture.
-function englishWords() {
-  const words = { headline: {}, observation: {}, blurb: {} };
-  for (const [k, e] of Object.entries(HEADLINE_PHRASES)) words.headline[k] = e.groups.all;
-  for (const [k, e] of Object.entries(OBSERVATION_PHRASES)) words.observation[k] = { by: e.by ?? null, groups: e.groups };
-  for (const [k, v] of Object.entries(BLURB_PHRASES)) words.blurb[k] = v;
-  return words;
-}
+// How this test reaches the library's English words, in the shape of the fixture: from en.json, through the library's shape
+// table (the adapter renames the new `none` group back to the old `zero` and turns the `count` plural object back into the old
+// `one` and `other` groups; it adds and removes no word).
+const englishWords = () => englishInOldShape(ENGLISH);
 
 describe('the night summary\'s English is frozen', () => {
   test('precondition: the fixture is the whole library (6 headlines, 19 observation keys, 7 blurb sentences)', () => {

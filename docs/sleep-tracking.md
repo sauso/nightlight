@@ -1369,7 +1369,10 @@ app measured the night between your times.
 - Everything the score's known limits say about wake-ups applies here too: a parent's visit or a sound
   from another room can be counted as a wake-up.
 - The wording and the cut-offs have not been tuned beyond one house. Expect them to change.
-- The summary is in English only.
+- The summary's sentences follow the app's language (the headline, the lines under the score and the joined blurb on the sleep
+  page). The only language other than English is a French machine draft that no native reader has checked, so expect stiff
+  phrases. A language that lacks a sentence shows it in English. `°C`, `°F` and the percentage keep one shape in every
+  language (French would write `20 °C` and `50 %`). How a language is added: [translating.md](translating.md#how-the-night-summary-is-translated).
 
 ### For developers: the summary in the API
 

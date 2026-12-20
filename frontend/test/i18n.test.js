@@ -301,3 +301,100 @@ describe('#1282 createTranslator', () => {
     expect(createTranslator()('k')).toBe('k');
   });
 });
+
+// t.variants (translations phase 6): the LIST of sentences a key holds, for the night summary, which picks one by a hash of the night.
+describe('#1282 createTranslator: t.variants', () => {
+  const english = {
+    'v.list': ['en a', 'en b', 'en c'],
+    'v.count': { one: ['en one a', 'en one b'], other: ['en other a', 'en other b'] },
+    'v.onlyEnglish': ['only a', 'only b'],
+  };
+
+  test('the active language\'s list first, a copy the caller may not alter the file through', () => {
+    const file = { 'v.list': ['fr a', 'fr b'] };
+    const t = createTranslator(file, { language: 'fr', fallback: english });
+    expect(t.variants('v.list')).toEqual(['fr a', 'fr b']);
+    t.variants('v.list').push('x');
+    expect(file['v.list']).toEqual(['fr a', 'fr b']);
+  });
+
+  test('a key the language lacks falls back to English\'s list, PER KEY (never half of a list, never the key\'s name)', () => {
+    const t = createTranslator({ 'v.list': ['fr a'] }, { language: 'fr', fallback: english });
+    expect(t.variants('v.onlyEnglish')).toEqual(['only a', 'only b']);
+    expect(t.variants('v.list')).toEqual(['fr a']);
+  });
+
+  test('a key in no language answers an empty list, not the key and not undefined', () => {
+    const t = createTranslator({}, { language: 'fr', fallback: english });
+    expect(t.variants('nowhere')).toEqual([]);
+    expect(t.variants('')).toEqual([]);
+    expect(t.variants(undefined)).toEqual([]);
+  });
+
+  test('a plural object of lists: the language\'s own category for `count`, French one / many / other', () => {
+    const fr = { 'v.count': { one: ['fr one'], many: ['fr many'], other: ['fr other'] } };
+    const t = createTranslator(fr, { language: 'fr', fallback: english });
+    expect(t.variants('v.count', { count: 1 })).toEqual(['fr one']);
+    expect(t.variants('v.count', { count: 0 })).toEqual(['fr one']); // French reads 0 as singular; the summary never asks for 0
+    expect(t.variants('v.count', { count: 2 })).toEqual(['fr other']);
+    expect(t.variants('v.count', { count: 1000000 })).toEqual(['fr many']);
+    // No count: Number(undefined) is NaN, which every language reads as `other`.
+    expect(t.variants('v.count')).toEqual(['fr other']);
+  });
+
+  test('a plural category the language lacks falls back to ENGLISH, by English\'s own rule (not the language\'s)', () => {
+    // Polish 2 is `few`, this file has no `few`: English asks about 2 under English rules (other).
+    const pl = { 'v.count': { one: ['pl one'], many: ['pl many'], other: ['pl other'] } };
+    const t = createTranslator(pl, { language: 'pl', fallback: english });
+    expect(t.variants('v.count', { count: 2 })).toEqual(['en other a', 'en other b']);
+    expect(t.variants('v.count', { count: 1 })).toEqual(['pl one']);
+    // And English's rule reads 1 as `one`, so a Polish file lacking `one` AND `few` gets English's `one` for 1.
+    const bare = createTranslator({ 'v.count': { other: ['pl other'] } }, { language: 'pl', fallback: english });
+    expect(bare.variants('v.count', { count: 1 })).toEqual(['en one a', 'en one b']);
+  });
+
+  test('a list entry ignores the count; a plural entry with no params at all still answers', () => {
+    const t = createTranslator({}, { language: 'en', fallback: english });
+    expect(t.variants('v.list', { count: 7 })).toEqual(['en a', 'en b', 'en c']);
+    expect(t.variants('v.list', 'not-an-object')).toEqual(['en a', 'en b', 'en c']);
+    expect(t.variants('v.count', null)).toEqual(['en other a', 'en other b']);
+  });
+
+  test('own properties only: \'constructor\', \'toString\' and \'__proto__\' are not keys', () => {
+    const t = createTranslator({}, { language: 'fr', fallback: {} });
+    for (const key of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) expect(t.variants(key), key).toEqual([]);
+    // A plural object's categories are own properties too.
+    const odd = createTranslator({ 'v.count': Object.create({ other: ['inherited'] }) }, { language: 'fr', fallback: {} });
+    expect(odd.variants('v.count', { count: 2 })).toEqual([]);
+  });
+
+  test('a malformed entry is "no phrase": members that are not non-empty strings are dropped, a list that ends empty asks the next language', () => {
+    const t = createTranslator({
+      'v.mixed': ['kept', '', 5, null, ['nested'], 'also kept'],
+      'v.empty': ['', 7],
+      'v.string': 'a plain string is not a list',
+      'v.nullEntry': null,
+      'v.badLeaf': { one: 'not a list', other: [''] },
+    }, { language: 'fr', fallback: english });
+    expect(t.variants('v.mixed')).toEqual(['kept', 'also kept']);
+    // The next language is asked, not a blank shown.
+    const withFallback = createTranslator({ 'v.list': ['', 7], 'v.count': { one: 'x', other: [] } }, { language: 'fr', fallback: english });
+    expect(withFallback.variants('v.list')).toEqual(['en a', 'en b', 'en c']);
+    expect(withFallback.variants('v.count', { count: 1 })).toEqual(['en one a', 'en one b']);
+    expect(withFallback.variants('v.count', { count: 5 })).toEqual(['en other a', 'en other b']);
+    for (const key of ['v.empty', 'v.string', 'v.nullEntry', 'v.badLeaf']) expect(t.variants(key, { count: 2 }), key).toEqual([]);
+  });
+
+  test('t() itself is unchanged by a list: a list is "no phrase" for t, which shows the key, as before', () => {
+    const t = createTranslator({ 'v.list': ['fr a'] }, { language: 'fr', fallback: {} });
+    expect(t('v.list')).toBe('v.list');
+    expect(typeof t.variants).toBe('function');
+  });
+
+  test('bad inputs never throw: no messages, a fallback that is not an object, a code Intl cannot read', () => {
+    expect(createTranslator(null, { fallback: 'nope' }).variants('v.list')).toEqual([]);
+    const t = createTranslator({ 'v.count': { one: ['x one'], other: ['x other'] } }, { language: '!!', fallback: {} });
+    expect(t.variants('v.count', { count: 1 })).toEqual(['x one']);
+    expect(t.variants('v.count', { count: 2 })).toEqual(['x other']);
+  });
+});
