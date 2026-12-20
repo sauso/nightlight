@@ -86,7 +86,7 @@ async function wrongCodesAcrossSecrets(token, n) {
   }
   return { answers, secret };
 }
-const wrongAnswer = { status: 400, body: { error: WRONG } };
+const wrongAnswer = { status: 400, body: { error: WRONG, code: 'auth.mfa_code_mismatch' } };
 
 // Sends a request whose handler awaits bcrypt and runs `meanwhile()` while it is provably parked there. A copy of
 // the helper in mfa-replay-and-async-bcrypt.test.js (see its comment): a slow job of the test's own goes into the
@@ -134,13 +134,13 @@ describe('10 wrong codes cancel a pending set-up', () => {
     for (let i = 1; i <= CAP - 1; i += 1) assert.deepEqual(await enable(token, wrongCode(old)), wrongAnswer, `wrong code ${i}`);
     db.prepare("UPDATE users SET mfa_last_step = 4242 WHERE id = 'cap-ten'").run();
 
-    assert.deepEqual(await enable(token, wrongCode(old)), { status: 400, body: { error: CANCELLED } }, 'the 10th wrong code did not cancel the set-up');
+    assert.deepEqual(await enable(token, wrongCode(old)), { status: 400, body: { error: CANCELLED, code: 'auth.mfa_setup_cancelled' } }, 'the 10th wrong code did not cancel the set-up');
     assert.deepEqual(row('cap-ten'), { mfa_enabled: 0, mfa_secret: null, mfa_last_step: null });
     assert.equal((await status(token)).body.setup_pending, false);
-    assert.deepEqual(await enable(token, rightCode(old)), { status: 400, body: { error: START_FIRST } }, 'the cancelled key still confirms');
+    assert.deepEqual(await enable(token, rightCode(old)), { status: 400, body: { error: START_FIRST, code: 'auth.mfa_setup_first' } }, 'the cancelled key still confirms');
 
     // What makes 10 a bound: a device without the password cannot start another set-up (#765).
-    assert.deepEqual(await post('/me/mfa/setup', token, {}), { status: 400, body: { error: 'Password is incorrect' } });
+    assert.deepEqual(await post('/me/mfa/setup', token, {}), { status: 400, body: { error: 'Password is incorrect', code: 'auth.password_wrong' } });
     assert.equal(row('cap-ten').mfa_secret, null, 'a set-up without the password stored a key');
 
     // The owner, with the password, gets a NEW key (nothing to resume), and its count starts again at 0.
@@ -165,7 +165,7 @@ describe('10 wrong codes cancel a pending set-up', () => {
     assert.equal(resumed.body.resumed, true, 'precondition: the same set-up was continued');
     assert.equal(resumed.body.secret, secret);
     for (let i = 6; i <= CAP - 1; i += 1) assert.deepEqual(await enable(token, wrongCode(secret)), wrongAnswer, `wrong code ${i}`);
-    assert.deepEqual(await enable(token, wrongCode(secret)), { status: 400, body: { error: CANCELLED } }, 'the resume reset the count');
+    assert.deepEqual(await enable(token, wrongCode(secret)), { status: 400, body: { error: CANCELLED, code: 'auth.mfa_setup_cancelled' } }, 'the resume reset the count');
     assert.equal(row('cap-resume').mfa_secret, null);
   });
 
@@ -180,7 +180,7 @@ describe('10 wrong codes cancel a pending set-up', () => {
     assert.equal(again.status, 200);
     assert.notEqual(again.body.secret, first.body.secret, 'precondition: a new key');
     for (let i = 1; i <= CAP - 1; i += 1) assert.deepEqual(await enable(token, wrongCode(again.body.secret)), wrongAnswer, `new key, wrong code ${i}`);
-    assert.deepEqual(await enable(token, wrongCode(again.body.secret)), { status: 400, body: { error: CANCELLED } });
+    assert.deepEqual(await enable(token, wrongCode(again.body.secret)), { status: 400, body: { error: CANCELLED, code: 'auth.mfa_setup_cancelled' } });
   });
 
   // FAILS ON THE OLD CODE: all twenty answered "didn't match". The count and the cancel run with no await between
@@ -217,7 +217,7 @@ describe('10 wrong codes cancel a pending set-up', () => {
     }
     assert.equal(failed.status, 500, `precondition: the cancel's write failed: ${JSON.stringify(failed.body)}`);
     assert.equal(row('cap-fail').mfa_secret, secret, 'precondition: the key is still pending');
-    assert.deepEqual(await enable(token, wrongCode(secret)), { status: 400, body: { error: CANCELLED } }, 'the failed cancel lost the count');
+    assert.deepEqual(await enable(token, wrongCode(secret)), { status: 400, body: { error: CANCELLED, code: 'auth.mfa_setup_cancelled' } }, 'the failed cancel lost the count');
     assert.equal(row('cap-fail').mfa_secret, null);
   });
 
@@ -235,8 +235,8 @@ describe('10 wrong codes cancel a pending set-up', () => {
       () => enable(token, rightCode(secret)),
       async () => { cancel = await enable(token, wrongCode(secret)); },
     );
-    assert.deepEqual(cancel, { status: 400, body: { error: CANCELLED } }, 'precondition: the 10th wrong code cancelled meanwhile');
-    assert.deepEqual(res, { status: 400, body: { error: START_FIRST } });
+    assert.deepEqual(cancel, { status: 400, body: { error: CANCELLED, code: 'auth.mfa_setup_cancelled' } }, 'precondition: the 10th wrong code cancelled meanwhile');
+    assert.deepEqual(res, { status: 400, body: { error: START_FIRST, code: 'auth.mfa_setup_first' } });
     assert.deepEqual(row('cap-race'), { mfa_enabled: 0, mfa_secret: null, mfa_last_step: null });
     assert.equal(db.prepare("SELECT mfa_backup_codes AS c FROM users WHERE id = 'cap-race'").get().c, null);
   });
@@ -251,7 +251,7 @@ describe('30 wrong codes per user per 15 minutes, from any address', () => {
     answers.forEach((a, i) => assert.deepEqual(a, wrongAnswer, `wrong code ${i + 1}: no key may reach the cap here`));
 
     const blocked = await enable(token, rightCode(secret));
-    assert.deepEqual(blocked, { status: 429, body: { error: TOO_MANY } }, 'the right code after 30 wrong ones was not refused by the limit');
+    assert.deepEqual(blocked, { status: 429, body: { error: TOO_MANY, code: 'RATE_LIMITED', key: 'auth.too_many_attempts' } }, 'the right code after 30 wrong ones was not refused by the limit');
     assert.equal(row('lim-30').mfa_enabled, 0, 'two-factor went on past the limit');
     const fresh = await setup(token, { restart: true });
     assert.equal(fresh.status, 200, 'set-up is a different route with its own limit');
@@ -277,7 +277,7 @@ describe('30 wrong codes per user per 15 minutes, from any address', () => {
     const again = await setup(token);
     assert.equal(again.status, 200, JSON.stringify(again.body));
     assert.deepEqual(await enable(token, wrongCode(again.body.secret)), wrongAnswer, 'wrong code 30: the successful confirmation was counted');
-    assert.deepEqual(await enable(token, wrongCode(again.body.secret)), { status: 429, body: { error: TOO_MANY } }, 'wrong code 31 was not stopped');
+    assert.deepEqual(await enable(token, wrongCode(again.body.secret)), { status: 429, body: { error: TOO_MANY, code: 'RATE_LIMITED', key: 'auth.too_many_attempts' } }, 'wrong code 31 was not stopped');
   });
 
   // FAILS ON THE OLD CODE: the 31st wrong code answered 400. Also fails if every 400 counts (the first design): the
@@ -286,17 +286,17 @@ describe('30 wrong codes per user per 15 minutes, from any address', () => {
   test('★ refusals that needed no guess spend nothing: forty of them, then still 30 wrong codes before the 429', async () => {
     const token = account('lim-free');
     for (let i = 1; i <= 30; i += 1) {
-      assert.deepEqual(await enable(token, '123456'), { status: 400, body: { error: START_FIRST } }, `nothing pending, refusal ${i}`);
+      assert.deepEqual(await enable(token, '123456'), { status: 400, body: { error: START_FIRST, code: 'auth.mfa_setup_first' } }, `nothing pending, refusal ${i}`);
     }
     db.prepare("UPDATE users SET mfa_enabled = 1, mfa_secret = ? WHERE id = 'lim-free'").run(generateSecret());
     for (let i = 1; i <= 10; i += 1) {
-      assert.deepEqual(await enable(token, '123456'), { status: 400, body: { error: 'Two-factor is already on.' } }, `already on, refusal ${i}`);
+      assert.deepEqual(await enable(token, '123456'), { status: 400, body: { error: 'Two-factor is already on.', code: 'auth.mfa_already_on' } }, `already on, refusal ${i}`);
     }
     db.prepare("UPDATE users SET mfa_enabled = 0, mfa_secret = NULL WHERE id = 'lim-free'").run();
 
     const { answers, secret } = await wrongCodesAcrossSecrets(token, PER_USER);
     answers.forEach((a, i) => assert.deepEqual(a, wrongAnswer, `wrong code ${i + 1}`));
-    assert.deepEqual(await enable(token, wrongCode(secret)), { status: 429, body: { error: TOO_MANY } });
+    assert.deepEqual(await enable(token, wrongCode(secret)), { status: 429, body: { error: TOO_MANY, code: 'RATE_LIMITED', key: 'auth.too_many_attempts' } });
   });
 
   // FAILS ON THE OLD CODE at its precondition (the right code after 30 wrong ones was a 200, not a 429), and FAILS
@@ -311,7 +311,7 @@ describe('30 wrong codes per user per 15 minutes, from any address', () => {
       const s = await setup(token);
       assert.equal(s.status, 200, `round ${round}: ${JSON.stringify(s.body)}`);
       for (let i = 1; i <= CAP - 1; i += 1) assert.deepEqual(await enable(token, wrongCode(s.body.secret)), wrongAnswer, `round ${round}, wrong code ${i}`);
-      assert.deepEqual(await enable(token, wrongCode(s.body.secret)), { status: 400, body: { error: CANCELLED } }, `round ${round}`);
+      assert.deepEqual(await enable(token, wrongCode(s.body.secret)), { status: 400, body: { error: CANCELLED, code: 'auth.mfa_setup_cancelled' } }, `round ${round}`);
     }
     const s = await setup(token);
     assert.equal((await enable(token, rightCode(s.body.secret))).status, 429, 'precondition: 30 wrong codes (the cancels included) spent the budget');

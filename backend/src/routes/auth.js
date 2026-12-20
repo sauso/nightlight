@@ -17,6 +17,7 @@ import {
   generateBackupCodes, verifyAndConsumeBackupCode, backupCodesRemaining,
 } from '../lib/mfa.js';
 import { normalizePhoto } from '../lib/photo.js';
+import { sendError, sendCaught, apiErrorBody } from '../lib/apiError.js';
 import { knownLanguage } from '../lib/languages.js';
 import { asyncHandler } from '../lib/asyncHandler.js';
 import { createAccountThrottle } from '../lib/accountThrottle.js';
@@ -100,7 +101,12 @@ const PER_ACCOUNT_LIMIT = 20;
 // behind one proxy IP, tight enough to stop an untargeted spray.
 const PER_CLIENT_LIMIT = 100;
 
-const limiterMessage = { error: 'Too many attempts - please wait a few minutes and try again.' };
+// ONE body for every limit on guessing here (#1282 phase 4e): the per-account and per-client limiters, the cross-address
+// mfaUserLimiter, the confirmation route's limiter, setup's, the invite and pairing limiters, answerThrottled and the
+// invite redeem's hash cap. A limit with its own body would tell a guesser WHICH limit stopped them (for mfaUserLimiter:
+// that the cross-address bound kicked in), so none gets one; error-codes-phase4e.test.js pins them equal. The code is
+// RATE_LIMITED, as setup's limits send it, with the entry in `key`.
+const limiterMessage = apiErrorBody('auth.too_many_attempts', { code: 'RATE_LIMITED' });
 
 // ⚠️ ipKeyGenerator, not `req.ip` directly: express-rate-limit v7+ requires it so IPv6 clients are
 // keyed by subnet rather than by individual address, which a single client can rotate through freely.
@@ -408,7 +414,7 @@ const guestLimiter = rateLimit({
   legacyHeaders: false,
   skip: () => !isDemoModeActive(),
   keyGenerator: clientKey,
-  message: { error: 'Too many demo sign-ins - please wait a few minutes and try again.' },
+  message: apiErrorBody('auth.demo_sign_ins_limited', { code: 'RATE_LIMITED' }),
 });
 
 function userCount() {
@@ -459,9 +465,11 @@ function keepingAnAdmin(mutate) {
   })();
 }
 
-const LAST_ADMIN_MESSAGE = 'This is the only admin account. Make another account an admin first, then change this one.';
-// #1233: what /login answers for a disabled account whose password is right (see that route for why only then).
-const ACCOUNT_DISABLED_MESSAGE = 'This account is disabled. Ask an admin.';
+// The catalogue entry (lib/errorCatalogue.js) the three LastAdminError answers send: one text, one code.
+const LAST_ADMIN = 'auth.last_admin';
+// #1233: what /login answers for a disabled account whose password is right (see that route for why only then). The legacy
+// code is its own catalogue entry, so the answer stays `{ error, code: 'ACCOUNT_DISABLED' }` exactly.
+const ACCOUNT_DISABLED = 'ACCOUNT_DISABLED';
 
 function demoMaxGuests() {
   const configured = Number(process.env.DEMO_MAX_GUESTS ?? 25);
@@ -581,17 +589,17 @@ function signInAnswer(user, userAgent, ask) {
   return tvSignInAnswer(user, createSession(user.id, userAgent, { kind: 'tv', label: ask.label }));
 }
 
-// A TV's label from a request body: null when absent, the sanitised text (lib/tvPairing.js sanitiseLabel) when it is
-// a string, and undefined (with the 400 already sent) when it is anything else: a number or an object is a client bug,
-// not a name to guess at. Every route that takes a label (/device/start, /login with `tv: true`) uses this.
-function labelFromBody(body, res) {
+// A TV's label from a request body: `{ label: null }` when absent, `{ label: <the sanitised text> }` (lib/tvPairing.js
+// sanitiseLabel) when it is a string, and `{ refused: <catalogue key> }` when it is anything else: a number or an object
+// is a client bug, not a name to guess at. Every route that takes a label (/device/start, /login with `tv: true`) uses this.
+// ⚠️ IT SENDS NOTHING, the route does (#1282 phase 4e). It used to send the 400 itself and answer undefined; a helper that
+// answers data must never `return sendError(...)` (that returns `res`, a truthy object the route would read as a label
+// and carry on into the password compare and a session). So the refusal comes back as data, and the ROUTE sends and returns.
+function labelFromBody(body) {
   const label = body?.label;
-  if (label === undefined || label === null) return null;
-  if (typeof label !== 'string') {
-    res.status(400).json({ error: 'label must be text.' });
-    return undefined;
-  }
-  return sanitiseLabel(label);
+  if (label === undefined || label === null) return { label: null };
+  if (typeof label !== 'string') return { refused: 'auth.label_not_text' };
+  return { label: sanitiseLabel(label) };
 }
 
 // `{ tv: true, label }` on /login (#1237; design §6.3): the session it makes is a TV's, view-only. A client can only ask
@@ -599,16 +607,14 @@ function labelFromBody(body, res) {
 // change sends it, on /tv/pair), not to detecting a television. The boolean only, as for `invite: true`: `tv: "true"` or
 // `tv: 1` is a 400, never a guess, because guessing "ordinary" would give that client MORE than it asked for. Checked
 // before the password compare, so a malformed request costs no hash and is no guess (it says nothing about any account).
-// Answers { tv: false } or { tv: true, label }; null when it refused (the 400 already sent).
-function tvSignInAsk(body, res) {
+// Answers { tv: false } or { tv: true, label }, or { refused: <catalogue key> } for the route to send (it sends nothing
+// itself, for labelFromBody's reason above).
+function tvSignInAsk(body) {
   const tv = body?.tv;
   if (tv === undefined || tv === null || tv === false) return { tv: false };
-  if (tv !== true) {
-    res.status(400).json({ error: 'tv must be true or false.' });
-    return null;
-  }
-  const label = labelFromBody(body, res);
-  if (label === undefined) return null;
+  if (tv !== true) return { refused: 'auth.tv_flag_invalid' };
+  const { label, refused } = labelFromBody(body);
+  if (refused) return { refused };
   return { tv: true, label };
 }
 
@@ -668,12 +674,12 @@ router.get('/status', (req, res) => {
 router.post('/guest', guestLimiter, (req, res, next) => {
   if (!isDemoModeActive()) return next();
   const user = demoGuestByUsername.get(DEMO_GUEST_USERNAME);
-  if (!user) return res.status(404).json({ error: 'Demo guest is not available' });
+  if (!user) return sendError(res, 404, 'auth.demo_guest_unavailable');
 
   if (activeGuestCount.get(user.id).c >= demoMaxGuests()) {
     // 429 is intentional rather than 503: Cloudflare may replace a 5xx body, losing the calm,
     // actionable message the lobby and in-app auto-sign-in need to show.
-    return res.status(429).json({ error: 'The demo is full - try again in a few minutes.' });
+    return sendError(res, 429, 'auth.demo_full');
   }
 
   const sessionId = createSession(user.id, req.headers['user-agent']);
@@ -689,7 +695,7 @@ export function setupBlockedByExposedLoopback(exposed, address) {
 
 function refuseExposedLoopbackSetup(req, res) {
   if (!setupBlockedByExposedLoopback(isLoopbackExposed(), req.ip)) return false;
-  res.status(403).json({ error: 'Finish setup from a device on your home network, not through Tailscale.' });
+  sendError(res, 403, 'auth.setup_from_home_network');
   return true;
 }
 
@@ -700,7 +706,9 @@ function refuseExposedLoopbackSetup(req, res) {
 // True (and the 400 already sent) when it refused.
 function refusedUnusablePassword(res, password) {
   if (!passwordHash.isUnusablePassword(password)) return false;
-  res.status(400).json({ error: passwordHash.UNUSABLE_PASSWORD_MESSAGE });
+  // The entry's text is passwordHash.UNUSABLE_PASSWORD_MESSAGE word for word (error-catalogue.test.js holds the two equal):
+  // that export stays, because the PasswordUnusable error a hash refuses with carries it.
+  sendError(res, 400, 'auth.password_unusable');
   return true;
 }
 
@@ -716,21 +724,22 @@ function refusedNonTextField(res, { username, first_name, last_name }) {
     (first_name != null && typeof first_name !== 'string' ? 'first_name' : null) ||
     (last_name != null && typeof last_name !== 'string' ? 'last_name' : null);
   if (!bad) return false;
-  res.status(400).json({ error: `${bad} must be text.` });
+  // `field` is one of the three fixed names above, never anything the request typed.
+  sendError(res, 400, 'auth.field_not_text', { params: { field: bad } });
   return true;
 }
 
 // One-time: create the first admin account. Locked once any user exists.
 router.post('/setup', setupLimiter, asyncHandler(async (req, res) => {
   if (userCount() > 0) {
-    return res.status(400).json({ error: 'Setup already completed' });
+    return sendError(res, 400, 'auth.setup_already_completed');
   }
   // Refuse before the costly hash, but preserve the existing completed-setup answer above.
   if (refuseExposedLoopbackSetup(req, res)) return;
   const { username, password, first_name, last_name } = req.body || {};
   // As in PUT /me/password (#1093/#1095), a malformed body gets this route's 400 before hashing.
   if (!username || typeof password !== 'string' || password.length < 8) {
-    return res.status(400).json({ error: 'Username and an 8+ character password are required' });
+    return sendError(res, 400, 'auth.username_password_required');
   }
   if (refusedUnusablePassword(res, password)) return;
   if (refusedNonTextField(res, { username, first_name, last_name })) return;
@@ -740,7 +749,7 @@ router.post('/setup', setupLimiter, asyncHandler(async (req, res) => {
   // hashes. It was impossible while the hash was synchronous. Re-check straight before the insert (no
   // await between here and the INSERT) so two simultaneous setups cannot both create an admin.
   if (userCount() > 0) {
-    return res.status(400).json({ error: 'Setup already completed' });
+    return sendError(res, 400, 'auth.setup_already_completed');
   }
   // The flag can turn on while hashing yields; check again with no await before the INSERT.
   if (refuseExposedLoopbackSetup(req, res)) return;
@@ -782,7 +791,8 @@ const DUMMY_HASH = bcrypt.hashSync('timing-equalizer', 10);
 // "any 401 = signed out" handling is right (unlike the wrong-confirmation 400s of #697).
 function signInEnded(req, res) {
   if (isLiveSessionId(req.user?.sid)) return false;
-  res.status(401).json({ error: 'Invalid or expired session' });
+  // The same entry as every refusal in middleware/auth.js: one body for "this session is over", wherever it is noticed.
+  sendError(res, 401, 'auth.session_invalid');
   return true;
 }
 
@@ -796,7 +806,7 @@ const callerRole = db.prepare('SELECT role FROM users WHERE id = ?');
 function adminRightsEnded(req, res) {
   if (signInEnded(req, res)) return true;
   if (callerRole.get(req.user.id)?.role === 'admin') return false;
-  res.status(403).json({ error: 'Admin access required' });
+  sendError(res, 403, 'auth.admin_required');
   return true;
 }
 
@@ -811,9 +821,9 @@ function accountDisabledOrGone(userId) {
 
 router.post('/login', loginLimiter, asyncHandler(async (req, res) => {
   const { username, password } = req.body || {};
-  // #1237: a TV's sign-in (`tv: true`), checked before the compare (see tvSignInAsk).
-  const tvAsk = tvSignInAsk(req.body, res);
-  if (!tvAsk) return;
+  // #1237: a TV's sign-in (`tv: true`), checked before the compare (see tvSignInAsk, which only says why; the 400 is sent here).
+  const tvAsk = tvSignInAsk(req.body);
+  if (tvAsk.refused) return sendError(res, 400, tvAsk.refused);
   const user =
     typeof username === 'string' ? db.prepare('SELECT * FROM users WHERE username = ?').get(username) : null;
   const hashToCheck = user ? user.password_hash : DUMMY_HASH;
@@ -836,7 +846,9 @@ router.post('/login', loginLimiter, asyncHandler(async (req, res) => {
   );
   if (attempt.throttled) return answerThrottled(res, attempt.retryAfterSec);
   if (!attempt.ok) {
-    return res.status(401).json({ error: 'Incorrect username or password' });
+    // ONE entry for an unknown name, a wrong password and an account still waiting on its invite (and the race just below),
+    // so the code, like the text, says nothing about which names exist (#1282 phase 4e; error-codes-phase4e.test.js).
+    return sendError(res, 401, 'auth.wrong_credentials');
   }
   // The compare yields, long enough for the row to change under it, so everything below decides from the
   // row as it is NOW (`current`), never from `user` as it was read before the await:
@@ -847,7 +859,7 @@ router.post('/login', loginLimiter, asyncHandler(async (req, res) => {
   //     the second factor (review of #720, verified by running).
   const current = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id);
   if (!current || current.password_hash !== user.password_hash) {
-    return res.status(401).json({ error: 'Incorrect username or password' });
+    return sendError(res, 401, 'auth.wrong_credentials');
   }
   // #1233: a disabled account, told so, but ONLY now that its password has verified (the owner's decision for #1233).
   // Everything before this line is exactly what any other account goes through: the same compare, the same throttle
@@ -860,7 +872,7 @@ router.post('/login', loginLimiter, asyncHandler(async (req, res) => {
   // #261-style re-read above).
   // Before the two-factor branch: a disabled account gets no MFA token either.
   if (current.disabled !== 0) {
-    return res.status(403).json({ error: ACCOUNT_DISABLED_MESSAGE, code: 'ACCOUNT_DISABLED' });
+    return sendError(res, 403, ACCOUNT_DISABLED);
   }
   // Password is correct. If the account has two-factor on, don't issue a session yet — hand back a
   // short-lived token the client exchanges at /login/mfa after the second step.
@@ -878,17 +890,19 @@ router.post('/login/mfa', mfaLimiter, asyncHandler(async (req, res) => {
   try {
     payload = jwt.verify(mfaToken, JWT_SECRET, { algorithms: ['HS256'] });
   } catch {
-    return res.status(401).json({ error: 'This verification step expired — please sign in again.' });
+    return sendError(res, 401, 'auth.mfa_step_expired');
   }
-  if (payload.purpose !== 'mfa') return res.status(401).json({ error: 'Invalid verification token' });
+  // The five refusals of a token that verified but cannot finish a sign-in (here, and after the backup-code compare below)
+  // all send `auth.mfa_token_invalid`: one text, so one code, or the code would say which of the five it was (#1282 4e).
+  if (payload.purpose !== 'mfa') return sendError(res, 401, 'auth.mfa_token_invalid');
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(payload.id);
-  if (!user || !user.mfa_enabled) return res.status(401).json({ error: 'Invalid verification token' });
+  if (!user || !user.mfa_enabled) return sendError(res, 401, 'auth.mfa_token_invalid');
   // #1094 (Codex plan review C1): an MFA token minted before the account was made pending must not finish a sign-in.
   // The same answer as a token for an account that no longer exists.
-  if (user.password_set !== 1) return res.status(401).json({ error: 'Invalid verification token' });
+  if (user.password_set !== 1) return sendError(res, 401, 'auth.mfa_token_invalid');
   // #1233: nor for a disabled account (an MFA token minted before the disable lives 5 minutes). The same answer again,
   // so the second step says nothing /login did not.
-  if (user.disabled !== 0) return res.status(401).json({ error: 'Invalid verification token' });
+  if (user.disabled !== 0) return sendError(res, 401, 'auth.mfa_token_invalid');
 
   // Try the authenticator code first, then fall back to consuming a one-time backup code.
   //
@@ -918,14 +932,14 @@ router.post('/login/mfa', mfaLimiter, asyncHandler(async (req, res) => {
         .run(result.hashesJson, user.id, user.mfa_backup_codes ?? null).changes === 1;
     }
   }
-  if (!ok) return res.status(401).json({ error: 'Incorrect code' });
+  if (!ok) return sendError(res, 401, 'auth.mfa_code_wrong');
 
   // #1233 (Codex plan review, High): the backup-code compare above yields to the hash worker, long enough for an admin
   // to disable the account while it runs. The disable deletes the account's sessions, so a session made after it would
   // be a sign-in that outlived the disable. The row is read again here, with NO await between this check and
   // createSession, and a disabled account (or one removed meanwhile, whose session insert would fail its foreign key)
   // gets the same answer as above. The code is spent either way, the safe direction (as for the step claim above).
-  if (accountDisabledOrGone(user.id)) return res.status(401).json({ error: 'Invalid verification token' });
+  if (accountDisabledOrGone(user.id)) return sendError(res, 401, 'auth.mfa_token_invalid');
   // #1237: a TV's sign-in is whatever /login put in the VERIFIED token (signMfaToken), never this request's body, so the
   // second step cannot turn a TV's sign-in into an ordinary one. The label is sanitised again: cheap, and it keeps the
   // rule in one function whatever a future token carries.
@@ -955,7 +969,7 @@ router.post('/logout', requireAuth, (req, res) => {
 // missing `kind` as an ordinary session.
 router.get('/me', requireAuth, (req, res) => {
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
-  if (!user) return res.status(404).json({ error: 'User not found' });
+  if (!user) return sendError(res, 404, 'auth.user_not_found');
   const me = { ...toPublicUser(user), role: req.user.role };
   res.json(isTvRequest(req) ? { ...me, kind: 'tv' } : me);
 });
@@ -1009,9 +1023,9 @@ const revokeSession = db.transaction((sessionId, userId) => {
 // Terminate a session - your own, or (admins only) anyone's.
 router.delete('/sessions/:id', requireAuth, (req, res) => {
   const session = db.prepare('SELECT * FROM sessions WHERE id = ?').get(req.params.id);
-  if (!session) return res.status(404).json({ error: 'Session not found' });
+  if (!session) return sendError(res, 404, 'auth.session_not_found');
   if (session.user_id !== req.user.id && req.user.role !== 'admin') {
-    return res.status(403).json({ error: 'Not allowed' });
+    return sendError(res, 403, 'auth.not_allowed');
   }
   revokeSession(req.params.id, session.user_id);
   res.status(204).end();
@@ -1038,7 +1052,7 @@ router.post('/users', requireAuth, requireAdmin, asyncHandler(async (req, res) =
   const { username, password, role, first_name, last_name } = req.body || {};
   // As in PUT /me/password (#1093/#1095), a malformed body gets this route's 400 before hashing.
   if (!username || typeof password !== 'string' || password.length < 8) {
-    return res.status(400).json({ error: 'Username and an 8+ character password are required' });
+    return sendError(res, 400, 'auth.username_password_required');
   }
   if (refusedUnusablePassword(res, password)) return;
   if (refusedNonTextField(res, { username, first_name, last_name })) return;
@@ -1048,9 +1062,10 @@ router.post('/users', requireAuth, requireAdmin, asyncHandler(async (req, res) =
   const password_hash = await passwordHash.hash(password, 10);
   if (adminRightsEnded(req, res)) return;
   const existing = db.prepare('SELECT id FROM users WHERE username = ?').get(username);
-  if (existing) return res.status(400).json({ error: 'That username is already taken' });
+  if (existing) return sendError(res, 400, 'auth.username_taken');
   let photo;
-  try { photo = normalizePhoto(req.body?.photo, null); } catch (e) { return res.status(400).json({ error: e.message }); }
+  // lib/photo.js refuses with a CatalogueError, which sendCaught answers with its own code (and any other throw as its message).
+  try { photo = normalizePhoto(req.body?.photo, null); } catch (e) { return sendCaught(res, 400, e); }
   const id = uuid();
   db.prepare(
     'INSERT INTO users (id, username, password_hash, role, first_name, last_name, photo) VALUES (?, ?, ?, ?, ?, ?, ?)'
@@ -1090,32 +1105,32 @@ router.put('/users/:id', requireAuth, requireAdmin, asyncHandler(async (req, res
       ? await passwordHash.hash(submittedPassword, 10)
       : null;
   const existing = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
-  if (!existing) return res.status(404).json({ error: 'User not found' });
+  if (!existing) return sendError(res, 404, 'auth.user_not_found');
 
   const { username, role, first_name, last_name, password } = req.body || {};
   if (username !== undefined && !username.trim()) {
-    return res.status(400).json({ error: 'Username cannot be empty' });
+    return sendError(res, 400, 'auth.username_empty');
   }
   if (username && username !== existing.username) {
     const taken = db.prepare('SELECT id FROM users WHERE username = ? AND id != ?').get(username, req.params.id);
-    if (taken) return res.status(400).json({ error: 'That username is already taken' });
+    if (taken) return sendError(res, 400, 'auth.username_taken');
   }
   // As in PUT /me/password (#1093/#1095), refuse a non-text body with this 400 before hashing or writing.
   if (password !== undefined && (typeof password !== 'string' || (password !== '' && password.length < 8))) {
-    return res.status(400).json({ error: 'Password must be at least 8 characters' });
+    return sendError(res, 400, 'auth.password_too_short');
   }
   if (refusedUnusablePassword(res, password)) return;
   // #1094 (Opus plan review H1): an account still waiting on its invite is never made an admin, or whoever holds the
   // link would choose an admin's password. Allowed when this same request sets a password: the account then stops
   // being pending and its invites are deleted in the same transaction (below), so no link is left to use.
   if (role === 'admin' && existing.password_set !== 1 && !password) {
-    return res.status(400).json({ error: PENDING_CANNOT_BE_ADMIN });
+    return sendError(res, 400, PENDING_CANNOT_BE_ADMIN);
   }
 
   // Every nonempty password has a precomputed newHash after validation; the await fallback is unreachable.
   const password_hash = password ? (newHash ?? (await passwordHash.hash(password, 10))) : existing.password_hash;
   let photo;
-  try { photo = normalizePhoto(req.body?.photo, existing.photo); } catch (e) { return res.status(400).json({ error: e.message }); }
+  try { photo = normalizePhoto(req.body?.photo, existing.photo); } catch (e) { return sendCaught(res, 400, e); }
   // After the last await above, before any write (see adminRightsEnded).
   if (adminRightsEnded(req, res)) return;
 
@@ -1162,7 +1177,7 @@ router.put('/users/:id', requireAuth, requireAdmin, asyncHandler(async (req, res
       }
     });
   } catch (e) {
-    if (e instanceof LastAdminError) return res.status(409).json({ error: LAST_ADMIN_MESSAGE });
+    if (e instanceof LastAdminError) return sendError(res, 409, LAST_ADMIN);
     throw e;
   }
   // After the transaction, so a refused (rolled-back) change leaves it alone: a new password also empties the
@@ -1182,9 +1197,9 @@ router.put('/users/:id', requireAuth, requireAdmin, asyncHandler(async (req, res
 router.put('/me', requireAuth, (req, res) => {
   const { first_name, last_name } = req.body || {};
   const existing = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
-  if (!existing) return res.status(404).json({ error: 'User not found' });
+  if (!existing) return sendError(res, 404, 'auth.user_not_found');
   let photo;
-  try { photo = normalizePhoto(req.body?.photo, existing.photo); } catch (e) { return res.status(400).json({ error: e.message }); }
+  try { photo = normalizePhoto(req.body?.photo, existing.photo); } catch (e) { return sendCaught(res, 400, e); }
   // #1282, the language, three cases and nothing else:
   //   absent (undefined)  leave it. An older client that sends only its names must not reset a choice it cannot see.
   //   null or ''          clear it: the person follows the household's language again.
@@ -1198,7 +1213,8 @@ router.put('/me', requireAuth, (req, res) => {
     language = null;
   } else if (askedLanguage !== undefined) {
     language = knownLanguage(askedLanguage);
-    if (!language) return res.status(400).json({ error: 'That language is not available' });
+    // The same entry PUT /api/settings sends for the household's language (routes/settings.js): one text, one code.
+    if (!language) return sendError(res, 400, 'settings.language_unavailable');
   }
   db.prepare('UPDATE users SET first_name = ?, last_name = ?, photo = ?, language = ? WHERE id = ?').run(
     first_name !== undefined ? first_name?.trim() || null : existing.first_name,
@@ -1217,14 +1233,14 @@ router.put('/me/password', requireAuth, sessionActionLimiter, asyncHandler(async
   // #1093, Codex plan review 2026-11-17: an array can pass the length check and reach the hash worker (#1095 review).
   // Keep this inside the handler: sessionActionLimiter must still count malformed requests.
   if (typeof new_password !== 'string' || new_password.length < 8) {
-    return res.status(400).json({ error: 'New password must be at least 8 characters' });
+    return sendError(res, 400, 'auth.new_password_too_short');
   }
   // #1093, Codex plan review 2026-11-17: reject an unusable NEW password before spending a password guess.
   if (refusedUnusablePassword(res, new_password)) return;
   // #1093, Codex plan review 2026-11-17 (#1095 review): non-string CURRENT input is malformed, not a guess.
   // It gets the existing wrong-password 400 without entering sessionThrottle or the hash worker.
   if (typeof current_password !== 'string') {
-    return res.status(400).json({ error: 'Current password is incorrect' });
+    return sendError(res, 400, 'auth.current_password_wrong');
   }
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
   const attempt = await throttledPasswordCheck(
@@ -1238,7 +1254,7 @@ router.put('/me/password', requireAuth, sessionActionLimiter, asyncHandler(async
     // token and sends the person to the sign-in form. Here the sign-in is fine (requireAuth just passed) and
     // only the typed confirmation is wrong, so a typo must show a message next to the field, not sign them out.
     // 400 matches the other validation errors on this route; 403 is left to role gates and the demo marker.
-    return res.status(400).json({ error: 'Current password is incorrect' });
+    return sendError(res, 400, 'auth.current_password_wrong');
   }
   const password_hash = await passwordHash.hash(new_password, 10);
   if (signInEnded(req, res)) return;
@@ -1252,7 +1268,7 @@ router.put('/me/password', requireAuth, sessionActionLimiter, asyncHandler(async
   const swapped = db
     .prepare('UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?')
     .run(password_hash, req.user.id, user.password_hash);
-  if (swapped.changes !== 1) return res.status(400).json({ error: 'Current password is incorrect' });
+  if (swapped.changes !== 1) return sendError(res, 400, 'auth.current_password_wrong');
   // Sign every other device out. Changing your password is exactly the move someone
   // makes when a logged-in device is lost or no longer trusted - leaving those
   // sessions valid for the rest of their lifetime (SESSION_TTL_DAYS) would defeat the point.
@@ -1298,14 +1314,15 @@ function resumablePendingSecret(u) {
   return u && !u.mfa_enabled && u.mfa_secret && !isLegacySecret(u.mfa_secret) ? u.mfa_secret : null;
 }
 
-// The set-up route's answers after an await (the first check keeps its literal text, the same words).
-const SETUP_ALREADY_ON = 'Two-factor is already on. Turn it off first to re-enrol.';
+// The set-up route's answers, as catalogue keys (#1282 phase 4e). "Already on" is the route's first check too, the same
+// entry: one text, one code.
+const SETUP_ALREADY_ON = 'auth.mfa_already_on_reenrol';
 // The answer when the row changed under an in-flight set-up (see the end of the route). Not "already on": the
 // account is still off, so that text would send the person looking for a switch that is not there.
-const SETUP_CHANGED_MEANWHILE = 'The set-up was changed meanwhile, on this or another device. Try again.';
-// The same text /me/mfa/disable answers for a wrong confirmation password, on purpose (one message for one
-// mistake). Held in a constant rather than repeated as a literal line.
-const WRONG_CONFIRMATION_PASSWORD = 'Password is incorrect';
+const SETUP_CHANGED_MEANWHILE = 'auth.mfa_setup_changed';
+// The same entry /me/mfa/disable answers for a wrong confirmation password, on purpose (one message for one
+// mistake).
+const WRONG_CONFIRMATION_PASSWORD = 'auth.password_wrong';
 
 // Begin enrolment: generate + stash a secret (still disabled) and return the QR + manual key. The
 // secret only becomes active once a code is confirmed at /me/mfa/enable.
@@ -1336,7 +1353,7 @@ const WRONG_CONFIRMATION_PASSWORD = 'Password is incorrect';
 // call is counted (each one checks the password), including the "already on" refusal, as disable counts its own.
 router.post('/me/mfa/setup', requireAuth, sessionActionLimiter, asyncHandler(async (req, res) => {
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
-  if (user.mfa_enabled) return res.status(400).json({ error: 'Two-factor is already on. Turn it off first to re-enrol.' });
+  if (user.mfa_enabled) return sendError(res, 400, SETUP_ALREADY_ON);
   // The same compare /me/mfa/disable uses (the worker-thread bcrypt of #548), under the same per-account throttle.
   // Input hygiene: String() also accepted an array around the real password or a number matching a numeric
   // password. Other types now miss like a missing field: same compare cost, counted failure, status and message.
@@ -1348,7 +1365,7 @@ router.post('/me/mfa/setup', requireAuth, sessionActionLimiter, asyncHandler(asy
   );
   if (attempt.throttled) return answerThrottled(res, attempt.retryAfterSec);
   if (!attempt.ok) {
-    return res.status(400).json({ error: WRONG_CONFIRMATION_PASSWORD });
+    return sendError(res, 400, WRONG_CONFIRMATION_PASSWORD);
   }
   // After the await and before the write below (see signInEnded).
   if (signInEnded(req, res)) return;
@@ -1375,7 +1392,7 @@ router.post('/me/mfa/setup', requireAuth, sessionActionLimiter, asyncHandler(asy
       .run(secret, user.id, user.mfa_secret);
     if (stored.changes !== 1) {
       const current = db.prepare('SELECT mfa_enabled FROM users WHERE id = ?').get(user.id);
-      return res.status(400).json({ error: !current || current.mfa_enabled ? SETUP_ALREADY_ON : SETUP_CHANGED_MEANWHILE });
+      return sendError(res, 400, !current || current.mfa_enabled ? SETUP_ALREADY_ON : SETUP_CHANGED_MEANWHILE);
     }
     // The rotated-away secret's count goes with it (same reason as in /me/mfa/disable). The count would start again
     // at the next wrong code anyway (the secret differs); this only drops the old plaintext from memory.
@@ -1391,8 +1408,8 @@ router.post('/me/mfa/setup', requireAuth, sessionActionLimiter, asyncHandler(asy
   // a device signed out during the awaits gets no secret.
   if (signInEnded(req, res)) return;
   const now = db.prepare('SELECT mfa_enabled, mfa_secret FROM users WHERE id = ?').get(user.id);
-  if (!now || now.mfa_enabled) return res.status(400).json({ error: SETUP_ALREADY_ON });
-  if (now.mfa_secret !== secret) return res.status(400).json({ error: SETUP_CHANGED_MEANWHILE });
+  if (!now || now.mfa_enabled) return sendError(res, 400, SETUP_ALREADY_ON);
+  if (now.mfa_secret !== secret) return sendError(res, 400, SETUP_CHANGED_MEANWHILE);
   res.json(resume ? { secret, otpauth_uri: uri, qr, resumed: true } : { secret, otpauth_uri: uri, qr });
 }));
 
@@ -1409,8 +1426,7 @@ const mfaEnableInFlight = new Set();
 // refusal here, never 401 (#697: that would sign the person out). The set-up card still offers Continue set-up and
 // Start over until the page reloads, and either one now makes a new key ("There was no set-up to continue" for the
 // first), so the text names both. The phone's clock is the usual reason a real person's codes keep failing.
-const MFA_ENABLE_CANCELLED =
-  "Too many wrong codes, so this set-up was cancelled. Choose Continue set-up or Start over to get a new key (also check your phone's clock).";
+const MFA_ENABLE_CANCELLED = 'auth.mfa_setup_cancelled';
 // The cancel. A compare-and-set on the secret that was guessed against (`IS ?`), with two-factor still off, as on
 // the enable write below. Nothing awaits between the read of `user` and this statement today, so the compare
 // cannot lose: it is defence in depth for the day an await is added, so a cancel can never clear a newer set-up's
@@ -1425,8 +1441,8 @@ const cancelPendingSetup = db.prepare(
 router.post('/me/mfa/enable', requireAuth, mfaEnableUserLimiter, asyncHandler(async (req, res) => {
   const { code } = req.body || {};
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
-  if (user.mfa_enabled) return res.status(400).json({ error: 'Two-factor is already on.' });
-  if (!user.mfa_secret) return res.status(400).json({ error: 'Start setup first.' });
+  if (user.mfa_enabled) return sendError(res, 400, 'auth.mfa_already_on');
+  if (!user.mfa_secret) return sendError(res, 400, 'auth.mfa_setup_first');
   if (!verifyToken(user.mfa_secret, code)) {
     // A wrong code: the one kind of request either bound counts (see the comment above mfaEnableUserLimiter).
     // Counted with NO await between the read of `user` above and the cancel below, so requests sent at once
@@ -1448,12 +1464,13 @@ router.post('/me/mfa/enable', requireAuth, mfaEnableUserLimiter, asyncHandler(as
       // at 10 or more and the next wrong code tries the cancel again.
       cancelPendingSetup.run(user.id, user.mfa_secret);
       mfaEnableWrongCodes.delete(user.id);
-      return res.status(400).json({ error: MFA_ENABLE_CANCELLED });
+      return sendError(res, 400, MFA_ENABLE_CANCELLED);
     }
-    return res.status(400).json({ error: "That code didn't match — check your authenticator app and try again." });
+    return sendError(res, 400, 'auth.mfa_code_mismatch');
   }
-  // Checked and taken with no await in between, released whatever happens (finally).
-  if (mfaEnableInFlight.has(user.id)) return res.status(400).json({ error: 'Two-factor is already on.' });
+  // Checked and taken with no await in between, released whatever happens (finally). The same entry as the first check
+  // above, as the text always was: a losing request is told what a serial second request would have been told.
+  if (mfaEnableInFlight.has(user.id)) return sendError(res, 400, 'auth.mfa_already_on');
   mfaEnableInFlight.add(user.id);
   try {
     const { codes, hashesJson } = await generateBackupCodes();
@@ -1469,7 +1486,7 @@ router.post('/me/mfa/enable', requireAuth, mfaEnableUserLimiter, asyncHandler(as
     const enabled = db
       .prepare('UPDATE users SET mfa_enabled = 1, mfa_backup_codes = ? WHERE id = ? AND mfa_enabled = 0 AND mfa_secret IS ?')
       .run(hashesJson, user.id, user.mfa_secret);
-    if (enabled.changes !== 1) return res.status(400).json({ error: 'Start setup first.' });
+    if (enabled.changes !== 1) return sendError(res, 400, 'auth.mfa_setup_first');
     // Two-factor is on, so nothing is pending and its wrong-code count can go. Tidiness, not a rule anything
     // depends on: a later set-up has a new secret, whose count starts at 0 anyway (so no test pins this line).
     mfaEnableWrongCodes.delete(user.id);
@@ -1495,7 +1512,7 @@ router.post('/me/mfa/disable', requireAuth, sessionActionLimiter, asyncHandler(a
   if (attempt.throttled) return answerThrottled(res, attempt.retryAfterSec);
   if (!attempt.ok) {
     // 400 not 401, same reason as /me/password above (#697): a mistyped confirmation must not sign the person out.
-    return res.status(400).json({ error: 'Password is incorrect' });
+    return sendError(res, 400, WRONG_CONFIRMATION_PASSWORD);
   }
   if (signInEnded(req, res)) return;
   db.prepare('UPDATE users SET mfa_enabled = 0, mfa_secret = NULL, mfa_backup_codes = NULL, mfa_last_step = NULL WHERE id = ?').run(user.id);
@@ -1508,7 +1525,7 @@ router.post('/me/mfa/disable', requireAuth, sessionActionLimiter, asyncHandler(a
 // for the last admin is handled out-of-band by the console reset script (see docs/mfa.md).
 router.delete('/users/:id/mfa', requireAuth, requireAdmin, (req, res) => {
   const u = db.prepare('SELECT id FROM users WHERE id = ?').get(req.params.id);
-  if (!u) return res.status(404).json({ error: 'User not found' });
+  if (!u) return sendError(res, 404, 'auth.user_not_found');
   db.prepare('UPDATE users SET mfa_enabled = 0, mfa_secret = NULL, mfa_backup_codes = NULL, mfa_last_step = NULL WHERE id = ?').run(req.params.id);
   // And the in-memory per-user second-step budget, so a user locked out by it can sign in again once they
   // re-enrol (see resetMfaUserLimit).
@@ -1518,7 +1535,7 @@ router.delete('/users/:id/mfa', requireAuth, requireAdmin, (req, res) => {
 
 router.delete('/users/:id', requireAuth, requireAdmin, (req, res) => {
   if (req.params.id === req.user.id) {
-    return res.status(400).json({ error: "You can't remove your own account" });
+    return sendError(res, 400, 'auth.cannot_remove_self');
   }
   // #441, defence in depth: today this can never actually fire. The self-delete guard above and the
   // fact that requireAdmin re-checks the LIVE role on every request (issue #261) already mean the
@@ -1539,7 +1556,7 @@ router.delete('/users/:id', requireAuth, requireAdmin, (req, res) => {
       db.prepare('DELETE FROM users WHERE id = ?').run(req.params.id);
     });
   } catch (e) {
-    if (e instanceof LastAdminError) return res.status(409).json({ error: LAST_ADMIN_MESSAGE });
+    if (e instanceof LastAdminError) return sendError(res, 409, LAST_ADMIN);
     throw e;
   }
   // A removed account must not leave its confirmation-route state behind in memory (review, Codex).
@@ -1573,13 +1590,13 @@ const setDisabled = db.prepare('UPDATE users SET disabled = ? WHERE id = ?');
 router.put('/users/:id/disabled', requireAuth, requireAdmin, (req, res) => {
   const disabled = req.body?.disabled;
   if (typeof disabled !== 'boolean') {
-    return res.status(400).json({ error: 'disabled must be true or false.' });
+    return sendError(res, 400, 'auth.disabled_flag_invalid');
   }
   if (disabled && req.params.id === req.user.id) {
-    return res.status(400).json({ error: "You can't disable your own account" });
+    return sendError(res, 400, 'auth.cannot_disable_self');
   }
   const existing = db.prepare('SELECT id FROM users WHERE id = ?').get(req.params.id);
-  if (!existing) return res.status(404).json({ error: 'User not found' });
+  if (!existing) return sendError(res, 404, 'auth.user_not_found');
   try {
     keepingAnAdmin(() => {
       setDisabled.run(disabled ? 1 : 0, req.params.id);
@@ -1595,7 +1612,7 @@ router.put('/users/:id/disabled', requireAuth, requireAdmin, (req, res) => {
       }
     });
   } catch (e) {
-    if (e instanceof LastAdminError) return res.status(409).json({ error: LAST_ADMIN_MESSAGE });
+    if (e instanceof LastAdminError) return sendError(res, 409, LAST_ADMIN);
     throw e;
   }
   const row = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
@@ -1633,15 +1650,19 @@ const INVITE_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 // ONE answer for every invite that cannot be used: unknown, expired, already used, revoked, malformed, or one whose
 // account is no longer a pending caregiver or is disabled (#1233). Same status, same body, about the same work, so nothing tells a
 // guesser which of those it was (no enumeration). A machine-readable code, not a sentence: the page words it.
+// ⚠️ NOT a catalogue entry, on purpose (#1282 phase 4e), and neither are INVITE_IN_PROGRESS, PAIR_INVALID, PAIR_BUSY and
+// TV_LIMIT below: `error` already IS the token the browser keys on (the invite page, PairTv.jsx), and an open page on an
+// older bundle or the TV screen matches on it; adding a code would change nothing a person reads. error-catalogue.test.js
+// exempts exactly these five by name, and error-codes-phase4e.test.js pins each body to its literal.
 const INVITE_INVALID = { error: 'invite_invalid' };
 // How long the Users list keeps saying an invite was accepted ("joined", L7). Not a security rule: long enough for an
 // admin to notice, short enough not to clutter the list.
 const INVITE_ACCEPTED_SHOWN_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const INVITE_CAREGIVER_ONLY = 'An invite can only create a caregiver account. Create an admin with a password.';
-const PENDING_CANNOT_BE_ADMIN =
-  'This account has not chosen its password yet, so it cannot be an admin. Set a password for it in the same change, or wait until the invite is used.';
+// Catalogue keys (lib/errorCatalogue.js holds the English).
+const INVITE_CAREGIVER_ONLY = 'auth.invite_caregiver_only';
+const PENDING_CANNOT_BE_ADMIN = 'auth.pending_cannot_be_admin';
 
 // The UTC 'YYYY-MM-DD HH:MM:SS' text SQLite's datetime('now') writes, so invite times compare as text with each other
 // and read like every other time in this API (sessions, users). Taken from the JavaScript clock rather than SQLite's
@@ -1815,16 +1836,16 @@ async function createInvitedUser(req, res) {
   // Both at once is a client bug, not a choice to guess at. An empty or null password means "none" (a form that left
   // the field blank).
   if (password !== undefined && password !== null && password !== '') {
-    return res.status(400).json({ error: 'Send either a password or invite: true, not both.' });
+    return sendError(res, 400, 'auth.invite_password_conflict');
   }
   if (typeof username !== 'string' || !username.trim()) {
-    return res.status(400).json({ error: 'A username is required' });
+    return sendError(res, 400, 'auth.username_required');
   }
   if (role !== undefined && role !== null && role !== 'caregiver') {
-    return res.status(400).json({ error: INVITE_CAREGIVER_ONLY });
+    return sendError(res, 400, INVITE_CAREGIVER_ONLY);
   }
   if (!optionalText(first_name) || !optionalText(last_name)) {
-    return res.status(400).json({ error: 'First and last name must be text' });
+    return sendError(res, 400, 'auth.names_not_text');
   }
   // The account still needs a password_hash (NOT NULL). A real bcrypt hash of 32 random bytes nobody ever sees, never
   // '': it can never match anything typed at /login (which also refuses a pending account outright), and the redeem
@@ -1832,9 +1853,9 @@ async function createInvitedUser(req, res) {
   const placeholder = await passwordHash.hash(randomBytes(32).toString('base64url'), 10);
   if (adminRightsEnded(req, res)) return;
   const existing = db.prepare('SELECT id FROM users WHERE username = ?').get(username);
-  if (existing) return res.status(400).json({ error: 'That username is already taken' });
+  if (existing) return sendError(res, 400, 'auth.username_taken');
   let photo;
-  try { photo = normalizePhoto(req.body?.photo, null); } catch (e) { return res.status(400).json({ error: e.message }); }
+  try { photo = normalizePhoto(req.body?.photo, null); } catch (e) { return sendCaught(res, 400, e); }
   const id = uuid();
   // ONE transaction (M1): never an account without its invite, nor an invite without its account.
   const invite = db.transaction(() => {
@@ -1853,9 +1874,9 @@ async function createInvitedUser(req, res) {
 // it was pending, that is the admin choosing, on this version, to hand the account to whoever opens the new link.
 router.post('/users/:id/invite', requireAuth, requireAdmin, (req, res) => {
   const user = db.prepare('SELECT id, role, password_set, password_hash FROM users WHERE id = ?').get(req.params.id);
-  if (!user) return res.status(404).json({ error: 'User not found' });
+  if (!user) return sendError(res, 404, 'auth.user_not_found');
   if (user.password_set !== 0 || user.role !== 'caregiver') {
-    return res.status(400).json({ error: 'Only a caregiver account that has not chosen its password yet can be sent a new invite.' });
+    return sendError(res, 400, 'auth.invite_not_pending');
   }
   const invite = db.transaction(() => {
     revokeUnusedInvites.run(user.id);
@@ -1869,7 +1890,7 @@ router.post('/users/:id/invite', requireAuth, requireAdmin, (req, res) => {
 // practice).
 router.delete('/users/:id/invite', requireAuth, requireAdmin, (req, res) => {
   const user = db.prepare('SELECT id FROM users WHERE id = ?').get(req.params.id);
-  if (!user) return res.status(404).json({ error: 'User not found' });
+  if (!user) return sendError(res, 404, 'auth.user_not_found');
   const { changes } = revokeUnusedInvites.run(user.id);
   res.json({ ok: true, revoked: changes });
 });
@@ -1917,7 +1938,7 @@ router.post('/invite/redeem', inviteLimiter, asyncHandler(async (req, res) => {
   if (!invite) return res.status(404).json(INVITE_INVALID);
   // The same 8-character rule as creating an account. Refused before anything is written, so the invite still works.
   if (typeof password !== 'string' || password.length < 8) {
-    return res.status(400).json({ error: 'Choose a password of at least 8 characters' });
+    return sendError(res, 400, 'auth.invite_password_too_short');
   }
   // Before either slot is taken, and before anything is written, so the invite still works (see the bounds above).
   if (refusedUnusablePassword(res, password)) return;
@@ -2305,8 +2326,8 @@ const claimPairing = db.transaction((deviceHash, userAgent) => {
 // signed-in phone): a `.ts.net` name says which tailnet this is, so it is never put in an answer nobody signed in for.
 // Additive: an older TV screen ignores the field and keeps using its own address.
 router.post('/device/start', pairStartLimiter, (req, res) => {
-  const label = labelFromBody(req.body, res);
-  if (label === undefined) return;
+  const { label, refused } = labelFromBody(req.body);
+  if (refused) return sendError(res, 400, refused);
   purgeDeadPairings.run(utcText(Date.now()));
   const started = startPairing(label, clientBucketKey(req), describeDevice(req.headers['user-agent']));
   if (!started) return res.status(429).json(PAIR_BUSY);

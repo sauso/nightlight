@@ -94,7 +94,7 @@ describe('PUT /cameras/:id/assign as a caregiver (admin-only since #552)', () =>
   test('is refused with requireAdmin\'s 403, and the camera stays assigned', async () => {
     const r = await unassign(caregiverToken);
     assert.equal(r.status, 403, `expected 403, got ${r.status} ${JSON.stringify(r.body)}`);
-    assert.deepEqual(r.body, { error: 'Admin access required' });
+    assert.deepEqual(r.body, { error: 'Admin access required', code: 'auth.admin_required' });
     assert.equal(childOf(), 'kid-1', 'a caregiver unassigned the camera (which stops its sleep tracking)');
   });
 

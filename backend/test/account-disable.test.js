@@ -50,9 +50,11 @@ const { generateSync } = await import('otplib');
 const DAY = 24 * 60 * 60 * 1000;
 const ADMIN_PW = 'admin-password-1';
 const CARER_PW = 'carer-password-1';
-const WRONG_LOGIN = { error: 'Incorrect username or password' };
+// #1282 phase 4e: the code beside the text. ONE code per text (the enumeration contract), and the disabled answer keeps its
+// legacy code with no `key`.
+const WRONG_LOGIN = { error: 'Incorrect username or password', code: 'auth.wrong_credentials' };
 const DISABLED_LOGIN = { error: 'This account is disabled. Ask an admin.', code: 'ACCOUNT_DISABLED' };
-const BAD_MFA_TOKEN = { error: 'Invalid verification token' };
+const BAD_MFA_TOKEN = { error: 'Invalid verification token', code: 'auth.mfa_token_invalid' };
 const INVALID_INVITE = { error: 'invite_invalid' };
 // The keys toPublicUser answers (routes/auth.js). Typed here on purpose: a widened allowlist must fail this file.
 // `language` added by #1282 (language-setting.test.js).

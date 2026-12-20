@@ -7,8 +7,10 @@
 //   - EVERYTHING else reads as the server's own text, untouched: English, an answer with no code (an older server or a route not
 //     converted yet), a code the language has no phrase for, an unknown code, a hostile body, and no provider at all ("falls back");
 //   - the translator is handed over when a language loads and taken away when the provider goes ("cleans up");
-//   - the demo-mode message keeps its own calm copy, ahead of any lookup (demoMode.test.jsx pins the text; here the French provider
-//     is shown not to change it).
+//   - the demo-mode refusal shows the browser's own calm copy, ahead of any lookup: since phase 4e in the app's language
+//     (`demo.readOnlyCalm`), still recognised by the server's English `error` (so an older server, with no code, gets it too), and
+//     the English copy for English, no provider or a language without the phrase ("the demo-mode refusal"; demoMode.test.jsx pins
+//     the English text).
 // NOT TESTED: every screen that shows `err.message` (about 145): they are not edited, and one rendered path proves the seam.
 import { describe, test, expect, vi, afterEach } from 'vitest';
 import { waitFor, screen, fireEvent } from '@testing-library/react';
@@ -17,7 +19,7 @@ import { renderAs, ADMIN } from './helpers/render.jsx';
 import { I18nProvider } from '../src/lib/I18nContext.jsx';
 import { DEVICE_LANGUAGE_KEY } from '../src/lib/i18n.js';
 import { api } from '../src/lib/api.js';
-import { setErrorLanguage, serverErrorText } from '../src/lib/errorText.js';
+import { setErrorLanguage, serverErrorText, demoReadOnlyText } from '../src/lib/errorText.js';
 import FR from '../src/locales/fr.json';
 
 const realFetch = globalThis.fetch;
@@ -153,8 +155,32 @@ describe('#1282 phase 4: server errors in the app language', () => {
     expect(serverErrorText({ code: 'STALE_VERSION' })).toBeNull();
   });
 
-  test('the demo-mode message keeps its own calm copy under French (that copy is not translated yet)', async () => {
-    expect(await ask('fr', 403, { error: 'This is a read-only public demo - that action is disabled here.', code: 'DEMO_READ_ONLY' }))
-      .toBe('403|This demo is read-only, so changes are disabled. You can still explore the sample data.');
+  test('★ phase 4e: the demo-mode refusal shows its calm copy in French under the French provider, whether or not the server sent the code', async () => {
+    const english = 'This is a read-only public demo - that action is disabled here.';
+    expect(FR['demo.readOnlyCalm']).toBeTruthy();
+    expect(FR['demo.readOnlyCalm']).not.toMatch(/read-only/);
+    expect(await ask('fr', 403, { error: english, code: 'DEMO_READ_ONLY' })).toBe(`403|${FR['demo.readOnlyCalm']}`);
+    // An older server sends no code: the refusal is recognised by its English `error`, as before, and still gets the calm copy.
+    expect(await ask('fr', 403, { error: english })).toBe(`403|${FR['demo.readOnlyCalm']}`);
+    // Not the server's own phrase for the code (that is the alarming "read-only public demo" sentence).
+    expect(FR['demo.readOnlyCalm']).not.toBe(FR['error.DEMO_READ_ONLY']);
+  });
+
+  test('★ phase 4e: the demo-mode refusal keeps its English calm copy in English, with no provider, and in a language without the phrase', async () => {
+    const calm = '403|This demo is read-only, so changes are disabled. You can still explore the sample data.';
+    const body = { error: 'This is a read-only public demo - that action is disabled here.', code: 'DEMO_READ_ONLY' };
+    expect(await ask('en', 403, body)).toBe(calm);
+    setErrorLanguage(null, null);
+    expect(demoReadOnlyText()).toBeNull();
+    answerWith(403, body);
+    expect(`403|${(await api.put('/x', {}).catch((e) => e)).message}`).toBe(calm);
+    // A language whose file has no such phrase (a partial one): the English copy, never the key's name.
+    setErrorLanguage('fr', { 'error.DEMO_READ_ONLY': 'Démo.' });
+    expect(demoReadOnlyText()).toBeNull();
+    answerWith(403, body);
+    expect(`403|${(await api.put('/x', {}).catch((e) => e)).message}`).toBe(calm);
+    // Another 403 is not the demo's: its own text (or phrase) is shown.
+    answerWith(403, { error: 'Admin access required', code: 'auth.admin_required' });
+    expect((await api.put('/x', {}).catch((e) => e)).message).toBe('Admin access required');
   });
 });

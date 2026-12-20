@@ -365,7 +365,7 @@ describe('DELETE /:id', () => {
       const r = makeRecording({ kind });
       const res = await call(url(`/${r.id}`), { method: 'DELETE', token: caregiverToken });
       assert.equal(res.status, 403, `${kind}: ${JSON.stringify(res.body)}`);
-      assert.deepEqual(res.body, { error: 'Admin access required' });
+      assert.deepEqual(res.body, { error: 'Admin access required', code: 'auth.admin_required' });
       assert.ok(db.prepare('SELECT 1 FROM recordings WHERE id = ?').get(r.id), `${kind}: the row was deleted anyway`);
       assert.equal(fs.existsSync(r.abs), true, `${kind}: the video was deleted anyway`);
       assert.equal(fs.existsSync(r.thumbAbs), true, `${kind}: the thumbnail was deleted anyway`);

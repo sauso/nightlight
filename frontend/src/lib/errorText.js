@@ -15,7 +15,7 @@
 // hands over the language and its words whenever they change. An error message is transient (it is shown, then the person acts), so unlike
 // a screen's own phrase it is not kept as a key: a language switched while an error is on screen leaves that one message in the old language
 // until the next one. Judged not worth a key in state on 145 screens.
-import { createTranslator, DEFAULT_LANGUAGE } from './i18n.js';
+import { createTranslator, DEFAULT_LANGUAGE, tk } from './i18n.js';
 
 let translate = null;
 
@@ -44,4 +44,15 @@ export function serverErrorText(data) {
   const stand = {};
   for (const [name, value] of Object.entries(params || {})) if (value != null) stand[name] = typeof value === 'number' ? value : '·';
   return /\{\w+\}/.test(translate(phraseKey, stand)) ? null : text;
+}
+
+// The read-only demo's calm copy in the app's language (#1282 phase 4e), or null for English, no provider, or a language
+// with no phrase for it: api.js then shows its own English copy, as before. NOT an `error.` key: it is the browser's own
+// sentence for the server's DEMO_READ_ONLY refusal (which api.js still recognises by its English `error`, so an older
+// server keeps getting it), and it replaces that refusal's text everywhere a form shows err.message.
+const DEMO_READ_ONLY_KEY = tk('demo.readOnlyCalm');
+export function demoReadOnlyText() {
+  if (!translate) return null;
+  const text = translate(DEMO_READ_ONLY_KEY);
+  return text === DEMO_READ_ONLY_KEY ? null : text;
 }

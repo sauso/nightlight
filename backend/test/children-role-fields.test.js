@@ -258,7 +258,7 @@ describe('POST /api/children is admin-only (#542)', () => {
     const before = count();
     const res = await call(`${server.url}/api/children`, { method: 'POST', token: caregiverToken, body: { name: 'New child' } });
     assert.equal(res.status, 403);
-    assert.deepEqual(res.body, { error: 'Admin access required' });
+    assert.deepEqual(res.body, { error: 'Admin access required', code: 'auth.admin_required' });
     assert.equal(count(), before, 'the child was created anyway');
   });
 

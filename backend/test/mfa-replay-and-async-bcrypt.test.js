@@ -97,7 +97,7 @@ describe('#550 a TOTP code cannot be replayed', () => {
     const code = codeAtOffset(secret);
     const wrapped = await post('/login/mfa', { mfaToken: mfaToken('text-code'), code: [code] });
     assert.equal(wrapped.status, 401);
-    assert.deepEqual(wrapped.body, { error: 'Incorrect code' });
+    assert.deepEqual(wrapped.body, { error: 'Incorrect code', code: 'auth.mfa_code_wrong' });
     assert.equal(wrapped.body.token, undefined);
     assert.equal(db.prepare('SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?').get('text-code').n, 0);
     const text = await post('/login/mfa', { mfaToken: mfaToken('text-code'), code });
@@ -110,7 +110,7 @@ describe('#550 a TOTP code cannot be replayed', () => {
     mfaUser('text-backup', { backupHashes: hashesJson });
     const wrapped = await post('/login/mfa', { mfaToken: mfaToken('text-backup'), code: [codes[0]] });
     assert.equal(wrapped.status, 401);
-    assert.deepEqual(wrapped.body, { error: 'Incorrect code' });
+    assert.deepEqual(wrapped.body, { error: 'Incorrect code', code: 'auth.mfa_code_wrong' });
     assert.equal(wrapped.body.token, undefined);
     assert.equal(db.prepare('SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?').get('text-backup').n, 0);
     assert.equal(db.prepare('SELECT mfa_backup_codes AS codes FROM users WHERE id = ?').get('text-backup').codes, hashesJson);
@@ -416,7 +416,7 @@ describe('#548 bcrypt on a request path does not block the event loop', () => {
       });
     const [a, b] = await Promise.all([put('first-new-password'), put('second-new-password')]);
     assert.deepEqual([a.status, b.status].sort(), [200, 400]);
-    assert.deepEqual((a.status === 400 ? a : b).body, { error: 'Current password is incorrect' });
+    assert.deepEqual((a.status === 400 ? a : b).body, { error: 'Current password is incorrect', code: 'auth.current_password_wrong' });
     const hash = db.prepare('SELECT password_hash AS h FROM users WHERE id = ?').get('pw-1').h;
     const winner = a.status === 200 ? 'first-new-password' : 'second-new-password';
     assert.ok(bcrypt.compareSync(winner, hash), 'the stored password is not the winning request\'s');
@@ -451,7 +451,7 @@ describe('#548 bcrypt on a request path does not block the event loop', () => {
     const submittedBefore = passwordHash.passwordWorkerStats().submitted;
     const results = await Promise.all(Array.from({ length: 10 }, () => post('/me/mfa/enable', { code }, { token })));
     assert.deepEqual(results.map((r) => r.status).sort(), [200, ...Array(9).fill(400)]);
-    for (const r of results.filter((x) => x.status === 400)) assert.deepEqual(r.body, { error: 'Two-factor is already on.' });
+    for (const r of results.filter((x) => x.status === 400)) assert.deepEqual(r.body, { error: 'Two-factor is already on.', code: 'auth.mfa_already_on' });
     const hashes = passwordHash.passwordWorkerStats().submitted - submittedBefore;
     assert.equal(hashes, 10, `ten requests caused ${hashes} hashes; one enable's backup codes are 10`);
     // The guard is released when the request ends: turned off again, the account can be enabled again.
@@ -478,7 +478,7 @@ describe('#548 bcrypt on a request path does not block the event loop', () => {
     );
     assert.equal(setup.status, 200, 'precondition: the second set-up ran');
     assert.equal(res.status, 400);
-    assert.deepEqual(res.body, { error: 'Start setup first.' });
+    assert.deepEqual(res.body, { error: 'Start setup first.', code: 'auth.mfa_setup_first' });
     const row = db.prepare('SELECT mfa_enabled, mfa_secret, mfa_backup_codes FROM users WHERE id = ?').get('en-c');
     assert.equal(row.mfa_enabled, 0, 'two-factor was switched on for a secret no code was checked against');
     assert.equal(row.mfa_secret, setup.body.secret, 'the new set-up\'s secret was overwritten');
@@ -572,7 +572,7 @@ describe('#548 a session signed out while its request awaits bcrypt: nothing is 
         before = snapshot();
       });
       assert.equal(res.status, 401, `${JSON.stringify(res.body)}`);
-      assert.deepEqual(res.body, { error: 'Invalid or expired session' });
+      assert.deepEqual(res.body, { error: 'Invalid or expired session', code: 'auth.session_invalid' });
       assert.deepEqual(snapshot(), before, 'the write landed after the session had ended');
     });
   }
@@ -624,7 +624,7 @@ describe('#548 an admin demoted while their request awaits bcrypt: refused, noth
       });
       assert.equal(demotion.status, 200, `precondition: the demotion went through: ${JSON.stringify(demotion.body)}`);
       assert.equal(res.status, 403, `the demoted admin's in-flight request answered ${res.status}`);
-      assert.deepEqual(res.body, { error: 'Admin access required' });
+      assert.deepEqual(res.body, { error: 'Admin access required', code: 'auth.admin_required' });
       assert.deepEqual(db.prepare('SELECT * FROM users ORDER BY id').all(), before, 'the demoted admin\'s write landed');
       assert.equal(db.prepare('SELECT role FROM users WHERE id = ?').get('dem-x').role, 'caregiver', 'the demotion was undone');
     });

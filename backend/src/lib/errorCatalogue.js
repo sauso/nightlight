@@ -287,6 +287,66 @@ export const ERRORS = Object.freeze({
   'esphome.test_not_encrypted': 'The device did not encrypt the connection.',
   'esphome.test_frame': 'The device sent an unreadable frame.',
   'esphome.test_other': 'Could not talk to the device.',
+  // Sign-in, accounts, invites, sessions and two-factor (routes/auth.js), the session check (middleware/auth.js) and the demo and video-only
+  // guards (middleware/demoMode.js, middleware/whepOnlyGuard.js): translations phase 4e. `auth.session_invalid` and `auth.admin_required`
+  // (above, with Tailscale) are these files' answers too.
+  //
+  // THE ENUMERATION CONTRACT: ONE entry per English text, and every path that sent a text sends that one entry, so a code can never tell
+  // apart what the English did not. An unknown name and a wrong password are both `auth.wrong_credentials`; the five refusals of a second
+  // step (wrong purpose, no such account, two-factor off, no password yet, disabled or gone) are all `auth.mfa_token_invalid`; every
+  // session refusal is `auth.session_invalid`. Do not split one of these into two entries "for a better message": the sameness is the
+  // point (error-codes-phase4e.test.js and the unique-text guard in error-catalogue.test.js fail if it happens).
+  // ACCOUNT_DISABLED and TV_SESSION_RESTRICTED are the codes those answers always carried, each with ONE text, so they are their own
+  // entries (like DEMO_READ_ONLY) and their answer stays `{ error, code }`, byte for byte what it was. Rate limits share the code
+  // RATE_LIMITED (as setup's do) with the entry in `key`.
+  // NOT HERE: the machine tokens (invite_invalid, invite_in_progress, pair_invalid, pair_busy, tv_limit). They are not sentences, open
+  // pages and the TV screen match on them, and the screens word them themselves.
+  ACCOUNT_DISABLED: 'This account is disabled. Ask an admin.',
+  TV_SESSION_RESTRICTED: 'This TV sign-in can only show the live cameras.',
+  'auth.too_many_attempts': 'Too many attempts - please wait a few minutes and try again.',
+  'auth.demo_sign_ins_limited': 'Too many demo sign-ins - please wait a few minutes and try again.',
+  'auth.demo_guest_unavailable': 'Demo guest is not available',
+  'auth.demo_full': 'The demo is full - try again in a few minutes.',
+  'auth.not_authenticated': 'Not authenticated',
+  'auth.wrong_credentials': 'Incorrect username or password',
+  'auth.mfa_step_expired': 'This verification step expired — please sign in again.',
+  'auth.mfa_token_invalid': 'Invalid verification token',
+  'auth.mfa_code_wrong': 'Incorrect code',
+  'auth.label_not_text': 'label must be text.',
+  'auth.tv_flag_invalid': 'tv must be true or false.',
+  'auth.field_not_text': '{field} must be text.',
+  'auth.setup_from_home_network': 'Finish setup from a device on your home network, not through Tailscale.',
+  'auth.setup_already_completed': 'Setup already completed',
+  'auth.username_password_required': 'Username and an 8+ character password are required',
+  'auth.password_unusable': 'That password contains characters that cannot be used',
+  'auth.user_not_found': 'User not found',
+  'auth.session_not_found': 'Session not found',
+  'auth.not_allowed': 'Not allowed',
+  'auth.username_taken': 'That username is already taken',
+  'auth.username_empty': 'Username cannot be empty',
+  'auth.username_required': 'A username is required',
+  'auth.names_not_text': 'First and last name must be text',
+  'auth.password_too_short': 'Password must be at least 8 characters',
+  'auth.new_password_too_short': 'New password must be at least 8 characters',
+  'auth.current_password_wrong': 'Current password is incorrect',
+  'auth.password_wrong': 'Password is incorrect',
+  'auth.last_admin': 'This is the only admin account. Make another account an admin first, then change this one.',
+  'auth.pending_cannot_be_admin': 'This account has not chosen its password yet, so it cannot be an admin. Set a password for it in the same change, or wait until the invite is used.',
+  'auth.cannot_remove_self': 'You can\'t remove your own account',
+  'auth.cannot_disable_self': 'You can\'t disable your own account',
+  'auth.disabled_flag_invalid': 'disabled must be true or false.',
+  'auth.mfa_already_on_reenrol': 'Two-factor is already on. Turn it off first to re-enrol.',
+  'auth.mfa_setup_changed': 'The set-up was changed meanwhile, on this or another device. Try again.',
+  'auth.mfa_already_on': 'Two-factor is already on.',
+  'auth.mfa_setup_first': 'Start setup first.',
+  'auth.mfa_setup_cancelled': 'Too many wrong codes, so this set-up was cancelled. Choose Continue set-up or Start over to get a new key (also check your phone\'s clock).',
+  'auth.mfa_code_mismatch': 'That code didn\'t match — check your authenticator app and try again.',
+  'auth.invite_password_conflict': 'Send either a password or invite: true, not both.',
+  'auth.invite_caregiver_only': 'An invite can only create a caregiver account. Create an admin with a password.',
+  'auth.invite_not_pending': 'Only a caregiver account that has not chosen its password yet can be sent a new invite.',
+  'auth.invite_password_too_short': 'Choose a password of at least 8 characters',
+  'demo.rate_limited': 'Too many demo requests - please wait a moment and try again.',
+  'http.unsupported_request': 'Unsupported request for this endpoint.',
 });
 
 // `{name}` -> params.name, exactly as the browser's t() does it (frontend/src/lib/i18n.js interpolate), so the English a route sends and the
