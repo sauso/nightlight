@@ -40,6 +40,7 @@ import { startRecording, stopRecording, recordingState, getOndemandSettings, isR
 import { stripUrlPassword, urlHasPassword, resolveUrlPassword, scrubSecrets, findCredentialLeak, decodeUrlCredential } from '../lib/urlCredentials.js';
 import { asyncHandler } from '../lib/asyncHandler.js';
 import { sendError, sendDetailError, apiErrorBody, detailOf } from '../lib/apiError.js';
+import { errorText } from '../lib/errorCatalogue.js';
 import { clearStalePrimaryPointers, primaryCameraRowFor } from '../lib/primaryCamera.js';
 // For the reorder guard (#675). Not a new import cycle: this file already reaches sleepAnalysis.js through
 // recordingReadiness.js and clipCapture.js, and sleepAnalysis.js imports no route.
@@ -307,7 +308,7 @@ router.post('/onvif-probe', requireAdmin, asyncHandler(async (req, res) => {
       probeOnvifCamera({ host, port, username, password }),
       new Promise((_, reject) =>
         setTimeout(
-          () => reject(new Error('ONVIF probe timed out — the camera didn’t respond in time. Check the IP/port, that the camera is reachable, and the ONVIF username/password.')),
+          () => reject(Object.assign(new Error(errorText('camera.onvif_probe_timeout')), { catalogueKey: 'camera.onvif_probe_timeout' })),
           18000
         )
       ),
@@ -334,7 +335,9 @@ router.post('/onvif-probe', requireAdmin, asyncHandler(async (req, res) => {
     // bodiless error page, so the client would only ever see a generic "Request failed (502)"
     // instead of the real reason. A 4xx passes through with our JSON message intact.
     logger.info(`[onvif] probe of ${host} failed: ${err.message}`);
-    sendDetailError(res, 422, err.message, 'camera.onvif_probe_failed');
+    // Our own timeout sentence is translated by its code; whatever the camera said is shown as it came (sendDetailError).
+    if (err.catalogueKey) sendError(res, 422, err.catalogueKey);
+    else sendDetailError(res, 422, err.message, 'camera.onvif_probe_failed');
   }
 }));
 

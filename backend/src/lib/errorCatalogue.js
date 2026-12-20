@@ -71,6 +71,7 @@ export const ERRORS = Object.freeze({
   'camera.not_nightlight_camera': 'This camera did not answer as a Nightlight Camera. Check that it is on, and that it was added by its IP address.',
   'camera.off_boolean': 'off must be true or false',
   'camera.onvif_address_invalid': 'Stored ONVIF address for this camera is invalid',
+  'camera.onvif_probe_timeout': 'ONVIF probe timed out — the camera didn’t respond in time. Check the IP/port, that the camera is reachable, and the ONVIF username/password.',
   'camera.onvif_probe_failed': 'ONVIF probe failed',
   'camera.order_not_array': 'order must be an array of camera ids',
   'camera.order_too_long': 'order lists more cameras than there are',

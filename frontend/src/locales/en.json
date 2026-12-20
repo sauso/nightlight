@@ -628,6 +628,7 @@
   "error.camera.off_boolean": "off must be true or false",
   "error.camera.onvif_address_invalid": "Stored ONVIF address for this camera is invalid",
   "error.camera.onvif_probe_failed": "ONVIF probe failed",
+  "error.camera.onvif_probe_timeout": "ONVIF probe timed out — the camera didn’t respond in time. Check the IP/port, that the camera is reachable, and the ONVIF username/password.",
   "error.camera.order_not_array": "order must be an array of camera ids",
   "error.camera.order_too_long": "order lists more cameras than there are",
   "error.camera.protected_boolean": "protected must be a boolean",

@@ -287,7 +287,9 @@ message it is, so the browser can show the same message in the person's language
   an ONVIF fault, the reason a camera could not be deleted), they are shown as they arrived, in English: with no `code` when
   they are the whole message, or inside a translated sentence as `{detail}` / `{reason}`. Only the sentence around them, and
   the fallback used when the camera said nothing, are translated. The names in the "this move would change the sleep
-  camera of ..." refusal are joined with the English word "and".
+  camera of ..." refusal are joined with the English word "and". The reasons "Start recording" gives (the feature is off,
+  the camera is disabled, the camera is not buffering yet, the disk is full) are worded by `lib/recordings.js` and arrive
+  the same way, in English, until the recordings area is converted.
 - **Converted so far:** the server's own generic answers (an unexpected failure, and a record that was deleted in
   another tab), the first-run setup, and the camera routes (`routes/cameras.js`: add, edit, remove, reorder, clips,
   snapshots, the camera search, PTZ and reboot, the climate sensors, two-way talk). An unknown `/api/...` address and an

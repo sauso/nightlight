@@ -25524,7 +25524,7 @@
     "label": "#932 recording single delete ignores protection",
     "file": "backend/src/routes/recordings.js",
     "find": "if (row.protected) return res.status(409).json({ error: 'This clip is protected. Unprotect it first.' });",
-    "replace": "if (false) return sendError(res, 409, 'camera.clip_protected');",
+    "replace": "if (false) return res.status(409).json({ error: 'This clip is protected. Unprotect it first.' });",
     "expect": "killed",
     "tests": ["protected-clips.test.js"],
     "namePattern": "admin protect routes validate role"
