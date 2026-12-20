@@ -265,6 +265,28 @@ export const ERRORS = Object.freeze({
   'tailscale.status_unreadable': 'Tailscale status is unavailable.',
   'tailscale.daemon_stopping': 'The tunnel daemon is still stopping.',
   'tailscale.daemon_start_failed': 'The tunnel daemon could not start.',
+  // The rest of the ESPHome routes (device form, retention, export) and what a failed connection test says (translations phase 4d).
+  'esphome.config_required': 'A device configuration is required.',
+  'esphome.name_length': 'Name must be 1 to 100 characters.',
+  'esphome.local_name': 'Use the device\'s IP address; names ending in .local do not resolve inside the container.',
+  'esphome.host_invalid': 'Host must be a valid IP address or hostname.',
+  'esphome.port_invalid': 'Port must be a whole number from 1 to 65535.',
+  'esphome.child_missing': 'Choose an existing child.',
+  'esphome.key_text': 'Key must be text.',
+  'esphome.key_invalid': 'The encryption key must be a base64 value of 32 bytes.',
+  'esphome.save_failed': 'Could not save the device.',
+  'esphome.device_limit': 'A maximum of 8 devices is supported.',
+  'esphome.retention_range': 'Retention must be a whole number from 1 to 365 days.',
+  'esphome.export_range': 'Enter valid from and to dates no more than 31 days apart.',
+  'esphome.test_key_wrong': 'The encryption key was rejected by the device.',
+  'esphome.test_key_needed': 'The device requires an encryption key.',
+  'esphome.test_refused': 'The device refused the connection.',
+  'esphome.test_timeout': 'The device did not respond in time.',
+  'esphome.test_closed': 'The device closed the connection.',
+  'esphome.test_heartbeat': 'The device stopped responding.',
+  'esphome.test_not_encrypted': 'The device did not encrypt the connection.',
+  'esphome.test_frame': 'The device sent an unreadable frame.',
+  'esphome.test_other': 'Could not talk to the device.',
 });
 
 // `{name}` -> params.name, exactly as the browser's t() does it (frontend/src/lib/i18n.js interpolate), so the English a route sends and the

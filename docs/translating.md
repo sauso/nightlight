@@ -12,7 +12,7 @@
 > General → Default language** for an admin); they show once the list holds more than one language, which it now does.
 > French (`fr`) is listed as `partial`: a machine translation of those screens that no native reader has checked yet, so
 > expect stiff or wrong phrases, and report them. Weekday and month names and the date order follow the language. Ages ("3m ago"), durations
-> ("7h 12m") and clip lengths ("42s") follow the language too. File sizes ("1,20 Go") and decimal numbers ("21,5°C") follow it as well, with the unit symbols (°C, %, bpm) unchanged. Notification text, PDF reports, most server error messages (translated, except the sign-in, account and session refusals) and the
+> ("7h 12m") and clip lengths ("42s") follow the language too. File sizes ("1,20 Go") and decimal numbers ("21,5°C") follow it as well, with the unit symbols (°C, %, bpm) unchanged. Notification text, PDF reports, the sign-in, account and session error messages (every other server refusal is translated) and the
 > sleep summaries' sentences are still English whatever language is picked (the "do not translate yet" sections below list them).
 
 The plan, step by step, is in [planning/translations-scope.md](../planning/translations-scope.md). The documentation
@@ -134,7 +134,7 @@ for now:
 - **Error text** worded by the server is translated where the server sends a `code` for it (see "How a server message is
   translated"); every other server message, and the app's own "the server took too long" / "the request was aborted"
   messages, is shown as it arrives, in English. Tailscale's own error line (from the Tailscale card's data hook) stays
-  English (the card's refusals, such as "The tunnel daemon may still be running.", are translated).
+  English: the card shows its own copy for each `code` (`frontend/src/lib/tailscaleCopy.js`) and never the server's message.
 - **Dates and ages follow the language** (see "How dates and times are written", below): the "active 5 minutes ago"
   wording on a session, the dates on an invite and the time a TV was last seen. Decimal numbers and sizes follow it too.
 - **A letter shown in a round avatar**, when a child or person has no name yet, is a decorative fallback hidden from
@@ -156,8 +156,9 @@ drag-to-reorder announcements and the empty states), the two video players' own 
   on them ("MQTT", "ESPHome", "Thingino"). Examples in an empty field (an address, a path) are examples, not words.
 - **The shared "couldn't load" notice and Remove camera dialog** read the word files. The noun a caller passes to the
   notice can still be English (see above).
-- **Messages from the server, the browser or the microphone code** are shown as they arrive: why a recording, a reboot or
-  a talk request was refused, what the stream request answered when it failed, and the two-way talk errors.
+- **Messages from the server, the browser or the microphone code:** why a recording, a reboot or a talk request was refused
+  is translated when the server sends a `code` (see "How a server message is translated"); what the stream request answered
+  when it failed, and the two-way talk errors, are shown as they arrive.
 - **The note on a GitHub issue the report box opens** is English on purpose: the project's maintainers read it, whatever
   language the person reporting speaks.
 - **The names of two standards** ("ONVIF", "PTZ") on a camera card, like the app's own name, are not translated.
@@ -204,9 +205,9 @@ questions, and a camera's **Recording and alerts** panel read the word files. Wh
 - **Parts shared with other screens**: the "couldn't load" notice and its Retry, the dialog's close button, the "unsaved
   changes" notice, the clip and recording players' buttons, and the protection buttons and note read the word files.
   The noun in a load notice may still be passed in English by its caller.
-- **Messages from the server** are shown as they arrive: why a save or a delete was refused (including the reason a
-  clip could not be deleted because it is protected). When a request fails and the server said nothing, the sentence
-  shown is the app's own and is translated.
+- **Messages from the server:** why a save or a delete was refused (including a protected clip) is translated when the
+  server sends a `code` (see "How a server message is translated"); text from an outside service is shown as it came. When
+  a request fails and the server said nothing, the sentence shown is the app's own and is translated.
 - **Units are left as they are**: "dB", "°C" and "°F". The sizes in the storage card and the clip list ("1.20 GB", French "1,20 Go") and the
   decimal figures follow the language. The clip lengths ("12s" / "12 s"), the day of the oldest clip in the delete question,
   the clip times, the weekday initials and the month name on the date filter follow the language. The schedule window's
@@ -219,7 +220,7 @@ questions, and a camera's **Recording and alerts** panel read the word files. Wh
   ago") and dates follow the language; sensor readings keep the sensor's own unit with the language's decimal separator, and the CSV size reads "5,3 Mo" in French; the phrases around them ("no update yet", "under 1 MB", "e.g. 192.168.1.60") are translated. The device
   class in the "No ESPHome sensors found" line (`temperature` or `humidity`) is what ESPHome's own configuration must
   say, so it stays English in every language, while the word for the kind of sensor beside it is translated. Server
-  refusal text still appears as supplied. The room climate page's "Couldn't load this camera" notice has a translated
+  refusal text is translated when it has a `code`, and shown as supplied when it came from the device or service. The room climate page's "Couldn't load this camera" notice has a translated
   sentence but still gets the English noun "this camera" from its caller.
 
 ## What the sleep detail page does not translate yet
@@ -245,7 +246,7 @@ and its dialog, "Update past nights", the report link and the "Protected" badge 
   the report shares with it. A sentence around one takes it as a value. The timezone and the window in "Bed cam, 19:30–07:00,
   Australia/Melbourne" are values in the same way; the sentence that joins them, and the words for a camera that is
   switched off or gone, are translated.
-- **Messages from the server** are shown as they arrive, and so is the two-word "Request failed" the sleep detail page
+- **Messages from the server** are translated when they have a `code`, and are otherwise shown as they arrive; the two-word "Request failed" the sleep detail page
   shows when a request fails with no message at all: it sits inside the shared "couldn't load" notice and stays English.
   (The weekly and monthly report's own "Request failed" is translated.)
 
@@ -298,8 +299,7 @@ message it is, so the browser can show the same message in the person's language
   they are the whole message, or inside a translated sentence as `{detail}` / `{reason}`. Only the sentence around them, and
   the fallback used when the camera said nothing, are translated. The names in the "this move would change the sleep
   camera of ..." refusal are joined with the English word "and". The reasons "Start recording" gives (the feature is off,
-  the camera is disabled, the camera is not buffering yet, the disk is full) are worded by `lib/recordings.js` and arrive
-  the same way, in English, until the recordings area is converted.
+  the camera is disabled, the camera is not buffering yet, the disk is full) are catalogue entries too (`recording.*`).
 - **Converted so far:** the server's own generic answers (an unexpected failure, and a record that was deleted in
   another tab), the first-run setup, the camera routes (`routes/cameras.js`: add, edit, remove, reorder, clips,
   snapshots, the camera search, PTZ and reboot, the climate sensors, two-way talk), the child routes
@@ -322,8 +322,8 @@ guide, the Account page, the live view with the camera list, the camera settings
 screens, the sleep screens, the recording, detection and clip screens, the Integrations hub, the Logs page and its log
 and diagnostics cards, the room climate history card, MQTT and ESPHome settings, a camera's Room climate settings,
 Remote access, the push notification settings, the Users list and each user's settings, the About page, the TV monitor and pairing pages, and shared notices,
-dialogs and media controls read the word files so far. Notification text, PDF reports, most server
-error messages, native prompts and the sleep summaries' sentences remain English. A shared load notice may include an English noun
+dialogs and media controls read the word files so far. Notification text, PDF reports, the sign-in and account
+server messages, native prompts and the sleep summaries' sentences remain English. A shared load notice may include an English noun
 supplied by its caller.
 Adding a language is:
 

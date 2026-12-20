@@ -348,7 +348,7 @@ describe('the real routers refuse who the pin says', () => {
     // session routes below are about its purpose, not its validity.
     const media = await call(`${base}/api/recordings/${instantiate(':id')}/video?token=${adminMediaToken}`);
     assert.equal(media.status, 404);
-    assert.deepEqual(media.body, { error: 'No recording for this id' });
+    assert.deepEqual(media.body, { error: 'No recording for this id', code: 'recording.not_found' });
   });
 
   test('anonymous: 401 on every route the pin says needs a session or a media token', async () => {

@@ -8,7 +8,7 @@ import { validEsphomeKey } from '../lib/esphomeTransport.js';
 import { refreshEsphome, esphomeStatus, getEsphomeEntities, testEsphomeDevice, deleteEsphomeDevice } from '../lib/esphomeManager.js';
 import { createScanManager } from '../lib/cameraDiscovery.js';
 import { discoverEsphomeDevices } from '../lib/esphomeDiscovery.js';
-import { sendError, apiErrorBody } from '../lib/apiError.js';
+import { sendError, apiErrorBody, CatalogueError } from '../lib/apiError.js';
 
 const router = Router();
 router.use(requireAuth, requireAdmin);
@@ -34,43 +34,41 @@ router.get('/discover/:scanId', (req, res) => {
   res.set('Cache-Control', 'private, no-store');
   res.json({ done: scan.done, candidates: scan.candidates, sourceErrors: scan.sourceErrors, endsAt: scan.endsAt });
 });
-const bad = (res, error) => res.status(400).json({ error });
-const configErrors = new Set([
-  'A device configuration is required.', 'Name must be 1 to 100 characters.',
-  "Use the device's IP address; names ending in .local do not resolve inside the container.",
-  'Host must be a valid IP address or hostname.', 'Port must be a whole number from 1 to 65535.',
-  'Choose an existing child.', 'Key must be text.',
-  'The encryption key must be a base64 value of 32 bytes.',
+const bad = (res, key) => sendError(res, 400, key);
+// Only these refusals of config() may reach the person; anything else it throws (a database error) is "Could not save the device." (translations phase 4d).
+const configKeys = new Set([
+  'esphome.config_required', 'esphome.name_length', 'esphome.local_name', 'esphome.host_invalid', 'esphome.port_invalid',
+  'esphome.child_missing', 'esphome.key_text', 'esphome.key_invalid',
 ]);
-const safeConfigError = (error) => configErrors.has(error?.message) ? error.message : 'Could not save the device.';
+const safeConfigError = (error) => (error instanceof CatalogueError && configKeys.has(error.catalogueKey) ? error.catalogueKey : 'esphome.save_failed');
 const publicDevice = (row, status) => ({ id: row.id, name: row.name, host: row.host, port: row.port,
   child_id: row.child_id, enabled: !!row.enabled, created_at: row.created_at,
   key_set: !!row.encryption_key, status });
 const idOf = (raw) => { const n = Number(raw); return Number.isSafeInteger(n) && n > 0 ? n : null; };
 
 function config(body, previous = null) {
-  if (!body || typeof body !== 'object') throw new Error('A device configuration is required.');
+  if (!body || typeof body !== 'object') throw new CatalogueError('esphome.config_required');
   const name = body.name === undefined ? previous?.name : body.name;
-  if (typeof name !== 'string' || !name.trim() || name.length > 100) throw new Error('Name must be 1 to 100 characters.');
+  if (typeof name !== 'string' || !name.trim() || name.length > 100) throw new CatalogueError('esphome.name_length');
   const enteredHost = body.host === undefined && previous?.host?.includes(':')
     ? `[${previous.host}]` : (body.host === undefined ? previous?.host : body.host);
   if (typeof enteredHost === 'string' && /\.local\.?$/i.test(enteredHost.trim()))
-    throw new Error("Use the device's IP address; names ending in .local do not resolve inside the container.");
+    throw new CatalogueError('esphome.local_name');
   let host;
-  try { host = validateHost(enteredHost); } catch { throw new Error('Host must be a valid IP address or hostname.'); }
+  try { host = validateHost(enteredHost); } catch { throw new CatalogueError('esphome.host_invalid'); }
   const rawPort = body.port === undefined ? (previous?.port || 6053) : body.port;
   const port = Number(rawPort);
-  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Port must be a whole number from 1 to 65535.');
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new CatalogueError('esphome.port_invalid');
   const childId = body.child_id === undefined ? (previous?.child_id || null) : (body.child_id || null);
   if (childId !== null && (typeof childId !== 'string' || !db.prepare('SELECT id FROM children WHERE id = ?').get(childId)))
-    throw new Error('Choose an existing child.');
+    throw new CatalogueError('esphome.child_missing');
   const enabled = body.enabled === undefined ? (previous?.enabled ?? 1) : (body.enabled ? 1 : 0);
   const rawKey = body.key;
-  if (rawKey && typeof rawKey !== 'string') throw new Error('Key must be text.');
+  if (rawKey && typeof rawKey !== 'string') throw new CatalogueError('esphome.key_text');
   let key = previous?.encryption_key || null;
   if (body.clear_key === true) key = null;
   else if (typeof rawKey === 'string' && rawKey.trim()) {
-    try { key = validEsphomeKey(rawKey.trim()); } catch { throw new Error('The encryption key must be a base64 value of 32 bytes.'); }
+    try { key = validEsphomeKey(rawKey.trim()); } catch { throw new CatalogueError('esphome.key_invalid'); }
   }
   // net.connect expects a bare IPv6 address; only the stored and dialled form is unbracketed.
   return { name: name.trim(), host: host.startsWith('[') ? host.slice(1, -1) : host,
@@ -84,7 +82,7 @@ router.get('/devices', (req, res) => {
 
 router.post('/devices', (req, res) => {
   try {
-    if (db.prepare('SELECT COUNT(*) AS n FROM esphome_devices').get().n >= 8) return bad(res, 'A maximum of 8 devices is supported.');
+    if (db.prepare('SELECT COUNT(*) AS n FROM esphome_devices').get().n >= 8) return bad(res, 'esphome.device_limit');
     const c = config(req.body);
     const id = db.prepare('INSERT INTO esphome_devices (name, host, port, encryption_key, child_id, enabled) VALUES (?, ?, ?, ?, ?, ?)')
       .run(c.name, c.host, c.port, c.key, c.childId, c.enabled).lastInsertRowid;
@@ -148,7 +146,9 @@ router.post('/test', asyncHandler(async (req, res) => {
   }
   const result = await testEsphomeDevice(target);
   if (result.busy) return sendError(res, 409, 'esphome.test_running');
-  res.status(result.ok ? 200 : 400).json(result);
+  // A failed test is a 400 whose body carries the catalogue entry of its sentence, with `ok` and `error_code` kept beside it (as before).
+  if (!result.ok) return sendError(res, 400, esphomeErrorKey(result.error_code), { extra: { ok: false, error_code: result.error_code } });
+  res.json(result);
 }));
 
 router.get('/settings', (req, res) => {
@@ -156,7 +156,7 @@ router.get('/settings', (req, res) => {
 });
 router.put('/settings', (req, res) => {
   const days = req.body?.retention_days;
-  if (!Number.isInteger(days) || days < 1 || days > 365) return bad(res, 'Retention must be a whole number from 1 to 365 days.');
+  if (!Number.isInteger(days) || days < 1 || days > 365) return bad(res, 'esphome.retention_range');
   db.prepare("UPDATE settings SET esphome_retention_days = ? WHERE id = 'app'").run(days);
   res.json({ retention_days: days });
 });
@@ -188,7 +188,7 @@ router.get('/export', asyncHandler(async (req, res) => {
   const from = parseUtc(req.query.from);
   const to = parseUtc(req.query.to);
   if (!Number.isFinite(from) || !Number.isFinite(to) || from >= to || to - from > 31 * 86400000)
-    return bad(res, 'Enter valid from and to dates no more than 31 days apart.');
+    return bad(res, 'esphome.export_range');
   res.type('text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="esphome-${id}.csv"`);
   res.write('minute_utc,device,entity,child,last,mean,min,max,n,nzero,nmiss\r\n');

@@ -51,7 +51,7 @@ test('custom wins while Tailscale is off or uncertain, and old endpoint stays un
   assert.deepEqual((await ask()).body, { url: 'https://example.com:8443', kind: 'custom' });
   const old = await ask('/tailscale/address');
   assert.equal(old.status, 409);
-  assert.deepEqual(old.body, { error: 'The Tailscale address is not known right now.', code: 'status_unavailable' });
+  assert.deepEqual(old.body, { error: 'The Tailscale address is not known right now.', code: 'status_unavailable', key: 'tailscale.status_unavailable' });
 });
 
 test('without custom, both routes share one daemon read and preserve null and 409', async () => {

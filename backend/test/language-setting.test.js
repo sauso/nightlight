@@ -37,7 +37,7 @@ const { default: authRouter, resetPasswordThrottles, resetInviteAttemptLimits } 
 const { default: settingsRouter } = await import('../src/routes/settings.js');
 
 const PASSWORD = 'language-test-pw-1';
-const NOT_AVAILABLE = { error: 'That language is not available' };
+const NOT_AVAILABLE = { error: 'That language is not available', code: 'settings.language_unavailable' };
 // A value that is NOT a registry code, shaped like the leak markers elsewhere so a test can also say it never came back.
 const PLANTED = 'qqqqLEAK-language';
 

@@ -466,7 +466,7 @@ describe('serveMediaFile: the same answers res.sendFile gave, from the open desc
   test('no usable file: 404 JSON, nothing served from outside', async () => {
     const r = await fetch(`${base}/missing`);
     assert.equal(r.status, 404);
-    assert.deepEqual(await r.json(), { error: 'Not found.' });
+    assert.deepEqual(await r.json(), { error: 'Not found.', code: 'media.not_found' });
   });
 
   test('a link planted under the name is a 404 and the secret is not in the answer', { skip: skipLink }, async () => {

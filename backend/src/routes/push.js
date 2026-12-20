@@ -7,7 +7,7 @@ import {
 import { getSnapshot } from '../lib/pushSnapshots.js';
 import db from '../db.js';
 import { asyncHandler } from '../lib/asyncHandler.js';
-import { sendError } from '../lib/apiError.js';
+import { sendError, sendDetailError } from '../lib/apiError.js';
 
 const router = Router();
 
@@ -74,7 +74,7 @@ router.put('/enable', requireAuth, requireAdmin, asyncHandler(async (req, res) =
   const enabled = !!(req.body && req.body.enabled);
   if (enabled) {
     const check = validatePushSetup();
-    if (!check.ok) return sendError(res, 400, check.key, { params: check.params });
+    if (!check.ok) return check.key ? sendError(res, 400, check.key, { params: check.params }) : sendDetailError(res, 400, check.error, 'push.firebase_init_failed');
     // Files are present now even if they were dropped in after startup — initialize on the spot so
     // enabling takes effect without a container restart.
     const ready = await initPush();
