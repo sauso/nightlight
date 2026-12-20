@@ -634,8 +634,8 @@ router.get('/:id/sleep/:date', (req, res) => {
       messageKey = summary.coverage_minutes === 1 ? 'sleep.rescore_too_little_watched_one' : 'sleep.rescore_too_little_watched_other';
       messageParams = { minutes: summary.coverage_minutes, min: pct(MIN_COVERAGE_FRAC), empty: pct(EMPTY_MIN_COVERAGE_FRAC) };
     } else if (reason === 'no_longer_scored') {
-      messageKey = READS_AS_KEY[summary.status] || 'sleep.rescore_no_longer_scored_other';
-      if (!READS_AS_KEY[summary.status]) messageParams = { status: String(summary.status) };
+      messageKey = Object.hasOwn(READS_AS_KEY, summary.status) ? READS_AS_KEY[summary.status] : 'sleep.rescore_no_longer_scored_other';
+      if (!Object.hasOwn(READS_AS_KEY, summary.status)) messageParams = { status: String(summary.status) };
     }
     return sendError(res, 409, messageKey, {
       params: messageParams,

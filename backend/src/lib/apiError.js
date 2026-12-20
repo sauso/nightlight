@@ -50,7 +50,7 @@ export class CatalogueError extends Error {
 
 // The answer for something a route caught: its catalogue entry when it has one, else its message as it came (no code), as before.
 export function sendCaught(res, status, e) {
-  if (e?.catalogueKey) return sendError(res, status, e.catalogueKey, { params: e.catalogueParams });
+  if (e instanceof CatalogueError) return sendError(res, status, e.catalogueKey, { params: e.catalogueParams });
   return res.status(status).json({ error: e?.message });
 }
 

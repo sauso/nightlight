@@ -12,7 +12,7 @@
 > General → Default language** for an admin); they show once the list holds more than one language, which it now does.
 > French (`fr`) is listed as `partial`: a machine translation of those screens that no native reader has checked yet, so
 > expect stiff or wrong phrases, and report them. Weekday and month names and the date order follow the language. Ages ("3m ago"), durations
-> ("7h 12m") and clip lengths ("42s") follow the language too. File sizes ("1,20 Go") and decimal numbers ("21,5°C") follow it as well, with the unit symbols (°C, %, bpm) unchanged. Notification text, PDF reports, most server error messages (the server's own "something went wrong" answers, the first-run setup and the camera routes are translated) and the
+> ("7h 12m") and clip lengths ("42s") follow the language too. File sizes ("1,20 Go") and decimal numbers ("21,5°C") follow it as well, with the unit symbols (°C, %, bpm) unchanged. Notification text, PDF reports, most server error messages (the server's own "something went wrong" answers, the first-run setup, the camera routes and the child routes are translated) and the
 > sleep summaries' sentences are still English whatever language is picked (the "do not translate yet" sections below list them).
 
 The plan, step by step, is in [planning/translations-scope.md](../planning/translations-scope.md). The documentation
@@ -271,7 +271,7 @@ message it is, so the browser can show the same message in the person's language
 - **When two messages share one code** (the first-run setup keeps the codes it has always sent, such as `INVALID_CAMERA`)
   the answer also has a `key` naming the exact message, and the browser reads `key` before `code`. Existing codes keep
   their meaning; a client that reads `code` is not affected.
-- **Quoted screen labels follow the screen.** A refusal that names a button or a field ("Asleep", "Wake-up") quotes it
+- **Quoted screen labels follow the screen.** A refusal that names a button or a field ("In bed", "Fell asleep") quotes it
   the way the language file words that screen, so the French message says "Endormissement", not a translation of its own.
   A re-score refusal's reason (`reason` / `coverage_minutes` beside `code`) is unchanged and is still the field to
   read from code; the `code` picks the sentence.
@@ -295,8 +295,10 @@ message it is, so the browser can show the same message in the person's language
   the camera is disabled, the camera is not buffering yet, the disk is full) are worded by `lib/recordings.js` and arrive
   the same way, in English, until the recordings area is converted.
 - **Converted so far:** the server's own generic answers (an unexpected failure, and a record that was deleted in
-  another tab), the first-run setup, and the camera routes (`routes/cameras.js`: add, edit, remove, reorder, clips,
-  snapshots, the camera search, PTZ and reboot, the climate sensors, two-way talk). An unknown `/api/...` address and an
+  another tab), the first-run setup, the camera routes (`routes/cameras.js`: add, edit, remove, reorder, clips,
+  snapshots, the camera search, PTZ and reboot, the climate sensors, two-way talk) and the child routes
+  (`routes/children.js`: add, edit, remove, the sleep review and its corrections, re-score, the sleep report, the photo
+  check in `lib/photo.js`). An unknown `/api/...` address and an
   oversized request body are not among them: the first is answered in `index.js` (a later slice) and the second by the
   body parser, with the library's own English. Other areas follow, one at a time.
 - **The read-only demo's refusal has a phrase (`error.DEMO_READ_ONLY`) that the app does not show**: `api.js` keeps its own
