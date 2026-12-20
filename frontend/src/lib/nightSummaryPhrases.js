@@ -188,7 +188,7 @@ export const PHRASE_SELECTORS = Object.freeze({
 // language with several plural forms (Polish: 2 is `few`) still gets a sentence for a number it can say. Pinned by
 // test/nightSummaryPhrases.test.jsx ("a count that is not a whole number"). Exported so test/nightSummaryWords.test.jsx can ask
 // every language's file for the sentence this number selects, including the ones the formatter drops before they get here (NaN).
-export const pluralCount =(count) => (Number.isInteger(count) && count >= 1 ? count : 2);
+export const pluralCount = (count) => (Number.isInteger(count) && count >= 1 ? count : 2);
 
 // --- choosing ------------------------------------------------------------------------------------------------------------
 

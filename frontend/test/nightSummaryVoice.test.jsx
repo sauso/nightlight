@@ -164,6 +164,12 @@ describe('the matching', () => {
     expect(isBanned('Jusquà demain', 'jusqu')).toBe(false);
   });
 
+  test('look-alike characters are the same: a no-break hyphen, a decomposed accent and a modifier apostrophe do not hide a word', () => {
+    expect(isBanned('Elle‑même', 'elle-même')).toBe(true);
+    expect(isBanned('Une nuit sûre', 'sûre')).toBe(true);
+    expect(isBanned('Un lit dʼenfant', "lit d'enfant")).toBe(true);
+  });
+
   test('regex characters in a term are literal, not syntax', () => {
     expect(isBanned('a (b) c', '(b)')).toBe(true);
     expect(isBanned('a b c', '(b)')).toBe(false); // as a pattern, "(b)" would match a bare "b"

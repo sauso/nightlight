@@ -11,7 +11,10 @@
 //
 // A term that ENDS in an apostrophe ("jusqu'") is a word-start: what follows it is the next word's first letter, so the trailing
 // boundary is skipped. (`l'` is NOT banned in French: it is also the article, and the pronoun forms are listed whole.)
-const normalise = (s) => String(s).replace(/’/g, "'");
+// Also NFC (a decomposed "u" + combining circumflex is the same "û" to a reader) and the look-alike hyphens and apostrophes
+// (U+2010, U+2011, U+2212 for "-"; U+2019, U+02BC, U+2018 for "'"), found by the phase 6 review: a banned "elle-même" or "sûre"
+// slipped past a variant that used a non-breaking hyphen or a decomposed accent.
+const normalise = (s) => String(s).normalize('NFC').replace(/[’ʼ‘]/g, "'").replace(/[‐‑−]/g, '-');
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export function bannedRe(term) {
