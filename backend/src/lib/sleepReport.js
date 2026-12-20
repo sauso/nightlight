@@ -46,6 +46,7 @@ import { toScoringInput } from './sleepScore.js';
 import { attachScore } from './sleepScoreAttach.js';
 import { median, nightQualifies, shiftDate } from './sleepBaseline.js';
 import { lastCompletedNightDate, localDateStr } from './sleepAnalysis.js';
+import { errorText } from './errorCatalogue.js';
 
 // ONE object holds the report's numbers, so a change to any of them is one reviewed diff.
 export const REPORT_CONFIG = Object.freeze({
@@ -148,10 +149,12 @@ function datesOf(from, to) {
 // value is checked as a string: Express hands a repeated parameter over as an array, which must be a 400, not a crash.
 // `date` absent means today (buildSleepReport works it out); `week_start` absent means Monday (1).
 export function parseReportQuery({ period, date, week_start: weekStart } = {}) {
-  if (period !== 'week' && period !== 'month') return { error: 'period must be week or month' };
-  if (date !== undefined && !isCalendarDate(date)) return { error: `date must be a real calendar date from ${MIN_YEAR} to ${MAX_YEAR}, as YYYY-MM-DD` };
+  // A refusal carries its catalogue key (+ params) beside the English `error` (#1282 phase 4c); the route sends the code.
+  const refuse = (key, params) => ({ error: errorText(key, params), key, params });
+  if (period !== 'week' && period !== 'month') return refuse('sleep.report_period');
+  if (date !== undefined && !isCalendarDate(date)) return refuse('sleep.report_date', { min: MIN_YEAR, max: MAX_YEAR });
   if (weekStart !== undefined && !(typeof weekStart === 'string' && /^[1-7]$/.test(weekStart))) {
-    return { error: 'week_start must be a whole number from 1 (Monday) to 7 (Sunday)' };
+    return refuse('sleep.report_week_start');
   }
   return { kind: period, date: date ?? null, weekStart: weekStart === undefined ? 1 : Number(weekStart) };
 }

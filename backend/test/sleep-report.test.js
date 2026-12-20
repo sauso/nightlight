@@ -634,6 +634,8 @@ test('bad parameters are a 400 with a plain message; a real leap day is not', as
   const PERIOD = 'period must be week or month';
   const DATE = 'date must be a real calendar date from 2000 to 2100, as YYYY-MM-DD';
   const WEEK = 'week_start must be a whole number from 1 (Monday) to 7 (Sunday)';
+  // Each refusal also carries its catalogue code (#1282 phase 4c) and, for the date, the bounds as params.
+  const BODY = { [PERIOD]: { code: 'sleep.report_period' }, [DATE]: { code: 'sleep.report_date', params: { min: 2000, max: 2100 } }, [WEEK]: { code: 'sleep.report_week_start' } };
   const cases = [
     ['', PERIOD], ['?period=year', PERIOD], ['?period=Week', PERIOD], ['?period=week&period=month', PERIOD],
     ['?period=week&date=2026-2-1', DATE], ['?period=week&date=2026-02-31', DATE], ['?period=month&date=2025-13-01', DATE],
@@ -643,7 +645,7 @@ test('bad parameters are a 400 with a plain message; a real leap day is not', as
   ];
   for (const [q, error] of cases) {
     const r = await get(q);
-    assert.deepEqual([r.status, r.body], [400, { error }], q);
+    assert.deepEqual([r.status, r.body], [400, { error, ...BODY[error] }], q);
   }
   const leap = await get('?period=month&date=2028-02-29&week_start=7');
   assert.equal(leap.status, 200);
@@ -656,7 +658,7 @@ test('dates outside 2000 to 2100 are a 400; both ends are accepted and give vali
   for (const date of ['1999-12-31', '2101-01-01', '9999-12-31']) {
     for (const period of ['week', 'month']) {
       const r = await get(`?period=${period}&date=${date}`);
-      assert.deepEqual([r.status, r.body], [400, { error: DATE }], `${period} ${date}`);
+      assert.deepEqual([r.status, r.body], [400, { error: DATE, code: 'sleep.report_date', params: { min: 2000, max: 2100 } }], `${period} ${date}`);
     }
   }
   const shape = /^\d{4}-\d{2}-\d{2}$/;

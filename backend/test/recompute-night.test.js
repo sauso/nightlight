@@ -196,6 +196,8 @@ test('a refused recompute answers 4xx with a readable reason', async () => {
   // #508: with nothing left to read (coverage 0) the reason IS aging out, and the machine-readable field
   // says so. Pinned so the coverage wording below can never become the only message.
   assert.equal(res.body.reason, 'aged_out');
+  // The catalogue code a French screen translates (#1282 phase 4c); `reason` stays the machine-readable field beside it.
+  assert.equal(res.body.code, 'sleep.rescore_aged_out');
   assert.equal(res.body.coverage_minutes, 0);
   assert.match(res.body.error, /data has aged out \(kept 30 days\)/);
   assert.equal(db.prepare('SELECT status FROM sleep_nights WHERE child_id = ?').get(CHILD).status, 'ok');
@@ -225,6 +227,8 @@ test('#508 T11a: a refused recompute of a mostly-unwatched night says so, and do
   assert.equal(res.status, 409);
   assert.equal(res.body.reason, 'too_little_watched');
   assert.equal(res.body.coverage_minutes, 90, 'the 19:30-21:00 minutes were watched');
+  assert.equal(res.body.code, 'sleep.rescore_too_little_watched_other');
+  assert.equal(res.body.params.minutes, 90, 'the number in the sentence travels as a param, not only inside the English');
   assert.match(res.body.error, /video was only seen for 90 minutes/);
   assert.doesNotMatch(res.body.error, /data has aged out \(kept 30 days\)/, 'the data is right there; "aged out" would be false');
   assert.match(res.body.error, /left as it is/, 'still says nothing was changed (the e2e spec matches on this)');
@@ -249,6 +253,7 @@ test('#508 T11a2: a refused recompute of a FULLY watched night that now reads no
   assert.equal(res.body.status, 'no_sleep', 'sanity: this is the not-no_data refusal');
   assert.equal(res.body.coverage_minutes, 690, 'sanity: every window minute was watched');
   assert.equal(res.body.reason, 'no_longer_scored');
+  assert.equal(res.body.code, 'sleep.rescore_no_longer_scored_no_sleep', 'the status picks the entry');
   assert.doesNotMatch(res.body.error, /video was only seen|missing for the rest/, 'nothing was missing');
   assert.doesNotMatch(res.body.error, /data has aged out \(kept 30 days\)/, 'and nothing aged out');
   assert.match(res.body.error, /no clear sleep/);
@@ -291,6 +296,7 @@ test('#508 T11a4: a refused recompute with ONE watched minute is still "too litt
   assert.equal(res.status, 409);
   assert.equal(res.body.coverage_minutes, 1, 'sanity: exactly one watched window minute');
   assert.equal(res.body.reason, 'too_little_watched');
+  assert.equal(res.body.code, 'sleep.rescore_too_little_watched_one', 'one minute takes the singular entry');
   assert.match(res.body.error, /video was only seen for 1 minute of it/);
 });
 

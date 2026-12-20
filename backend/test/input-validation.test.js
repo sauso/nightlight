@@ -193,12 +193,15 @@ describe('photos: an image data URL, within the cap', () => {
     ]) {
       assert.throws(() => normalizePhoto(bad), /Photo must be an image data URL/, JSON.stringify(bad));
     }
+    // The error names its catalogue entry, so a route can answer with a code (#1282 phase 4c); the message is still the English.
+    assert.throws(() => normalizePhoto('https://example.invalid/a.png'), (e) => e.catalogueKey === 'photo.not_data_url');
+    assert.throws(() => normalizePhoto('data:image/gif;base64,R0lGODlh'), (e) => e.catalogueKey === 'photo.bad_type');
   });
 
   test(`exactly ${MAX} characters is accepted; one more is refused`, () => {
     // MUTANT THIS KILLS (#563): the size cap removed survived the whole suite.
     assert.equal(normalizePhoto(ofLength(MAX)).length, MAX);
-    assert.throws(() => normalizePhoto(ofLength(MAX + 1)), /too large/);
+    assert.throws(() => normalizePhoto(ofLength(MAX + 1)), (e) => /too large/.test(e.message) && e.catalogueKey === 'photo.too_large');
   });
 
   test('★ a photo at the cap still fits in a default express.json() body (#555 bullet 3)', () => {

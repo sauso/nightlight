@@ -105,8 +105,8 @@ read the word files. Some text on or around them stays English for now, and none
   has loaded on this device already (in the same visit, or because the browser kept the file from an earlier one, which
   it may but need not). A device that has never loaded the language shows English there, and nothing retries: the page stays English for that visit, so the sign-in form that appears once the server is back is English too, until the page is reloaded.
 - **Server error text is translated one area at a time (so far: the server's own "something went wrong" answers, the
-  first-run setup and the camera routes).** Every other message (a wrong password, a taken username, a refused invite, a
-  child that cannot be saved) is worded by the server and shown as it arrives, in English, until its area is converted. A photo that cannot
+  first-run setup, the camera routes, and the child routes with the sleep review, re-score and report refusals).** Every other
+  message (a wrong password, a taken username, a refused invite) is worded by the server and shown as it arrives, in English, until its area is converted. A photo that cannot
   be read is worded by the app itself (`frontend/src/lib/imageResize.js`, `frontend/src/lib/api.js`) and also stays
   English. The app's own invite messages ("too many attempts", "just a moment") are translated. See "How a server
   message is translated", below.
@@ -271,6 +271,10 @@ message it is, so the browser can show the same message in the person's language
 - **When two messages share one code** (the first-run setup keeps the codes it has always sent, such as `INVALID_CAMERA`)
   the answer also has a `key` naming the exact message, and the browser reads `key` before `code`. Existing codes keep
   their meaning; a client that reads `code` is not affected.
+- **Quoted screen labels follow the screen.** A refusal that names a button or a field ("Asleep", "Wake-up") quotes it
+  the way the language file words that screen, so the French message says "Endormissement", not a translation of its own.
+  A re-score refusal's reason (`reason` / `coverage_minutes` beside `code`) is unchanged and is still the field to
+  read from code; the `code` picks the sentence.
 - **Text the server did not write stays English.** A message that wraps another error (for example "Couldn't reach the
   camera: {detail}") translates its own words and leaves the wrapped tail as it arrived. Text that a library produces
   (a body that is too large to parse, a malformed request) is sent with no `code` and stays English. The browser's own
