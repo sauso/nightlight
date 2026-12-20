@@ -3785,7 +3785,7 @@
   {
     "label": "#501 reason: an unknown reason value is not refused",
     "file": "backend/src/lib/sleepReviews.js",
-    "find": "if (reason != null && !WRONG_REASONS.includes(reason)) return { error: `Not a valid reason for transition ${id}` };",
+    "find": "if (reason != null && !WRONG_REASONS.includes(reason)) return refuse('sleep.reason_invalid', id);",
     "replace": "",
     "expect": "killed",
     "tests": ["morning-review.test.js"]
@@ -15842,7 +15842,7 @@
   {
     "label": "#655 POST child: the POST type check is deleted (false and 0 create the child as automatic)",
     "file": "backend/src/routes/children.js",
-    "find": "if (primaryNotId(requestedPrimary)) return res.status(400).json({ error: PRIMARY_NOT_ID });",
+    "find": "if (primaryNotId(requestedPrimary)) return sendError(res, 400, PRIMARY_NOT_ID);",
     "replace": "",
     "expect": "killed",
     "tests": ["children-primary-camera.test.js"],
@@ -18200,8 +18200,8 @@
   {
     "label": "#540 children route: a failed purge answers 5xx (a body Cloudflare strips, so the dialog cannot show it)",
     "file": "backend/src/routes/children.js",
-    "find": "    return res.status(409).json({\n      error: `Could not delete everything for this child",
-    "replace": "    return res.status(500).json({\n      error: `Could not delete everything for this child",
+    "find": "return sendError(res, 409, 'child.delete_refused'",
+    "replace": "return sendError(res, 500, 'child.delete_refused'",
     "expect": "killed",
     "tests": ["entity-purge.test.js"],
     "namePattern": "a failure part-way"
@@ -19363,7 +19363,7 @@
   {
     "label": "#555 children.js: PUT no longer checks the colour",
     "file": "backend/src/routes/children.js",
-    "find": "  if (badColor(color, existing.color)) return res.status(400).json({ error: COLOR_INVALID });\n",
+    "find": "  if (badColor(color, existing.color)) return sendError(res, 400, COLOR_INVALID);\n",
     "replace": "",
     "expect": "killed",
     "tests": ["children-field-validation.test.js"],
@@ -19372,7 +19372,7 @@
   {
     "label": "#555 children.js: POST no longer checks the colour",
     "file": "backend/src/routes/children.js",
-    "find": "  if (badColor(color, null)) return res.status(400).json({ error: COLOR_INVALID });\n",
+    "find": "  if (badColor(color, null)) return sendError(res, 400, COLOR_INVALID);\n",
     "replace": "",
     "expect": "killed",
     "tests": ["children-field-validation.test.js"],
@@ -19381,7 +19381,7 @@
   {
     "label": "#555 children.js: PUT no longer checks the birthday",
     "file": "backend/src/routes/children.js",
-    "find": "  if (badBirthday(birthday, existing.birthday)) return res.status(400).json({ error: BIRTHDAY_INVALID });\n",
+    "find": "  if (badBirthday(birthday, existing.birthday)) return sendError(res, 400, BIRTHDAY_INVALID);\n",
     "replace": "",
     "expect": "killed",
     "tests": ["children-field-validation.test.js"],
@@ -19390,7 +19390,7 @@
   {
     "label": "#555 children.js: POST no longer checks the birthday",
     "file": "backend/src/routes/children.js",
-    "find": "  if (badBirthday(birthday, null)) return res.status(400).json({ error: BIRTHDAY_INVALID });\n",
+    "find": "  if (badBirthday(birthday, null)) return sendError(res, 400, BIRTHDAY_INVALID);\n",
     "replace": "",
     "expect": "killed",
     "tests": ["children-field-validation.test.js"],

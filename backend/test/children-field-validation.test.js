@@ -193,6 +193,7 @@ describe('photo type', () => {
       const res = await put({ photo: p });
       assert.equal(res.status, 400, p);
       assert.match(res.body.error, /Photo must be/);
+      assert.equal(res.body.code, p.startsWith('data:image/') ? 'photo.bad_type' : 'photo.not_data_url', p);
       assert.equal(row().photo, null);
       assert.equal((await post({ name: 'New', photo: p })).status, 400, p);
     }
@@ -223,6 +224,7 @@ describe('photo type', () => {
     const res = await put({ name: 'Again', photo: other });
     assert.equal(res.status, 400);
     assert.match(res.body.error, /too large/);
+    assert.equal(res.body.code, 'photo.too_large', 'the route answers with the code the library threw');
     assert.equal(row().photo, big, 'a refused photo must not replace the stored one');
     assert.equal(row().name, 'Renamed');
   });

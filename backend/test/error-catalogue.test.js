@@ -170,8 +170,9 @@ describe('#1282 phase 4b: a device\'s own words, and the converted files', () =>
 
   // Grows with each slice. A file listed here answers every refusal through lib/apiError.js (so it carries a code the browser can translate); the
   // check is on tokens, so a reformat cannot break it, and it also catches the `message: { error: ... }` of a rate limiter.
-  const CONVERTED = ['routes/setup.js', 'routes/cameras.js'];
-  const INLINE_ERROR = /\.json\(\s*\{\s*error\s*:|\bmessage\s*:\s*\{\s*error\s*:/;
+  const CONVERTED = ['routes/setup.js', 'routes/cameras.js', 'routes/children.js'];
+  // `error:` anywhere in the object literal, not only as the first key: { reason: 'x', error: '...' } is still an inline message.
+  const INLINE_ERROR = /\.json\(\s*\{[^}]*\berror\s*:|\bmessage\s*:\s*\{[^}]*\berror\s*:/;
 
   test('★ a converted file has no response that words its own error', () => {
     for (const rel of CONVERTED) {
@@ -179,14 +180,29 @@ describe('#1282 phase 4b: a device\'s own words, and the converted files', () =>
       assert.ok(!INLINE_ERROR.test(code), `${rel} answers with an inline { error: ... }: use sendError / sendDetailError / apiErrorBody (lib/apiError.js)`);
     }
     assert.ok(INLINE_ERROR.test('res.status(400).json({ error: \'x\' })') && INLINE_ERROR.test('message: { error: \'x\' }'), 'the guard itself matches what it is for');
+    assert.ok(INLINE_ERROR.test('res.status(409).json({ reason: \'x\', error: \'y\' })'), 'error: is caught when it is not the first key');
   });
 
-  test('★ every camera.* and child.* entry is used by a route (an entry nothing sends is a phrase nobody will see)', () => {
+  test('★ sendCaught answers a CatalogueError with its code and params, anything else with its bare message and no code', async () => {
+    const { CatalogueError, sendCaught } = await import('../src/lib/apiError.js');
+    const reply = (e) => {
+      const out = {};
+      const res = { status(s) { out.status = s; return this; }, json(b) { out.body = b; return this; } };
+      sendCaught(res, 400, e);
+      return out;
+    };
+    assert.deepEqual(reply(new CatalogueError('photo.too_large')), { status: 400, body: { error: ERRORS['photo.too_large'], code: 'photo.too_large' } });
+    // A plain Error, even one that carries a catalogueKey that is not in the catalogue, is sent as it came: never a throw inside a handler.
+    assert.deepEqual(reply(new Error('plain')), { status: 400, body: { error: 'plain' } });
+    assert.deepEqual(reply(Object.assign(new Error('x'), { catalogueKey: 'no.such.code' })), { status: 400, body: { error: 'x' } });
+  });
+
+  test('★ every camera.*, child.*, photo.* and sleep.* entry is used by a route (an entry nothing sends is a phrase nobody will see)', () => {
     const files = [];
     const walk = (dir) => { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const p = path.join(dir, e.name); if (e.isDirectory()) walk(p); else if (p.endsWith('.js')) files.push(p); } };
     walk(path.resolve(HERE, '..', 'src'));
     const all = files.filter((f) => !f.endsWith('errorCatalogue.js')).map((f) => fs.readFileSync(f, 'utf8')).join('\n');
-    for (const code of Object.keys(ERRORS).filter((k) => /^(camera|child)\./.test(k))) {
+    for (const code of Object.keys(ERRORS).filter((k) => /^(camera|child|photo|sleep)\./.test(k))) {
       assert.ok(all.includes(`'${code}'`), `${code} is in the catalogue but no route sends it`);
     }
   });

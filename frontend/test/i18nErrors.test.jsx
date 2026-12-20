@@ -89,6 +89,16 @@ describe('#1282 phase 4: server errors in the app language', () => {
     expect((await api.put('/x', {}).catch((e) => e)).message).toBe('Request failed (418)');
   });
 
+  test('★ phase 4c: a re-score refusal reads in French with its numbers, and a plural picks its own entry', () => {
+    setErrorLanguage('fr', FR);
+    const many = serverErrorText({ code: 'sleep.rescore_too_little_watched_other', params: { minutes: 90, min: 50, empty: 90 } });
+    expect(many).toContain('pendant 90 minutes');
+    expect(many).not.toMatch(/\{\w+\}/);
+    expect(serverErrorText({ code: 'sleep.rescore_too_little_watched_one', params: { minutes: 1, min: 50, empty: 90 } })).toContain('pendant 1 minute ');
+    // A verdict refusal names the event it refused.
+    expect(serverErrorText({ code: 'sleep.transition_not_in_night', params: { id: '42' } })).toContain('42');
+  });
+
   test('★ the phrase with params, and a translator that was given none of an answer\'s words', () => {
     setErrorLanguage('fr', { 'error.x.long': 'Trop long (au plus {max} caractères).', 'error.x.plain': 'Simple.' });
     expect(serverErrorText({ code: 'x.long', params: { max: 120 } })).toBe('Trop long (au plus 120 caractères).');

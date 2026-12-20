@@ -11,6 +11,8 @@
 // Raising express.json's limit for these routes was the other option; it would widen what an
 // unauthenticated-size body parser accepts for no client that needs it, so it is not done.
 // photo.test.js pins that a photo at the cap still fits in a default-limit body.
+import { CatalogueError } from './apiError.js';
+
 export const MAX_PHOTO_LEN = 90 * 1024;
 
 // A fixed allowlist, not "any image/*" (#555 bullet 2): image/svg+xml is a document that can carry script,
@@ -31,9 +33,9 @@ export function normalizePhoto(photo, existing) {
   if (typeof photo === 'string' && photo === existing) return existing;
   // Two messages so the long-standing one (a client may match on it) is unchanged for what it always covered.
   if (typeof photo !== 'string' || !photo.startsWith('data:image/')) {
-    throw new Error('Photo must be an image data URL');
+    throw new CatalogueError('photo.not_data_url');
   }
-  if (!PHOTO_PREFIX.test(photo)) throw new Error('Photo must be a JPEG, PNG or WebP image');
-  if (photo.length > MAX_PHOTO_LEN) throw new Error('Photo is too large — try a smaller image');
+  if (!PHOTO_PREFIX.test(photo)) throw new CatalogueError('photo.bad_type');
+  if (photo.length > MAX_PHOTO_LEN) throw new CatalogueError('photo.too_large');
   return photo;
 }

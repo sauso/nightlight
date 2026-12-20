@@ -38,6 +38,22 @@ export function sendError(res, status, key, options) {
 // `throw 'text'` or a library error with no message would otherwise turn a clean refusal into a 500.
 export const detailOf = (e) => String(e?.message ?? e ?? '');
 
+// An Error that names its catalogue entry (a library that throws a refusal a route will send: lib/photo.js). Its message is the English, so a caller
+// that only reads the message (auth.js, until its slice) is unchanged; a route that knows the class answers with the code (sendCaught).
+export class CatalogueError extends Error {
+  constructor(key, params) {
+    super(errorText(key, params));
+    this.catalogueKey = key;
+    this.catalogueParams = params;
+  }
+}
+
+// The answer for something a route caught: its catalogue entry when it has one, else its message as it came (no code), as before.
+export function sendCaught(res, status, e) {
+  if (e instanceof CatalogueError) return sendError(res, status, e.catalogueKey, { params: e.catalogueParams });
+  return res.status(status).json({ error: e?.message });
+}
+
 // A device's or library's OWN words ("Login failed (401)", an ONVIF fault), with a fallback of ours for when it said nothing. The words are
 // shown as they arrived, in English, with NO code (a translated phrase would hide the one thing the person needs: what the camera said); only
 // the fallback has a phrase to translate.
