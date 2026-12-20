@@ -604,7 +604,7 @@ describe('GET /api/cameras/:id/snapshot through the real router', SUITE, () => {
     for (const g of got) {
       assert.equal(g.status, 503);
       assert.match(g.type, /^application\/json/);
-      assert.equal(g.body.toString('utf8'), JSON.stringify({ error: 'Could not grab a frame right now' }));
+      assert.equal(g.body.toString('utf8'), JSON.stringify({ error: 'Could not grab a frame right now', code: 'camera.frame_unavailable' }));
     }
   });
 });

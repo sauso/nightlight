@@ -490,6 +490,9 @@ describe('a failure part-way leaves nothing referencing a deleted file, and can 
     const res = await delCamera('cam-f');
     assert.equal(res.status, 409);
     assert.match(res.body.error, /Could not delete everything for this camera \(.*permission denied.*\), so the camera was not removed/);
+    // #1282 phase 4b: the sentence is translated, the reason inside it stays what the server found (English).
+    assert.equal(res.body.code, 'camera.delete_refused');
+    assert.match(res.body.params.reason, /permission denied/);
     assert.ok(db.prepare("SELECT 1 FROM cameras WHERE id = 'cam-f'").get(), 'the camera must survive a failed delete');
     for (const r of [a, b, c]) if (rowExists(r.id)) assert.ok(fs.existsSync(r.abs), 'a surviving row names a file that is gone');
     blocked = null;

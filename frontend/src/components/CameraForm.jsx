@@ -319,7 +319,9 @@ export default function CameraForm({ onCreated, initialChildId = '', embedded = 
       if (isNew && onCreated) onCreated(saved);
       else navigate(isNew ? `/cameras/${saved.id}` : back.to, { state: { from: back } });
     } catch (err) {
-      if (err.data?.needsConfirm) setConfirmMsg(err.message);
+      // The answer's `params.detail` is the stream check's own words; `err.message` is the whole sentence already, and the form wraps this in
+      // its own (`cameraForm.streamUnreachable`), so the prefix would show twice. An older server sends no params: the whole message, as before.
+      if (err.data?.needsConfirm) setConfirmMsg(err.data.params?.detail || err.message);
       else setPageError(fromServer(err.message));
     } finally {
       setBusy(false);

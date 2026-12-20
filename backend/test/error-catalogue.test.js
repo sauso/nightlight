@@ -19,7 +19,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const EN_JSON = path.resolve(HERE, '..', '..', 'frontend', 'src', 'locales', 'en.json');
 
 const { ERRORS, errorText, placeholdersOf } = await import('../src/lib/errorCatalogue.js');
-const { apiErrorBody, sendError } = await import('../src/lib/apiError.js');
+const { apiErrorBody, sendError, sendDetailError, detailOf } = await import('../src/lib/apiError.js');
 const { errorHandler } = await import('../src/middleware/errorHandler.js');
 
 describe('#1282 phase 4: the catalogue', () => {
@@ -139,5 +139,55 @@ describe('#1282 phase 4: the generic answers', () => {
     assert.equal(out.status, 409);
     assert.equal(out.body.code, 'db.foreign_key');
     assert.equal(out.body.error, ERRORS['db.foreign_key']);
+  });
+});
+
+describe('#1282 phase 4b: a device\'s own words, and the converted files', () => {
+  const fakeRes = () => {
+    const sent = [];
+    return { sent, status(s) { sent.push(s); return this; }, json(b) { sent.push(b); return this; } };
+  };
+
+  test('★ what the device said is shown as it arrived with NO code; only silence gets the translated fallback', () => {
+    const said = fakeRes();
+    sendDetailError(said, 502, 'Login failed (401)', 'camera.restart_failed');
+    assert.deepEqual(said.sent, [502, { error: 'Login failed (401)' }], 'a code here would translate the camera\'s words away');
+    for (const nothing of ['', undefined, null, 5]) {
+      const quiet = fakeRes();
+      sendDetailError(quiet, 502, nothing, 'camera.restart_failed');
+      assert.deepEqual(quiet.sent, [502, { error: 'Restart failed', code: 'camera.restart_failed' }], String(nothing));
+    }
+  });
+
+  test('★ detailOf never hands errorText an undefined (a `throw "text"` or a message-less error must not become a 500)', () => {
+    assert.equal(detailOf(new Error('boom')), 'boom');
+    assert.equal(detailOf('plain text'), 'plain text');
+    assert.equal(detailOf(undefined), '');
+    assert.equal(detailOf(null), '');
+    assert.equal(detailOf(new Error('')), '');
+    assert.equal(errorText('camera.stream_update_failed', { detail: detailOf(undefined) }), 'Could not update stream: ');
+  });
+
+  // Grows with each slice. A file listed here answers every refusal through lib/apiError.js (so it carries a code the browser can translate); the
+  // check is on tokens, so a reformat cannot break it, and it also catches the `message: { error: ... }` of a rate limiter.
+  const CONVERTED = ['routes/setup.js', 'routes/cameras.js'];
+  const INLINE_ERROR = /\.json\(\s*\{\s*error\s*:|\bmessage\s*:\s*\{\s*error\s*:/;
+
+  test('★ a converted file has no response that words its own error', () => {
+    for (const rel of CONVERTED) {
+      const code = fs.readFileSync(path.resolve(HERE, '..', 'src', rel), 'utf8').split(/\r?\n/).filter((l) => !/^\s*\/\//.test(l)).join('\n');
+      assert.ok(!INLINE_ERROR.test(code), `${rel} answers with an inline { error: ... }: use sendError / sendDetailError / apiErrorBody (lib/apiError.js)`);
+    }
+    assert.ok(INLINE_ERROR.test('res.status(400).json({ error: \'x\' })') && INLINE_ERROR.test('message: { error: \'x\' }'), 'the guard itself matches what it is for');
+  });
+
+  test('★ every camera.* and child.* entry is used by a route (an entry nothing sends is a phrase nobody will see)', () => {
+    const files = [];
+    const walk = (dir) => { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const p = path.join(dir, e.name); if (e.isDirectory()) walk(p); else if (p.endsWith('.js')) files.push(p); } };
+    walk(path.resolve(HERE, '..', 'src'));
+    const all = files.filter((f) => !f.endsWith('errorCatalogue.js')).map((f) => fs.readFileSync(f, 'utf8')).join('\n');
+    for (const code of Object.keys(ERRORS).filter((k) => /^(camera|child)\./.test(k))) {
+      assert.ok(all.includes(`'${code}'`), `${code} is in the catalogue but no route sends it`);
+    }
   });
 });

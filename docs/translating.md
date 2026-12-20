@@ -12,7 +12,7 @@
 > General → Default language** for an admin); they show once the list holds more than one language, which it now does.
 > French (`fr`) is listed as `partial`: a machine translation of those screens that no native reader has checked yet, so
 > expect stiff or wrong phrases, and report them. Weekday and month names and the date order follow the language. Ages ("3m ago"), durations
-> ("7h 12m") and clip lengths ("42s") follow the language too. File sizes ("1,20 Go") and decimal numbers ("21,5°C") follow it as well, with the unit symbols (°C, %, bpm) unchanged. Notification text, PDF reports, most server error messages (the server's own "something went wrong" answers and the first-run setup are translated) and the
+> ("7h 12m") and clip lengths ("42s") follow the language too. File sizes ("1,20 Go") and decimal numbers ("21,5°C") follow it as well, with the unit symbols (°C, %, bpm) unchanged. Notification text, PDF reports, most server error messages (the server's own "something went wrong" answers, the first-run setup and the camera routes are translated) and the
 > sleep summaries' sentences are still English whatever language is picked (the "do not translate yet" sections below list them).
 
 The plan, step by step, is in [planning/translations-scope.md](../planning/translations-scope.md). The documentation
@@ -104,9 +104,9 @@ read the word files. Some text on or around them stays English for now, and none
   the server, and this screen is shown because the server did not answer. It reads the translation only if the language
   has loaded on this device already (in the same visit, or because the browser kept the file from an earlier one, which
   it may but need not). A device that has never loaded the language shows English there, and nothing retries: the page stays English for that visit, so the sign-in form that appears once the server is back is English too, until the page is reloaded.
-- **Server error text is translated one area at a time (so far: the server's own "something went wrong" answers and the
-  first-run setup).** Every other message (a wrong password, a taken username, a refused invite, a camera that cannot be
-  reached) is worded by the server and shown as it arrives, in English, until its area is converted. A photo that cannot
+- **Server error text is translated one area at a time (so far: the server's own "something went wrong" answers, the
+  first-run setup and the camera routes).** Every other message (a wrong password, a taken username, a refused invite, a
+  child that cannot be saved) is worded by the server and shown as it arrives, in English, until its area is converted. A photo that cannot
   be read is worded by the app itself (`frontend/src/lib/imageResize.js`, `frontend/src/lib/api.js`) and also stays
   English. The app's own invite messages ("too many attempts", "just a moment") are translated. See "How a server
   message is translated", below.
@@ -283,10 +283,18 @@ message it is, so the browser can show the same message in the person's language
 - **A value in a phrase must reach the browser intact.** A param is a string or a finite number (the server refuses
   `NaN`, `Infinity` and a `Date`, which JSON would change). If an answer does not send a value the phrase asks for (an
   older server, a renamed param), the browser shows the server's English instead of a phrase with a literal `{max}` in it.
+- **What a camera said stays what it said.** Where a camera, ffprobe or MediaMTX supplied the words ("Login failed (401)",
+  an ONVIF fault, the reason a camera could not be deleted), they are shown as they arrived, in English: with no `code` when
+  they are the whole message, or inside a translated sentence as `{detail}` / `{reason}`. Only the sentence around them, and
+  the fallback used when the camera said nothing, are translated. The names in the "this move would change the sleep
+  camera of ..." refusal are joined with the English word "and". The reasons "Start recording" gives (the feature is off,
+  the camera is disabled, the camera is not buffering yet, the disk is full) are worded by `lib/recordings.js` and arrive
+  the same way, in English, until the recordings area is converted.
 - **Converted so far:** the server's own generic answers (an unexpected failure, and a record that was deleted in
-  another tab) and the first-run setup. An unknown `/api/...` address and an oversized request body are not among them:
-  the first is answered in `index.js` (a later slice) and the second by the body parser, with the library's own English.
-  Other areas follow, one at a time.
+  another tab), the first-run setup, and the camera routes (`routes/cameras.js`: add, edit, remove, reorder, clips,
+  snapshots, the camera search, PTZ and reboot, the climate sensors, two-way talk). An unknown `/api/...` address and an
+  oversized request body are not among them: the first is answered in `index.js` (a later slice) and the second by the
+  body parser, with the library's own English. Other areas follow, one at a time.
 - **The read-only demo's refusal has a phrase (`error.DEMO_READ_ONLY`) that the app does not show**: `api.js` keeps its own
   calm copy for it, ahead of the lookup, and that copy is English until the demo copy is moved to the word files.
 
