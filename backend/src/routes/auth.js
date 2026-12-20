@@ -106,6 +106,9 @@ const PER_CLIENT_LIMIT = 100;
 // invite redeem's hash cap. A limit with its own body would tell a guesser WHICH limit stopped them (for mfaUserLimiter:
 // that the cross-address bound kicked in), so none gets one; error-codes-phase4e.test.js pins them equal. The code is
 // RATE_LIMITED, as setup's limits send it, with the entry in `key`.
+// KNOWN LIMIT, unchanged by this: every limiter here has `standardHeaders: true`, so a 429 also carries a `RateLimit-Policy`
+// header that names the limit that stopped the caller (its size and window). One body hides nothing
+// that header already shows; what it does is keep the BODY from adding to it (Opus review of #1330).
 const limiterMessage = apiErrorBody('auth.too_many_attempts', { code: 'RATE_LIMITED' });
 
 // ⚠️ ipKeyGenerator, not `req.ip` directly: express-rate-limit v7+ requires it so IPv6 clients are

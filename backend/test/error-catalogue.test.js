@@ -274,6 +274,29 @@ describe('#1282 phase 4e: the sign-in, session and account files', () => {
     assert.ok(sentKeys().has('auth.session_invalid') && sentKeys().has('DEMO_READ_ONLY'), 'the scan reads the files');
   });
 
+  // FAILS IF one limiter answers with a body of its own (mutant: perClientLimiter or setupLimiter with another message, which tells a
+  // guesser WHICH limit stopped them), or a `code:` option splits a group of answers that share one text (a code the English did not
+  // carry is an enumeration signal; the unique-text test compares keys, not codes). Found by the Opus review of #1330 (no request test
+  // pinned perClientLimiter's or setupLimiter's body, and nothing stopped `{ code: 'ACCOUNT_DISABLED' }` on a shared refusal).
+  test('★ every limiter in routes/auth.js sends the one shared body, and RATE_LIMITED is the only `code:` option these files use', () => {
+    const auth = codeOf('routes/auth.js');
+    const limiters = auth.match(/\brateLimit\(\{/g)?.length ?? 0;
+    const messages = [...auth.matchAll(/\bmessage:\s*([^\n]*)/g)].map((m) => m[1].trim());
+    assert.ok(limiters >= 10, `the scan found ${limiters} limiters`);
+    assert.equal(messages.length, limiters, 'every limiter names its body, and nothing else in the file is a `message:`');
+    const shared = messages.filter((m) => m === 'limiterMessage,');
+    const demo = messages.filter((m) => m === "apiErrorBody('auth.demo_sign_ins_limited', { code: 'RATE_LIMITED' }),");
+    assert.equal(shared.length + demo.length, limiters, `a limiter has a body of its own: ${JSON.stringify(messages)}`);
+    assert.equal(demo.length, 1, 'the demo sign-in limiter is the only limiter with its own entry (a different limit, not a guessing bound)');
+    assert.match(auth, /const limiterMessage = apiErrorBody\('auth\.too_many_attempts', \{ code: 'RATE_LIMITED' \}\);/);
+    for (const rel of FILES_4E) {
+      const options = [...codeOf(rel).matchAll(/\bcode\s*:\s*([^,}\n]*)/g)].map((m) => m[1].trim());
+      assert.deepEqual(options.filter((o) => o !== "'RATE_LIMITED'"), [], `${rel}: a \`code:\` option other than RATE_LIMITED`);
+    }
+    // The scan itself: it would see a split code, in either quote.
+    assert.deepEqual([...'sendError(res, 400, "auth.x", { code: "ACCOUNT_DISABLED" })'.matchAll(/\bcode\s*:\s*([^,}\n]*)/g)].map((m) => m[1].trim()), ['"ACCOUNT_DISABLED"']);
+  });
+
   // FAILS IF two keys these files send share a text: the code would then tell apart two answers the text never did (the
   // enumeration contract; a fixture for each pair is in error-codes-phase4e.test.js).
   test('★ no two entries these files send share an English text', () => {

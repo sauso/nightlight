@@ -294,7 +294,7 @@ surrogate, which a JSON body can carry as `\ud800`) never reaches the worker: bc
 fails slowly on one. `lib/passwordHash.js` answers a compare `false` (so `/login` and the confirmation routes
 answer and count it as a wrong password) and rejects a hash with a 400 `UnusablePasswordError`; the routes
 that set a password (`/setup`, `POST`/`PUT /users`, `/me/password`, `/invite/redeem`) check first and answer
-`400 { "error": "That password contains characters that cannot be used" }` before any other work. An emoji is
+`400 { "error": "That password contains characters that cannot be used", "code": "auth.password_unusable" }` before any other work. An emoji is
 a well-formed pair and is accepted as before. The TOTP replay check (`users.mfa_last_step`, nullable) is
 a single `UPDATE ... WHERE mfa_last_step IS NULL OR mfa_last_step < ?` whose row count is the verdict. The
 per-user MFA limiter sits beside the per-source ones in `routes/auth.js` and is keyed on a *verified* MFA
