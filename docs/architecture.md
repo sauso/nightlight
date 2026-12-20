@@ -798,7 +798,9 @@ more than `correction_span_tolerance_minutes` drops the wake-up and longest-stre
 `summary_facts`, which older nights lack. `lib/nightSummaryKeys.js` (no imports) is the one table of headline keys and
 each observation's params; the phrase library `frontend/src/lib/nightSummaryPhrases.js` is tested against it, so a key
 added on one side only fails a test. The library picks a variant with `hash(seed + key)`, skips unknown keys and
-formats times with `lib/homeTime.js`; it is in the browser so retuned wording needs no server release.
+formats times with `lib/homeTime.js`; it is in the browser so retuned wording needs no server release. The words themselves are
+the `summary.*` phrases in the word files (lists of variants; the library keeps only the shape and the formatting), so a language
+is a file, not code: see "How the night summary is translated" in [translating.md](translating.md).
 `components/SleepScoreCard.jsx` is the sleep page's night card (ring, duration, a blurb from `nightBlurbText`, the
 "Why this score?" sheet and the review row; a card without a blurb when there is no `summary`),
 and `SleepSummaryCard.jsx` shows the headline on one line.

@@ -13,8 +13,9 @@
 > French (`fr`) is listed as `partial`: a machine translation of those screens that no native reader has checked yet, so
 > expect stiff or wrong phrases, and report them. Weekday and month names and the date order follow the language. Ages ("3m ago"), durations
 > ("7h 12m") and clip lengths ("42s") follow the language too. File sizes ("1,20 Go") and decimal numbers ("21,5°C") follow it as well, with the unit symbols (°C, %, bpm) unchanged. Server error messages are translated too, sign-in and account ones included, apart from a few listed under "How a server message is translated". Notifications follow the
-> language as well (see "How notification text is translated"). PDF reports and the
-> sleep summaries' sentences are still English whatever language is picked (the "do not translate yet" sections below list them).
+> language as well (see "How notification text is translated"), and so do the night summary's sentences (the headline on a
+> child's card and the lines under the score; see "How the night summary is translated"). PDF reports are still English
+> whatever language is picked (the "do not translate yet" sections below list them).
 
 The plan, step by step, is in [planning/translations-scope.md](../planning/translations-scope.md). The documentation
 itself stays in English.
@@ -232,7 +233,8 @@ recorded" receipt) reads the word files. So do the other sleep screens: the scor
 strip, the weekly and monthly report with its charts, the "Was this night right?" review button, "Recompute this night"
 and its dialog, "Update past nights", the report link and the "Protected" badge on a clip. What stays English for now:
 
-- **The app's night-summary sentences** (the headline and the short lines under the score). The timelapse card on the night page is translated.
+- **The night summary's sentences are translated** (the headline and the short lines under the score), see "How the night
+  summary is translated". The timelapse card on the night page is translated.
 - **The PDF report** (the file you save from the weekly and monthly report): its layout, headings and sentences are
   built outside the screen and stay English. So do the sentences the report page shares with it (the figures and notes
   under the tiles and the slot names in the charts, from `lib/reportFormat.js`): they move together, with the PDF.
@@ -366,6 +368,59 @@ Gotify) is described in [notifications.md](notifications.md#the-language-of-a-no
   placeholders, the plural forms, the alphabetical order and the Latin-1 rule, and that the code names every key in
   `en.json` and no key outside it. `backend/test/alert-english-frozen.test.js` holds the English text word for word.
 
+## How the night summary is translated
+
+The sentences under a child's sleep score are not typed into the screen. The server sends *which facts* to say (a key such as
+`wake_ups` and its numbers); the app turns them into one sentence from the word file. They are the `summary.*` phrases in
+`frontend/src/locales/<code>.json`, and `en.json` is the reference.
+
+- **A phrase is a list of variants, not one sentence.** Each key has two to four wordings per group, and the app picks one
+  from the child and the date, so the same night always reads the same and different nights do not all read alike. Write
+  each variant as a full sentence on its own; **do not reorder or merge them** (a different number of variants in your language
+  is fine: the pick is per language).
+- **The keys.** `summary.headline.<name>` (the one line on the child's card), `summary.<key>.<group>` (a line under the
+  score) and `summary.blurb.<name>` (the joined sentences on the sleep page). The groups are `all` for a plain sentence;
+  `more`, `less` and `about_the_same` for a comparison with the child's usual; `range` and `single` for the room
+  temperature (`single` when both ends round to the same degree); `with_unwatched` and `without_unwatched` for the camera
+  coverage line; and `none` and `count` for the number of wake-ups (see below). The app tests refuse a key or group that is
+  not in this list, and a language may leave a whole key out (it then shows in English) but not half of one.
+- **Keep the placeholders.** Each variant must contain every `{placeholder}` that all the English variants of that group
+  contain (`{minutes}`, `{usual_minutes}`, `{count}` ...) and none English does not have. The tests check this per variant.
+- **The wake-up count has two groups.** `none` is the night with no wake-ups, its own sentence ("No wake-ups were
+  counted overnight."), not a plural form. `count` is one or more, and is a **plural object of lists**,
+  `{ "one": [...], "other": [...] }`, with the plural forms your language needs (French `one`, `many`, `other`; the
+  `many` list is the same as `other`). A count that is not a whole number of one or more (the server never sends one) reads
+  as the plural sentence in every language. The English `one` sentences have no number in them ("One wake-up was counted"),
+  so a `one` variant may not carry `{count}`.
+- **A `{count}` next to a noun is only safe where the server guarantees a plural.** `wake_clustering` (always two or more
+  wake-ups) and `room_activity_near_wakes` (its noun follows `{wakes}`, always two or more) put the number beside the noun in
+  English. For any key where the count can be one, use the `count` group instead.
+- **A comparison puts the number last** ("...than usual: 3"), so no wording needs "1 wake-ups".
+- **The voice is the same in every language.** Descriptive only: what was measured and how it compares with this child's own
+  recent nights. Calm, short, past tense, one sentence ending in a full stop, under 120 characters, no `!`, no emoji. **No
+  pronoun for the child and no name** (it is "this child", never "he", "she", "they" or their French equivalents), no
+  advice, no cause, no verdict (safe, healthy, good, bad), no sleep stage, no person (parent, mum, dad), and the bed is the
+  bed, never a crib or a cot. Where a language needs a gender to agree with, write the sentence so it does not (French
+  `{minutes} de sommeil`, not `endormi`).
+- **A headline is under 40 characters.** The child's card has one line, and beside the score ring on a 375 px phone about 35
+  characters fit before it is cut with an ellipsis.
+- **Each language has a list of banned words**, `frontend/test/voice/<code>.json`:
+  `{ "banned": [...], "reviewedBy": null }`. The test refuses any variant that contains one (whole word, any case; `’` and
+  `'` are the same; a space in a term matches any whitespace) and a language that has summary phrases but no list. The
+  list is what a **native reader signs**: `reviewedBy` stays `null` until someone has read both the list and the sentences,
+  and the registry may not call a language `complete` while it is. It is a net with holes: it cannot tell whether a sentence
+  reads well.
+- **The French is a machine draft**, registered `partial`, with `reviewedBy: null`. The clock times and the durations
+  (`10 h 0 min`) follow the language, as everywhere else.
+- **Known limits.** `°C` / `°F` and `N%` keep one shape in every language (French would write `20 °C` and `50 %`), and the
+  digits are Latin. A language whose grammar needs more than variants under one key (a case or a gender that changes the
+  words around a number) is not covered. A language that has some of the keys shows the rest in English, and a
+  duration inside such an English sentence is still written in the language's own form.
+- **Testing:** `frontend/test/nightSummaryWords.test.jsx` holds each language's file to this shape (and the key set to the
+  server's key table), `frontend/test/nightSummaryVoice.test.jsx` holds the voice, and
+  `frontend/test/nightSummaryEnglishFrozen.test.jsx` holds the English word for word against two fixtures written before
+  the words moved (so a reworded English sentence fails there).
+
 ## Adding a language
 
 This works for the screens below and nothing else yet. French (`frontend/src/locales/fr.json`) is the worked example: a machine
@@ -376,8 +431,8 @@ and diagnostics cards, the room climate history card, MQTT and ESPHome settings,
 Remote access, the push notification settings, the Users list and each user's settings, the About page, the TV monitor and pairing pages, and shared notices,
 dialogs and media controls read the word files so far. Server error messages are translated through the `error.*`
 phrases (with the few exceptions under "How a server message is translated"), and notification text through the
-server's own word files (see "How notification text is translated"). PDF reports, native prompts and the sleep
-summaries' sentences remain English. A shared load notice may include an English noun supplied by its caller.
+server's own word files (see "How notification text is translated"), and the night summary's sentences through the
+`summary.*` phrases (see "How the night summary is translated"). PDF reports and native prompts remain English. A shared load notice may include an English noun supplied by its caller.
 Adding a language is:
 
 1. Copy `frontend/src/locales/en.json` to `frontend/src/locales/<code>.json` and translate the phrases. Keep every
@@ -394,7 +449,9 @@ missing phrase, or a missing plural form, shows in English rather than as a blan
 
 The tests that guard a language file (`frontend/test/i18nKeys.test.js`) also fail when a translation has a key English
 does not, loses or invents a `{placeholder}`, or lacks a plural form its language needs; a language marked `complete`
-must also have every key. A `partial` one may leave keys out.
+must also have every key. A `partial` one may leave keys out. The night summary's `summary.*` phrases are lists of variants
+and are held by their own tests instead (see "How the night summary is translated"), which also need a
+`frontend/test/voice/<code>.json` for the language.
 
 ## Adding a string
 

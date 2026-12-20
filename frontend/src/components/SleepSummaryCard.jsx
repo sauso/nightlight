@@ -15,8 +15,9 @@ import { dateFormatter } from '../lib/displayLocale.js';
 import { tk } from '../lib/i18n.js';
 
 // Words (#1282, phase 2d-2): every phrase of this card reads from the word files (`sleepSummary.*`; the score words come from
-// lib/sleepScoreText.js, which takes this `t`). LEFT ENGLISH on purpose: the night summary's headline (lib/nightSummaryPhrases.js: the
-// owner's voice rules and a native reader, phase 6), and the heart-rate and breathing numbers (formatting: phase 3c). The durations ("10h 37m"),
+// lib/sleepScoreText.js, which takes this `t`). The night summary's headline (lib/nightSummaryPhrases.js, `summary.headline.*`) follows the
+// language since phase 6: it is handed this `t` and `display`, and a language without it shows the English sentence. Still LEFT ENGLISH on purpose: the
+// heart-rate and breathing numbers (formatting: phase 3c). The durations ("10h 37m"),
 // the date ("Mon, Nov 9") and the time in "after 7:00 AM" follow the language since phases 3a and 3b. The accessible name is built from whole phrases that each name
 // the part they carry, so a language can reorder or re-punctuate them.
 
@@ -92,7 +93,7 @@ export default function SleepSummaryCard({ childId, onBand, onNightShown, birthd
   // sent no summary (an older server, a failure), and the card is exactly as it was. It shows with the child's "Show
   // sleep score" switch off too: the switch hides the number, not the description of the night.
   const summaryHeadline = night?.status === 'ok'
-    ? nightSummaryText(night.summary, { zone: tz, tempUnit: settings.temp_unit })?.headline ?? null
+    ? nightSummaryText(night.summary, { zone: tz, tempUnit: settings.temp_unit, t, display })?.headline ?? null
     : null;
 
   // A night still in progress (UI refresh PR H): a dashed ring where the score will go and "Score and night summary after

@@ -17,9 +17,10 @@ import { formatDecimal } from '../lib/numberWords.js';
 import { tk } from '../lib/i18n.js';
 
 // Words (#1282, phase 2d-2): the card and its "Why this score?" sheet read from the word files (`sleepScoreCard.*`; the score words,
-// reasons and per-part sentences come from lib/sleepScoreText.js, which takes this `t`). LEFT ENGLISH on purpose: the night summary's
-// blurb (lib/nightSummaryPhrases.js: the owner's voice rules and a native reader, phase 6), and every temperature, percentage and count
-// (formatting: phase 3c). Durations and clock times read the word files and the language since phase 3a and 3b. Each of those sits inside a sentence of ours as a {placeholder}.
+// reasons and per-part sentences come from lib/sleepScoreText.js, which takes this `t`). The night summary's blurb
+// (lib/nightSummaryPhrases.js, `summary.*` keys) follows the language since phase 6: it is handed this `t` and `display`, and a language
+// without a sentence shows the English one. Still LEFT ENGLISH on purpose: every temperature, percentage and count's SHAPE (`20°C`, `50%`; formatting:
+// phase 3c, a known limit in docs/translating.md). Durations and clock times read the word files and the language since phase 3a and 3b. Each of those sits inside a sentence of ours as a {placeholder}.
 const ORDER = ['duration', 'continuity', 'settling', 'restlessness', 'consistency'];
 // The nightly job rechecks the end of a window for three hours (sleepAnalysis.runNightlySleepJob).
 // The server's provisional flag, rather than this offset, decides whether the note appears.
@@ -158,7 +159,7 @@ export default function SleepScoreCard({ night, reviewAction = null }) {
   const hasScore = Boolean(raw) && typeof raw === 'object';
   const score = sheetScoreOf(night);
   // The heading already shows the time asleep, so the blurb says how it compares without restating it.
-  const blurb = nightBlurbText(night.summary, { zone: settings?.timezone, tempUnit: settings?.temp_unit, durationShown: measured(night.asleep_minutes) });
+  const blurb = nightBlurbText(night.summary, { zone: settings?.timezone, tempUnit: settings?.temp_unit, durationShown: measured(night.asleep_minutes), t, display });
   if (!hasScore && !blurb && night.status !== 'ok') return null;
   const fromSaved = night.score_source === 'stored';
   const why = hasScore && !score ? noScoreText(night.in_progress ? 'in_progress' : raw.reason, t) : '';

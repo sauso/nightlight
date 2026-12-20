@@ -28,8 +28,10 @@
 //   - the helpers answer English without a translator (the PDF report, which stays English, calls some of them) and the language's words with one
 //
 // STUBBED, and why: only English is registered in production, so French exists here as a stub registry and stub word files passed to the
-// provider (as in i18nLive.test.jsx). LEFT ENGLISH ON PURPOSE and not looked at by the walker (docs/translating.md): the night-summary
-// sentences (lib/nightSummaryPhrases.js: the headline and the blurb), the timelapse card, the PDF files, the load-failed notice, the back
+// provider (as in i18nLive.test.jsx). THE NIGHT SUMMARY'S SENTENCES (lib/nightSummaryPhrases.js: the headline and the blurb) follow the
+// language since phase 6, but they are not looked at by the walker: their keys (`summary.*`) are lists of variants, which the stub
+// words below do not mark. They are tested in the last describe of this file with the REAL French draft, and in nightSummaryWords.test.jsx.
+// LEFT ENGLISH ON PURPOSE and not looked at by the walker (docs/translating.md): the timelapse card, the PDF files, the load-failed notice, the back
 // link, the shared Modal's own chrome and the two clip viewers, the server's own text, and every date, time, number, duration and unit
 // (phase 3). NOT TESTED: a real browser or device, the drawing of the charts (jsdom has no layout), the French draft itself (no fr.json
 // ships), and right-to-left layout.
@@ -54,6 +56,7 @@ import NightReview from '../src/pages/NightReview.jsx';
 import SleepReport from '../src/pages/SleepReport.jsx';
 import { I18nProvider } from '../src/lib/I18nContext.jsx';
 import { createTranslator, ENGLISH } from '../src/lib/i18n.js';
+import REAL_FRENCH from '../src/locales/fr.json';
 import { api } from '../src/lib/api.js';
 import {
   bandWord, scoreLabel, scoreQualifier, componentName, componentDetail, droppedTerms, lowConfidenceText, cappedText, unavailableText,
@@ -1696,5 +1699,54 @@ describe('#1282 phase 2d-2: ★ every phrase of these screens was reached by the
     expect(unexpected.join(', ')).toBe('');
     // Nothing on the list is stale: every entry really is unreached (one count of exactly one is in the translator test, not on a screen).
     for (const key of Object.keys(UNREACHABLE)) expect(missing.some((entry) => entry.startsWith(key)), key).toBe(true);
+  });
+});
+
+// ================================================================================================================ phase 6: the night summary
+// The night summary's sentences follow the language (translations phase 6). These use the REAL French draft (src/locales/fr.json), not
+// the stub above: the claim is that the summary reaches both screens through the real provider, in French for a French person and
+// unchanged for an English one. The words themselves are held by nightSummaryWords.test.jsx and nightSummaryVoice.test.jsx.
+describe('#1282 phase 6: the night summary reads French for a French person, and English for everyone else', () => {
+  const withRealFrench = (ui) => wrapped(ui, { files: files(REAL_FRENCH) });
+  const SUMMARY_FR = {
+    headline: { key: 'typical' },
+    observations: [
+      { key: 'total_sleep_vs_usual', params: { minutes: 600, usual_minutes: 640, direction: 'less' } },
+      { key: 'wake_ups', params: { count: 3 } },
+    ],
+    seed: 'child-a|2026-03-10',
+  };
+  const FRENCH_HEADLINES = REAL_FRENCH['summary.headline.typical'];
+  const ENGLISH_HEADLINES = ENGLISH['summary.headline.typical'];
+  const textOf = (variants) => (_content, element) => element?.children.length === 0 && variants.includes(element.textContent.trim());
+
+  test('the child\'s card: the headline is one of the French variants, and the button\'s name says it', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({ scope: 'last', night: { ...OK_NIGHT, score: SCORE, summary: SUMMARY_FR } });
+    renderAs(FR_ADMIN, withRealFrench(<SleepSummaryCard childId="kid-1" />), { kids: [KID] });
+    const headline = await screen.findByText(textOf(FRENCH_HEADLINES));
+    expect(headline).toBeInTheDocument();
+    expect(screen.getByRole('button').getAttribute('aria-label')).toContain(headline.textContent.trim().replace(/\.$/, ''));
+    // None of the English variants is on screen.
+    expect(screen.queryByText(textOf(ENGLISH_HEADLINES))).not.toBeInTheDocument();
+  });
+
+  test('the sleep page\'s card: the blurb is French (a comparison and a wake-up count, in French durations), the heading shows the time asleep', async () => {
+    const { container } = renderAs(FR_ADMIN, withRealFrench(<SleepScoreCard night={{ status: 'ok', night_date: '2026-03-10', asleep_minutes: 600, score: SCORE, summary: SUMMARY_FR }} />));
+    await waitFor(() => expect(container.querySelector('.sleep-night-card__blurb')?.textContent ?? '').toMatch(/réveils/));
+    const blurb = container.querySelector('.sleep-night-card__blurb').textContent.replace(/ /g, ' ');
+    // The heading says the time asleep, so the blurb says only the comparison, with the usual in the French form.
+    expect(blurb).toMatch(/10 h 40 min/);
+    expect(blurb).not.toMatch(/10 h 0 min/);
+    expect(blurb).toMatch(/3 réveils|réveils.*3/);
+    expect(blurb).not.toMatch(/\b(wake-ups|asleep|usual)\b/i);
+  });
+
+  test('an English person is unchanged: the English sentences, even with the French files available', async () => {
+    const { container } = renderAs(ADMIN, withRealFrench(<SleepScoreCard night={{ status: 'ok', night_date: '2026-03-10', asleep_minutes: 600, score: SCORE, summary: SUMMARY_FR }} />));
+    await waitFor(() => expect(container.querySelector('.sleep-night-card__blurb')?.textContent ?? '').toMatch(/wake-ups/));
+    const blurb = container.querySelector('.sleep-night-card__blurb').textContent;
+    expect(blurb).toMatch(/usual 10h 40m/);
+    expect(blurb).toMatch(/3 wake-ups/);
+    expect(blurb).not.toMatch(/réveils/);
   });
 });

@@ -1,0 +1,313 @@
+{
+  "headline": {
+    "settled": [
+      "A settled night overall.",
+      "Steady through most of the night.",
+      "A steady, settled night."
+    ],
+    "typical": [
+      "A fairly steady night overall.",
+      "Steady, with some waking or stirring.",
+      "A mostly even night overall."
+    ],
+    "mixed": [
+      "A mixed night overall.",
+      "Some measures steady, some not.",
+      "Steadier and less steady parts."
+    ],
+    "unsettled": [
+      "Lots of waking or stirring overnight.",
+      "Sleep was often interrupted.",
+      "A restless night overall."
+    ],
+    "neutral_last_night": [
+      "Sleep as measured overnight.",
+      "What was measured overnight.",
+      "A look at what was measured."
+    ],
+    "neutral_so_far": [
+      "Sleep so far tonight, as measured.",
+      "Measured so far; the night goes on.",
+      "The night so far, as measured."
+    ]
+  },
+  "observation": {
+    "total_sleep": {
+      "by": null,
+      "groups": {
+        "all": [
+          "Asleep for {minutes} in total.",
+          "A total of {minutes} asleep.",
+          "Time asleep came to {minutes}.",
+          "Total time asleep was {minutes}."
+        ]
+      }
+    },
+    "total_sleep_vs_usual": {
+      "by": "direction",
+      "groups": {
+        "more": [
+          "Asleep for {minutes}, more than the usual {usual_minutes}.",
+          "{minutes} asleep, longer than the usual {usual_minutes}.",
+          "Time asleep was {minutes}, above the usual {usual_minutes}."
+        ],
+        "less": [
+          "Asleep for {minutes}, less than the usual {usual_minutes}.",
+          "{minutes} asleep, shorter than the usual {usual_minutes}.",
+          "Time asleep was {minutes}, under the usual {usual_minutes}."
+        ],
+        "about_the_same": [
+          "Asleep for {minutes}, about the usual {usual_minutes}.",
+          "{minutes} asleep, close to the usual {usual_minutes}.",
+          "Time asleep was {minutes}, in line with the usual {usual_minutes}."
+        ]
+      }
+    },
+    "wake_ups": {
+      "by": "count",
+      "groups": {
+        "zero": [
+          "No wake-ups were counted overnight.",
+          "There were no wake-ups counted during the night."
+        ],
+        "one": [
+          "One wake-up was counted overnight.",
+          "There was one wake-up during the night."
+        ],
+        "other": [
+          "{count} wake-ups were counted overnight.",
+          "There were {count} wake-ups during the night.",
+          "The night had {count} wake-ups."
+        ]
+      }
+    },
+    "wake_ups_vs_usual": {
+      "by": "direction",
+      "groups": {
+        "more": [
+          "There were more wake-ups than usual: {count}, against about {usual_count}.",
+          "Wake-ups came to {count}, more than the usual {usual_count}.",
+          "The count of wake-ups was {count}, above the usual {usual_count}."
+        ],
+        "less": [
+          "There were fewer wake-ups than usual: {count}, against about {usual_count}.",
+          "Wake-ups came to {count}, fewer than the usual {usual_count}.",
+          "The count of wake-ups was {count}, below the usual {usual_count}."
+        ],
+        "about_the_same": [
+          "The number of wake-ups was {count}, about the usual {usual_count}.",
+          "Wake-ups came to {count}, close to the usual {usual_count}.",
+          "The count of wake-ups was {count}, in line with the usual {usual_count}."
+        ]
+      }
+    },
+    "longest_stretch": {
+      "by": null,
+      "groups": {
+        "all": [
+          "The longest unbroken stretch was {minutes}.",
+          "Longest stretch without waking: {minutes}.",
+          "The longest run of sleep lasted {minutes}."
+        ]
+      }
+    },
+    "longest_stretch_vs_usual": {
+      "by": "direction",
+      "groups": {
+        "more": [
+          "The longest unbroken stretch was {minutes}, a larger share of the night than usual.",
+          "Longest stretch without waking: {minutes}, a larger share of the night than usual.",
+          "The longest run of sleep lasted {minutes}, a bigger part of the night than usual."
+        ],
+        "less": [
+          "The longest unbroken stretch was {minutes}, a smaller share of the night than usual.",
+          "Longest stretch without waking: {minutes}, a smaller share of the night than usual.",
+          "The longest run of sleep lasted {minutes}, a smaller part of the night than usual."
+        ],
+        "about_the_same": [
+          "The longest unbroken stretch was {minutes}, about the usual share of the night.",
+          "Longest stretch without waking: {minutes}, about the usual share of the night.",
+          "The longest run of sleep lasted {minutes}, about the usual part of the night."
+        ]
+      }
+    },
+    "settling_time": {
+      "by": null,
+      "groups": {
+        "all": [
+          "From being put down to falling asleep took {minutes}.",
+          "Falling asleep took {minutes} after being put down.",
+          "{minutes} passed between being put down and falling asleep."
+        ]
+      }
+    },
+    "wake_clustering": {
+      "by": null,
+      "groups": {
+        "all": [
+          "{count} of the wake-ups came between {from_at} and {to_at}.",
+          "Most wake-ups were close together, with {count} between {from_at} and {to_at}.",
+          "{count} wake-ups fell in the window from {from_at} to {to_at}."
+        ]
+      }
+    },
+    "room_activity_near_wakes": {
+      "by": null,
+      "groups": {
+        "all": [
+          "Movement outside the bed was seen around {count} of the {wakes} wake-ups.",
+          "Around {count} of the {wakes} wake-ups, movement outside the bed was seen.",
+          "{count} of the {wakes} wake-ups had movement outside the bed nearby."
+        ]
+      }
+    },
+    "temperature_range": {
+      "by": "temperature",
+      "groups": {
+        "range": [
+          "The room stayed between {min_c} and {max_c}.",
+          "Room temperature ranged from {min_c} to {max_c}.",
+          "The room measured {min_c} to {max_c} overnight."
+        ],
+        "single": [
+          "The room measured about {max_c} overnight.",
+          "Room temperature held near {max_c}.",
+          "The room stayed around {max_c}."
+        ]
+      }
+    },
+    "reduced_coverage": {
+      "by": "unwatched",
+      "groups": {
+        "without_unwatched": [
+          "The camera watched about {coverage_percent} of the sleep window.",
+          "Only about {coverage_percent} of the sleep window was watched.",
+          "Coverage was about {coverage_percent} of the sleep window."
+        ],
+        "with_unwatched": [
+          "About {coverage_percent} of the window was watched; {unwatched_minutes} of sleep went unobserved.",
+          "Watched for about {coverage_percent} of the window, with {unwatched_minutes} of sleep time unobserved.",
+          "{unwatched_minutes} of sleep time was not observed, with about {coverage_percent} of the window watched."
+        ]
+      }
+    },
+    "building_baseline": {
+      "by": null,
+      "groups": {
+        "all": [
+          "There are not yet enough recent nights to say what is usual.",
+          "Not enough recent nights yet to know what is usual.",
+          "What is usual for this child is still being worked out."
+        ]
+      }
+    },
+    "no_sleep_detected": {
+      "by": null,
+      "groups": {
+        "all": [
+          "No sleep was detected for this night.",
+          "The camera and microphone did not pick up any sleep.",
+          "No clear sleep was measured overnight."
+        ]
+      }
+    },
+    "times_entered_by_hand": {
+      "by": null,
+      "groups": {
+        "all": [
+          "The times for this night were entered by hand.",
+          "These times were entered by hand, not measured.",
+          "Asleep and up times were entered by hand for this night."
+        ]
+      }
+    },
+    "sleep_span": {
+      "by": null,
+      "groups": {
+        "all": [
+          "Asleep from {onset_at} to {wake_at}.",
+          "Sleep ran from {onset_at} to {wake_at}.",
+          "The times entered were {onset_at} asleep and {wake_at} up."
+        ]
+      }
+    },
+    "nobody_in_bed": {
+      "by": null,
+      "groups": {
+        "all": [
+          "This night was marked as having no one in the bed.",
+          "No one was in the bed, as noted for this night.",
+          "The bed was noted as empty for this night."
+        ]
+      }
+    },
+    "total_sleep_so_far": {
+      "by": null,
+      "groups": {
+        "all": [
+          "Asleep for {minutes} so far.",
+          "A total of {minutes} asleep so far.",
+          "Time asleep so far is {minutes}."
+        ]
+      }
+    },
+    "wake_ups_so_far": {
+      "by": "count",
+      "groups": {
+        "zero": [
+          "No wake-ups have been counted so far.",
+          "So far, no wake-ups have been counted."
+        ],
+        "one": [
+          "One wake-up has been counted so far.",
+          "There has been one wake-up so far."
+        ],
+        "other": [
+          "{count} wake-ups have been counted so far.",
+          "There have been {count} wake-ups so far.",
+          "So far there have been {count} wake-ups."
+        ]
+      }
+    },
+    "longest_stretch_so_far": {
+      "by": null,
+      "groups": {
+        "all": [
+          "The longest unbroken stretch so far is {minutes}.",
+          "Longest stretch without waking so far: {minutes}.",
+          "The longest run of sleep so far has lasted {minutes}."
+        ]
+      }
+    }
+  },
+  "blurb": {
+    "stretch_settle": [
+      "The longest stretch was {minutes}, and settling took {settle_minutes}.",
+      "The longest stretch lasted {minutes}; settling took {settle_minutes}."
+    ],
+    "stretch_settle_more": [
+      "The longest stretch was {minutes}, a larger share than usual; settling took {settle_minutes}.",
+      "A {minutes} stretch made up more of the night than usual; settling took {settle_minutes}."
+    ],
+    "stretch_settle_less": [
+      "The longest stretch was {minutes}, a smaller share than usual; settling took {settle_minutes}.",
+      "A {minutes} stretch made up less of the night than usual; settling took {settle_minutes}."
+    ],
+    "stretch_settle_about_the_same": [
+      "The longest stretch was {minutes}, about the usual share; settling took {settle_minutes}.",
+      "A {minutes} stretch was about the usual share of the night; settling took {settle_minutes}."
+    ],
+    "usual_more": [
+      "Time asleep was longer than the usual {usual_minutes}.",
+      "Sleep ran longer than the usual {usual_minutes}."
+    ],
+    "usual_less": [
+      "Time asleep was shorter than the usual {usual_minutes}.",
+      "Sleep ran shorter than the usual {usual_minutes}."
+    ],
+    "usual_about_the_same": [
+      "Time asleep was about the usual {usual_minutes}.",
+      "Sleep was close to the usual {usual_minutes}."
+    ]
+  }
+}
