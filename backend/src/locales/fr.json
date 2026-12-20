@@ -1,0 +1,51 @@
+{
+  "alert.camera.length_hours": "{hours} h",
+  "alert.camera.length_hours_minutes": "{hours} h {minutes} min",
+  "alert.camera.length_minutes": "{minutes} min",
+  "alert.camera.offline_body": {
+    "one": "Aucune vidéo de « {camera} » depuis au moins {count} minute.",
+    "many": "Aucune vidéo de « {camera} » depuis au moins {count} minutes.",
+    "other": "Aucune vidéo de « {camera} » depuis au moins {count} minutes."
+  },
+  "alert.camera.offline_title": "{camera} — hors ligne",
+  "alert.camera.online_body": "« {camera} » est de nouveau en ligne.",
+  "alert.camera.online_body_minutes": {
+    "one": "« {camera} » est de nouveau en ligne après environ {count} minute hors ligne.",
+    "many": "« {camera} » est de nouveau en ligne après environ {count} minutes hors ligne.",
+    "other": "« {camera} » est de nouveau en ligne après environ {count} minutes hors ligne."
+  },
+  "alert.camera.online_title": "{camera} — de nouveau en ligne",
+  "alert.camera.silence_body": "Les alertes de « {camera} » ont été en sourdine, par intermittence, pendant {length}. L'historique de la caméra indique qui a activé chaque sourdine.",
+  "alert.camera.silence_title": "Alertes en sourdine sur {camera}",
+  "alert.common.link_title": "Ouvrir dans Nightlight",
+  "alert.detect.motion_body": "Mouvement détecté",
+  "alert.detect.motion_suffix": "mouvement",
+  "alert.detect.sound_body": "Son détecté",
+  "alert.detect.sound_suffix": "son",
+  "alert.detect.title": "{camera} — {suffix}",
+  "alert.detect.unknown_body": "Alerte",
+  "alert.detect.unknown_suffix": "alerte",
+  "alert.sleep.caveat": "{line}. La nuit s'est peut-être terminée plus tôt.",
+  "alert.sleep.hidden_name": "Un enfant",
+  "alert.sleep.hidden_name_title": "un enfant",
+  "alert.sleep.hours_minutes": "{hours} h {minutes}",
+  "alert.sleep.line_empty": "{name} : personne dans le lit",
+  "alert.sleep.line_no_data": "{name} : aucune donnée de sommeil",
+  "alert.sleep.line_ok": {
+    "one": "{name} : sommeil {duration}, {count} réveil, debout à {time}",
+    "many": "{name} : sommeil {duration}, {count} réveils, debout à {time}",
+    "other": "{name} : sommeil {duration}, {count} réveils, debout à {time}"
+  },
+  "alert.sleep.line_ok_no_wake_time": {
+    "one": "{name} : sommeil {duration}, {count} réveil",
+    "many": "{name} : sommeil {duration}, {count} réveils",
+    "other": "{name} : sommeil {duration}, {count} réveils"
+  },
+  "alert.sleep.title_multiple": "Rapports de sommeil prêts",
+  "alert.sleep.title_single": "Rapport de sommeil — {name}",
+  "alert.sleep.updated_title_multiple": "Rapports de sommeil mis à jour",
+  "alert.sleep.updated_title_single": "Rapport de sommeil mis à jour — {name}",
+  "alert.test.gotify": "Notification de test — Gotify fonctionne.",
+  "alert.test.ntfy": "Notification de test - ntfy fonctionne.",
+  "alert.test.pushover": "Notification de test — Pushover fonctionne. 🌙"
+}

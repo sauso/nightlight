@@ -2870,8 +2870,8 @@
   {
     "label": "push public URL: sendToAll pairs each token with the NEXT device's address",
     "file": "backend/src/lib/push.js",
-    "find": "const messages = rows.map(({ token, base_url }) => {",
-    "replace": "const messages = rows.map(({ token }, i) => { const { base_url } = rows[(i + 1) % rows.length];",
+    "find": "const messages = rows.map(({ token, base_url, language }) => {",
+    "replace": "const messages = rows.map(({ token, language }, i) => { const { base_url } = rows[(i + 1) % rows.length];",
     "expect": "killed",
     "tests": [
       "push-public-url.test.js"
@@ -14929,10 +14929,10 @@
     "namePattern": "messages only the other admins"
   },
   {
-    "label": "#552 PR3 M17: fanOut does not hand the tag and the narrowing to sendToAll",
+    "label": "#552 PR3 M17: fanOut does not hand the tag and the narrowing to sendToEach",
     "file": "backend/src/lib/cameraStatusAlert.js",
-    "find": "sendToAll(title, body, { cameraId, type }, null, { tag, adminsOnly, excludeUserId })",
-    "replace": "sendToAll(title, body, { cameraId, type })",
+    "find": "sendToEach(compose, { cameraId, type }, null, { tag, adminsOnly, excludeUserId })",
+    "replace": "sendToEach(compose, { cameraId, type })",
     "expect": "killed",
     "tests": [
       "long-silence-notice.test.js"
@@ -15175,8 +15175,8 @@
   {
     "label": "#552 PR3 M39: the notice text names the account that set the silence (it leaves the house on Pushover/ntfy/Gotify)",
     "file": "backend/src/lib/cameraStatusAlert.js",
-    "find": "have been silenced on and off for ${length}.",
-    "replace": "have been silenced on and off for ${length} (by ${actorUserId}).",
+    "find": "body: t('alert.camera.silence_body', { camera: camera.name, length }),",
+    "replace": "body: t('alert.camera.silence_body', { camera: camera.name, length: `${length} (by ${actorUserId})` }),",
     "expect": "killed",
     "tests": [
       "long-silence-notice.test.js"
@@ -22472,8 +22472,8 @@
   {
     "label": "#397 the sleep report tray tag is worked out before a switched-off child is dropped",
     "file": "backend/src/lib/sleepReportAlert.js",
-    "find": "fanOut(title, body, 'sleep_report', reportTag(reports));",
-    "replace": "fanOut(title, body, 'sleep_report', reportTag(all));",
+    "find": "fanOut(compose, 'sleep_report', reportTag(reports));",
+    "replace": "fanOut(compose, 'sleep_report', reportTag(all));",
     "expect": "killed",
     "tests": ["sleep-report-prefs.test.js"],
     "namePattern": "ONE-child message"
@@ -27876,5 +27876,176 @@
     "expect": "killed",
     "tests": ["error-codes-phase4e.test.js"],
     "namePattern": "the demo guard refuses with DEMO_READ_ONLY from every branch"
+  },
+  {
+    "label": "#1282 5 control - a comment edit in lib/alertText.js must change nothing",
+    "file": "backend/src/lib/alertText.js",
+    "find": "// The words of the notifications the server sends, in a language",
+    "replace": "// The words of the notifications the server sends, in a language [CONTROL MUTANT]",
+    "expect": "survives",
+    "tests": ["alert-text.test.js"],
+    "note": "Validates the harness for the lib/alertText.js mutants below."
+  },
+  {
+    "label": "#1282 5 push: the per-language memo ignores the language (every device gets the first language composed)",
+    "file": "backend/src/lib/push.js",
+    "find": "    return memo.get(language);",
+    "replace": "    return memo.values().next().value;",
+    "expect": "killed",
+    "tests": ["push-language.test.js"],
+    "namePattern": "R3 a French person, an English person"
+  },
+  {
+    "label": "#1282 5 push: the person's and the household's language are swapped",
+    "file": "backend/src/lib/push.js",
+    "find": "language: resolveLanguage({ user: user_language, household }),",
+    "replace": "language: resolveLanguage({ user: household, household: user_language }),",
+    "expect": "killed",
+    "tests": ["push-language.test.js"],
+    "namePattern": "R3 a French person, an English person"
+  },
+  {
+    "label": "#1282 5 push: a person's language is read once per device, not at every send",
+    "file": "backend/src/lib/push.js",
+    "find": "language: resolveLanguage({ user: user_language, household }),",
+    "replace": "language: resolveLanguage({ user: ((activePushTokens.seen ??= new Map()).has(token) ? activePushTokens.seen.get(token) : (activePushTokens.seen.set(token, user_language), user_language)), household }),",
+    "expect": "killed",
+    "tests": ["push-language.test.js"],
+    "namePattern": "R3 a person who changes language between two sends"
+  },
+  {
+    "label": "#1282 5 push: the household language is read once, not at every send",
+    "file": "backend/src/lib/push.js",
+    "find": "  const household = householdLanguage();",
+    "replace": "  const household = (activePushTokens.household ??= householdLanguage());",
+    "expect": "killed",
+    "tests": ["push-language.test.js"],
+    "namePattern": "R3 a household change between two sends"
+  },
+  {
+    "label": "#1282 5 push: reading the language joins users and adds rows (the recipient set widens)",
+    "file": "backend/src/lib/push.js",
+    "find": "(SELECT language FROM users WHERE id = pt.user_id) AS user_language FROM push_tokens pt",
+    "replace": "lu.language AS user_language FROM push_tokens pt LEFT JOIN users lu ON lu.disabled = 0",
+    "expect": "killed",
+    "tests": ["push-language.test.js"],
+    "namePattern": "R2 the same tokens"
+  },
+  {
+    "label": "#1282 5 push: a composer's result reaches FCM unchecked (a bad text unregisters the device)",
+    "file": "backend/src/lib/push.js",
+    "find": "    } else if (usableField(result?.title, MAX_TITLE) && usableField(result?.body, MAX_BODY)) {",
+    "replace": "    } else if (result) {",
+    "expect": "killed",
+    "tests": ["push-language.test.js"],
+    "namePattern": "R4 a composer that returns an empty title"
+  },
+  {
+    "label": "#1282 5 push: a composer that throws is not caught (the alert is lost for every device)",
+    "file": "backend/src/lib/push.js",
+    "find": "  } catch (e) {\n    logger.warn(`[push] the alert's text in \"${language}\" could not be built",
+    "replace": "  } catch (e) {\n    throw e;\n    logger.warn(`[push] the alert's text in \"${language}\" could not be built",
+    "expect": "killed",
+    "tests": ["push-language.test.js"],
+    "namePattern": "R4 a composer that throws in French"
+  },
+  {
+    "label": "#1282 5 push: the collapse tag is derived from the language (a follow-up stops replacing its original)",
+    "file": "backend/src/lib/push.js",
+    "find": "channelId: ANDROID_CHANNEL, ...(tag ? { tag } : {})",
+    "replace": "channelId: ANDROID_CHANNEL, ...(tag ? { tag: `${tag}_${language}` } : {})",
+    "expect": "killed",
+    "tests": ["push-language.test.js"],
+    "namePattern": "R4 the tag, the data"
+  },
+  {
+    "label": "#1282 5 alertText: the shared channels use a person's language instead of the household's",
+    "file": "backend/src/lib/alertText.js",
+    "find": "  return alertTranslator(householdLanguage());",
+    "replace": "  return alertTranslator(db.prepare('SELECT language FROM users WHERE language IS NOT NULL').get()?.language ?? householdLanguage());",
+    "expect": "killed",
+    "tests": ["push-language.test.js"],
+    "namePattern": "R5 a French household whose every person reads English"
+  },
+  {
+    "label": "#1282 5 alertText: a phrase is used without its values (an unfilled {placeholder} reaches a phone)",
+    "file": "backend/src/lib/alertText.js",
+    "find": "        phrase !== undefined && [...neededByEnglish(key), ...placeholdersIn(phrase)].every((name) => Object.hasOwn(values, name));",
+    "replace": "        phrase !== undefined;",
+    "expect": "killed",
+    "tests": ["alert-text.test.js"],
+    "namePattern": "falls back to the English phrase, not to"
+  },
+  {
+    "label": "#1282 5 alertText: no English fallback (a phrase a partial language lacks becomes the last resort)",
+    "file": "backend/src/lib/alertText.js",
+    "find": "      if (!usable(phrase)) phrase = phraseIn(english, key, englishRules, values);",
+    "replace": "      // no English fallback",
+    "expect": "killed",
+    "tests": ["alert-text.test.js"],
+    "namePattern": "a partial language"
+  },
+  {
+    "label": "#1282 5 alertText: any code names a word file, not only a registry code (path selection)",
+    "file": "backend/src/lib/alertText.js",
+    "find": "    const code = knownLanguage(language, registry) ?? DEFAULT_LANGUAGE;",
+    "replace": "    const code = typeof language === 'string' && language ? language : DEFAULT_LANGUAGE;",
+    "expect": "killed",
+    "tests": ["alert-text.test.js"],
+    "namePattern": "only a registry code names a file"
+  },
+  {
+    "label": "#1282 5 alertText: a language's plural forms are picked by English's rules",
+    "file": "backend/src/lib/alertText.js",
+    "find": "    const rules = code === DEFAULT_LANGUAGE ? englishRules : pluralRules(code);",
+    "replace": "    const rules = englishRules;",
+    "expect": "killed",
+    "tests": ["alert-text.test.js"],
+    "namePattern": "French: 0 and 1 are"
+  },
+  {
+    "label": "#1282 5 alertText: an unreadable word file throws instead of reading English",
+    "file": "backend/src/lib/alertText.js",
+    "find": "    return null; // missing (ENOENT) or malformed: that language reads English",
+    "replace": "    throw new Error('unreadable word file');",
+    "expect": "killed",
+    "tests": ["alert-text.test.js"],
+    "namePattern": "a malformed word file reads English"
+  },
+  {
+    "label": "#1282 5 push: the assembled message is not measured (3-byte text inside the caps passes FCM's 4096 bytes and the device is deleted)",
+    "file": "backend/src/lib/push.js",
+    "find": "      if (messageBytes(msg) <= MAX_MESSAGE_BYTES) {",
+    "replace": "      if (true) {",
+    "expect": "killed",
+    "tests": ["push-language.test.js"],
+    "namePattern": "R4 a text inside the caps but over the byte limit once assembled"
+  },
+  {
+    "label": "#1282 5 push: a composer's non-string field passes the check (an array title reaches FCM)",
+    "file": "backend/src/lib/push.js",
+    "find": "const usableField = (v, max) => typeof v === 'string' && v !== '' && v.length <= max;",
+    "replace": "const usableField = (v, max) => v !== '' && v.length <= max;",
+    "expect": "killed",
+    "tests": ["push-language.test.js"],
+    "namePattern": "R4 a composer that returns an array title"
+  },
+  {
+    "label": "#1282 5 detection: Pushover, ntfy and Gotify are worded in English, not the household language",
+    "file": "backend/src/lib/detectionAlert.js",
+    "find": "  const ht = householdTranslator();",
+    "replace": "  const ht = (await import('./alertText.js')).alertTranslator('en');",
+    "expect": "killed",
+    "tests": ["push-language.test.js"],
+    "namePattern": "R5 a detection alert in a French household"
+  },
+  {
+    "label": "#1282 5 detection: Pushover's link title stays the English literal",
+    "file": "backend/src/lib/detectionAlert.js",
+    "find": "urlTitle: ht('alert.common.link_title'), image })",
+    "replace": "urlTitle: 'Open in Nightlight', image })",
+    "expect": "killed",
+    "tests": ["push-language.test.js"],
+    "namePattern": "R5 a detection alert in a French household"
   }
 ]

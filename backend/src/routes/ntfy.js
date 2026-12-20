@@ -7,6 +7,7 @@ import { maskSecret } from '../lib/secretMask.js';
 import { asyncHandler } from '../lib/asyncHandler.js';
 import { stripTrailingSlashes } from '../lib/stripTrailingSlashes.js';
 import { sendError, sendDetailError } from '../lib/apiError.js';
+import { householdTranslator } from '../lib/alertText.js';
 
 const router = Router();
 
@@ -49,9 +50,11 @@ router.put('/config', requireAuth, requireAdmin, (req, res) => {
   res.json(publicConfig());
 });
 
+// The test message is worded in the HOUSEHOLD language (#1282 phase 5), like every real alert ntfy carries, not in the
+// language of the admin who pressed the button (docs/notifications.md says so).
 router.post('/test', requireAuth, requireAdmin, asyncHandler(async (req, res) => {
   if (!ntfyConfigured()) return sendError(res, 400, 'ntfy.not_configured');
-  const result = await sendNtfy({ title: 'Nightlight', message: 'Test notification - ntfy is working.', priority: 3 });
+  const result = await sendNtfy({ title: 'Nightlight', message: householdTranslator()('alert.test.ntfy'), priority: 3 });
   if (result && result.ok === false) return sendDetailError(res, 400, result.error, 'ntfy.rejected');
   res.json({ ok: true });
 }));

@@ -357,7 +357,7 @@
   "childSettings.saveChanges": "Enregistrer les modifications",
   "childSettings.saving": "Enregistrement…",
   "childSettings.sendReport": "Envoyer le rapport de sommeil de cet enfant",
-  "childSettings.sendReportHelp": "Chaque matin, une notification comme « endormi 8h12, 2 réveils, réveil à 06:47 » est envoyée à chaque service de notification activé dans les paramètres. Activé par défaut.",
+  "childSettings.sendReportHelp": "Chaque matin, une notification comme « sommeil 8 h 12, 2 réveils, debout à 06:47 » est envoyée à chaque service de notification activé dans les paramètres. Activé par défaut.",
   "childSettings.showScore": "Afficher le score de sommeil",
   "childSettings.showScoreHelp": "Un score de 0 à 100 pour chaque nuit, sur la carte et la page de sommeil de cet enfant. Désactivé, il est masqué pour tout le monde ; les nuits sont suivies de la même façon. Activé par défaut.",
   "childSettings.showScoreHelpCaregiver": "Un score de 0 à 100 pour chaque nuit, sur la carte et la page de sommeil de cet enfant. Désactivé, il est masqué pour tout le monde ; les nuits sont suivies de la même façon. Activé par défaut. Seul un administrateur peut modifier ce paramètre.",

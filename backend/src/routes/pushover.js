@@ -6,6 +6,7 @@ import { getPushoverConfig, pushoverConfigured, validatePushover, sendPushover }
 import { maskSecret } from '../lib/secretMask.js';
 import { asyncHandler } from '../lib/asyncHandler.js';
 import { sendError, sendDetailError } from '../lib/apiError.js';
+import { householdTranslator } from '../lib/alertText.js';
 
 const router = Router();
 
@@ -72,11 +73,13 @@ router.put('/config', requireAuth, requireAdmin, asyncHandler(async (req, res) =
 
 // Send a test notification with the CURRENTLY SAVED config, so the admin can confirm delivery end to
 // end (including on their phone). 400s with Pushover's reason if it doesn't go through.
+// Worded in the HOUSEHOLD language (#1282 phase 5), like every real alert Pushover carries, not in the language of the
+// admin who pressed the button: the test shows what the shared destination will read (docs/notifications.md says so).
 router.post('/test', requireAuth, requireAdmin, asyncHandler(async (req, res) => {
   if (!pushoverConfigured()) return sendError(res, 400, 'pushover.not_configured');
   const result = await sendPushover({
     title: 'Nightlight',
-    message: 'Test notification — Pushover is working. 🌙',
+    message: householdTranslator()('alert.test.pushover'),
     priority: 0,
   });
   if (result && result.ok === false) return sendDetailError(res, 400, result.error, 'pushover.rejected');

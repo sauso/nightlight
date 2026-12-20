@@ -8,6 +8,8 @@ import { sessionAgeCondition } from '../middleware/auth.js';
 import { stripTrailingSlashes } from './stripTrailingSlashes.js';
 import { isTailnetOrigin } from './tailnetAddress.js';
 import { customUrl } from './customUrl.js';
+import { alertTranslator, householdLanguage } from './alertText.js';
+import { resolveLanguage, DEFAULT_LANGUAGE } from './languages.js';
 
 // Push notifications via Firebase Cloud Messaging. The service-account credential is a secret,
 // so it is NEVER baked into the (public) image — it's mounted as a file into the data dir. If
@@ -367,9 +369,18 @@ export function removeToken(token) {
 // app's alerts. Disabling deletes its registrations and sessions (routes/auth.js), so this is the same defence in depth
 // as the rest of this filter, for a row that outlived that delete. It cannot reach Pushover, ntfy or Gotify: those are
 // household-wide destinations, not per account (the docs say so).
+//
+// Each row also carries `language` (#1282 phase 5): the language that device's alerts are worded in, resolved at SEND
+// time from the account's own choice (users.language), then the household's (settings.language), then English, so a
+// change of either applies to the next alert. Who receives an alert is a permission property (GHSA-q98f), so reading
+// the language must never change the rows: it is a correlated subquery in the SELECT list, not a join. users.id is the
+// primary key, so the subquery yields at most one value and can neither add nor drop a row; a row whose user is gone
+// reads NULL there and could not pass the WHERE anyway. There is no ORDER BY, as before (push-batching.test.js relies
+// on rowid order). The WHERE text below is byte for byte what it was: scripts/mutants.json anchors on it, and the
+// recipient tests in push.test.js and push-language.test.js run against it unchanged.
 export function activePushTokens({ adminsOnly = false, excludeUserId = null } = {}) {
   const age = sessionAgeCondition();
-  let sql = `SELECT pt.token, pt.base_url FROM push_tokens pt
+  let sql = `SELECT pt.token, pt.base_url, (SELECT language FROM users WHERE id = pt.user_id) AS user_language FROM push_tokens pt
         WHERE pt.user_id IN (SELECT id FROM users WHERE disabled = 0)
           AND pt.session_id IN (
             SELECT id FROM sessions WHERE ${age.sql}
@@ -380,7 +391,75 @@ export function activePushTokens({ adminsOnly = false, excludeUserId = null } = 
     sql += '\n          AND pt.user_id != ?';
     params.push(excludeUserId);
   }
-  return db.prepare(sql).all(...params);
+  // Read once per call (every send asks afresh), not once per row and never at module load.
+  const household = householdLanguage();
+  return db.prepare(sql).all(...params).map(({ token, base_url, user_language }) => ({
+    token,
+    base_url,
+    language: resolveLanguage({ user: user_language, household }),
+  }));
+}
+
+// The fixed English an alert falls back to when its composer gives nothing usable even in English (plan review M1).
+// Plain constants in code, so this last step cannot itself fail.
+const FALLBACK_TEXT = Object.freeze({ title: 'Nightlight', body: 'Alert' });
+// The longest title and text a composer may hand over, in characters (UTF-16 units, JavaScript's `.length`). Pushover's
+// own caps are 250 and 1024 (lib/pushover.js); FCM refuses a message over 4096 bytes in all, and a refused message comes
+// back as `invalid-argument`, which sendToEach below treats as a dead device and DELETES. So a text that could be
+// refused never reaches FCM: an over-long one falls back to English, then to FALLBACK_TEXT. Today's longest English (a
+// camera or child name in a sentence) is far below both; a name of several hundred characters would fall back, which is
+// the trade for never losing a device to its own alert's length.
+// These caps also bound the BYTES: one UTF-16 unit is at most 3 bytes of UTF-8 (a character outside the BMP is 2 units
+// and 4 bytes), so a title is at most 750 bytes and a text at most 3000. A separate byte cap per field could therefore
+// never fire, and there is none. Together they can still pass 4096 bytes (review round 1, Codex: a 240-character title
+// and a 970-character text of 3-byte characters assemble to about 4.3 KB), which is why sendToEach measures each
+// ASSEMBLED message as well (MAX_MESSAGE_BYTES).
+const MAX_TITLE = 250;
+const MAX_BODY = 1000;
+const usableField = (v, max) => typeof v === 'string' && v !== '' && v.length <= max;
+
+// The most a whole message may weigh, in UTF-8 bytes of its JSON, before sendToEach tries a shorter text. FCM's limit
+// is 4096 bytes of payload (the notification and the data); this measures MORE than FCM counts (the token, the Android
+// and APNs fields and the JSON punctuation as well), and stops at 3800 for a margin, so it can only be stricter than
+// FCM, never looser. The cost of strictness is a device that gets English or "Nightlight" / "Alert" when its own text
+// would have fitted; the cost of looseness is a deleted device.
+const MAX_MESSAGE_BYTES = 3800;
+const messageBytes = (msg) => Buffer.byteLength(JSON.stringify(msg), 'utf8');
+
+// One language's { title, body } from a composer, or null when it is not usable: it threw, returned something that is
+// not an object of two non-empty strings within the caps above, or returned a Promise (composers are synchronous; a
+// Promise's title would be undefined). WHY CHECK AT ALL: a bad result must never cost a device. FCM answers an invalid
+// message with `invalid-argument`, and that code prunes the token below, so a broken French phrase would otherwise
+// unregister every French reader's phone. A rejected Promise is given a handler so it cannot become an unhandled
+// rejection that takes the process down.
+function composeIn(compose, language) {
+  try {
+    const result = compose(alertTranslator(language));
+    if (typeof result?.then === 'function') {
+      Promise.resolve(result).catch(() => {});
+    } else if (usableField(result?.title, MAX_TITLE) && usableField(result?.body, MAX_BODY)) {
+      return { title: result.title, body: result.body };
+    }
+    logger.warn(`[push] the alert's text in "${language}" was not usable; sending it in English`);
+  } catch (e) {
+    logger.warn(`[push] the alert's text in "${language}" could not be built (${e?.message}); sending it in English`);
+  }
+  return null;
+}
+
+// Each language's text, composed ONCE per send however many devices read it (memoised by language), with the
+// fallbacks above: the language, then English, then FALLBACK_TEXT. English is itself memoised, so a send whose French
+// fails and whose English readers also exist composes English once.
+function textPerLanguage(compose) {
+  const memo = new Map();
+  const textFor = (language) => {
+    if (!memo.has(language)) {
+      const own = composeIn(compose, language);
+      memo.set(language, own ?? (language === DEFAULT_LANGUAGE ? FALLBACK_TEXT : textFor(DEFAULT_LANGUAGE)));
+    }
+    return memo.get(language);
+  };
+  return textFor;
 }
 
 // `tag` (ROADMAP §1.6) is a notification-tray dedup key: posting a later message with the SAME tag
@@ -392,7 +471,14 @@ export function activePushTokens({ adminsOnly = false, excludeUserId = null } = 
 //
 // `adminsOnly` / `excludeUserId` (#552) narrow the recipients, as activePushTokens documents; omitted, every
 // live device is messaged, exactly as before.
-export async function sendToAll(title, body, data = {}, imageBuffer = null, { tag, adminsOnly = false, excludeUserId = null } = {}) {
+//
+// `compose` (#1282 phase 5) is `(t) => ({ title, body })`: the alert's words, written with the translator it is
+// handed. Each device's text is in its own language (activePushTokens' `language`); see textPerLanguage for the
+// fallbacks. Only the title and body change with the language. The tag, the data (type, cameraId, server), the image
+// URL, the chunking, the pruning and the log line are the same for every device, whatever it reads: in particular the
+// collapse tag is NOT derived from the language, so a follow-up still replaces the original in the tray on a device
+// whose person changed language in between.
+export async function sendToEach(compose, data = {}, imageBuffer = null, { tag, adminsOnly = false, excludeUserId = null } = {}) {
   if (!pushEnabled()) return;
   const rows = activePushTokens({ adminsOnly, excludeUserId });
   if (rows.length === 0) return;
@@ -400,26 +486,52 @@ export async function sendToAll(title, body, data = {}, imageBuffer = null, { ta
   const stringData = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, String(v)]));
   const snapshotId = imageBuffer ? storeSnapshot(imageBuffer) : null;
   const custom = customUrl();
-  const messages = rows.map(({ token, base_url }) => {
+  const textFor = textPerLanguage(compose);
+  let shortened = 0;
+  let unfit = 0;
+  const messages = rows.map(({ token, base_url, language }) => {
     // Carry the server this alert came from so a tap can switch the app to it if it's showing a
     // different one. Per-device base_url is exactly the address THIS device uses to reach us, so
     // it's the right thing for this device to point at.
     const target = custom || base_url;
     const data = target ? { ...stringData, server: stripTrailingSlashes(target) } : stringData;
-    const msg = {
-      token,
-      notification: { title, body },
-      data,
-      android: { priority: 'high', notification: { channelId: ANDROID_CHANNEL, ...(tag ? { tag } : {}) } },
-      ...(tag ? { apns: { headers: { 'apns-collapse-id': tag } } } : {}),
+    const build = ({ title, body }) => {
+      const msg = {
+        token,
+        notification: { title, body },
+        data,
+        android: { priority: 'high', notification: { channelId: ANDROID_CHANNEL, ...(tag ? { tag } : {}) } },
+        ...(tag ? { apns: { headers: { 'apns-collapse-id': tag } } } : {}),
+      };
+      if (snapshotId && target) {
+        const url = `${stripTrailingSlashes(target)}/api/push/snapshot/${snapshotId}`;
+        msg.notification.image = url;
+        msg.android.notification.imageUrl = url;
+      }
+      return msg;
     };
-    if (snapshotId && target) {
-      const url = `${stripTrailingSlashes(target)}/api/push/snapshot/${snapshotId}`;
-      msg.notification.image = url;
-      msg.android.notification.imageUrl = url;
+    // The device's own language, then English, then the constants: the first whose WHOLE message fits (each text
+    // already passed composeIn's caps; this is the byte check those caps cannot make, see MAX_MESSAGE_BYTES). English
+    // is composed only when a device needs it, once per send (textFor memoises it).
+    const texts = [() => textFor(language), () => textFor(DEFAULT_LANGUAGE), () => FALLBACK_TEXT];
+    let msg;
+    for (const [i, text] of texts.entries()) {
+      msg = build(text());
+      if (messageBytes(msg) <= MAX_MESSAGE_BYTES) {
+        if (i > 0) shortened++;
+        return msg;
+      }
     }
+    // Not even "Nightlight" / "Alert" fits: what is too big is this device's server address (twice over with an
+    // image), data no text can shrink. The message is sent anyway, as every alert was before this check existed, with
+    // the constants as the smallest text, so this case is never made worse: FCM may still accept it (the measure above
+    // counts more than FCM does), and if it refuses, the device is treated as it always was. Holding the alert back
+    // instead would lose it for certain.
+    unfit++;
     return msg;
   });
+  if (shortened) logger.warn(`[push] ${shortened} device(s) got this alert in English or as "Nightlight": its text did not fit Firebase's size limit`);
+  if (unfit) logger.warn(`[push] ${unfit} device(s): this alert is over the size margin even as "Nightlight" (a very long server address?); sent anyway`);
   // Send in chunks of at most FCM_MAX_BATCH. firebase-admin's sendEach rejects a list of more than
   // 500 messages up front (it throws before sending anything), so a single call over every token
   // meant that once 501+ rows were deliverable EVERY alert failed for EVERY device, and the junk
@@ -461,4 +573,10 @@ export async function sendToAll(title, body, data = {}, imageBuffer = null, { ta
     const withImg = snapshotId ? (custom || rows.some((r) => r.base_url) ? ' with image' : ' (image skipped — no device base URL)') : '';
     logger.info(`[push] alert sent to ${sent}/${rows.length} device(s)${withImg}`);
   }
+}
+
+// The same alert, already worded, to every device: the form every caller used before phase 5, kept as a thin wrapper
+// so a caller with fixed text (and the tests written against it) works unchanged. Its text is not translated.
+export async function sendToAll(title, body, data = {}, imageBuffer = null, opts = {}) {
+  return sendToEach(() => ({ title, body }), data, imageBuffer, opts);
 }
