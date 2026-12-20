@@ -7,6 +7,7 @@ import { maskSecret } from '../lib/secretMask.js';
 import { asyncHandler } from '../lib/asyncHandler.js';
 import { stripTrailingSlashes } from '../lib/stripTrailingSlashes.js';
 import { sendError, sendDetailError } from '../lib/apiError.js';
+import { householdTranslator } from '../lib/alertText.js';
 
 const router = Router();
 
@@ -66,9 +67,11 @@ router.put('/config', requireAuth, requireAdmin, (req, res) => {
   res.json(publicConfig());
 });
 
+// The test message is worded in the HOUSEHOLD language (#1282 phase 5), like every real alert Gotify carries, not in the
+// language of the admin who pressed the button (docs/notifications.md says so).
 router.post('/test', requireAuth, requireAdmin, asyncHandler(async (req, res) => {
   if (!gotifyConfigured()) return sendError(res, 400, 'gotify.not_configured');
-  const result = await sendGotify({ title: 'Nightlight', message: 'Test notification — Gotify is working.' });
+  const result = await sendGotify({ title: 'Nightlight', message: householdTranslator()('alert.test.gotify') });
   if (result && result.ok === false) return sendDetailError(res, 400, result.error, 'gotify.rejected');
   res.json({ ok: true });
 }));

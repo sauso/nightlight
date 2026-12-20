@@ -64,7 +64,7 @@ export function knownLanguage(value, registry = LANGUAGES) {
 // Which language a person's words should be in: their own choice (users.language, null = not chosen), then the
 // household's (settings.language), then English. Each step goes through knownLanguage again, so a stored value that is
 // no longer (or never was) in the registry falls through to the next step instead of being used or throwing.
-// Nothing calls this yet in phase 0; the per-recipient push text (phase 5) will.
+// The per-recipient push text calls it once per device (lib/push.js activePushTokens, #1282 phase 5).
 export function resolveLanguage(input, registry = LANGUAGES) {
   const { user, household } = input || {};
   return knownLanguage(user, registry) ?? knownLanguage(household, registry) ?? DEFAULT_LANGUAGE;

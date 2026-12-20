@@ -48,7 +48,8 @@ choice of kind: a provider gets all of them or none. What can be switched off se
 | **Sleep report** (and one **Sleep report updated** follow-up) | **On for every child**, with the child's name shown. Two switches per child (admin only, on the child's page), see below | A child with **Track sleep** on, **Send this child's sleep report** on, and at least one provider enabled. See [Sleep report notifications](#sleep-report-notifications) | The same as motion alerts |
 | **Test message** | Only when you press **Send test** (Pushover, ntfy and Gotify; Firebase has no test button) | That provider's settings **saved**: the test uses what was last saved, not what is typed on screen, so **Send test** (labelled "Send test with saved settings") is greyed out, with a hint, while a field or secret has been changed and not yet saved. Save first, then test | That one provider |
 
-What each message says. Names are the names as you typed them:
+What each message says, in English (for other languages see
+[The language of a notification](#the-language-of-a-notification)). Names are the names as you typed them:
 
 | Notification | Title | Text | Image |
 |---|---|---|---|
@@ -73,6 +74,40 @@ works), to every provider you enabled, and it passes through that provider's ser
 Cloud Messaging, Pushover, ntfy.sh unless you run your own server, or your own Gotify. **Per child, an
 admin can switch the sleep report off, or keep it and leave the name out** (next section). With ntfy on
 the public ntfy.sh, anyone who knows your topic can read all of this (see [Option C](#option-c-ntfy)).
+
+### The language of a notification
+
+Notifications are written in the language chosen in the app (see
+[the two language settings](translating.md#the-two-language-settings)), so a household that picked French gets French
+alerts. Who reads which language depends on the provider:
+
+| Provider | Language | Why |
+|---|---|---|
+| **Firebase** (the Nightlight app's own alerts) | Each person's: their own **Settings → Account → Language**, or the household's when they have not chosen one, or English. Two people can get the same alert in two languages | Each phone is registered to the person signed in on it, so the server knows who will read it |
+| **Pushover, ntfy and Gotify** | The household's (**Settings → General → Default language**), for everyone on them | They have one shared recipient, so the server cannot tell who will read it |
+| **Send test** | The household's, whoever presses it | It goes through that shared provider |
+
+- **The language is read each time a notification is sent**, so a change applies from the next alert. Nothing needs
+  a restart.
+- **Known limit: a household with more than one language.** On Pushover, ntfy and Gotify everyone reads the
+  household language, including someone who chose another one for themselves. Only the app's own (Firebase) alerts
+  are worded per person.
+- **What is the same in every language:** camera and child names (as you typed them), the app's name, the times in a
+  sleep report (`06:47`: 24-hour, in the app timezone), and the server's log lines, which are for whoever runs the
+  server. On Android, the notification category the app creates (**Camera alerts**, in the phone's notification
+  settings) is English, and so are the words its in-app banner falls back to if an alert ever arrives with no text
+  ("Camera alert", "Motion detected").
+- **French is a machine-translated draft**, like the rest of the French app. A phrase a language does not have yet is
+  sent in English. If a message cannot be worded in someone's language, it reaches them in English; if even that
+  fails, it reads `Nightlight` / `Alert`. A notification is never blank.
+- **Accents on ntfy are untested.** ntfy carries the title in an HTTP header, which only holds Latin-1 text (see
+  [Option C](#option-c-ntfy)). French letters such as `é` are Latin-1, so Nightlight sends them, but whether they
+  arrive intact depends on your ntfy server, and that has not been checked. The French phrases are written to need
+  nothing beyond Latin-1.
+- **Known limit: a very long name.** If a camera or child name makes a phone alert's title longer than 250
+  characters, or its text longer than 1000, that phone gets `Nightlight` / `Alert` instead. Firebase treats a message
+  it refuses as a sign of a dead phone, and the server would then forget that phone's registration, so Nightlight
+  sends the short version rather than risk it. Pushover, ntfy and Gotify get the full text.
 
 ---
 

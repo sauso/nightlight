@@ -12,7 +12,8 @@
 > General → Default language** for an admin); they show once the list holds more than one language, which it now does.
 > French (`fr`) is listed as `partial`: a machine translation of those screens that no native reader has checked yet, so
 > expect stiff or wrong phrases, and report them. Weekday and month names and the date order follow the language. Ages ("3m ago"), durations
-> ("7h 12m") and clip lengths ("42s") follow the language too. File sizes ("1,20 Go") and decimal numbers ("21,5°C") follow it as well, with the unit symbols (°C, %, bpm) unchanged. Server error messages are translated too, sign-in and account ones included, apart from a few listed under "How a server message is translated". Notification text, PDF reports and the
+> ("7h 12m") and clip lengths ("42s") follow the language too. File sizes ("1,20 Go") and decimal numbers ("21,5°C") follow it as well, with the unit symbols (°C, %, bpm) unchanged. Server error messages are translated too, sign-in and account ones included, apart from a few listed under "How a server message is translated". Notifications follow the
+> language as well (see "How notification text is translated"). PDF reports and the
 > sleep summaries' sentences are still English whatever language is picked (the "do not translate yet" sections below list them).
 
 The plan, step by step, is in [planning/translations-scope.md](../planning/translations-scope.md). The documentation
@@ -51,8 +52,9 @@ How they differ, because that is the part that surprises people:
   One consequence to know: on the signed-out screens an English browser beats a household default of another language,
   because the browser's list is read first and `en-US` is a language on the list. The household default shows there only
   on a browser whose languages are not on the list. Once someone signs in, the household default applies as above.
-- **Notifications sent to the whole household** (Pushover, ntfy and Gotify have one shared recipient) will use the
-  household language; the Nightlight app's own push alerts will use each person's (planned).
+- **Notifications sent to the whole household** (Pushover, ntfy and Gotify have one shared recipient) use the
+  household language; the Nightlight app's own push alerts use each person's. See "How notification text is
+  translated".
 
 Only a language on the list is ever accepted. Anything else is refused, and a stored value that is not on the list (for
 example after going back to an older version and forward again) is read as "not chosen", or as English for the
@@ -180,8 +182,8 @@ two logs under **Settings** (camera history and recent alerts) read the word fil
 - **Text that comes from the server**: an alert's own detail line, and why a save or a clear was refused (also the two-word
   "Request failed" a child's page shows when a request fails with no message at all: it sits inside the shared "couldn't
   load" notice and stays English until error text is moved). The example
-  in the sleep report hint ("asleep 8h12, 2 wakes, up 06:47") describes the notification the server sends, which is
-  worded by the server.
+  in the sleep report hint ("asleep 8h12, 2 wakes, up 06:47") is translated, and follows the wording of the
+  notification the server sends in that language (`backend/src/locales/`).
 - **A letter in a round avatar** for a child with no name yet stays the English fallback; it is hidden from screen
   readers. A child's name is the name you typed, never translated.
 
@@ -192,10 +194,10 @@ dialog included), the **Motion detection**, **Sound detection** and **Alert sche
 **Recordings** and **Timelapse** cards, the date filter on the clip list, the "Delete clip" and "Delete recording"
 questions, and a camera's **Recording and alerts** panel read the word files. What stays English for now:
 
-- **The text of the notifications themselves** is not translated yet. The push settings pages (the hub with its On, Off,
-  Not set up and Status unavailable badges, and the Pushover, Firebase, Gotify and ntfy pages, including the field help,
-  the "Send test" line and the secret fields' "Saved: ..." line) read the word files, but the title and body of an alert
-  the server sends, and the app's fallback banner words ("Camera alert", "Motion detected") and Android channel name, stay
+- **The notifications themselves are translated by the server** (see "How notification text is translated"). The push
+  settings pages (the hub with its On, Off, Not set up and Status unavailable badges, and the Pushover, Firebase, Gotify
+  and ntfy pages, including the field help, the "Send test" line and the secret fields' "Saved: ..." line) read the word
+  files. The app's fallback banner words ("Camera alert", "Motion detected") and its Android channel name stay
   English. Provider names, example values (`https://ntfy.sh`, a topic like `nightlight-alerts-x8k2`) and file names
   (`google-services.json`) are shown as typed. The Integrations hub, MQTT and ESPHome settings, a camera's Room
   climate settings, Remote access, the Logs page and its log and diagnostics cards, and the room climate history card
@@ -325,6 +327,40 @@ message it is, so the browser can show the same message in the person's language
   own calmer sentence instead, ahead of the lookup, and that sentence is translated (`demo.readOnlyCalm`). It still
   recognises the refusal by its English text, which every server version sends (only a newer one adds the `code`).
 
+## How notification text is translated
+
+The server words its notifications (motion and sound alerts, camera offline and back online, long silence, the sleep
+report and its follow-up, and the providers' **Send test** messages) from its own word files,
+`backend/src/locales/<code>.json`. They are separate from the app's because the server cannot read the app's files once
+the image is built. Who gets which language (each person on the app's own alerts, the household on Pushover, ntfy and
+Gotify) is described in [notifications.md](notifications.md#the-language-of-a-notification).
+
+- **The keys are `alert.*`**, flat and in alphabetical order, as in the app's files. `en.json` is the reference: every
+  other file uses its keys and nothing else.
+- **Keep every `{placeholder}`** as it is in English (`{camera}`, `{name}`, `{count}`, `{length}` ...). The value is put
+  in as it is: a camera called `Cam {1}` stays `Cam {1}`. The tests refuse a phrase that loses a placeholder or adds
+  one English does not have; if one gets through anyway, a phrase that asks for a value the server does not give is
+  not used, and the English phrase is sent instead.
+- **A count has one phrase per plural form**, by the names `Intl.PluralRules` gives your language, chosen on `{count}`.
+  French has `one`, `many` and `other`. A missing form falls back to English.
+- **Phrases about a child do not agree with a gender.** The app does not store one, so write them so they read for any
+  child (French `sommeil 8 h 12`, not `endormi` or `endormie`; `Un enfant` for a hidden name).
+- **A phrase that can reach ntfy must be Latin-1.** ntfy carries the title in an HTTP header, which drops anything
+  outside Latin-1, so `l’alerte` would arrive as `lalerte` and `œ` would vanish. Use the ASCII apostrophe `'`, `oe` and
+  three dots `...`. Accented letters (é, è, à, ç) and « » are Latin-1 and fine. The dash `—` is allowed only where the
+  English phrase for that key has one (ntfy drops it there in English too). Three phrases never go to ntfy and are free
+  of the rule: the Pushover and Gotify test messages, and Pushover's link title (`alert.common.link_title`).
+- **The clock time** in a sleep report (`06:47`) is written the same way in every language: 24-hour, in the app
+  timezone. The duration (`8h12`, French `8 h 12`) and its words come from the file.
+- **What happens when a phrase is missing:** the English phrase is used. When a whole message cannot be built in a
+  language, it is sent in English, and if even English fails, as `Nightlight` / `Alert`, so a notification is never
+  blank. A language on the list with no file in `backend/src/locales/` sends English; a `complete` language must have
+  one.
+- **The server's log lines stay English**; they are for whoever runs the server.
+- **Testing:** `backend/test/alert-text.test.js` checks the word file of every listed language: the keys, the
+  placeholders, the plural forms, the alphabetical order and the Latin-1 rule, and that the code names every key in
+  `en.json` and no key outside it. `backend/test/alert-english-frozen.test.js` holds the English text word for word.
+
 ## Adding a language
 
 This works for the screens below and nothing else yet. French (`frontend/src/locales/fr.json`) is the worked example: a machine
@@ -334,15 +370,18 @@ screens, the sleep screens, the recording, detection and clip screens, the Integ
 and diagnostics cards, the room climate history card, MQTT and ESPHome settings, a camera's Room climate settings,
 Remote access, the push notification settings, the Users list and each user's settings, the About page, the TV monitor and pairing pages, and shared notices,
 dialogs and media controls read the word files so far. Server error messages are translated through the `error.*`
-phrases (with the few exceptions under "How a server message is translated"). Notification text, PDF reports, native
-prompts and the sleep summaries' sentences remain English. A shared load notice may include an English noun
-supplied by its caller.
+phrases (with the few exceptions under "How a server message is translated"), and notification text through the
+server's own word files (see "How notification text is translated"). PDF reports, native prompts and the sleep
+summaries' sentences remain English. A shared load notice may include an English noun supplied by its caller.
 Adding a language is:
 
 1. Copy `frontend/src/locales/en.json` to `frontend/src/locales/<code>.json` and translate the phrases. Keep every
    `{placeholder}` exactly as it is in English.
-2. Add the language to **both** registry files, with `status: "partial"` until a native reader has checked every phrase.
-3. Run the tests (see [development.md](development.md)).
+2. For the notifications, copy `backend/src/locales/en.json` to `backend/src/locales/<code>.json` the same way (the
+   rules are under "How notification text is translated"). A `partial` language may leave it out, and its
+   notifications are then sent in English.
+3. Add the language to **both** registry files, with `status: "partial"` until a native reader has checked every phrase.
+4. Run the tests (see [development.md](development.md)).
 
 Phrases that include a count list one version per plural form your language uses, by the names
 `Intl.PluralRules` gives them: English has `one` and `other`, Polish `one`, `few`, `many` and `other`, Arabic six. A
