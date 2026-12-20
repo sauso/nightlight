@@ -63,7 +63,7 @@ const put = (body, token = caregiverToken) => call(`${server.url}/api/children/$
 
 function assertRefused(res, fields, label) {
   assert.equal(res.status, 403, `${label}: expected 403, got ${res.status} ${JSON.stringify(res.body)}`);
-  assert.deepEqual(res.body, { error: REFUSED, reason: 'admin_only_fields', fields }, label);
+  assert.deepEqual(res.body, { error: REFUSED, code: 'child.admin_only_fields', reason: 'admin_only_fields', fields }, label);
 }
 // Nothing in a refused request is written, the sleep settings included.
 function assertUntouched(track, label) {

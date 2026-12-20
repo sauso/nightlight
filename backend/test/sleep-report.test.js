@@ -626,7 +626,7 @@ test('earliest_night_date, and previous: null when the previous period lies whol
 test('unknown child: 404, before the parameters are looked at', async () => {
   for (const q of ['?period=week', '?period=year']) {
     const r = await get(q, adminToken, 'no-such-child');
-    assert.deepEqual([r.status, r.body], [404, { error: 'Child not found' }], q);
+    assert.deepEqual([r.status, r.body], [404, { error: 'Child not found', code: 'child.not_found' }], q);
   }
 });
 
