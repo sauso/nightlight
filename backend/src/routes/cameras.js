@@ -39,7 +39,7 @@ import { logger } from '../lib/logger.js';
 import { startRecording, stopRecording, recordingState, getOndemandSettings, isRecording } from '../lib/recordings.js';
 import { stripUrlPassword, urlHasPassword, resolveUrlPassword, scrubSecrets, findCredentialLeak, decodeUrlCredential } from '../lib/urlCredentials.js';
 import { asyncHandler } from '../lib/asyncHandler.js';
-import { sendError, sendDetailError, apiErrorBody, detailOf } from '../lib/apiError.js';
+import { sendError, sendDetailError, sendCaught, CatalogueError, apiErrorBody, detailOf } from '../lib/apiError.js';
 import { errorText } from '../lib/errorCatalogue.js';
 import { clearStalePrimaryPointers, primaryCameraRowFor } from '../lib/primaryCamera.js';
 // For the reorder guard (#675). Not a new import cycle: this file already reaches sleepAnalysis.js through
@@ -501,7 +501,8 @@ router.post('/:id/record/start', (req, res) => {
   } catch (err) {
     // 4xx, not 5xx: these are all actionable user-facing conditions (feature off, camera offline,
     // disk full), and a reverse proxy would strip the message off a 5xx (see the onvif-probe note).
-    sendDetailError(res, 409, err.message, 'camera.recording_start_failed');
+    if (err instanceof CatalogueError) sendCaught(res, 409, err);
+    else sendDetailError(res, 409, err.message, 'camera.recording_start_failed');
   }
 });
 

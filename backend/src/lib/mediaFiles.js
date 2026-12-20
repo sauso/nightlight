@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { CLIPS_DIR } from './clipsDir.js';
 import { logger } from './logger.js';
+import { sendError } from './apiError.js';
 
 // #553 phase 2b: the ONE module that reads, serves or deletes a file a MEDIA PROCESS wrote.
 //
@@ -271,7 +272,7 @@ function parseRange(header, size) {
 export function serveMediaFile(req, res, abs, { contentType, root = CLIPS_DIR } = {}) {
   const f = openMediaFile(abs, { root });
   if (!f) {
-    res.status(404).json({ error: 'Not found.' });
+    sendError(res, 404, 'media.not_found');
     return false;
   }
   const close = () => { try { fs.closeSync(f.fd); } catch { /* already closed */ } };

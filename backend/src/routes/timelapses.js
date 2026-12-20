@@ -3,6 +3,7 @@ import { join as joinPath } from 'path';
 import { serveMediaFile } from '../lib/mediaFiles.js';
 import { requireAuth, requireAdmin, requireAuthQueryOrHeader } from '../middleware/auth.js';
 import { listChildTimelapses, getTimelapseVideoFile, getTimelapseThumbFile, deleteTimelapse } from '../lib/timelapse.js';
+import { sendError } from '../lib/apiError.js';
 
 // Nightly "memories" timelapses (lib/timelapse.js). Kept out of the clip/alert routes because a
 // timelapse is neither an alert nor a recorded clip — it's a per-child keepsake with its own table.
@@ -19,12 +20,12 @@ router.get('/child/:childId', requireAuth, (req, res) => {
 // descriptor (lib/mediaFiles.js, #553 phase 2b): ffmpeg wrote it, possibly as another user.
 router.get('/:id/video', requireAuthQueryOrHeader, (req, res) => {
   const file = getTimelapseVideoFile(req.params.id);
-  if (!file) return res.status(404).json({ error: 'No timelapse for this id' });
+  if (!file) return sendError(res, 404, 'timelapse.not_found');
   serveMediaFile(req, res, joinPath(file.root, file.path), { contentType: 'video/mp4', root: file.root });
 });
 router.get('/:id/thumb', requireAuthQueryOrHeader, (req, res) => {
   const file = getTimelapseThumbFile(req.params.id);
-  if (!file) return res.status(404).json({ error: 'No thumbnail for this id' });
+  if (!file) return sendError(res, 404, 'timelapse.thumbnail_not_found');
   serveMediaFile(req, res, joinPath(file.root, file.path), { contentType: 'image/jpeg', root: file.root });
 });
 
@@ -34,7 +35,7 @@ router.get('/:id/thumb', requireAuthQueryOrHeader, (req, res) => {
 // requireAuth BEFORE requireAdmin: this router has no router-level `router.use(requireAuth)` (unlike
 // cameras.js), so requireAdmin alone would read an unpopulated req.user and 403 every caller.
 router.delete('/:id', requireAuth, requireAdmin, (req, res) => {
-  if (!deleteTimelapse(req.params.id)) return res.status(404).json({ error: 'No timelapse for this id' });
+  if (!deleteTimelapse(req.params.id)) return sendError(res, 404, 'timelapse.not_found');
   res.json({ ok: true });
 });
 

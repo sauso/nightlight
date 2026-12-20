@@ -3,6 +3,7 @@ import { domainToASCII } from 'node:url';
 import { X509Certificate } from 'node:crypto';
 import db from '../db.js';
 import { logger } from './logger.js';
+import { CatalogueError } from './apiError.js';
 import { inActiveWindow } from './detectSchedule.js';
 import { shouldHold } from './alertHold.js';
 import { fireDetectionAlert } from './detectionAlert.js';
@@ -101,22 +102,22 @@ export const MQTT_CA_MAX_CERTS = 10;
 export const MQTT_CA_MAX_CHARS = 100_000;
 export function parseMqttCa(raw) {
   if (raw === undefined || raw === null) return null;
-  if (typeof raw !== 'string') throw new Error('The CA certificate must be text in PEM format.');
+  if (typeof raw !== 'string') throw new CatalogueError('settings.mqtt_ca_not_text');
   const text = raw.trim();
   if (!text) return null;
-  if (text.length > MQTT_CA_MAX_CHARS) throw new Error('The CA certificate text is too long.');
+  if (text.length > MQTT_CA_MAX_CHARS) throw new CatalogueError('settings.mqtt_ca_too_long');
   if (/PRIVATE KEY/i.test(text)) {
-    throw new Error('That is a private key, not a certificate. Paste only the CA certificate (it begins with -----BEGIN CERTIFICATE-----) and never share the key.');
+    throw new CatalogueError('settings.mqtt_ca_private_key');
   }
   const blocks = text.match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g) || [];
-  if (blocks.length === 0) throw new Error('No certificate found. Paste the CA certificate in PEM format, starting with -----BEGIN CERTIFICATE-----.');
+  if (blocks.length === 0) throw new CatalogueError('settings.mqtt_ca_none_found');
   if (text.replace(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g, '').trim() !== '') {
-    throw new Error('The CA certificate field contains text that is not a certificate. Remove everything except the -----BEGIN CERTIFICATE----- blocks.');
+    throw new CatalogueError('settings.mqtt_ca_extra_text');
   }
-  if (blocks.length > MQTT_CA_MAX_CERTS) throw new Error(`Too many certificates: at most ${MQTT_CA_MAX_CERTS} are accepted.`);
+  if (blocks.length > MQTT_CA_MAX_CERTS) throw new CatalogueError('settings.mqtt_ca_too_many', { max: MQTT_CA_MAX_CERTS });
   const canonical = blocks.map((b, i) => {
     try { return new X509Certificate(b).toString().trim(); } catch {
-      throw new Error(`Certificate ${i + 1} of ${blocks.length} is not a valid certificate.`);
+      throw new CatalogueError('settings.mqtt_ca_invalid', { n: i + 1, total: blocks.length });
     }
   });
   return `${canonical.join('\n')}\n`;

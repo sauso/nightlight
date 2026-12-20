@@ -78,6 +78,7 @@ import {
   createCameraWatchdog, createAudioWatchdog, WATCHDOG_INTERVAL_MS, AUDIO_CHECK_INTERVAL_MS,
   createDetectorWatchdog, createRestartRequests, DETECTOR_CHECK_INTERVAL_MS,
 } from './lib/cameraWatchdogs.js';
+import { sendError } from './lib/apiError.js';
 
 // Before anything can fail: a background task that throws must not take the monitor down at 3am.
 // Install this before startup work (#555 item 7 / #543), including MediaMTX config and the first
@@ -322,7 +323,7 @@ app.use(express.static(publicDir));
 // Express 5 (path-to-regexp 8) refuses a bare `*`: the wildcard must be named. `/{*splat}` also matches `/`
 // itself, as the old `*` did, so the SPA still loads at the root.
 app.get('/{*splat}', (req, res) => {
-  if (req.path.startsWith('/api/')) return res.status(404).json({ error: 'Not found' });
+  if (req.path.startsWith('/api/')) return sendError(res, 404, 'http.api_not_found');
   // `root`, not a joined absolute path: send 1.x (Express 5) refuses a file whose absolute path has ANY dot-folder in
   // it (`.local/`, `.claude/worktrees/`) when no root is given, so every deep link and refresh was a 404 for an
   // install running from such a folder. With a root only the part below it is checked. (Express 4 looked at the last segment.)

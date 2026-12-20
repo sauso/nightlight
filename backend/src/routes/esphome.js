@@ -8,13 +8,14 @@ import { validEsphomeKey } from '../lib/esphomeTransport.js';
 import { refreshEsphome, esphomeStatus, getEsphomeEntities, testEsphomeDevice, deleteEsphomeDevice } from '../lib/esphomeManager.js';
 import { createScanManager } from '../lib/cameraDiscovery.js';
 import { discoverEsphomeDevices } from '../lib/esphomeDiscovery.js';
+import { sendError, apiErrorBody } from '../lib/apiError.js';
 
 const router = Router();
 router.use(requireAuth, requireAdmin);
 // #1071: one scan is shared server-wide; the per-admin limit bounds repeated multicast searches.
 const discoveryLimiter = rateLimit({ windowMs: 60_000, limit: 5, standardHeaders: true,
   legacyHeaders: false, keyGenerator: (req) => `${ipKeyGenerator(req.ip)}|${req.user.id}`,
-  message: { error: 'Too many device searches. Try again in a minute.' } });
+  message: apiErrorBody('esphome.search_limited') });
 export function existingEsphomeHostsForDiscovery() {
   return new Set(db.prepare('SELECT host, port FROM esphome_devices').all()
     .map(({ host, port }) => `${host}:${port}`));
@@ -27,9 +28,9 @@ router.post('/discover', discoveryLimiter, (req, res) => {
 });
 router.get('/discover/:scanId', (req, res) => {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.params.scanId))
-    return res.status(404).json({ error: 'Device search not found.' });
+    return sendError(res, 404, 'esphome.search_not_found');
   const scan = discoveryScans.get(req.params.scanId);
-  if (!scan) return res.status(404).json({ error: 'Device search not found.' });
+  if (!scan) return sendError(res, 404, 'esphome.search_not_found');
   res.set('Cache-Control', 'private, no-store');
   res.json({ done: scan.done, candidates: scan.candidates, sourceErrors: scan.sourceErrors, endsAt: scan.endsAt });
 });
@@ -95,7 +96,7 @@ router.post('/devices', (req, res) => {
 router.put('/devices/:id', (req, res) => {
   const id = idOf(req.params.id);
   const previous = id && db.prepare('SELECT * FROM esphome_devices WHERE id = ?').get(id);
-  if (!previous) return res.status(404).json({ error: 'Device not found.' });
+  if (!previous) return sendError(res, 404, 'esphome.device_not_found');
   try {
     const c = config(req.body, previous);
     db.transaction(() => {
@@ -120,7 +121,7 @@ router.put('/devices/:id', (req, res) => {
 router.delete('/devices/:id', asyncHandler(async (req, res) => {
   const id = idOf(req.params.id);
   if (!id || !db.prepare('SELECT id FROM esphome_devices WHERE id = ?').get(id))
-    return res.status(404).json({ error: 'Device not found.' });
+    return sendError(res, 404, 'esphome.device_not_found');
   await deleteEsphomeDevice(id);
   res.json({ ok: true });
 }));
@@ -128,7 +129,7 @@ router.delete('/devices/:id', asyncHandler(async (req, res) => {
 router.get('/devices/:id/entities', (req, res) => {
   const id = idOf(req.params.id);
   if (!id || !db.prepare('SELECT id FROM esphome_devices WHERE id = ?').get(id))
-    return res.status(404).json({ error: 'Device not found.' });
+    return sendError(res, 404, 'esphome.device_not_found');
   res.json(getEsphomeEntities(id));
 });
 
@@ -137,7 +138,7 @@ router.post('/test', asyncHandler(async (req, res) => {
   if (req.body?.device_id !== undefined) {
     const id = idOf(req.body.device_id);
     const row = id && db.prepare('SELECT host, port, encryption_key FROM esphome_devices WHERE id = ?').get(id);
-    if (!row) return res.status(404).json({ error: 'Device not found.' });
+    if (!row) return sendError(res, 404, 'esphome.device_not_found');
     target = { host: row.host, port: row.port, key: row.encryption_key };
   } else {
     try {
@@ -146,7 +147,7 @@ router.post('/test', asyncHandler(async (req, res) => {
     } catch (error) { return bad(res, safeConfigError(error)); }
   }
   const result = await testEsphomeDevice(target);
-  if (result.busy) return res.status(409).json({ error: 'A connection test is already running.' });
+  if (result.busy) return sendError(res, 409, 'esphome.test_running');
   res.status(result.ok ? 200 : 400).json(result);
 }));
 
@@ -183,7 +184,7 @@ const EXPORT_PAGE_ROWS = 2000;
 router.get('/export', asyncHandler(async (req, res) => {
   const id = idOf(req.query.device);
   if (!id || !db.prepare('SELECT id FROM esphome_devices WHERE id = ?').get(id))
-    return res.status(404).json({ error: 'Device not found.' });
+    return sendError(res, 404, 'esphome.device_not_found');
   const from = parseUtc(req.query.from);
   const to = parseUtc(req.query.to);
   if (!Number.isFinite(from) || !Number.isFinite(to) || from >= to || to - from > 31 * 86400000)

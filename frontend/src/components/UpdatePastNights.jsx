@@ -85,7 +85,10 @@ export default function UpdatePastNights() {
       setLatest(await api.get('/settings/sleep-rewrite'));
       setDone(true);
     } catch (e) {
-      setError(e.message.includes('changed since') ? { key: tk('updatePast.error.changed') } : fromServer(e.message));
+      // The server names this refusal by `reason` (the message itself is translated now, so its English words cannot be matched); the
+      // message match stays for a server that has not been updated yet.
+      const changed = e.data?.reason === 'changed_since_preview' || e.message.includes('changed since');
+      setError(changed ? { key: tk('updatePast.error.changed') } : fromServer(e.message));
       setReport(null);
     } finally { setBusy(false); }
   }

@@ -12,7 +12,7 @@
 > General → Default language** for an admin); they show once the list holds more than one language, which it now does.
 > French (`fr`) is listed as `partial`: a machine translation of those screens that no native reader has checked yet, so
 > expect stiff or wrong phrases, and report them. Weekday and month names and the date order follow the language. Ages ("3m ago"), durations
-> ("7h 12m") and clip lengths ("42s") follow the language too. File sizes ("1,20 Go") and decimal numbers ("21,5°C") follow it as well, with the unit symbols (°C, %, bpm) unchanged. Notification text, PDF reports, most server error messages (the server's own "something went wrong" answers, the first-run setup, the camera routes and the child routes are translated) and the
+> ("7h 12m") and clip lengths ("42s") follow the language too. File sizes ("1,20 Go") and decimal numbers ("21,5°C") follow it as well, with the unit symbols (°C, %, bpm) unchanged. Notification text, PDF reports, most server error messages (translated, except the sign-in, account and session refusals) and the
 > sleep summaries' sentences are still English whatever language is picked (the "do not translate yet" sections below list them).
 
 The plan, step by step, is in [planning/translations-scope.md](../planning/translations-scope.md). The documentation
@@ -104,9 +104,9 @@ read the word files. Some text on or around them stays English for now, and none
   the server, and this screen is shown because the server did not answer. It reads the translation only if the language
   has loaded on this device already (in the same visit, or because the browser kept the file from an earlier one, which
   it may but need not). A device that has never loaded the language shows English there, and nothing retries: the page stays English for that visit, so the sign-in form that appears once the server is back is English too, until the page is reloaded.
-- **Server error text is translated one area at a time (so far: the server's own "something went wrong" answers, the
-  first-run setup, the camera routes, and the child routes with the sleep review, re-score and report refusals).** Every other
-  message (a wrong password, a taken username, a refused invite) is worded by the server and shown as it arrives, in English, until its area is converted. A photo that cannot
+- **Server error text is translated one area at a time (so far everything except the sign-in, account, invite and session
+  refusals, which are the last slice).** Those (a wrong password, a taken username, a refused invite, "Not authenticated") are
+  worded by the server and shown as it arrives, in English, until their area is converted. A photo that cannot
   be read is worded by the app itself (`frontend/src/lib/imageResize.js`, `frontend/src/lib/api.js`) and also stays
   English. The app's own invite messages ("too many attempts", "just a moment") are translated. See "How a server
   message is translated", below.
@@ -134,7 +134,7 @@ for now:
 - **Error text** worded by the server is translated where the server sends a `code` for it (see "How a server message is
   translated"); every other server message, and the app's own "the server took too long" / "the request was aborted"
   messages, is shown as it arrives, in English. Tailscale's own error line (from the Tailscale card's data hook) stays
-  English.
+  English (the card's refusals, such as "The tunnel daemon may still be running.", are translated).
 - **Dates and ages follow the language** (see "How dates and times are written", below): the "active 5 minutes ago"
   wording on a session, the dates on an invite and the time a TV was last seen. Decimal numbers and sizes follow it too.
 - **A letter shown in a round avatar**, when a child or person has no name yet, is a decorative fallback hidden from
@@ -276,7 +276,13 @@ message it is, so the browser can show the same message in the person's language
   A re-score refusal's reason (`reason` / `coverage_minutes` beside `code`) is unchanged and is still the field to
   read from code; the `code` picks the sentence.
 - **Text the server did not write stays English.** A message that wraps another error (for example "Couldn't reach the
-  camera: {detail}") translates its own words and leaves the wrapped tail as it arrived. Text that a library produces
+  camera: {detail}") translates its own words and leaves the wrapped tail as it arrived. The words of an outside service
+  (what Pushover, ntfy or Gotify answered, what a camera said, an MQTT broker's own error) are sent as they came, with no
+  `code`; only the sentence we add around them, or the fallback we use when the service said nothing, is translated.
+- **Tailscale answers keep their old `code`.** The Tailscale card has always read `code` (`busy`, `stop_uncertain`,
+  `video_address_not_applied` ...), so those answers send the same `code` and add a `key` that names the exact message
+  to translate. A "Settings -> Update past nights" refusal keeps its `reason` the same way; the screen branches on `reason`,
+  never on the words, so the message can be translated. Text that a library produces
   (a body that is too large to parse, a malformed request) is sent with no `code` and stays English. The browser's own
   "took too long" and "aborted" messages, and the read-only demo's calm copy, are not part of the catalogue.
 - **Adding a message:** put it in `ERRORS` (English, with `{name}` placeholders), add the same key as `error.<code>`
@@ -296,11 +302,15 @@ message it is, so the browser can show the same message in the person's language
   the same way, in English, until the recordings area is converted.
 - **Converted so far:** the server's own generic answers (an unexpected failure, and a record that was deleted in
   another tab), the first-run setup, the camera routes (`routes/cameras.js`: add, edit, remove, reorder, clips,
-  snapshots, the camera search, PTZ and reboot, the climate sensors, two-way talk) and the child routes
+  snapshots, the camera search, PTZ and reboot, the climate sensors, two-way talk), the child routes
   (`routes/children.js`: add, edit, remove, the sleep review and its corrections, re-score, the sleep report, the photo
-  check in `lib/photo.js`). An unknown `/api/...` address and an
-  oversized request body are not among them: the first is answered in `index.js` (a later slice) and the second by the
-  body parser, with the library's own English. Other areas follow, one at a time.
+  check in `lib/photo.js`), Settings (`routes/settings.js`: appearance, recording and clip limits, alert thresholds,
+  MQTT, the broker search, "Update past nights"), recordings and timelapses, ESPHome, the notification services (push,
+  Pushover, ntfy, Gotify), the diagnostics download, Tailscale and remote access, the media 404 and an unknown
+  `/api/...` address. An oversized request body is not among them: the body parser answers it with the library's own
+  English. The sign-in, account, invite and session routes (`routes/auth.js`, `middleware/auth.js`, the demo and
+  video-only guards) are the last slice; `auth.session_invalid` and `auth.admin_required` already exist because the
+  Tailscale routes share those two answers.
 - **The read-only demo's refusal has a phrase (`error.DEMO_READ_ONLY`) that the app does not show**: `api.js` keeps its own
   calm copy for it, ahead of the lookup, and that copy is English until the demo copy is moved to the word files.
 

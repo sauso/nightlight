@@ -10,6 +10,8 @@ import { isDemoModeActive } from '../middleware/demoMode.js';
 import { asyncHandler } from '../lib/asyncHandler.js';
 import { vettedTailnetIPv4, setTailnetAddress } from '../lib/tailnetAddress.js';
 import { applyVideoAddressNow, videoAddressPending } from '../lib/videoAddressSync.js';
+import { sendError } from '../lib/apiError.js';
+import { ERRORS } from '../lib/errorCatalogue.js';
 
 function cleanStatus(result) {
   if (!result.ok) return { state: 'error', addresses: [], dns_name: null, login_url: null,
@@ -78,13 +80,18 @@ export function createTailscaleRouter({ database = db, dataDir = process.env.DAT
         /^[a-z_]+$/.test(process.reason) ? process.reason : null),
       hostname: hostname(), video_address_pending: pendingVideoAddress() };
   };
-  const conflict = (res, code, message) => res.status(409).json({ error: message, code });
+  // `code` is the legacy code the Tailscale card has always read; the catalogue key names the exact message (translations phase 4d).
+  const conflict = (res, code, key) => sendError(res, 409, key, { code });
+  // A blocker (lib/tailnetPreconditions.js) has a catalogue entry under its code. A code the catalogue does not know (an injected one) is
+  // answered with the generic failure under that code, never a throw: errorText refuses an unknown key, and a 500 here would hide the refusal.
+  const blockedAnswer = (res, blocked) => conflict(res, blocked.code,
+    Object.hasOwn(ERRORS, `tailscale.${blocked.code}`) ? `tailscale.${blocked.code}` : 'tailscale.operation_failed');
 
   // #970 CI: the class guard in async-errors.test.js refuses an unwrapped async route handler, and
   // this one became async when status started reading the CLI. The try/catch keeps its own 409 shape.
   router.get('/', requireAuth, requireAdmin, asyncHandler(async (req, res) => {
     try { res.json(await view()); }
-    catch { conflict(res, 'status_unavailable', 'Tailscale status is unavailable.'); }
+    catch { conflict(res, 'status_unavailable', 'tailscale.status_unreadable'); }
   }));
   // The address the phone apps may fall back to when the local one does not answer (owner, 2026-11-06). ANY signed-in user, not
   // only admins, because a caregiver's phone needs it as much as an admin's; the answer is a single https address that only
@@ -120,12 +127,12 @@ export function createTailscaleRouter({ database = db, dataDir = process.env.DAT
   router.get('/address', requireAuth, asyncHandler(async (req, res) => {
     const answer = await router.resolveAddress();
     if (answer.known) return res.json({ url: answer.url });
-    return conflict(res, 'status_unavailable', 'The Tailscale address is not known right now.');
+    return conflict(res, 'status_unavailable', 'tailscale.status_unavailable');
   }));
   router.put('/', requireAuth, requireAdmin, (req, res) => {
     if (!req.body || Array.isArray(req.body) || Object.keys(req.body).length !== 1 ||
       typeof req.body.enabled !== 'boolean') {
-      return res.status(400).json({ error: 'Expected only enabled as a boolean.' });
+      return sendError(res, 400, 'tailscale.enabled_only');
     }
     // Opus review of #970 (verified by running): a sign-in that never prints a link holds the route
     // queue for its whole 5 minute timeout, so a disable queued behind it waited just as long. The
@@ -137,44 +144,44 @@ export function createTailscaleRouter({ database = db, dataDir = process.env.DAT
     const job = async () => {
       const token = req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null;
       const live = verify(token);
-      if (!live) return res.status(401).json({ error: 'Invalid or expired session' });
-      if (live.role !== 'admin') return res.status(403).json({ error: 'Admin access required' });
+      if (!live) return sendError(res, 401, 'auth.session_invalid');
+      if (live.role !== 'admin') return sendError(res, 403, 'auth.admin_required');
       try {
         if (req.body.enabled) {
           const hostNetwork = detector();
           const blocked = blocker(database, { hostNetwork });
-          if (blocked) return conflict(res, blocked.code, blocked.message);
+          if (blocked) return blockedAnswer(res, blocked);
           start({ db: database, dataDir });
           const now = status();
           if (now.state === 'stopping' || (now.state === 'unavailable' && hasLiveProcess())) {
-            return conflict(res, 'busy', 'The tunnel daemon is still stopping.');
+            return conflict(res, 'busy', 'tailscale.daemon_stopping');
           }
           if (now.state === 'unavailable') {
             // Opus fix review of #967: launch() stops a spawned child in its
             // catch; a live child was already handled by the busy branch.
-            return conflict(res, now.reason || 'unavailable', 'The tunnel daemon could not start.');
+            return conflict(res, now.reason || 'unavailable', 'tailscale.daemon_start_failed');
           }
           if (!['starting', 'running', 'backoff'].includes(now.state)) {
-            return conflict(res, 'busy', 'The tunnel daemon is not ready.');
+            return conflict(res, 'busy', 'tailscale.daemon_not_ready');
           }
           try { write(1); }
           catch {
             await stop();
-            return conflict(res, 'could_not_save', 'The Tailscale setting could not be saved.');
+            return conflict(res, 'could_not_save', 'tailscale.could_not_save');
           }
         } else {
           try { write(0); }
-          catch { return conflict(res, 'could_not_save', 'The Tailscale setting could not be saved.'); }
+          catch { return conflict(res, 'could_not_save', 'tailscale.could_not_save'); }
           lastError = null; // Opus review of #970: an old action error must not outlive a disable.
           setTailnetAddress(null);
           await cancelTailscaleCli();
           await stop();
           if (status().state !== 'off') {
-            return res.status(409).json({ ...await view(), error: 'The tunnel daemon may still be running.', code: 'stop_uncertain' });
+            return sendError(res, 409, 'tailscale.stop_uncertain', { code: 'stop_uncertain', extra: await view() });
           }
         }
         return res.json(await view());
-      } catch { return conflict(res, 'operation_failed', 'Tailscale could not complete the request.'); }
+      } catch { return conflict(res, 'operation_failed', 'tailscale.operation_failed'); }
     };
     // Opus plan review of #967: a rejected job must not poison later requests.
     // Opus fix review of #967: this seam records that a queued request passed
@@ -183,7 +190,7 @@ export function createTailscaleRouter({ database = db, dataDir = process.env.DAT
     const current = tail.then(job, job);
     tail = current.catch(() => {});
     return current.catch(() => {
-      if (!res.headersSent) conflict(res, 'operation_failed', 'Tailscale could not complete the request.');
+      if (!res.headersSent) conflict(res, 'operation_failed', 'tailscale.operation_failed');
     });
   });
   const actions = new Set(['sign-in', 'hostname', 'serve-enable', 'serve-disable', 'logout', 'reset', 'apply-video-address']);
@@ -192,7 +199,7 @@ export function createTailscaleRouter({ database = db, dataDir = process.env.DAT
       Object.keys(req.body).some((key) => !['action', 'hostname'].includes(key)) ||
       (req.body.action === 'hostname' ? !validateHostname(req.body.hostname) || Object.keys(req.body).length !== 2
         : Object.keys(req.body).length !== 1)) {
-      return res.status(400).json({ error: 'Invalid Tailscale action.' });
+      return sendError(res, 400, 'tailscale.invalid_action');
     }
     onEnqueued(req);
     // Same reason as the PUT: logout and reset must not wait out a stalled sign-in.
@@ -200,29 +207,27 @@ export function createTailscaleRouter({ database = db, dataDir = process.env.DAT
     const job = async () => {
       const token = req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null;
       const live = verify(token);
-      if (!live?.id) return res.status(401).json({ error: 'Invalid or expired session' });
-      if (live.role !== 'admin') return res.status(403).json({ error: 'Admin access required' });
-      if (isDemoModeActive()) return res.status(403).json({ error: 'This is a read-only public demo - that action is disabled here.' });
+      if (!live?.id) return sendError(res, 401, 'auth.session_invalid');
+      if (live.role !== 'admin') return sendError(res, 403, 'auth.admin_required');
+      if (isDemoModeActive()) return sendError(res, 403, 'DEMO_READ_ONLY');
       const action = req.body.action;
       // #974: applying a cached host is available even after the daemon is turned off.
       if (action === 'apply-video-address') {
         const applied = await applyVideoAddress();
-        if (applied === null) return res.status(409).json({ ...await view(), applied: false,
-          code: 'busy', error: 'A video address check is in progress. Try again in a moment.' });
-        if (applied === false) return res.status(409).json({ ...await view(), applied: false,
-          code: 'video_address_not_applied', error: 'The video address could not be applied.' });
+        if (applied === null) return sendError(res, 409, 'tailscale.busy', { code: 'busy', extra: { ...await view(), applied: false } });
+        if (applied === false) return sendError(res, 409, 'tailscale.video_address_not_applied', { code: 'video_address_not_applied', extra: { ...await view(), applied: false } });
         return res.json({ ...await view(), applied });
       }
       const blocked = blocker(database, { hostNetwork: detector() });
-      if (blocked) return conflict(res, blocked.code, blocked.message);
+      if (blocked) return blockedAnswer(res, blocked);
       if (action !== 'reset' && (!enabled() || status().state !== 'running'))
-        return conflict(res, 'daemon_not_ready', 'The tunnel daemon is not ready.');
+        return conflict(res, 'daemon_not_ready', 'tailscale.daemon_not_ready');
       let result;
       if (action === 'reset') {
         await cancelTailscaleCli();
         await stop();
-        if (status().state !== 'off') return conflict(res, 'stop_uncertain', 'The tunnel daemon may still be running.');
-        if (!resetTailscaleState({ dataDir })) return conflict(res, 'reset_failed', 'Could not reset the Tailscale connection.');
+        if (status().state !== 'off') return conflict(res, 'stop_uncertain', 'tailscale.stop_uncertain');
+        if (!resetTailscaleState({ dataDir })) return conflict(res, 'reset_failed', 'tailscale.reset_failed');
         setTailnetAddress(null);
         if (enabled()) start({ db: database, dataDir });
         result = { ok: true };
@@ -235,16 +240,15 @@ export function createTailscaleRouter({ database = db, dataDir = process.env.DAT
       else result = await cli('serve-reset');
       if (!result.ok) {
         lastError = result.code;
-        return res.status(409).json({ code: result.code,
-          error: result.code === 'consent_required' ? 'Tailscale needs HTTPS approval.' : 'Tailscale could not complete the request.',
-          ...(result.consentUrl ? { consent_url: result.consentUrl } : {}) });
+        return sendError(res, 409, result.code === 'consent_required' ? 'tailscale.consent_required' : 'tailscale.operation_failed', {
+          code: result.code, extra: result.consentUrl ? { consent_url: result.consentUrl } : undefined });
       }
       lastError = null;
       return res.json({ ...await view(), ...(result.loginUrl ? { login_url: result.loginUrl } : {}) });
     };
     const current = tail.then(job, job);
     tail = current.catch(() => {});
-    return current.catch(() => { if (!res.headersSent) conflict(res, 'operation_failed', 'Tailscale could not complete the request.'); });
+    return current.catch(() => { if (!res.headersSent) conflict(res, 'operation_failed', 'tailscale.operation_failed'); });
   });
   return router;
 }
