@@ -14,11 +14,20 @@
 // Their meaning must not change, and a catalogue entry has one text, so the second message gets its own entry and the legacy code rides along.
 import { errorText } from './errorCatalogue.js';
 
-export function apiErrorBody(key, { params, code, extra } = {}) {
-  const body = { error: errorText(key, params), code: code ?? key };
+const RESERVED = new Set(['error', 'code', 'key', 'params']);
+
+// `table` is for tests only (a stand-in catalogue with placeholders; the real one has none in the first areas).
+export function apiErrorBody(key, { params, code, extra, table } = {}) {
+  const body = { error: errorText(key, params, table), code: code ?? key };
   if (code && code !== key) body.key = key;
-  if (params && Object.keys(params).length) body.params = params;
-  return extra ? { ...body, ...extra } : body;
+  // Only the params the text actually used would matter, but a value that is undefined would serialise as `{}` ("params only when there are
+  // some"), so a param with no value is dropped.
+  const sent = Object.fromEntries(Object.entries(params ?? {}).filter(([, v]) => v !== undefined));
+  if (Object.keys(sent).length) body.params = sent;
+  // `extra` adds fields (setup's `missing`); it can never set the catalogue's own, even one this answer does not carry (`key`, `params`):
+  // those four names are what the browser reads a translation by.
+  if (extra) for (const [name, value] of Object.entries(extra)) if (!RESERVED.has(name)) body[name] = value;
+  return body;
 }
 
 export function sendError(res, status, key, options) {

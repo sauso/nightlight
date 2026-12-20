@@ -52,7 +52,18 @@ describe('#1282 phase 4: the catalogue', () => {
     assert.throws(() => errorText('x.long', { max: 120 }, table), /needs the param "who"/);
     assert.throws(() => errorText('x.long', { max: 120, who: null }, table), /needs the param "who"/);
     assert.throws(() => errorText('x.long', undefined, table), /needs the param/);
+    assert.throws(() => errorText('x.long', null, table), /needs the param "max"/, 'null params are "none", not a TypeError');
     assert.equal(errorText('http.404'), ERRORS['http.404']);
+  });
+
+  test('★ a param must survive JSON: NaN, Infinity, a Date and an object are refused, a 0 and a negative number are not', () => {
+    const table = { 'x.long': 'At most {max}.' };
+    for (const bad of [NaN, Infinity, -Infinity, new Date(0), {}, [], true]) {
+      assert.throws(() => errorText('x.long', { max: bad }, table), /must be a string or a finite number/, String(bad));
+    }
+    assert.equal(errorText('x.long', { max: 0 }, table), 'At most 0.');
+    assert.equal(errorText('x.long', { max: -1.5 }, table), 'At most -1.5.');
+    assert.equal(errorText('x.long', { max: '' }, table), 'At most .');
   });
 });
 
@@ -70,6 +81,20 @@ describe('#1282 phase 4: the shape of an answer', () => {
     });
     // The same code as the key is not repeated.
     assert.deepEqual(apiErrorBody('INVALID_CAMERA', { code: 'INVALID_CAMERA' }), { error: 'Choose a valid camera.', code: 'INVALID_CAMERA' });
+  });
+
+  test('★ `params` ride along only when there are some, and `extra` can add fields but never replace the catalogue\'s', () => {
+    const table = { 'x.long': 'At most {max}.' };
+    assert.deepEqual(apiErrorBody('x.long', { params: { max: 120 }, table }), { error: 'At most 120.', code: 'x.long', params: { max: 120 } });
+    // No params, empty params and a param with no value send no `params` field (a `{ a: undefined }` would serialise as `{}`).
+    assert.deepEqual(apiErrorBody('http.404', { params: {} }), { error: 'Not found.', code: 'http.404' });
+    assert.deepEqual(apiErrorBody('http.404', { params: { a: undefined } }), { error: 'Not found.', code: 'http.404' });
+    assert.deepEqual(apiErrorBody('http.404', { params: null }), { error: 'Not found.', code: 'http.404' });
+    // An `extra` that names a catalogue field is ignored for that field.
+    assert.deepEqual(
+      apiErrorBody('http.404', { extra: { error: 'x', code: 'y', key: 'z', params: { q: 1 }, missing: ['A'] } }),
+      { error: 'Not found.', code: 'http.404', missing: ['A'] },
+    );
   });
 
   test('sendError answers with that body and the status', () => {

@@ -35,6 +35,13 @@ export function serverErrorText(data) {
   const name = typeof data.key === 'string' && data.key ? data.key : data.code;
   if (typeof name !== 'string' || !name) return null;
   const phraseKey = `error.${name}`;
-  const text = translate(phraseKey, isObject(data.params) ? data.params : undefined);
-  return text === phraseKey ? null : text;
+  const params = isObject(data.params) ? data.params : undefined;
+  const text = translate(phraseKey, params);
+  if (text === phraseKey) return null;
+  // A phrase that asks for a value the answer did not send (an older server, a renamed param, a NaN that JSON turned into null) would show a
+  // literal "{max}". Translate once more with a stand-in for every value that WAS sent: a `{name}` still in that result is one nobody filled,
+  // and the server's English (which has its own value) is shown instead. Numbers stay numbers so a plural phrase picks the same form.
+  const stand = {};
+  for (const [name, value] of Object.entries(params || {})) if (value != null) stand[name] = typeof value === 'number' ? value : '·';
+  return /\{\w+\}/.test(translate(phraseKey, stand)) ? null : text;
 }

@@ -60,8 +60,15 @@ export const placeholdersOf = (text) => [...String(text).matchAll(PLACEHOLDER)].
 export function errorText(key, params = {}, table = ERRORS) {
   if (!Object.hasOwn(table, key)) throw new Error(`errorCatalogue: unknown error code "${key}"`);
   const text = table[key];
+  const given = params ?? {}; // `null` is "no params" too (the default above only covers undefined)
   for (const name of placeholdersOf(text)) {
-    if (!Object.hasOwn(params, name) || params[name] == null) throw new Error(`errorCatalogue: "${key}" needs the param "${name}"`);
+    if (!Object.hasOwn(given, name) || given[name] == null) throw new Error(`errorCatalogue: "${key}" needs the param "${name}"`);
+    // Only a string or a finite number survives the trip to the browser unchanged: JSON turns NaN/Infinity into null (the browser would then
+    // find no value and fall back to English while the English text here said "NaN"), and a Date becomes an ISO string here but not there.
+    const value = given[name];
+    if (typeof value !== 'string' && !(typeof value === 'number' && Number.isFinite(value))) {
+      throw new Error(`errorCatalogue: "${key}" param "${name}" must be a string or a finite number`);
+    }
   }
-  return text.replace(PLACEHOLDER, (_whole, name) => String(params[name]));
+  return text.replace(PLACEHOLDER, (_whole, name) => String(given[name]));
 }

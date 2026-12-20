@@ -280,8 +280,15 @@ message it is, so the browser can show the same message in the person's language
   fails if `en.json` and the catalogue differ in either direction; `i18nKeys.test.js` holds `fr.json` to the same
   placeholders. An `error.*` key is looked up by code at run time, so the "unused key" check skips them and the
   catalogue test holds them instead.
-- **Converted so far:** the server's own generic answers (an unexpected failure, not found, request too large, a record
-  that was deleted in another tab) and the first-run setup. Other areas follow, one at a time.
+- **A value in a phrase must reach the browser intact.** A param is a string or a finite number (the server refuses
+  `NaN`, `Infinity` and a `Date`, which JSON would change). If an answer does not send a value the phrase asks for (an
+  older server, a renamed param), the browser shows the server's English instead of a phrase with a literal `{max}` in it.
+- **Converted so far:** the server's own generic answers (an unexpected failure, and a record that was deleted in
+  another tab) and the first-run setup. An unknown `/api/...` address and an oversized request body are not among them:
+  the first is answered in `index.js` (a later slice) and the second by the body parser, with the library's own English.
+  Other areas follow, one at a time.
+- **The read-only demo's refusal has a phrase (`error.DEMO_READ_ONLY`) that the app does not show**: `api.js` keeps its own
+  calm copy for it, ahead of the lookup, and that copy is English until the demo copy is moved to the word files.
 
 ## Adding a language
 

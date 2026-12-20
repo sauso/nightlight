@@ -6,8 +6,8 @@ import { ERRORS } from '../lib/errorCatalogue.js';
 // into ONE JSON answer, so a failure is never a request left hanging (issue #544; see lib/asyncHandler.js
 // for how a rejected async handler gets here).
 //
-// The shape is `{ error: '<message>' }`, the same key every route already uses for its own errors, so no
-// client has to learn anything new.
+// The shape is `{ error: '<message>', code }`: `error` is the same key every route already uses for its own errors, so a client that
+// has never heard of `code` shows what it always did (`code` is what the browser translates by; see lib/apiError.js).
 //
 // THE 4xx-vs-5xx RULE (also stated for operators in docs/architecture.md):
 //   - A 4xx means "the request was wrong and the person can fix it"; it carries a readable message.

@@ -103,7 +103,28 @@ describe('#1282 phase 4: server errors in the app language', () => {
     expect(serverErrorText({ code: '' })).toBeNull();
   });
 
+  test('★ a phrase that asks for a value the answer did not send falls back to the server\'s text, never a literal {max}', () => {
+    setErrorLanguage('fr', { 'error.x.long': 'Trop long (au plus {max} caractères).', 'error.x.two': '{a} puis {b}.' });
+    expect(serverErrorText({ code: 'x.long' })).toBeNull(); // an older server sent no params
+    expect(serverErrorText({ code: 'x.long', params: { limit: 120 } })).toBeNull(); // a renamed param
+    expect(serverErrorText({ code: 'x.long', params: { max: null } })).toBeNull(); // NaN or Infinity, which JSON turns into null
+    expect(serverErrorText({ code: 'x.two', params: { a: 'un' } })).toBeNull(); // one of two
+    expect(serverErrorText({ code: 'x.two', params: { a: 'un', b: 'deux' } })).toBe('un puis deux.');
+    // A value that itself holds braces is a value, not an unfilled placeholder.
+    expect(serverErrorText({ code: 'x.long', params: { max: '{x}' } })).toBe('Trop long (au plus {x} caractères).');
+    // A zero is a value.
+    expect(serverErrorText({ code: 'x.long', params: { max: 0 } })).toBe('Trop long (au plus 0 caractères).');
+  });
+
   test('★ English, or no words, hands nothing over', () => {
+    // A language already set is REPLACED by English, not kept (a person who switches back from French reads the server's text again).
+    setErrorLanguage('fr', { 'error.x.plain': 'Simple.' });
+    expect(serverErrorText({ code: 'x.plain' })).toBe('Simple.');
+    setErrorLanguage('en', { 'error.x.plain': 'Simple.' });
+    expect(serverErrorText({ code: 'x.plain' })).toBeNull();
+    setErrorLanguage('fr', { 'error.x.plain': 'Simple.' });
+    setErrorLanguage('fr', null);
+    expect(serverErrorText({ code: 'x.plain' })).toBeNull();
     setErrorLanguage('en', { 'error.x.plain': 'Simple.' });
     expect(serverErrorText({ code: 'x.plain' })).toBeNull();
     setErrorLanguage('fr', null);
