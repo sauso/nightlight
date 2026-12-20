@@ -37,9 +37,9 @@ const { default: authRouter, resetPasswordThrottles, resetInviteAttemptLimits } 
 const { default: settingsRouter } = await import('../src/routes/settings.js');
 
 const PASSWORD = 'language-test-pw-1';
-const NOT_AVAILABLE = { error: 'That language is not available' };
-// PUT /api/settings is converted (4d) and carries a code; /me (routes/auth.js) stays code-less until 4e.
-const NOT_AVAILABLE_SETTINGS = { error: 'That language is not available', code: 'settings.language_unavailable' };
+// The same refusal, and since #1282 phase 4e the same entry, from /me (routes/auth.js) and PUT /api/settings (4d).
+const NOT_AVAILABLE = { error: 'That language is not available', code: 'settings.language_unavailable' };
+const NOT_AVAILABLE_SETTINGS = NOT_AVAILABLE;
 // A value that is NOT a registry code, shaped like the leak markers elsewhere so a test can also say it never came back.
 const PLANTED = 'qqqqLEAK-language';
 

@@ -1,5 +1,6 @@
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { normalizeRequestPath } from '../lib/httpPath.js';
+import { sendError, apiErrorBody } from '../lib/apiError.js';
 
 // DEMO_MODE — makes the running app read-only except for logging in and out, for the public
 // read-only demo instance (a separate, isolated deployment; not this module's concern beyond this
@@ -15,7 +16,10 @@ export function isDemoModeActive() {
   return process.env.DEMO_MODE === 'true';
 }
 
-const BLOCKED_MESSAGE = 'This is a read-only public demo - that action is disabled here.';
+// The catalogue entry the first-run setup already sends for the same refusal (#1282 phase 4e): the answer gains
+// `code: 'DEMO_READ_ONLY'` and its `error` is the same English as before, which the browser's calm demo copy still
+// matches on (frontend/src/lib/api.js), so an open page on an older bundle keeps working.
+const BLOCKED = 'DEMO_READ_ONLY';
 
 // The viewer cap limits newly-created login sessions, not the work one admitted browser can ask the
 // server to do. Keep a separate per-IP ceiling in front of API and media signalling so snapshot and
@@ -30,7 +34,7 @@ export const demoRequestLimiter = rateLimit({
   legacyHeaders: false,
   skip: () => !isDemoModeActive(),
   keyGenerator: (req) => ipKeyGenerator(req.ip),
-  message: { error: 'Too many demo requests - please wait a moment and try again.' },
+  message: apiErrorBody('demo.rate_limited', { code: 'RATE_LIMITED' }),
 });
 
 // Exact METHOD + path pairs a demo visitor may still perform, despite being a mutating verb.
@@ -82,14 +86,14 @@ export function demoGuard(req, res, next) {
   const path = normalizeRequestPath(req.path);
   // The demo account is an admin; even GET /export contains private raw readings.
   if (path === '/api/esphome' || path.startsWith('/api/esphome/')) {
-    return res.status(403).json({ error: BLOCKED_MESSAGE });
+    return sendError(res, 403, BLOCKED);
   }
 
   // HEAD is covered alongside GET: Express serves HEAD via the GET handler when no explicit HEAD
   // route exists, so without this a HEAD request would still run the full (expensive, internals-
   // leaking) handler body while only the response body was withheld.
   if ((method === 'GET' || method === 'HEAD') && (GET_BLOCKLIST.has(path) || DISCOVERY_GET_BLOCKLIST.test(path))) {
-    return res.status(403).json({ error: BLOCKED_MESSAGE });
+    return sendError(res, 403, BLOCKED);
   }
 
   if (
@@ -97,11 +101,11 @@ export function demoGuard(req, res, next) {
     && req.query.store === '1'
     && RECOMPUTE_STORE_PATH.test(path)
   ) {
-    return res.status(403).json({ error: BLOCKED_MESSAGE });
+    return sendError(res, 403, BLOCKED);
   }
 
   if (MUTATING_METHODS.has(method) && !MUTATION_ALLOWLIST.has(`${method} ${path}`)) {
-    return res.status(403).json({ error: BLOCKED_MESSAGE });
+    return sendError(res, 403, BLOCKED);
   }
 
   next();

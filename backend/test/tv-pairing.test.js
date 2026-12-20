@@ -83,7 +83,7 @@ const EXPIRED = { status: 'expired' };
 const PENDING = { status: 'pending' };
 const DENIED = { status: 'denied' };
 const SLOW_DOWN = { status: 'slow_down' };
-const TOO_MANY = { error: 'Too many attempts - please wait a few minutes and try again.' };
+const TOO_MANY = { error: 'Too many attempts - please wait a few minutes and try again.', code: 'RATE_LIMITED', key: 'auth.too_many_attempts' };
 // `language` added by #1282 (the TV's user object is toPublicUser's, like every other).
 const PUBLIC_USER_KEYS = ['created_at', 'first_name', 'id', 'language', 'last_name', 'mfa_enabled', 'photo', 'role', 'username'];
 const CODE_SHAPE = /^[BCDFGHJKMNPQRSTVWXYZ]{4}-[BCDFGHJKMNPQRSTVWXYZ]{4}$/;
@@ -343,7 +343,7 @@ describe('★ #1237 pairing: POST /device/start', () => {
     for (const label of [42, true, ['TV'], { name: 'TV' }]) {
       const res = await start({ label });
       assert.equal(res.status, 400, JSON.stringify(label));
-      assert.deepEqual(res.body, { error: 'label must be text.' });
+      assert.deepEqual(res.body, { error: 'label must be text.', code: 'auth.label_not_text' });
     }
     assert.equal(pairingRows().length, before);
   });
@@ -1035,11 +1035,11 @@ describe('★ #1237 pairing: a TV\'s password sign-in (`tv: true` on /login)', (
     for (const tv of ['true', 1, {}, ['x']]) {
       const res = await login({ username: 'admin', password: ADMIN_PW, tv });
       assert.equal(res.status, 400, JSON.stringify(tv));
-      assert.deepEqual(res.body, { error: 'tv must be true or false.' });
+      assert.deepEqual(res.body, { error: 'tv must be true or false.', code: 'auth.tv_flag_invalid' });
     }
     const badLabel = await login({ username: 'admin', password: ADMIN_PW, tv: true, label: 7 });
     assert.equal(badLabel.status, 400);
-    assert.deepEqual(badLabel.body, { error: 'label must be text.' });
+    assert.deepEqual(badLabel.body, { error: 'label must be text.', code: 'auth.label_not_text' });
     assert.equal(stats(), before, 'a malformed request cost a password compare');
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM sessions WHERE user_id = 'u-admin'").get().n, 1, 'a session was made');
   });

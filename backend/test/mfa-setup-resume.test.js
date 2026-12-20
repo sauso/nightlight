@@ -208,7 +208,7 @@ describe('every set-up call needs the account password', () => {
     const wrappedStart = await setup({ password: [PASSWORD] });
     assert.equal(wrappedStart.status, 400);
     assert.deepEqual(wrappedStart.body, wrong.body);
-    assert.deepEqual(wrappedStart.body, { error: 'Password is incorrect' });
+    assert.deepEqual(wrappedStart.body, { error: 'Password is incorrect', code: 'auth.password_wrong' });
     assert.equal(row().mfa_secret, null);
 
     const first = await setup({});
@@ -223,7 +223,7 @@ describe('every set-up call needs the account password', () => {
     for (const body of REFUSED) {
       const res = await setup(body);
       assert.equal(res.status, 400, `${JSON.stringify(body)} started a set-up: ${JSON.stringify(res.body)}`);
-      assert.deepEqual(res.body, { error: 'Password is incorrect' });
+      assert.deepEqual(res.body, { error: 'Password is incorrect', code: 'auth.password_wrong' });
     }
     assert.equal(row().mfa_secret, null, 'a refused start stored a secret');
     const ok = await setup({});
@@ -237,7 +237,7 @@ describe('every set-up call needs the account password', () => {
       for (const body of REFUSED) {
         const res = await setup({ ...extra, ...body });
         assert.equal(res.status, 400, `${JSON.stringify({ ...extra, ...body })}: ${JSON.stringify(res.body)}`);
-        assert.deepEqual(res.body, { error: 'Password is incorrect' });
+        assert.deepEqual(res.body, { error: 'Password is incorrect', code: 'auth.password_wrong' });
         assert.ok(!JSON.stringify(res.body).includes(first.body.secret));
       }
     }
@@ -301,7 +301,7 @@ describe('the row changes while set-up awaits', () => {
       () => { db.prepare("UPDATE users SET mfa_enabled = 1 WHERE id = 'u-pend'").run(); },
     );
     assert.equal(res.status, 400);
-    assert.deepEqual(res.body, { error: 'Two-factor is already on. Turn it off first to re-enrol.' });
+    assert.deepEqual(res.body, { error: 'Two-factor is already on. Turn it off first to re-enrol.', code: 'auth.mfa_already_on_reenrol' });
     assert.equal(row().mfa_secret, pending, 'the restart replaced an active secret');
   });
 
@@ -314,7 +314,7 @@ describe('the row changes while set-up awaits', () => {
       () => { db.prepare("UPDATE users SET mfa_secret = ? WHERE id = 'u-pend'").run(OTHER); },
     );
     assert.equal(res.status, 400, JSON.stringify(res.body));
-    assert.deepEqual(res.body, { error: 'The set-up was changed meanwhile, on this or another device. Try again.' });
+    assert.deepEqual(res.body, { error: 'The set-up was changed meanwhile, on this or another device. Try again.', code: 'auth.mfa_setup_changed' });
     assert.equal(row().mfa_secret, OTHER, 'the start replaced the other set-up\'s secret');
   });
 
@@ -322,7 +322,7 @@ describe('the row changes while set-up awaits', () => {
     const results = await Promise.all([setup({}), setup({})]);
     assert.deepEqual(results.map((r) => r.status).sort(), [200, 400], JSON.stringify(results.map((r) => r.body)));
     const loser = results.find((r) => r.status === 400);
-    assert.deepEqual(loser.body, { error: 'The set-up was changed meanwhile, on this or another device. Try again.' });
+    assert.deepEqual(loser.body, { error: 'The set-up was changed meanwhile, on this or another device. Try again.', code: 'auth.mfa_setup_changed' });
     assert.equal(row().mfa_secret, results.find((r) => r.status === 200).body.secret);
   });
 
@@ -334,7 +334,7 @@ describe('the row changes while set-up awaits', () => {
       () => { db.prepare("UPDATE users SET mfa_enabled = 1 WHERE id = 'u-pend'").run(); },
     );
     assert.equal(res.status, 400);
-    assert.deepEqual(res.body, { error: 'Two-factor is already on. Turn it off first to re-enrol.' });
+    assert.deepEqual(res.body, { error: 'Two-factor is already on. Turn it off first to re-enrol.', code: 'auth.mfa_already_on_reenrol' });
     assert.equal(row().mfa_secret, first.body.secret, 'precondition: the enabled secret is the one that was pending');
   });
 
@@ -344,7 +344,7 @@ describe('the row changes while set-up awaits', () => {
       const first = await setup({});
       const res = await whileHandlerAwaitsBcrypt(() => resume(), () => { db.prepare(change).run(); });
       assert.equal(res.status, 400, `${change}: ${JSON.stringify(res.body)}`);
-      assert.deepEqual(res.body, { error: 'The set-up was changed meanwhile, on this or another device. Try again.' });
+      assert.deepEqual(res.body, { error: 'The set-up was changed meanwhile, on this or another device. Try again.', code: 'auth.mfa_setup_changed' });
       assert.ok(!JSON.stringify(res.body).includes(first.body.secret));
     }
   });

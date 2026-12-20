@@ -1,5 +1,5 @@
 import { signedOutPath } from './tvMode.js';
-import { serverErrorText } from './errorText.js';
+import { serverErrorText, demoReadOnlyText } from './errorText.js';
 
 const TOKEN_KEY = 'nightlight_token';
 
@@ -189,9 +189,11 @@ async function exchange(method, url, body, headers, signal, as) {
     // already display err.message; unrelated 403s must retain their specific explanation.
     // An answer with a code is shown in the app's language when it has a phrase for it (lib/errorText.js); the server's own English is
     // the fallback, so an older server, an unconverted route and English all read exactly as before (translations phase 4, #1282).
+    // The demo refusal is still recognised by its English `error` (every server sends it; only a newer one adds its code), and its
+    // calm copy is the app language's phrase when there is one, else the English copy below (#1282 phase 4e).
     const demoBlocked = res.status === 403 && data?.error === 'This is a read-only public demo - that action is disabled here.';
     const message = demoBlocked
-      ? 'This demo is read-only, so changes are disabled. You can still explore the sample data.'
+      ? demoReadOnlyText() || 'This demo is read-only, so changes are disabled. You can still explore the sample data.'
       : serverErrorText(data) || data?.error || `Request failed (${res.status})`;
     const err = new Error(message);
     err.status = res.status;

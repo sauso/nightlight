@@ -204,7 +204,7 @@ describe('POST /login/mfa — the code is actually verified', () => {
     const unusedCode = generateSync({ secret: mfaSecret, epoch: Math.floor(Date.now() / 1000) + 30 });
     const res = await post('/login/mfa', { mfaToken: sessionToken, code: unusedCode });
     assert.equal(res.status, 401, "an MFA user's own session token was exchanged for another session");
-    assert.deepEqual(res.body, { error: 'Invalid verification token' }, 'refused, but not by the purpose check');
+    assert.deepEqual(res.body, { error: 'Invalid verification token', code: 'auth.mfa_token_invalid' }, 'refused, but not by the purpose check');
     assert.equal(sessionsFor('u-mfa').length, before, 'a second session was minted from a session token');
   });
 
@@ -235,13 +235,13 @@ describe('PUT /me/password — the CURRENT password is required', () => {
       const before = passwordWorkerStats().submitted;
       const res = await put('/me/password', { current_password, new_password: 'a-new-long-password' }, token);
       assert.equal(res.status, 400);
-      assert.deepEqual(res.body, { error: 'Current password is incorrect' });
+      assert.deepEqual(res.body, { error: 'Current password is incorrect', code: 'auth.current_password_wrong' });
       assert.equal(passwordWorkerStats().submitted, before, 'malformed current password reached the worker');
     }
     const before = passwordWorkerStats().submitted;
     const res = await put('/me/password', { current_password: PASSWORD, new_password: Array(8).fill('a') }, token);
     assert.equal(res.status, 400);
-    assert.deepEqual(res.body, { error: 'New password must be at least 8 characters' });
+    assert.deepEqual(res.body, { error: 'New password must be at least 8 characters', code: 'auth.new_password_too_short' });
     assert.equal(passwordWorkerStats().submitted, before, 'malformed new password reached the worker');
   });
 
@@ -360,6 +360,7 @@ describe('#697 a wrong confirmation password does not look like a dead sign-in',
       wrong: (t) => put('/me/password', { current_password: 'wrong', new_password: 'a-new-long-password' }, t),
       right: (t) => put('/me/password', { current_password: PASSWORD, new_password: 'a-new-long-password' }, t),
       message: 'Current password is incorrect',
+      code: 'auth.current_password_wrong',
     },
     {
       name: 'POST /me/mfa/disable',
@@ -367,6 +368,7 @@ describe('#697 a wrong confirmation password does not look like a dead sign-in',
       wrong: (t) => post('/me/mfa/disable', { password: 'wrong' }, t),
       right: (t) => post('/me/mfa/disable', { password: PASSWORD }, t),
       message: 'Password is incorrect',
+      code: 'auth.password_wrong',
     },
   ];
 
@@ -375,8 +377,8 @@ describe('#697 a wrong confirmation password does not look like a dead sign-in',
       const res = await c.wrong(mint(c.username));
       assert.notEqual(res.status, 401, 'a 401 makes the web client clear the token and show the sign-in form');
       assert.equal(res.status, 400);
-      // Exactly one field, same text: additive-only response changes, and no rename.
-      assert.deepEqual(res.body, { error: c.message });
+      // The same text, and since #1282 phase 4e the catalogue code beside it: additive-only response changes, and no rename.
+      assert.deepEqual(res.body, { error: c.message, code: c.code });
     });
 
     test(`★ ${c.name}: after a wrong password the token and session are still valid`, async () => {
@@ -486,7 +488,7 @@ describe('POST /me/mfa/disable — the password is required', () => {
     const wrapped = await post('/me/mfa/disable', { password: [PASSWORD] }, token);
     assert.equal(wrapped.status, 400);
     assert.deepEqual(wrapped.body, wrong.body);
-    assert.deepEqual(wrapped.body, { error: 'Password is incorrect' });
+    assert.deepEqual(wrapped.body, { error: 'Password is incorrect', code: 'auth.password_wrong' });
     assert.deepEqual(db.prepare('SELECT mfa_enabled, mfa_secret, mfa_backup_codes FROM users WHERE id = ?').get('u-mfa'), before);
     const text = await post('/me/mfa/disable', { password: PASSWORD }, token);
     assert.equal(text.status, 200, 'the string password must still disable MFA');
@@ -547,7 +549,7 @@ describe('POST /setup — only before there is an account', () => {
 
   test('#hygiene password text /setup: malformed values get the short-password 400 and leave setup open', async () => {
     db.prepare('DELETE FROM users').run();
-    const error = { error: 'Username and an 8+ character password are required' };
+    const error = { error: 'Username and an 8+ character password are required', code: 'auth.username_password_required' };
     for (const password of [Array(8).fill('x'), 12345678, { value: 'long-enough' }]) {
       const before = passwordWorkerStats().submitted;
       const res = await post('/setup', { username: 'first', password });
@@ -578,7 +580,7 @@ describe('POST /setup — only before there is an account', () => {
       const res = await post('/setup', { username: 'first', password: 'a-long-enough-password', [field]: value });
       const label = `${field}=${JSON.stringify(value)}`;
       assert.equal(res.status, 400, `${label} returned ${res.status}: ${JSON.stringify(res.body)}`);
-      assert.deepEqual(res.body, { error: `${field} must be text.` }, label);
+      assert.deepEqual(res.body, { error: `${field} must be text.`, code: 'auth.field_not_text', params: { field } }, label);
       assert.equal(passwordWorkerStats().submitted, before, `${label} reached the hash worker`);
       assert.equal(db.prepare('SELECT COUNT(*) c FROM users').get().c, 0, `${label} created an account`);
     }
@@ -795,7 +797,7 @@ describe('user management is admin-only', () => {
 
   test('#hygiene password text POST /users: malformed values get the short-password 400 without creating an account', async () => {
     const token = await loginAs('alice');
-    const error = { error: 'Username and an 8+ character password are required' };
+    const error = { error: 'Username and an 8+ character password are required', code: 'auth.username_password_required' };
     for (const password of [Array(8).fill('x'), 12345678, { value: 'long-enough' }]) {
       const before = passwordWorkerStats().submitted;
       const res = await post('/users', { username: 'new-account', password }, token);
@@ -819,7 +821,7 @@ describe('user management is admin-only', () => {
         const res = await post('/users', { username: 'new-account', password: 'a-long-enough-password', [field]: value }, token);
         const label = `${field}=${JSON.stringify(value)}`;
         assert.equal(res.status, 400, `${label} returned ${res.status}: ${JSON.stringify(res.body)}`);
-        if (!(field === 'username' && !value)) assert.deepEqual(res.body, { error: `${field} must be text.` }, label);
+        if (!(field === 'username' && !value)) assert.deepEqual(res.body, { error: `${field} must be text.`, code: 'auth.field_not_text', params: { field } }, label);
         assert.equal(passwordWorkerStats().submitted, before, `${label} reached the hash worker`);
         assert.equal(accounts(), startCount, `${label} created an account`);
       }
@@ -936,7 +938,7 @@ describe('gaps found by review — the success paths nobody reached', () => {
     assert.equal(second.status, 200, `the second sign-in did not reach the MFA step: ${JSON.stringify(second.body)}`);
     const replay = await post('/login/mfa', { mfaToken: second.body.mfaToken, code: backup });
     assert.equal(replay.status, 401, 'a backup code was accepted twice — it is not being consumed');
-    assert.deepEqual(replay.body, { error: 'Incorrect code' }, 'the replay was refused, but not as a spent code');
+    assert.deepEqual(replay.body, { error: 'Incorrect code', code: 'auth.mfa_code_wrong' }, 'the replay was refused, but not as a spent code');
   });
 
   test('POST /me/mfa/enable succeeds with a correct code, and hands back backup codes', async () => {
@@ -997,7 +999,7 @@ describe('gaps found by review — the success paths nobody reached', () => {
       const beforeHashes = passwordWorkerStats().submitted;
       const res = await put('/users/u-mfa', { password, first_name: 'Changed', role: 'admin' }, token);
       assert.equal(res.status, 400, `${JSON.stringify(password)} returned ${res.status}`);
-      assert.deepEqual(res.body, { error: 'Password must be at least 8 characters' });
+      assert.deepEqual(res.body, { error: 'Password must be at least 8 characters', code: 'auth.password_too_short' });
       assert.equal(passwordWorkerStats().submitted, beforeHashes, 'malformed password reached the hash worker');
       assert.deepEqual(db.prepare('SELECT * FROM users WHERE id = ?').get('u-mfa'), beforeRow);
       assert.deepEqual(sessionsFor('u-mfa'), beforeSessions);
@@ -1022,7 +1024,7 @@ describe('gaps found by review — the success paths nobody reached', () => {
         const res = await put('/users/u-mfa', { password: 'a-brand-new-password', [field]: value }, token);
         const label = `${field}=${JSON.stringify(value)}`;
         assert.equal(res.status, 400, `${label} returned ${res.status}: ${JSON.stringify(res.body)}`);
-        assert.deepEqual(res.body, { error: `${field} must be text.` }, label);
+        assert.deepEqual(res.body, { error: `${field} must be text.`, code: 'auth.field_not_text', params: { field } }, label);
         assert.equal(passwordWorkerStats().submitted, hashes, `${label} reached the hash worker`);
         assert.deepEqual(db.prepare('SELECT * FROM users WHERE id = ?').get('u-mfa'), beforeRow, `${label} changed the account`);
         assert.deepEqual(sessionsFor('u-mfa'), beforeSessions, `${label} ended a session`);

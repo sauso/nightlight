@@ -294,7 +294,7 @@ surrogate, which a JSON body can carry as `\ud800`) never reaches the worker: bc
 fails slowly on one. `lib/passwordHash.js` answers a compare `false` (so `/login` and the confirmation routes
 answer and count it as a wrong password) and rejects a hash with a 400 `UnusablePasswordError`; the routes
 that set a password (`/setup`, `POST`/`PUT /users`, `/me/password`, `/invite/redeem`) check first and answer
-`400 { "error": "That password contains characters that cannot be used" }` before any other work. An emoji is
+`400 { "error": "That password contains characters that cannot be used", "code": "auth.password_unusable" }` before any other work. An emoji is
 a well-formed pair and is accepted as before. The TOTP replay check (`users.mfa_last_step`, nullable) is
 a single `UPDATE ... WHERE mfa_last_step IS NULL OR mfa_last_step < ?` whose row count is the verdict. The
 per-user MFA limiter sits beside the per-source ones in `routes/auth.js` and is keyed on a *verified* MFA
@@ -1231,7 +1231,7 @@ through to the next step), so a column or a device can never make the app use a 
 | Column | `TEXT`, nullable, no default | `TEXT NOT NULL DEFAULT 'en'` |
 | Default | `null`: not chosen, so the person follows the household | `en` |
 | Values | a registry code, or `null` | a registry code (it cannot be cleared) |
-| Written by | the person, `PUT /api/auth/me` `{ language }`: absent keeps it, `null` or `''` clears it, a code is stored as the registry's own spelling (`en-GB` stores `en`); anything else, a non-string included, is `400 { "error": "That language is not available" }` and nothing in the request is saved. No route sets another person's language | an admin, `PUT /api/settings` `{ language }`: absent keeps it, a code is stored as the registry's spelling; anything else (`null` and `''` too) is the same `400` and nothing is saved |
+| Written by | the person, `PUT /api/auth/me` `{ language }`: absent keeps it, `null` or `''` clears it, a code is stored as the registry's own spelling (`en-GB` stores `en`); anything else, a non-string included, is `400 { "error": "That language is not available", "code": "settings.language_unavailable" }` and nothing in the request is saved. No route sets another person's language | an admin, `PUT /api/settings` `{ language }`: absent keeps it, a code is stored as the registry's spelling; anything else (`null` and `''` too) is the same `400` and nothing is saved |
 | Read by | every user object (`/me`, `/login`, `/login/mfa`, the invite redeem, the Users list, a TV's `/me`) as `language`; `null` when unset **or not in the registry** | `GET /api/settings`, to anyone, signed in or not (it is in `PUBLIC_FIELDS`, for the signed-out screens), and the diagnostics bundle, as `language`; `en` when the stored value is not in the registry |
 
 The order the screens use (`resolveLanguage` in `lib/i18n.js`, read by the provider in `lib/I18nContext.jsx`): signed in, the person's language, then the
