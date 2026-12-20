@@ -64,11 +64,15 @@ export function scanSource(files) {
 }
 
 // Keys used but not in English, and keys in English that nothing uses.
+// `error.<code>` keys are the server's error messages (translations phase 4): they are looked up at run time by the code an answer carries
+// (lib/errorText.js), so no source line names them. They are held to the server's catalogue instead, by backend/test/error-catalogue.test.js
+// (the same codes, the same English), so an `error.` key here is neither "unused" nor allowed to drift.
+const SERVER_ERROR_PREFIX = 'error.';
 export function compareKeys(used, english) {
   const have = new Set(Object.keys(english));
   return {
     missing: [...used].filter((k) => !have.has(k)).sort(),
-    unused: [...have].filter((k) => !used.has(k)).sort(),
+    unused: [...have].filter((k) => !used.has(k) && !k.startsWith(SERVER_ERROR_PREFIX)).sort(),
   };
 }
 

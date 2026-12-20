@@ -1,4 +1,6 @@
 import { logger } from '../lib/logger.js';
+import { sendError } from '../lib/apiError.js';
+import { ERRORS } from '../lib/errorCatalogue.js';
 
 // The last middleware in index.js. Turns anything a route handler throws, rejects, or hands to `next(err)`
 // into ONE JSON answer, so a failure is never a request left hanging (issue #544; see lib/asyncHandler.js
@@ -23,22 +25,14 @@ import { logger } from '../lib/logger.js';
 // anyone fill the 1000-line in-app log buffer with attacker-chosen text and evict the lines an operator needs.
 // (The foreign-key 409 is logged, as one short line without a stack: only a signed-in admin reaches it.)
 
-const GENERIC_500 = 'Something went wrong on the server. Check the Nightlight logs for details.';
-
-const GENERIC_4XX = {
-  400: 'The request was not valid.',
-  404: 'Not found.',
-  405: 'That method is not allowed here.',
-  409: 'That conflicts with the current state. Reload the page and try again.',
-  413: 'The request is too large.',
-  415: 'Unsupported content type.',
-  422: 'The request could not be processed.',
-};
+// The generic texts live in lib/errorCatalogue.js (`server.error`, `http.<status>`, `db.foreign_key`) so the browser can translate them by
+// the `code` each answer now carries (translations phase 4, #1282). The English `error` is unchanged. A 4xx whose status has no `http.<status>`
+// entry gets the 400 text (as before), under the `http.400` code. The one message NOT in the catalogue is a library's own exposable text
+// (`err.expose === true`: body-parser's "request entity too large", send's denied-dotfile): it is the library's English, answered without a code.
+const genericKey = (status) => (Object.hasOwn(ERRORS, `http.${status}`) ? `http.${status}` : 'http.400');
 
 // SQLite names a failed foreign key with this extended result code. better-sqlite3 puts it on `err.code`.
 const FOREIGN_KEY = 'SQLITE_CONSTRAINT_FOREIGNKEY';
-const FOREIGN_KEY_MESSAGE =
-  'That refers to something that no longer exists (it may have been deleted in another tab). Reload the page and try again.';
 
 // A 4xx the error asked for, or 0.
 //   - 401 is NEVER honoured: frontend/src/lib/api.js clears the session token and redirects to the login page
@@ -89,7 +83,7 @@ export function errorHandler(err, req, res, next) {
   if (err?.code === FOREIGN_KEY) {
     // The message only, no stack: it is SQLite's fixed text, and this is a stale-tab event, not a bug.
     logger.warn(`[http] ${where}: foreign key failed (answered 409): ${err.message}`);
-    return res.status(409).json({ error: FOREIGN_KEY_MESSAGE });
+    return sendError(res, 409, 'db.foreign_key');
   }
 
   const clientStatus = requestedClientStatus(err);
@@ -98,10 +92,10 @@ export function errorHandler(err, req, res, next) {
     // capped at 200 characters. A bare `{ status: 400 }` from some other library gets the generic text for
     // its status. NOT logged either way (see "WHAT IS LOGGED" above).
     const exposable = err.expose === true && typeof err.message === 'string' && err.message;
-    const message = exposable ? err.message.slice(0, 200) : (GENERIC_4XX[clientStatus] || GENERIC_4XX[400]);
-    return res.status(clientStatus).json({ error: message });
+    if (exposable) return res.status(clientStatus).json({ error: err.message.slice(0, 200) });
+    return sendError(res, clientStatus, genericKey(clientStatus));
   }
 
   logger.error(`[http] ${where}: unhandled error (answered 500): ${describe(err)}`);
-  return res.status(500).json({ error: GENERIC_500 });
+  return sendError(res, 500, 'server.error');
 }

@@ -199,7 +199,10 @@ describe('errorHandler over real HTTP', () => {
   test('a rejected handler is a 500 with the generic JSON message, and the 500 body carries NONE of the error', async () => {
     const res = await get('/reject');
     assert.equal(res.status, 500);
-    assert.deepEqual(Object.keys(res.body), ['error']);
+    // Phase 4 (#1282): the answer also names the message by code so the browser can translate it.
+    // Nothing else may ride along: still no detail of the error.
+    assert.deepEqual(Object.keys(res.body), ['error', 'code']);
+    assert.equal(res.body.code, 'server.error');
     assert.equal(typeof res.body.error, 'string');
     noLeak(res);
   });
@@ -315,7 +318,8 @@ describe('errorHandler over real HTTP', () => {
     for (const p of ['/reject-undefined', '/reject-zero']) {
       const res = await get(p);
       assert.equal(res.status, 500, p);
-      assert.deepEqual(Object.keys(res.body), ['error'], p);
+      assert.deepEqual(Object.keys(res.body), ['error', 'code'], p);
+      assert.equal(res.body.code, 'server.error', p);
     }
     assert.ok(logText().includes('Handler rejected without a value'), 'and it is logged');
   });
@@ -492,7 +496,8 @@ describe('issue #544 repros against the real routers', () => {
   test('a failure no validation anticipates (PUT /:id with talk_username: 5) is a generic 500 JSON, no internals, and the request is answered', async () => {
     const res = await callWithin(`${cams.url}/api/cameras/cam-1`, { method: 'PUT', token: adminToken, body: { talk_username: 5 } });
     assert.equal(res.status, 500);
-    assert.deepEqual(Object.keys(res.body), ['error']);
+    assert.deepEqual(Object.keys(res.body), ['error', 'code']);
+    assert.equal(res.body.code, 'server.error');
     for (const needle of ['trim', 'TypeError', 'cameras.js', 'is not a function']) {
       assert.ok(!res.body.error.includes(needle), needle);
     }

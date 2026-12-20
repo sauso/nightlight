@@ -12,7 +12,7 @@
 > General → Default language** for an admin); they show once the list holds more than one language, which it now does.
 > French (`fr`) is listed as `partial`: a machine translation of those screens that no native reader has checked yet, so
 > expect stiff or wrong phrases, and report them. Weekday and month names and the date order follow the language. Ages ("3m ago"), durations
-> ("7h 12m") and clip lengths ("42s") follow the language too. File sizes ("1,20 Go") and decimal numbers ("21,5°C") follow it as well, with the unit symbols (°C, %, bpm) unchanged. Notification text, PDF reports, server errors and the
+> ("7h 12m") and clip lengths ("42s") follow the language too. File sizes ("1,20 Go") and decimal numbers ("21,5°C") follow it as well, with the unit symbols (°C, %, bpm) unchanged. Notification text, PDF reports, most server error messages (the server's own "something went wrong" answers and the first-run setup are translated) and the
 > sleep summaries' sentences are still English whatever language is picked (the "do not translate yet" sections below list them).
 
 The plan, step by step, is in [planning/translations-scope.md](../planning/translations-scope.md). The documentation
@@ -104,10 +104,12 @@ read the word files. Some text on or around them stays English for now, and none
   the server, and this screen is shown because the server did not answer. It reads the translation only if the language
   has loaded on this device already (in the same visit, or because the browser kept the file from an earlier one, which
   it may but need not). A device that has never loaded the language shows English there, and nothing retries: the page stays English for that visit, so the sign-in form that appears once the server is back is English too, until the page is reloaded.
-- **Error text stays English until a later update.** A wrong password, a taken username or a refused invite is worded by
-  the server (or, for a photo that cannot be read, by the app itself in `frontend/src/lib/imageResize.js` and
-  `frontend/src/lib/api.js`) and shown as it arrives. The app's own invite messages ("too many attempts", "just a
-  moment") are translated.
+- **Server error text is translated one area at a time (so far: the server's own "something went wrong" answers and the
+  first-run setup).** Every other message (a wrong password, a taken username, a refused invite, a camera that cannot be
+  reached) is worded by the server and shown as it arrives, in English, until its area is converted. A photo that cannot
+  be read is worded by the app itself (`frontend/src/lib/imageResize.js`, `frontend/src/lib/api.js`) and also stays
+  English. The app's own invite messages ("too many attempts", "just a moment") are translated. See "How a server
+  message is translated", below.
 - **The TV monitor, the pairing screen on the TV and the phone approval page** read the word files, including the TV password form. The phone approval page embeds the translated sign-in form.
   The approval card's "requested N minutes ago" line is translated; the TV code countdown keeps its MM:SS timer formatting.
 - **The crash screen ("Something went wrong") stays English on purpose.** `ErrorBoundary` sits outside the language
@@ -129,8 +131,10 @@ for now:
   the live view, below).
 - **The shared "couldn't load" notice, back link and dialog close button** read the word files. A screen still passes
   its own noun (such as "clips") as written until that caller gives the notice a translated noun key.
-- **Error text** worded by the server, or by the app's request code, is shown as it arrives. Tailscale's own error line
-  (from the Tailscale card's data hook) stays English.
+- **Error text** worded by the server is translated where the server sends a `code` for it (see "How a server message is
+  translated"); every other server message, and the app's own "the server took too long" / "the request was aborted"
+  messages, is shown as it arrives, in English. Tailscale's own error line (from the Tailscale card's data hook) stays
+  English.
 - **Dates and ages follow the language** (see "How dates and times are written", below): the "active 5 minutes ago"
   wording on a session, the dates on an invite and the time a TV was last seen. Decimal numbers and sizes follow it too.
 - **A letter shown in a round avatar**, when a child or person has no name yet, is a decorative fallback hidden from
@@ -245,6 +249,40 @@ and its dialog, "Update past nights", the report link and the "Protected" badge 
   shows when a request fails with no message at all: it sits inside the shared "couldn't load" notice and stays English.
   (The weekly and monthly report's own "Request failed" is translated.)
 
+## How a server message is translated
+
+The server keeps writing its message in English. What changed (phase 4 of #1282) is that a refusal now also says *which*
+message it is, so the browser can show the same message in the person's language:
+
+```json
+{ "error": "Setup changed. Reload and try again.", "code": "STALE_VERSION" }
+```
+
+- **The catalogue** is `backend/src/lib/errorCatalogue.js`: one entry per message, `code` to English text, with `{name}`
+  where a value goes. A route answers with `sendError(res, status, code, { params })` (`backend/src/lib/apiError.js`).
+  It throws when the code is not in the catalogue or a `{name}` has no value, so a typo fails a test and never reaches
+  a person. The `error` text is the catalogue's English with the values filled in, byte for byte what the route sent
+  before, so nothing that reads `error` changes.
+- **The browser** looks for `error.<code>` in the active language's word file (`lib/errorText.js`, called from
+  `lib/api.js`, so every screen that shows `err.message` is covered without being edited). If the phrase is there it is used,
+  with the answer's `params`. If it is not (English, a language without that phrase, an answer with no `code`, a code the
+  browser does not know, such as one from a newer server), the person sees the server's own English text. A message is
+  never blank.
+- **When two messages share one code** (the first-run setup keeps the codes it has always sent, such as `INVALID_CAMERA`)
+  the answer also has a `key` naming the exact message, and the browser reads `key` before `code`. Existing codes keep
+  their meaning; a client that reads `code` is not affected.
+- **Text the server did not write stays English.** A message that wraps another error (for example "Couldn't reach the
+  camera: {detail}") translates its own words and leaves the wrapped tail as it arrived. Text that a library produces
+  (a body that is too large to parse, a malformed request) is sent with no `code` and stays English. The browser's own
+  "took too long" and "aborted" messages, and the read-only demo's calm copy, are not part of the catalogue.
+- **Adding a message:** put it in `ERRORS` (English, with `{name}` placeholders), add the same key as `error.<code>`
+  to `en.json` (identical text) and a phrase to `fr.json` and any other language. `backend/test/error-catalogue.test.js`
+  fails if `en.json` and the catalogue differ in either direction; `i18nKeys.test.js` holds `fr.json` to the same
+  placeholders. An `error.*` key is looked up by code at run time, so the "unused key" check skips them and the
+  catalogue test holds them instead.
+- **Converted so far:** the server's own generic answers (an unexpected failure, not found, request too large, a record
+  that was deleted in another tab) and the first-run setup. Other areas follow, one at a time.
+
 ## Adding a language
 
 This works for the screens below and nothing else yet. French (`frontend/src/locales/fr.json`) is the worked example: a machine
@@ -253,8 +291,8 @@ guide, the Account page, the live view with the camera list, the camera settings
 screens, the sleep screens, the recording, detection and clip screens, the Integrations hub, the Logs page and its log
 and diagnostics cards, the room climate history card, MQTT and ESPHome settings, a camera's Room climate settings,
 Remote access, the push notification settings, the Users list and each user's settings, the About page, the TV monitor and pairing pages, and shared notices,
-dialogs and media controls read the word files so far. Notification text, PDF reports, server
-errors, native prompts and the sleep summaries' sentences remain English. A shared load notice may include an English noun
+dialogs and media controls read the word files so far. Notification text, PDF reports, most server
+error messages, native prompts and the sleep summaries' sentences remain English. A shared load notice may include an English noun
 supplied by its caller.
 Adding a language is:
 
@@ -308,6 +346,6 @@ file and exact text; an entry that no longer matches anything fails too, so the 
 to get past the test for a sentence: translate it.
 
 Not covered by a test: English built in a plain helper and passed in as a variable, words kept in a data array and
-drawn later, and a native `confirm()`. Reviewers look for those. Messages from the server are a later phase and are not translated yet. Write
+drawn later, and a native `confirm()`. Reviewers look for those. A message from the server is translated only if it has a catalogue code (see "How a server message is translated"). Write
 an age, a duration or a number of seconds through `lib/timeWords.js` (the `time.*` words), a decimal through `formatDecimal` and a file size through
 `bytesText` (`lib/numberWords.js`, the `size.*` words), never as a typed string or a bare `toFixed`.
