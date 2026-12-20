@@ -94,20 +94,25 @@ alerts. Who reads which language depends on the provider:
   are worded per person.
 - **What is the same in every language:** camera and child names (as you typed them), the app's name, the times in a
   sleep report (`06:47`: 24-hour, in the app timezone), and the server's log lines, which are for whoever runs the
-  server. On Android, the notification category the app creates (**Camera alerts**, in the phone's notification
+  server. One exception in the log: when Pushover, ntfy or Gotify refuses a camera offline, back online or
+  long-silence notification, the error line quotes that notification's title, which is in the household language.
+  On Android, the notification category the app creates (**Camera alerts**, in the phone's notification
   settings) is English, and so are the words its in-app banner falls back to if an alert ever arrives with no text
   ("Camera alert", "Motion detected").
 - **French is a machine-translated draft**, like the rest of the French app. A phrase a language does not have yet is
   sent in English. If a message cannot be worded in someone's language, it reaches them in English; if even that
   fails, it reads `Nightlight` / `Alert`. A notification is never blank.
-- **Accents on ntfy are untested.** ntfy carries the title in an HTTP header, which only holds Latin-1 text (see
-  [Option C](#option-c-ntfy)). French letters such as `é` are Latin-1, so Nightlight sends them, but whether they
-  arrive intact depends on your ntfy server, and that has not been checked. The French phrases are written to need
-  nothing beyond Latin-1.
+- **Accents in ntfy titles are untested.** The text of an ntfy message sent without a snapshot travels as UTF-8 and
+  keeps its accents. The title, and the text of a message that carries a snapshot, travel in HTTP headers, which only
+  hold Latin-1 (see [Option C](#option-c-ntfy)). French letters such as `é` are Latin-1, so Nightlight sends them,
+  but whether they show correctly there depends on your ntfy server, and that has not been checked. The French
+  phrases are written to need nothing beyond Latin-1.
 - **Known limit: a very long name.** If a camera or child name makes a phone alert's title longer than 250
-  characters, or its text longer than 1000, that phone gets `Nightlight` / `Alert` instead. Firebase treats a message
-  it refuses as a sign of a dead phone, and the server would then forget that phone's registration, so Nightlight
-  sends the short version rather than risk it. Pushover, ntfy and Gotify get the full text.
+  characters, or its text longer than 1000, or the whole message too big for Firebase (about 3800 bytes; letters
+  with accents and other non-English characters take up to 3 bytes each), that phone gets the English instead, or
+  `Nightlight` / `Alert` if the English is too big as well. When Firebase refuses a message, Nightlight takes it as
+  a sign of a dead phone and removes that phone's registration, so it sends the shorter version rather than risk
+  that. Pushover, ntfy and Gotify get the full text.
 
 ---
 

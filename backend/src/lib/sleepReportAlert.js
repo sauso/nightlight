@@ -45,10 +45,15 @@ function fmtDur(min, t) {
 // a word. Every language words it itself ("A child" at the start of a line, "a child" in the title, from the word
 // files), and the real name is gone before anything is worded, so no language, no provider and no log line can carry
 // it (#1282 phase 5; plan review: the marker REPLACES the name, never travels beside it). A Symbol, so no child's real
-// name can ever be mistaken for it (a child actually named "A child" used to be lowercased in the title). Deliberately
-// the same for every such child: two of them in one combined message read as two identical labels, in the order the
-// nightly job found them, which is the price of not naming either.
+// name can ever be mistaken for it. Deliberately the same for every such child: two of them in one combined message
+// read as two identical labels, in the order the nightly job found them, which is the price of not naming either.
 const HIDDEN_NAME = Symbol('a child whose name is hidden');
+
+// Before phase 5 the hidden name was the plain string "A child", and the title lowercased ANY name equal to it, so a
+// child actually named "A child", with the name shown, was titled "Sleep report — a child". Kept, in every language,
+// only so the English stays byte-for-byte what it was (review round 1; alert-english-frozen.test.js pins it). It
+// touches no other name, and the line itself still shows the name as typed.
+const LOWERCASED_IN_TITLE = 'A child';
 
 // The two per-child choices (#397, #398). A child that no longer exists has neither (nothing is sent for it).
 const prefsStmt = db.prepare('SELECT sleep_report_enabled, sleep_report_show_name FROM children WHERE id = ?');
@@ -75,6 +80,7 @@ function applyPrefs(reports) {
 // `alert.sleep.hidden_name` (the start of a line, "A child") or `alert.sleep.hidden_name_title` (inside the title,
 // "a child").
 const shownName = (t, name, key) => (name === HIDDEN_NAME ? t(key) : name);
+const titleName = (t, name) => (name === LOWERCASED_IN_TITLE ? name.toLowerCase() : shownName(t, name, 'alert.sleep.hidden_name_title'));
 
 // Build the one-line summary for a single child's night, in `t`'s language.
 function lineFor(t, name, summary, tz) {
@@ -157,7 +163,7 @@ function fanOut(compose, type, tag) {
 function composeReport(reports, tz, titles) {
   return (t) => ({
     title: reports.length === 1
-      ? t(titles.single, { name: shownName(t, reports[0].name, 'alert.sleep.hidden_name_title') })
+      ? t(titles.single, { name: titleName(t, reports[0].name) })
       : t(titles.multiple),
     body: reports.map((r) => lineFor(t, r.name, r.summary, tz)).join('\n'),
   });

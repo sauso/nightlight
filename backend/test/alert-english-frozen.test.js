@@ -254,6 +254,15 @@ describe('the sleep report', () => {
     await settle();
     expectEverywhere('Sleep report updated — a child', 'A child: asleep 8h12, 2 wakes, up 06:47');
   });
+
+  // The old code lowercased ANY name equal to its hidden-name text in the title, so a child actually named "A child",
+  // name shown, read "a child" there (added in review round 1; passes on the code before phase 5 too).
+  test('a child actually named "A child", name shown: the title lowercases it, as before; the line does not', async () => {
+    db.prepare("UPDATE children SET name = 'A child' WHERE id = ?").run(KID);
+    notifySleepReports([night(ok(), KID, 'A child')]);
+    await settle();
+    expectEverywhere('Sleep report — a child', 'A child: asleep 8h12, 2 wakes, up 06:47');
+  });
 });
 
 describe('the detection alert', () => {

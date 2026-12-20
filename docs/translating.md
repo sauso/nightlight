@@ -345,8 +345,8 @@ Gotify) is described in [notifications.md](notifications.md#the-language-of-a-no
   French has `one`, `many` and `other`. A missing form falls back to English.
 - **Phrases about a child do not agree with a gender.** The app does not store one, so write them so they read for any
   child (French `sommeil 8 h 12`, not `endormi` or `endormie`; `Un enfant` for a hidden name).
-- **A phrase that can reach ntfy must be Latin-1.** ntfy carries the title in an HTTP header, which drops anything
-  outside Latin-1, so `l’alerte` would arrive as `lalerte` and `œ` would vanish. Use the ASCII apostrophe `'`, `oe` and
+- **A phrase that can reach ntfy must be Latin-1.** Nightlight drops anything outside Latin-1 from what it sends to
+  ntfy (the title travels in an HTTP header, which cannot carry it), so `l’alerte` would arrive as `lalerte` and `œ` would vanish. Use the ASCII apostrophe `'`, `oe` and
   three dots `...`. Accented letters (é, è, à, ç) and « » are Latin-1 and fine. The dash `—` is allowed only where the
   English phrase for that key has one (ntfy drops it there in English too). Three phrases never go to ntfy and are free
   of the rule: the Pushover and Gotify test messages, and Pushover's link title (`alert.common.link_title`).
@@ -356,7 +356,12 @@ Gotify) is described in [notifications.md](notifications.md#the-language-of-a-no
   language, it is sent in English, and if even English fails, as `Nightlight` / `Alert`, so a notification is never
   blank. A language on the list with no file in `backend/src/locales/` sends English; a `complete` language must have
   one.
-- **The server's log lines stay English**; they are for whoever runs the server.
+- **The server's log lines stay English**; they are for whoever runs the server. The one exception: when Pushover,
+  ntfy or Gotify refuses a camera offline, back online or long-silence notification, the error line quotes its title,
+  in the household language.
+- **A phone alert must fit Firebase's size limit.** A phrase that makes a title longer than 250 characters, a text
+  longer than 1000, or the whole message larger than about 3800 bytes (an accented letter is 2 bytes, many other
+  characters 3) is not used on a phone, which gets the English instead. Keep phrases about as long as the English.
 - **Testing:** `backend/test/alert-text.test.js` checks the word file of every listed language: the keys, the
   placeholders, the plural forms, the alphabetical order and the Latin-1 rule, and that the code names every key in
   `en.json` and no key outside it. `backend/test/alert-english-frozen.test.js` holds the English text word for word.

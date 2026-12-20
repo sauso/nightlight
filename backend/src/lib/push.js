@@ -403,15 +403,28 @@ export function activePushTokens({ adminsOnly = false, excludeUserId = null } = 
 // The fixed English an alert falls back to when its composer gives nothing usable even in English (plan review M1).
 // Plain constants in code, so this last step cannot itself fail.
 const FALLBACK_TEXT = Object.freeze({ title: 'Nightlight', body: 'Alert' });
-// The longest title and text a composer may hand over, in characters. Pushover's own caps are 250 and 1024 (lib/
-// pushover.js); FCM refuses a message over 4096 bytes in all, and a refused message comes back as `invalid-argument`,
-// which sendToEach below treats as a dead device and DELETES. So a text that could be refused never reaches FCM: an
-// over-long one falls back to English, then to FALLBACK_TEXT. Today's longest English (a camera or child name in a
-// sentence) is far below both; a name of several hundred characters would fall back, which is the trade for never
-// losing a device to its own alert's length.
+// The longest title and text a composer may hand over, in characters (UTF-16 units, JavaScript's `.length`). Pushover's
+// own caps are 250 and 1024 (lib/pushover.js); FCM refuses a message over 4096 bytes in all, and a refused message comes
+// back as `invalid-argument`, which sendToEach below treats as a dead device and DELETES. So a text that could be
+// refused never reaches FCM: an over-long one falls back to English, then to FALLBACK_TEXT. Today's longest English (a
+// camera or child name in a sentence) is far below both; a name of several hundred characters would fall back, which is
+// the trade for never losing a device to its own alert's length.
+// These caps also bound the BYTES: one UTF-16 unit is at most 3 bytes of UTF-8 (a character outside the BMP is 2 units
+// and 4 bytes), so a title is at most 750 bytes and a text at most 3000. A separate byte cap per field could therefore
+// never fire, and there is none. Together they can still pass 4096 bytes (review round 1, Codex: a 240-character title
+// and a 970-character text of 3-byte characters assemble to about 4.3 KB), which is why sendToEach measures each
+// ASSEMBLED message as well (MAX_MESSAGE_BYTES).
 const MAX_TITLE = 250;
 const MAX_BODY = 1000;
 const usableField = (v, max) => typeof v === 'string' && v !== '' && v.length <= max;
+
+// The most a whole message may weigh, in UTF-8 bytes of its JSON, before sendToEach tries a shorter text. FCM's limit
+// is 4096 bytes of payload (the notification and the data); this measures MORE than FCM counts (the token, the Android
+// and APNs fields and the JSON punctuation as well), and stops at 3800 for a margin, so it can only be stricter than
+// FCM, never looser. The cost of strictness is a device that gets English or "Nightlight" / "Alert" when its own text
+// would have fitted; the cost of looseness is a deleted device.
+const MAX_MESSAGE_BYTES = 3800;
+const messageBytes = (msg) => Buffer.byteLength(JSON.stringify(msg), 'utf8');
 
 // One language's { title, body } from a composer, or null when it is not usable: it threw, returned something that is
 // not an object of two non-empty strings within the caps above, or returned a Promise (composers are synchronous; a
@@ -474,27 +487,51 @@ export async function sendToEach(compose, data = {}, imageBuffer = null, { tag, 
   const snapshotId = imageBuffer ? storeSnapshot(imageBuffer) : null;
   const custom = customUrl();
   const textFor = textPerLanguage(compose);
+  let shortened = 0;
+  let unfit = 0;
   const messages = rows.map(({ token, base_url, language }) => {
-    const { title, body } = textFor(language);
     // Carry the server this alert came from so a tap can switch the app to it if it's showing a
     // different one. Per-device base_url is exactly the address THIS device uses to reach us, so
     // it's the right thing for this device to point at.
     const target = custom || base_url;
     const data = target ? { ...stringData, server: stripTrailingSlashes(target) } : stringData;
-    const msg = {
-      token,
-      notification: { title, body },
-      data,
-      android: { priority: 'high', notification: { channelId: ANDROID_CHANNEL, ...(tag ? { tag } : {}) } },
-      ...(tag ? { apns: { headers: { 'apns-collapse-id': tag } } } : {}),
+    const build = ({ title, body }) => {
+      const msg = {
+        token,
+        notification: { title, body },
+        data,
+        android: { priority: 'high', notification: { channelId: ANDROID_CHANNEL, ...(tag ? { tag } : {}) } },
+        ...(tag ? { apns: { headers: { 'apns-collapse-id': tag } } } : {}),
+      };
+      if (snapshotId && target) {
+        const url = `${stripTrailingSlashes(target)}/api/push/snapshot/${snapshotId}`;
+        msg.notification.image = url;
+        msg.android.notification.imageUrl = url;
+      }
+      return msg;
     };
-    if (snapshotId && target) {
-      const url = `${stripTrailingSlashes(target)}/api/push/snapshot/${snapshotId}`;
-      msg.notification.image = url;
-      msg.android.notification.imageUrl = url;
+    // The device's own language, then English, then the constants: the first whose WHOLE message fits (each text
+    // already passed composeIn's caps; this is the byte check those caps cannot make, see MAX_MESSAGE_BYTES). English
+    // is composed only when a device needs it, once per send (textFor memoises it).
+    const texts = [() => textFor(language), () => textFor(DEFAULT_LANGUAGE), () => FALLBACK_TEXT];
+    let msg;
+    for (const [i, text] of texts.entries()) {
+      msg = build(text());
+      if (messageBytes(msg) <= MAX_MESSAGE_BYTES) {
+        if (i > 0) shortened++;
+        return msg;
+      }
     }
+    // Not even "Nightlight" / "Alert" fits: what is too big is this device's server address (twice over with an
+    // image), data no text can shrink. The message is sent anyway, as every alert was before this check existed, with
+    // the constants as the smallest text, so this case is never made worse: FCM may still accept it (the measure above
+    // counts more than FCM does), and if it refuses, the device is treated as it always was. Holding the alert back
+    // instead would lose it for certain.
+    unfit++;
     return msg;
   });
+  if (shortened) logger.warn(`[push] ${shortened} device(s) got this alert in English or as "Nightlight": its text did not fit Firebase's size limit`);
+  if (unfit) logger.warn(`[push] ${unfit} device(s): this alert is over the size margin even as "Nightlight" (a very long server address?); sent anyway`);
   // Send in chunks of at most FCM_MAX_BATCH. firebase-admin's sendEach rejects a list of more than
   // 500 messages up front (it throws before sending anything), so a single call over every token
   // meant that once 501+ rows were deliverable EVERY alert failed for EVERY device, and the junk

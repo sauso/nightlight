@@ -28011,5 +28011,41 @@
     "expect": "killed",
     "tests": ["alert-text.test.js"],
     "namePattern": "a malformed word file reads English"
+  },
+  {
+    "label": "#1282 5 push: the assembled message is not measured (3-byte text inside the caps passes FCM's 4096 bytes and the device is deleted)",
+    "file": "backend/src/lib/push.js",
+    "find": "      if (messageBytes(msg) <= MAX_MESSAGE_BYTES) {",
+    "replace": "      if (true) {",
+    "expect": "killed",
+    "tests": ["push-language.test.js"],
+    "namePattern": "R4 a text inside the caps but over the byte limit once assembled"
+  },
+  {
+    "label": "#1282 5 push: a composer's non-string field passes the check (an array title reaches FCM)",
+    "file": "backend/src/lib/push.js",
+    "find": "const usableField = (v, max) => typeof v === 'string' && v !== '' && v.length <= max;",
+    "replace": "const usableField = (v, max) => v !== '' && v.length <= max;",
+    "expect": "killed",
+    "tests": ["push-language.test.js"],
+    "namePattern": "R4 a composer that returns an array title"
+  },
+  {
+    "label": "#1282 5 detection: Pushover, ntfy and Gotify are worded in English, not the household language",
+    "file": "backend/src/lib/detectionAlert.js",
+    "find": "  const ht = householdTranslator();",
+    "replace": "  const ht = (await import('./alertText.js')).alertTranslator('en');",
+    "expect": "killed",
+    "tests": ["push-language.test.js"],
+    "namePattern": "R5 a detection alert in a French household"
+  },
+  {
+    "label": "#1282 5 detection: Pushover's link title stays the English literal",
+    "file": "backend/src/lib/detectionAlert.js",
+    "find": "urlTitle: ht('alert.common.link_title'), image })",
+    "replace": "urlTitle: 'Open in Nightlight', image })",
+    "expect": "killed",
+    "tests": ["push-language.test.js"],
+    "namePattern": "R5 a detection alert in a French household"
   }
 ]

@@ -8,11 +8,14 @@
 //      revoked session, an orphan row, admins only and excludeUserId; the language column adds nothing.  "★ R2"
 //   R3 each device gets its person's language; a person with none follows the household (then English); a stored
 //      value that is not in the registry follows the household; both are read at SEND time.            "★ R3"
-//   R4 one composer call per language; a composer that throws, returns a Promise, an empty title or a 5 KB body for
-//      one language sends that language's devices the English instead, and NO device is unregistered; the tag, the
-//      data, the server and the image are the same whatever the language.                               "★ R4"
-//   R5 Pushover, ntfy and Gotify get one text in the household language, and so do the three test routes, whatever
-//      the language of the person pressing "Send test".                                                  "★ R5"
+//   R4 one composer call per language; a composer that throws, returns a Promise, an empty title, a non-string field,
+//      a title over 250 or a text over 1000 characters for one language sends that language's devices the English
+//      instead, and NO device is unregistered; so does a text inside those caps whose ASSEMBLED message is over
+//      FCM's byte limit (3-byte characters, a long server address), falling to "Nightlight" / "Alert" when English
+//      is too big as well; the tag, the data, the server and the image are the same whatever the language. "★ R4"
+//   R5 Pushover, ntfy and Gotify get one text in the household language (camera notices, detection alerts with
+//      their link title), and so do the three test routes, whatever the language of the person pressing
+//      "Send test".                                                                                      "★ R5"
 //   R6 a hidden child's name is in no payload in any language, and the long-silence notice names no account in any
 //      language.                                                                                         "★ R6"
 //
@@ -298,6 +301,70 @@ describe('★ R4 composed once per language, never at a device\'s cost', () => {
     assert.deepEqual(tokensLeft(), ['tok-en', 'tok-fr']);
   });
 
+  for (const [label, text] of [
+    ['an array title', { title: ['Titre'], body: 'Corps' }],
+    ['a number text', { title: 'Titre', body: 42 }],
+    ['an object text', { title: 'Titre', body: { fr: 'Corps' } }],
+  ]) {
+    test(`★ R4 a composer that returns ${label} in French: English, and no device is unregistered`, async () => {
+      person('fr', { language: 'fr' });
+      await sendToEach((t) => (t.language === 'fr' ? text : { title: 'English', body: 'Text' }), {});
+      assert.deepEqual(byToken()['tok-fr'].notification, { title: 'English', body: 'Text' });
+      assert.deepEqual(tokensLeft(), ['tok-fr']);
+    });
+  }
+
+  test('★ R4 the caps, at their edges: a 250-character title and a 1000-character text pass; 251 or 1001 fall back to English', async () => {
+    person('fr', { language: 'fr' });
+    const english = { title: 'English', body: 'Text' };
+    for (const [text, passes] of [
+      [{ title: 'T'.repeat(250), body: 'B'.repeat(1000) }, true],
+      [{ title: 'T'.repeat(251), body: 'B' }, false],
+      [{ title: 'T', body: 'B'.repeat(1001) }, false],
+    ]) {
+      sendEach.mock.resetCalls();
+      await sendToEach((t) => (t.language === 'fr' ? text : english), {});
+      assert.deepEqual(byToken()['tok-fr'].notification, passes ? text : english, `${text.title.length} / ${text.body.length}`);
+    }
+    assert.deepEqual(tokensLeft(), ['tok-fr']);
+  });
+
+  // Inside the character caps, over FCM's 4096 bytes once assembled: 3-byte characters (720 + 2910 bytes) and the
+  // device's server address (review round 1, Codex). FCM would refuse it with invalid-argument and the device would go.
+  const LONG_SERVER = `https://${'a'.repeat(600)}.example`;
+  const HEAVY = { title: '€'.repeat(240), body: '€'.repeat(970) };
+
+  test('★ R4 a text inside the caps but over the byte limit once assembled: the English, and no device is unregistered', async () => {
+    person('fr', { language: 'fr', baseUrl: LONG_SERVER });
+    person('en', { language: 'en', baseUrl: LONG_SERVER });
+    const english = { title: 'Cam — offline', body: 'Motion detected' };
+    await sendToEach((t) => (t.language === 'fr' ? HEAVY : english), { type: 'offline' });
+    const got = byToken();
+    assert.deepEqual(got['tok-fr'].notification, english, 'the French device did not get the English');
+    assert.equal(got['tok-fr'].data.server, LONG_SERVER, 'the server address is data, never shortened');
+    assert.deepEqual(got['tok-en'].notification, english);
+    assert.deepEqual(tokensLeft(), ['tok-en', 'tok-fr'], 'a device was unregistered because of its alert\'s size');
+    // Not vacuous: the French message, as it would have been sent, is one FCM refuses.
+    assert.equal(fcmVerdict({ ...got['tok-fr'], notification: HEAVY }).success, false, 'precondition: the French message fits after all');
+  });
+
+  test('★ R4 over the byte limit in every language: "Nightlight" / "Alert", and still no device is unregistered', async () => {
+    person('fr', { language: 'fr', baseUrl: LONG_SERVER });
+    person('en', { language: 'en', baseUrl: LONG_SERVER });
+    await sendToEach(() => HEAVY, {});
+    assert.equal(messages().length, 2);
+    for (const m of messages()) assert.deepEqual(m.notification, { title: 'Nightlight', body: 'Alert' });
+    assert.deepEqual(tokensLeft(), ['tok-en', 'tok-fr']);
+  });
+
+  test('a server address too long for even "Nightlight" / "Alert": the alert is still sent, with the constants (as before the check)', async () => {
+    person('en', { language: 'en', baseUrl: `https://${'a'.repeat(3900)}.example` });
+    behave = () => ({ success: true }); // whether FCM takes it is FCM's call; the point is that it is not held back
+    await sendToEach(countingComposer().compose, {});
+    assert.equal(messages().length, 1, 'the alert was held back');
+    assert.deepEqual(messages()[0].notification, { title: 'Nightlight', body: 'Alert' });
+  });
+
   test('the control: FCM\'s invalid-argument DOES unregister a device, which is why a bad text must never reach it', async () => {
     person('fr', { language: 'fr' });
     behave = () => ({ success: false, error: { code: 'messaging/invalid-argument' } });
@@ -382,6 +449,32 @@ describe('★ R5 the shared channels read the household language', () => {
     assert.equal(messages()[0].notification.body, FR('alert.camera.offline_body', { camera: CAM.name, count: 3 }));
   });
 
+  test('★ R5 a detection alert in a French household of English readers: Pushover, ntfy and Gotify get the French title, text and link title', async () => {
+    providersOn();
+    setHousehold('fr');
+    person('en-a', { language: 'en', role: 'admin' });
+    const { fireDetectionAlert } = await import('../src/lib/detectionAlert.js');
+    const cam = db.prepare('SELECT * FROM cameras WHERE id = ?').get(CAM.id);
+    const realPath = process.env.PATH;
+    process.env.PATH = ''; // no ffmpeg to find: the stream grab resolves null, the alert goes out text-only
+    try {
+      await fireDetectionAlert(cam, 'motion', 'test');
+    } finally {
+      process.env.PATH = realPath;
+    }
+    await settle();
+    const title = FR('alert.detect.title', { camera: CAM.name, suffix: FR('alert.detect.motion_suffix') });
+    const body = FR('alert.detect.motion_body');
+    assert.notEqual(title, EN('alert.detect.title', { camera: CAM.name, suffix: EN('alert.detect.motion_suffix') }), 'precondition: the French differs');
+    assert.notEqual(FR('alert.common.link_title'), EN('alert.common.link_title'), 'precondition: the French link title differs');
+    const s = shared();
+    assert.deepEqual(s.pushover, [{ title, message: body, url_title: FR('alert.common.link_title') }]);
+    assert.deepEqual(s.gotify.map(({ title: t, message }) => ({ title: t, message })), [{ title, message: body }]);
+    // ntfy's header drops what Latin-1 cannot carry (the em dash); the text, sent as the body, keeps its accents.
+    assert.deepEqual(s.ntfy, [{ title: title.replace(/[^\x00-\xFF]/g, '').trim(), body }]);
+    assert.equal(messages()[0].notification.body, 'Motion detected', 'the English reader\'s own push stays English');
+  });
+
   test('★ R5 "Send test" is worded in the household language, not in the language of the admin who pressed it', async () => {
     providersOn();
     setHousehold('fr');
@@ -433,13 +526,25 @@ describe('★ R6 nothing private leaves in any language', () => {
           assert.ok(!text.toLowerCase().includes(SECRET_LAST.toLowerCase()), `${provider} carries the last name`);
           assert.ok(!text.includes('Symbol('), `${provider} carries the marker itself`);
         }
+        // The whole text, in each language: the hidden-name words, and the duration in the reader's own form (French
+        // "8 h 12", English "8h12"), so a line worded in one language with another's pieces is caught.
+        const titleKey = send === notifySleepReports ? 'alert.sleep.title_single' : 'alert.sleep.updated_title_single';
+        const expected = (t) => ({
+          title: t(titleKey, { name: t('alert.sleep.hidden_name_title') }),
+          body: t('alert.sleep.line_ok', {
+            name: t('alert.sleep.hidden_name'), duration: t('alert.sleep.hours_minutes', { hours: 8, minutes: '12' }), count: 2, time: '06:47',
+          }),
+        });
+        assert.notEqual(expected(FR).body, expected(EN).body, 'precondition: the French differs');
         const got = byToken();
-        assert.ok(got['tok-fr'].notification.title.endsWith(FR('alert.sleep.hidden_name_title')), got['tok-fr'].notification.title);
-        assert.ok(got['tok-fr'].notification.body.startsWith(FR('alert.sleep.hidden_name')), got['tok-fr'].notification.body);
-        assert.ok(got['tok-en'].notification.title.endsWith('a child'), got['tok-en'].notification.title);
-        assert.ok(got['tok-en'].notification.body.startsWith('A child: asleep 8h12'), got['tok-en'].notification.body);
+        const words = (m) => ({ title: m.notification.title, body: m.notification.body });
+        assert.deepEqual(words(got['tok-fr']), expected(FR));
+        assert.deepEqual(words(got['tok-en']), {
+          title: send === notifySleepReports ? 'Sleep report — a child' : 'Sleep report updated — a child',
+          body: 'A child: asleep 8h12, 2 wakes, up 06:47',
+        });
         const t = householdCode === 'fr' ? FR : EN;
-        assert.ok(shared().gotify[0].message.startsWith(t('alert.sleep.hidden_name')), 'the shared channels say the household\'s "a child"');
+        assert.equal(shared().gotify[0].message, expected(t).body, 'the shared channels say the household\'s "a child"');
       }
     });
   }

@@ -84,6 +84,9 @@ export function formatSilenceLength(minutes, t = english) {
 // translation may use only the placeholders English uses (backend/test/alert-text.test.js), and English has none for it.
 export function notifyLongSilence(camera, minutes, actorUserId) {
   const compose = (t) => {
+    // `t`, not English: the length's units are phrases. No test can tell the two apart today, because French writes
+    // them exactly as English does ("2 h 5 min"), so a mutant passing English here survives as an equivalent one
+    // (review round 1); it becomes observable once a language words the units differently.
     const length = formatSilenceLength(minutes, t);
     return {
       title: t('alert.camera.silence_title', { camera: camera.name }),
