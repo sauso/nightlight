@@ -7,6 +7,7 @@ import {
 import { getSnapshot } from '../lib/pushSnapshots.js';
 import db from '../db.js';
 import { asyncHandler } from '../lib/asyncHandler.js';
+import { sendError, sendDetailError } from '../lib/apiError.js';
 
 const router = Router();
 
@@ -32,11 +33,11 @@ router.get('/snapshot/:id', (req, res) => {
 // and a new one beyond that retires the account's oldest (never refused) — see registerToken.
 router.post('/register', requireAuth, (req, res) => {
   const { token, platform, baseUrl } = req.body || {};
-  if (!token || typeof token !== 'string') return res.status(400).json({ error: 'token is required' });
+  if (!token || typeof token !== 'string') return sendError(res, 400, 'push.token_required');
   // 400 (not 413/422) with a plain message: Cloudflare strips 5xx bodies and some proxies mangle odd
   // 4xx ones, and the app shows `error` verbatim. The limit is far above any real FCM token (see lib/push.js).
   if (token.length > MAX_PUSH_TOKEN_LENGTH) {
-    return res.status(400).json({ error: `token is too long (at most ${MAX_PUSH_TOKEN_LENGTH} characters)` });
+    return sendError(res, 400, 'push.token_too_long', { params: { max: MAX_PUSH_TOKEN_LENGTH } });
   }
   registerToken(token, platform, req.user.id, typeof baseUrl === 'string' ? baseUrl : null, req.user.sid);
   res.json({ ok: true, push_enabled: pushEnabled() });
@@ -73,12 +74,12 @@ router.put('/enable', requireAuth, requireAdmin, asyncHandler(async (req, res) =
   const enabled = !!(req.body && req.body.enabled);
   if (enabled) {
     const check = validatePushSetup();
-    if (!check.ok) return res.status(400).json({ error: check.error });
+    if (!check.ok) return check.key ? sendError(res, 400, check.key, { params: check.params }) : sendDetailError(res, 400, check.error, 'push.firebase_init_failed');
     // Files are present now even if they were dropped in after startup — initialize on the spot so
     // enabling takes effect without a container restart.
     const ready = await initPush();
     if (!ready || !pushConfigured()) {
-      return res.status(400).json({ error: 'Firebase failed to initialize from those files — check the server logs.' });
+      return sendError(res, 400, 'push.firebase_init_failed');
     }
   }
   db.prepare('UPDATE settings SET push_enabled = ? WHERE id = ?').run(enabled ? 1 : 0, 'app');

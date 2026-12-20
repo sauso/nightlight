@@ -1,19 +1,24 @@
 import { openEspHomeClient } from 'esphome-client';
+import { errorText } from './errorCatalogue.js';
 
 // The library defaults to console output, including its own key-failure text. Never forward it.
 const silent = { debug() {}, info() {}, warn() {}, error() {} };
-const sentences = Object.freeze({
-  KEY_INVALID: 'The encryption key must be a base64 value of 32 bytes.',
-  KEY_WRONG: 'The encryption key was rejected by the device.',
-  KEY_NEEDED: 'The device requires an encryption key.',
-  REFUSED: 'The device refused the connection.',
-  TIMEOUT: 'The device did not respond in time.',
-  CLOSED: 'The device closed the connection.',
-  HEARTBEAT: 'The device stopped responding.',
-  NOT_ENCRYPTED: 'The device did not encrypt the connection.',
-  FRAME: 'The device sent an unreadable frame.',
-  OTHER: 'Could not talk to the device.',
+// Each sentence is a catalogue entry (the English lives there once), so the Test button's answer can carry the entry's code (translations phase 4d).
+const KEYS = Object.freeze({
+  KEY_INVALID: 'esphome.key_invalid',
+  KEY_WRONG: 'esphome.test_key_wrong',
+  KEY_NEEDED: 'esphome.test_key_needed',
+  REFUSED: 'esphome.test_refused',
+  TIMEOUT: 'esphome.test_timeout',
+  CLOSED: 'esphome.test_closed',
+  HEARTBEAT: 'esphome.test_heartbeat',
+  NOT_ENCRYPTED: 'esphome.test_not_encrypted',
+  FRAME: 'esphome.test_frame',
+  OTHER: 'esphome.test_other',
 });
+const sentences = Object.freeze(Object.fromEntries(Object.entries(KEYS).map(([code, key]) => [code, errorText(key)])));
+// The catalogue key of one of the codes above; a code that is not one of them reads as OTHER, as `esphomeError` does.
+export const esphomeErrorKey = (code) => KEYS[Object.hasOwn(KEYS, code) ? code : 'OTHER'];
 
 export function esphomeError(code) {
   const safe = Object.hasOwn(sentences, code) ? code : 'OTHER';

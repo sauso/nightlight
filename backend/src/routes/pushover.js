@@ -5,6 +5,7 @@ import { logger } from '../lib/logger.js';
 import { getPushoverConfig, pushoverConfigured, validatePushover, sendPushover } from '../lib/pushover.js';
 import { maskSecret } from '../lib/secretMask.js';
 import { asyncHandler } from '../lib/asyncHandler.js';
+import { sendError, sendDetailError } from '../lib/apiError.js';
 
 const router = Router();
 
@@ -43,7 +44,7 @@ router.put('/config', requireAuth, requireAdmin, asyncHandler(async (req, res) =
   const notText = (v, falsyIsBlank) => typeof v !== 'string' && (falsyIsBlank ? !!v : v !== undefined && v !== null);
   for (const [field, falsyIsBlank] of [['app_token', true], ['user_key', true], ['device', false]]) {
     if (notText(req.body?.[field], falsyIsBlank)) {
-      return res.status(400).json({ error: `${field} must be text.` });
+      return sendError(res, 400, 'pushover.field_text', { params: { field } });
     }
   }
   const existing = getPushoverConfig();
@@ -57,7 +58,7 @@ router.put('/config', requireAuth, requireAdmin, asyncHandler(async (req, res) =
     const check = await validatePushover(appToken, userKey, device);
     if (!check.ok) {
       logger.info(`[pushover] enable rejected: ${check.error}`);
-      return res.status(400).json({ error: check.error });
+      return check.key ? sendError(res, 400, check.key, { params: check.params }) : sendDetailError(res, 400, check.error, 'pushover.token_rejected');
     }
   }
 
@@ -72,13 +73,13 @@ router.put('/config', requireAuth, requireAdmin, asyncHandler(async (req, res) =
 // Send a test notification with the CURRENTLY SAVED config, so the admin can confirm delivery end to
 // end (including on their phone). 400s with Pushover's reason if it doesn't go through.
 router.post('/test', requireAuth, requireAdmin, asyncHandler(async (req, res) => {
-  if (!pushoverConfigured()) return res.status(400).json({ error: 'Save an application token and user/group key first.' });
+  if (!pushoverConfigured()) return sendError(res, 400, 'pushover.not_configured');
   const result = await sendPushover({
     title: 'Nightlight',
     message: 'Test notification — Pushover is working. 🌙',
     priority: 0,
   });
-  if (result && result.ok === false) return res.status(400).json({ error: result.error || 'Pushover rejected the message.' });
+  if (result && result.ok === false) return sendDetailError(res, 400, result.error, 'pushover.rejected');
   res.json({ ok: true });
 }));
 

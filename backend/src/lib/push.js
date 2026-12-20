@@ -1,5 +1,6 @@
 import fs from 'fs';
 import { logger } from './logger.js';
+import { errorText } from './errorCatalogue.js';
 import { dataDirFrom, FIREBASE_CLIENT_CONFIG_FILE, FIREBASE_CREDENTIALS_FILE, resolveDropInFile } from './dataPaths.js';
 import db from '../db.js';
 import { storeSnapshot } from './pushSnapshots.js';
@@ -85,25 +86,28 @@ export function pushEnabled() {
   return pushSettingOn() && pushConfigured();
 }
 
+// A refusal names its catalogue entry beside the English `error` (translations phase 4d), so the route can answer with a code.
+const refuse = (key) => ({ ok: false, error: errorText(key), key });
+
 // Validate the Firebase setup for the admin's "enable push" action, with a specific message per
 // missing/invalid piece so the Settings page can tell the admin exactly what to fix. Returns
 // { ok: true } or { ok: false, error }.
 export function validatePushSetup() {
   const cred = credPath();
   if (!fs.existsSync(cred)) {
-    return { ok: false, error: 'The Firebase service-account key (firebase-service-account.json) is missing from the data directory.' };
+    return refuse('push.service_key_missing');
   }
   try {
     const parsed = JSON.parse(fs.readFileSync(cred, 'utf8'));
     if (!parsed.project_id || !parsed.private_key) throw new Error('missing fields');
   } catch {
-    return { ok: false, error: 'firebase-service-account.json is present but is not a valid service-account key.' };
+    return refuse('push.service_key_invalid');
   }
   if (!fs.existsSync(clientConfigPath())) {
-    return { ok: false, error: 'google-services.json is missing from the data directory.' };
+    return refuse('push.google_services_missing');
   }
   if (!getClientConfig()) {
-    return { ok: false, error: 'google-services.json is present but is missing required fields (app id / api key / project id / sender id).' };
+    return refuse('push.google_services_invalid');
   }
   return { ok: true };
 }

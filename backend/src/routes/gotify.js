@@ -6,6 +6,7 @@ import { getGotifyConfig, gotifyConfigured, sendGotify } from '../lib/gotify.js'
 import { maskSecret } from '../lib/secretMask.js';
 import { asyncHandler } from '../lib/asyncHandler.js';
 import { stripTrailingSlashes } from '../lib/stripTrailingSlashes.js';
+import { sendError, sendDetailError } from '../lib/apiError.js';
 
 const router = Router();
 
@@ -36,8 +37,7 @@ router.get('/config', requireAuth, requireAdmin, (req, res) => {
 // left alone (lib/gotify.js keeps it out of the log and the reply either way). Known limit: a token Gotify did not
 // generate (a future format with another character) is refused until this list is widened.
 const GOTIFY_TOKEN = /^[A-Za-z0-9._-]+$/;
-const GOTIFY_TOKEN_INVALID =
-  'The application token can only contain letters, digits, dots, hyphens and underscores. Copy it again from the Apps page of your Gotify server.';
+const GOTIFY_TOKEN_INVALID = 'gotify.token_invalid'; // the catalogue key (lib/errorCatalogue.js); its English is the sentence above
 
 router.put('/config', requireAuth, requireAdmin, (req, res) => {
   const enabled = !!(req.body && req.body.enabled);
@@ -46,16 +46,16 @@ router.put('/config', requireAuth, requireAdmin, (req, res) => {
   const rawToken = req.body?.app_token;
   // Any falsy value already meant "keep the saved one" (`|| ''` below), so only a truthy non-string is refused;
   // it used to throw on .trim() and answer 500.
-  if (rawToken && typeof rawToken !== 'string') return res.status(400).json({ error: 'app_token must be text.' });
+  if (rawToken && typeof rawToken !== 'string') return sendError(res, 400, 'gotify.token_text');
   const newToken = (rawToken || '').trim();
-  if (newToken && !GOTIFY_TOKEN.test(newToken)) return res.status(400).json({ error: GOTIFY_TOKEN_INVALID });
+  if (newToken && !GOTIFY_TOKEN.test(newToken)) return sendError(res, 400, GOTIFY_TOKEN_INVALID);
   const appToken = newToken || existing.appToken; // blank = keep
   let priority = Number(req.body?.priority);
   if (!Number.isFinite(priority)) priority = 5;
   priority = Math.max(0, Math.min(10, Math.round(priority)));
 
   if (enabled && (!serverUrl || !appToken)) {
-    return res.status(400).json({ error: 'A server URL and an application token are required to enable Gotify.' });
+    return sendError(res, 400, 'gotify.url_and_token_required');
   }
 
   db.prepare(
@@ -67,9 +67,9 @@ router.put('/config', requireAuth, requireAdmin, (req, res) => {
 });
 
 router.post('/test', requireAuth, requireAdmin, asyncHandler(async (req, res) => {
-  if (!gotifyConfigured()) return res.status(400).json({ error: 'Set a server URL and application token first.' });
+  if (!gotifyConfigured()) return sendError(res, 400, 'gotify.not_configured');
   const result = await sendGotify({ title: 'Nightlight', message: 'Test notification — Gotify is working.' });
-  if (result && result.ok === false) return res.status(400).json({ error: result.error || 'Gotify rejected the message.' });
+  if (result && result.ok === false) return sendDetailError(res, 400, result.error, 'gotify.rejected');
   res.json({ ok: true });
 }));
 

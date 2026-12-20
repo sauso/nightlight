@@ -11,6 +11,7 @@ import { wakeClipStats } from '../lib/recordings.js';
 import { previewClipRetention } from '../lib/clipRetentionPreview.js';
 import { rewritePastNights, undoRewrite, latestRewrite } from '../lib/sleepRewrite.js';
 import { knownLanguage, DEFAULT_LANGUAGE } from '../lib/languages.js';
+import { sendError, sendCaught, apiErrorBody, detailOf } from '../lib/apiError.js';
 
 const router = Router();
 
@@ -144,7 +145,7 @@ const mqttDiscoveryLimiter = rateLimit({
   // Per ADMIN, not per admin and address: the claim is "5 searches a minute per admin", and keying on the address too gave one
   // admin a fresh budget from every address (code review of #1261). The ESPHome search keys on both; this one is the scanner.
   keyGenerator: (req) => `mqtt-find|${req.user.id}`,
-  message: { error: 'Too many broker searches. Try again in a minute.' },
+  message: apiErrorBody('settings.mqtt_discovery_limited'),
 });
 // The broker already saved, as `host:port`, so the screen can mark it instead of offering it as new.
 export function existingMqttHostsForDiscovery() {
@@ -165,10 +166,10 @@ router.post('/mqtt/discover', requireAuth, requireAdmin, mqttDiscoveryLimiter, (
 });
 router.get('/mqtt/discover/:scanId', requireAuth, requireAdmin, (req, res) => {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.params.scanId)) {
-    return res.status(404).json({ error: 'Broker search not found.' });
+    return sendError(res, 404, 'settings.broker_search_not_found');
   }
   const scan = mqttDiscoveryScan.get(req.params.scanId);
-  if (!scan) return res.status(404).json({ error: 'Broker search not found.' });
+  if (!scan) return sendError(res, 404, 'settings.broker_search_not_found');
   res.set('Cache-Control', 'private, no-store');
   return res.json({ done: scan.done, candidates: scan.candidates, sourceErrors: scan.sourceErrors, endsAt: scan.endsAt });
 });
@@ -198,13 +199,14 @@ router.get('/clip-retention-preview', requireAuth, requireAdmin, (req, res) => {
   const days = req.query.days === undefined ? stored.clip_retention_days : whole(req.query.days, 365);
   const maxGb = req.query.max_gb === undefined ? stored.clip_retention_max_gb : whole(req.query.max_gb, 2000);
   if (days === null || maxGb === null) {
-    return res.status(400).json({ error: 'days must be a whole number from 0 to 365 and max_gb from 0 to 2000' });
+    return sendError(res, 400, 'settings.clip_retention_range');
   }
   res.json(previewClipRetention({ days, maxGb }));
 });
 
 function rewriteError(res, error) {
-  if (error.status && error.reason) return res.status(error.status).json({ error: error.message, reason: error.reason });
+  // A refusal from lib/sleepRewrite.js: its catalogue entry answers, and `reason` stays beside the code (the screen branches on it).
+  if (error.status && error.reason) return sendCaught(res, error.status, error, { extra: { reason: error.reason } });
   throw error;
 }
 
@@ -215,13 +217,13 @@ router.get('/sleep-rewrite', requireAuth, requireAdmin, (req, res) => {
 router.post('/sleep-rewrite', requireAuth, requireAdmin, (req, res) => {
   const { apply, expect } = req.body || {};
   if (apply !== undefined && typeof apply !== 'boolean') {
-    return res.status(400).json({ error: 'apply must be true or false', reason: 'invalid_apply' });
+    return sendError(res, 400, 'sleep.rewrite_invalid_apply', { extra: { reason: 'invalid_apply' } });
   }
   if (apply === true && (typeof expect !== 'string' || !/^[0-9a-f]{64}$/.test(expect))) {
-    return res.status(400).json({ error: 'Check what would change first, then update.', reason: 'preview_required' });
+    return sendError(res, 400, 'sleep.rewrite_preview_required', { extra: { reason: 'preview_required' } });
   }
   if (expect !== undefined && (typeof expect !== 'string' || !/^[0-9a-f]{64}$/.test(expect))) {
-    return res.status(400).json({ error: 'expect must be a preview hash', reason: 'invalid_expect' });
+    return sendError(res, 400, 'sleep.rewrite_invalid_expect', { extra: { reason: 'invalid_expect' } });
   }
   try {
     return res.json(rewritePastNights({ apply: apply === true, expect, userId: req.user.id }));
@@ -257,25 +259,27 @@ router.put('/', requireAuth, requireAdmin, (req, res) => {
   } = req.body || {};
 
   if (app_name !== undefined && !app_name.trim()) {
-    return res.status(400).json({ error: 'App name cannot be empty' });
+    return sendError(res, 400, 'settings.app_name_empty');
   }
+  // One catalogue entry per colour: the label is part of the sentence, and a French screen words it its own way.
+  const COLOR_KEYS = { 'Accent color': 'settings.accent_color_invalid', 'Live color': 'settings.live_color_invalid', 'Offline color': 'settings.offline_color_invalid' };
   for (const [label, value] of [
     ['Accent color', accent_color],
     ['Live color', live_color],
     ['Offline color', offline_color],
   ]) {
     if (value !== undefined && !HEX_COLOR.test(value)) {
-      return res.status(400).json({ error: `${label} must be a hex value like #F5D9A8` });
+      return sendError(res, 400, COLOR_KEYS[label]);
     }
   }
   if (timezone !== undefined && !isValidTimezone(timezone)) {
-    return res.status(400).json({ error: 'That timezone is not recognized' });
+    return sendError(res, 400, 'settings.timezone_invalid');
   }
   if (font_choice !== undefined && !VALID_FONTS.includes(font_choice)) {
-    return res.status(400).json({ error: 'That font choice is not recognized' });
+    return sendError(res, 400, 'settings.font_invalid');
   }
   if (temp_unit !== undefined && !VALID_TEMP_UNITS.includes(temp_unit)) {
-    return res.status(400).json({ error: 'Temperature unit must be C or F' });
+    return sendError(res, 400, 'settings.temp_unit_invalid');
   }
   // #1282: the household language. Absent = keep the stored one (written out below, never `language || 'en'`, which
   // would reset a household's language on every save from a form or an older client that does not send it). Present =
@@ -285,13 +289,13 @@ router.put('/', requireAuth, requireAdmin, (req, res) => {
   let languageVal = existing.language;
   if (language !== undefined) {
     languageVal = knownLanguage(language);
-    if (!languageVal) return res.status(400).json({ error: 'That language is not available' });
+    if (!languageVal) return sendError(res, 400, 'settings.language_unavailable');
   }
   let ptzStepVal = existing.ptz_step;
   if (ptz_step !== undefined) {
     const n = parseInt(ptz_step, 10);
     if (!Number.isFinite(n) || n < 1 || n > 100) {
-      return res.status(400).json({ error: 'PTZ step size must be a whole number between 1 and 100' });
+      return sendError(res, 400, 'settings.ptz_step_range');
     }
     ptzStepVal = n;
   }
@@ -300,7 +304,7 @@ router.put('/', requireAuth, requireAdmin, (req, res) => {
   if (clip_pre_roll_s !== undefined) {
     const n = parseInt(clip_pre_roll_s, 10);
     if (!Number.isFinite(n) || n < 0 || n > 30) {
-      return res.status(400).json({ error: 'Pre-roll must be between 0 and 30 seconds' });
+      return sendError(res, 400, 'settings.preroll_range');
     }
     preRoll = n;
   }
@@ -308,7 +312,7 @@ router.put('/', requireAuth, requireAdmin, (req, res) => {
   if (clip_post_roll_s !== undefined) {
     const n = parseInt(clip_post_roll_s, 10);
     if (!Number.isFinite(n) || n < 5 || n > 120) {
-      return res.status(400).json({ error: 'Post-roll must be between 5 and 120 seconds' });
+      return sendError(res, 400, 'settings.postroll_range');
     }
     postRoll = n;
   }
@@ -323,7 +327,7 @@ router.put('/', requireAuth, requireAdmin, (req, res) => {
   if (ondemand_pre_roll_s !== undefined) {
     const n = parseInt(ondemand_pre_roll_s, 10);
     if (!Number.isFinite(n) || n < 0 || n > 60) {
-      return res.status(400).json({ error: 'Record pre-roll must be between 0 and 60 seconds' });
+      return sendError(res, 400, 'settings.record_preroll_range');
     }
     ondPreRoll = n;
   }
@@ -331,7 +335,7 @@ router.put('/', requireAuth, requireAdmin, (req, res) => {
   if (ondemand_max_duration_s !== undefined) {
     const n = parseInt(ondemand_max_duration_s, 10);
     if (!Number.isFinite(n) || n < 5 || n > 600) {
-      return res.status(400).json({ error: 'Maximum recording length must be between 5 and 600 seconds' });
+      return sendError(res, 400, 'settings.record_max_range');
     }
     ondMaxDur = n;
   }
@@ -344,7 +348,7 @@ router.put('/', requireAuth, requireAdmin, (req, res) => {
   if (clip_retention_days !== undefined) {
     const n = parseInt(clip_retention_days, 10);
     if (!Number.isFinite(n) || n < 0 || n > 365) {
-      return res.status(400).json({ error: 'Keep clips for must be between 0 and 365 days (0 = no day limit)' });
+      return sendError(res, 400, 'settings.clip_days_range');
     }
     retentionDays = n;
   }
@@ -352,7 +356,7 @@ router.put('/', requireAuth, requireAdmin, (req, res) => {
   if (clip_retention_max_gb !== undefined) {
     const n = parseInt(clip_retention_max_gb, 10);
     if (!Number.isFinite(n) || n < 0 || n > 2000) {
-      return res.status(400).json({ error: 'Storage cap must be between 0 and 2000 GB (0 = no size limit)' });
+      return sendError(res, 400, 'settings.clip_cap_range');
     }
     retentionGb = n;
   }
@@ -367,7 +371,7 @@ router.put('/', requireAuth, requireAdmin, (req, res) => {
   if (wake_clips_enabled !== undefined) wakeEnabled = wake_clips_enabled ? 1 : 0;
   // #1159: strict switch parsing prevents a string "false" from silently enabling analysis.
   if (classify_alert_audio !== undefined && ![true, false, 1, 0].includes(classify_alert_audio)) {
-    return res.status(400).json({ error: 'Alert audio analysis must be on or off (0 or 1)', field: 'classify_alert_audio' });
+    return sendError(res, 400, 'settings.classify_audio_flag', { extra: { field: 'classify_alert_audio' } });
   }
   const classifyAlertAudio = classify_alert_audio === undefined ? existing.classify_alert_audio : Number(Boolean(classify_alert_audio));
   // Turning wake clips on or off changes which cameras clipRingWanted() says need a ring (issue #387)
@@ -377,7 +381,7 @@ router.put('/', requireAuth, requireAdmin, (req, res) => {
   if (wake_clip_seconds !== undefined) {
     const n = parseInt(wake_clip_seconds, 10);
     if (!Number.isFinite(n) || n < 5 || n > 120) {
-      return res.status(400).json({ error: 'Wake clip length must be between 5 and 120 seconds' });
+      return sendError(res, 400, 'settings.wake_clip_length_range');
     }
     wakeSeconds = n;
   }
@@ -385,7 +389,7 @@ router.put('/', requireAuth, requireAdmin, (req, res) => {
   if (wake_clip_retention_days !== undefined) {
     const n = parseInt(wake_clip_retention_days, 10);
     if (!Number.isFinite(n) || n < 0 || n > 365) {
-      return res.status(400).json({ error: 'Keep wake clips for must be between 0 and 365 days (0 = keep forever)' });
+      return sendError(res, 400, 'settings.wake_clip_days_range');
     }
     wakeRetentionDays = n;
   }
@@ -399,7 +403,7 @@ router.put('/', requireAuth, requireAdmin, (req, res) => {
   if (camera_offline_alert_minutes !== undefined) {
     const n = parseInt(camera_offline_alert_minutes, 10);
     if (!Number.isFinite(n) || n < 1 || n > 1440) {
-      return res.status(400).json({ error: 'Offline alert threshold must be between 1 and 1440 minutes' });
+      return sendError(res, 400, 'settings.offline_alert_range');
     }
     offlineAlertMinutes = n;
   }
@@ -418,7 +422,7 @@ router.put('/', requireAuth, requireAdmin, (req, res) => {
   let snoozeAlertEnabled = existing.snooze_alert_enabled;
   if (snooze_alert_enabled !== undefined) {
     if (![true, false, 1, 0].includes(snooze_alert_enabled)) {
-      return res.status(400).json({ error: 'Long-silence alerts must be switched on or off (true or false)' });
+      return sendError(res, 400, 'settings.silence_alert_flag');
     }
     snoozeAlertEnabled = snooze_alert_enabled ? 1 : 0;
   }
@@ -427,7 +431,7 @@ router.put('/', requireAuth, requireAdmin, (req, res) => {
     const v = snooze_alert_minutes;
     const n = Number.isInteger(v) ? v : typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : NaN;
     if (!(n >= 1 && n <= 719)) {
-      return res.status(400).json({ error: 'Long-silence alert threshold must be between 1 and 719 minutes' });
+      return sendError(res, 400, 'settings.silence_alert_range');
     }
     snoozeAlertMinutes = n;
   }
@@ -445,7 +449,7 @@ router.put('/', requireAuth, requireAdmin, (req, res) => {
     } else {
       const n = /^\d+$/.test(s) ? parseInt(s, 10) : NaN;
       if (!(n >= 1 && n <= 65535)) {
-        return res.status(400).json({ error: 'The MQTT port must be a whole number between 1 and 65535 (leave it blank for 1883)' });
+        return sendError(res, 400, 'settings.mqtt_port_range');
       }
       mqttPortVal = n;
     }
@@ -456,7 +460,7 @@ router.put('/', requireAuth, requireAdmin, (req, res) => {
   const tlsFlag = (v, current) => (v === undefined ? current : v ? 1 : 0);
   for (const [name, v] of [['mqtt_tls', mqtt_tls], ['mqtt_tls_verify', mqtt_tls_verify]]) {
     if (v !== undefined && ![true, false, 1, 0].includes(v)) {
-      return res.status(400).json({ error: 'This MQTT TLS setting must be on or off (true or false)', field: name });
+      return sendError(res, 400, 'settings.mqtt_tls_flag', { extra: { field: name } });
     }
   }
   const mqttTlsVal = tlsFlag(mqtt_tls, existing.mqtt_tls);
@@ -464,13 +468,13 @@ router.put('/', requireAuth, requireAdmin, (req, res) => {
   let mqttTlsCaVal = existing.mqtt_tls_ca;
   if (mqtt_tls_ca !== undefined) {
     try { mqttTlsCaVal = parseMqttCa(mqtt_tls_ca); } catch (e) {
-      return res.status(400).json({ error: e.message, field: 'mqtt_tls_ca' });
+      return sendCaught(res, 400, e, { extra: { field: 'mqtt_tls_ca' } });
     }
   }
   const mqttHostVal = mqtt_host !== undefined ? (mqtt_host || '').trim() || null : existing.mqtt_host;
   if ((mqtt_host !== undefined || mqtt_port !== undefined || mqtt_tls !== undefined) && mqttHostVal) {
     try { mqttBrokerUrl(mqttHostVal, mqttPortVal, { tls: !!mqttTlsVal }); } catch (e) {
-      return res.status(400).json({ error: `The MQTT broker is not usable: ${e.message}` });
+      return sendError(res, 400, 'settings.mqtt_broker_unusable', { params: { detail: detailOf(e) } });
     }
   }
 

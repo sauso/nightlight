@@ -2,6 +2,7 @@ import path from 'path';
 import db from '../db.js';
 import { jailedMediaFile, resolveUnder, unlinkMediaFile } from './mediaFiles.js';
 import { logger } from './logger.js';
+import { CatalogueError } from './apiError.js';
 import {
   CLIPS_DIR,
   isSegmenterRunning,
@@ -86,14 +87,14 @@ export function recordingState(cameraId) {
  */
 export function startRecording(camera, userId = null) {
   const { enabled, preRollSec, maxDurationSec } = getOndemandSettings();
-  if (!enabled) throw new Error('On-demand recording is turned off in Settings.');
+  if (!enabled) throw new CatalogueError('recording.start_off');
   if (active.has(camera.id)) return recordingState(camera.id);
-  if (camera.disabled) throw new Error('This camera is disabled.');
+  if (camera.disabled) throw new CatalogueError('recording.camera_disabled');
   // No ring means nothing to cut — the camera is offline or its segmenter hasn't come up yet.
   if (!isSegmenterRunning(camera.id)) {
-    throw new Error('This camera isn’t buffering yet — it may be offline. Try again in a moment.');
+    throw new CatalogueError('recording.not_buffering');
   }
-  if (!hasMinFreeSpace()) throw new Error('Not enough free disk space to record.');
+  if (!hasMinFreeSpace()) throw new CatalogueError('recording.disk_low');
 
   const startMs = Date.now();
 

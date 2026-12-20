@@ -105,12 +105,17 @@ test('#506 moving a child keeps old readings with the old child; export is UTC a
 
 test('#506 settings, host rejection, admin gate and demo block', async () => {
   assert.deepEqual((await api('/settings', { token: admin })).body, { retention_days: 30 });
-  assert.equal((await api('/settings', { method: 'PUT', token: admin, body: { retention_days: 0 } })).status, 400);
+  const noRetention = await api('/settings', { method: 'PUT', token: admin, body: { retention_days: 0 } });
+  assert.equal(noRetention.status, 400);
+  assert.equal(noRetention.body.code, 'esphome.retention_range', 'the refusal carries its catalogue code (#1282 phase 4d)');
   assert.equal((await api('/settings', { method: 'PUT', token: admin, body: { retention_days: 365 } })).status, 200);
   assert.equal((await api('/settings', { token: admin })).body.retention_days, 365);
   const host = await api('/devices', { method: 'POST', token: admin, body: { name: 'Other', host: 'sensor.local' } });
   assert.equal(host.status, 400);
   assert.match(host.body.error, /IP address/);
+  assert.equal(host.body.code, 'esphome.local_name');
+  const noName = await api('/devices', { method: 'POST', token: admin, body: { name: '', host: '192.0.2.9' } });
+  assert.deepEqual([noName.status, noName.body.code], [400, 'esphome.name_length']);
   assert.equal((await api('/devices', { method: 'POST', token: admin,
     body: { name: 'Other', host: 'sensor.local.' } })).status, 400);
   assert.equal((await api('/devices', { token: caregiver })).status, 403);

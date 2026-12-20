@@ -59,6 +59,16 @@ describe('Update past nights', () => {
     expect(post).toHaveBeenCalledTimes(2);
   });
 
+  test('the changed-preview refusal is recognised by its reason, not by its English words (the message is translated now)', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue(null);
+    const refused = Object.assign(new Error('Des nuits passées ont changé depuis la vérification.'), { data: { reason: 'changed_since_preview' } });
+    vi.spyOn(api, 'post').mockResolvedValueOnce(preview).mockRejectedValueOnce(refused);
+    const { user } = renderAsAdmin(<UpdatePastNights />);
+    await user.click(screen.getByRole('button', { name: /check what would change/i }));
+    await user.click(await screen.findByRole('button', { name: /update 1 night/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/check what would change again/i);
+  });
+
   test('a closed undo batch shows how many nights were left and no Undo button', async () => {
     vi.spyOn(api, 'get').mockResolvedValue({ ...latest, undoable: false, restored: 1, left: 2 });
     renderAsAdmin(<UpdatePastNights />);

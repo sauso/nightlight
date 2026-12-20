@@ -6,6 +6,7 @@ import { getNtfyConfig, ntfyConfigured, sendNtfy } from '../lib/ntfy.js';
 import { maskSecret } from '../lib/secretMask.js';
 import { asyncHandler } from '../lib/asyncHandler.js';
 import { stripTrailingSlashes } from '../lib/stripTrailingSlashes.js';
+import { sendError, sendDetailError } from '../lib/apiError.js';
 
 const router = Router();
 
@@ -37,7 +38,7 @@ router.put('/config', requireAuth, requireAdmin, (req, res) => {
   const password = req.body?.password ? String(req.body.password) : existing.password; // blank = keep
 
   if (enabled && (!serverUrl || !topic)) {
-    return res.status(400).json({ error: 'A server URL and a topic are required to enable ntfy.' });
+    return sendError(res, 400, 'ntfy.url_and_topic_required');
   }
 
   db.prepare(
@@ -49,9 +50,9 @@ router.put('/config', requireAuth, requireAdmin, (req, res) => {
 });
 
 router.post('/test', requireAuth, requireAdmin, asyncHandler(async (req, res) => {
-  if (!ntfyConfigured()) return res.status(400).json({ error: 'Set a server URL and topic first.' });
+  if (!ntfyConfigured()) return sendError(res, 400, 'ntfy.not_configured');
   const result = await sendNtfy({ title: 'Nightlight', message: 'Test notification - ntfy is working.', priority: 3 });
-  if (result && result.ok === false) return res.status(400).json({ error: result.error || 'ntfy rejected the message.' });
+  if (result && result.ok === false) return sendDetailError(res, 400, result.error, 'ntfy.rejected');
   res.json({ ok: true });
 }));
 

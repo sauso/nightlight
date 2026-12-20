@@ -48,10 +48,13 @@ export class CatalogueError extends Error {
   }
 }
 
-// The answer for something a route caught: its catalogue entry when it has one, else its message as it came (no code), as before.
-export function sendCaught(res, status, e) {
-  if (e instanceof CatalogueError) return sendError(res, status, e.catalogueKey, { params: e.catalogueParams });
-  return res.status(status).json({ error: e?.message });
+// The answer for something a route caught: its catalogue entry when it has one, else its message as it came (no code), as before. `options.extra`
+// rides along either way (a `field` or `reason` the screen reads), and can never set the catalogue's own names.
+export function sendCaught(res, status, e, options = {}) {
+  if (e instanceof CatalogueError) return sendError(res, status, e.catalogueKey, { params: e.catalogueParams, extra: options.extra });
+  const body = { error: e?.message };
+  if (options.extra) for (const [name, value] of Object.entries(options.extra)) if (!RESERVED.has(name)) body[name] = value;
+  return res.status(status).json(body);
 }
 
 // A device's or library's OWN words ("Login failed (401)", an ONVIF fault), with a fallback of ours for when it said nothing. The words are

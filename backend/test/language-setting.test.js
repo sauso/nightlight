@@ -38,6 +38,8 @@ const { default: settingsRouter } = await import('../src/routes/settings.js');
 
 const PASSWORD = 'language-test-pw-1';
 const NOT_AVAILABLE = { error: 'That language is not available' };
+// PUT /api/settings is converted (4d) and carries a code; /me (routes/auth.js) stays code-less until 4e.
+const NOT_AVAILABLE_SETTINGS = { error: 'That language is not available', code: 'settings.language_unavailable' };
 // A value that is NOT a registry code, shaped like the leak markers elsewhere so a test can also say it never came back.
 const PLANTED = 'qqqqLEAK-language';
 
@@ -266,7 +268,7 @@ describe('#1282 the household language on /api/settings', () => {
       const res = await settings('PUT', { token: adminToken, body: { app_name: 'After', language: sent } });
       const shown = JSON.stringify(sent).slice(0, 40);
       assert.equal(res.status, 400, `${shown} was accepted: ${JSON.stringify(res.body)}`);
-      assert.deepEqual(res.body, NOT_AVAILABLE, shown);
+      assert.deepEqual(res.body, NOT_AVAILABLE_SETTINGS, shown);
       assert.equal(settingsRow().language, 'en', `${shown} changed the stored language`);
       assert.equal(settingsRow().app_name, 'Before', `${shown}: the refused request still saved another setting`);
     }
