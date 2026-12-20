@@ -15500,8 +15500,8 @@
   {
     "label": "#544 errorHandler: a 500 answers with the error's own message (leaks SqliteError text and the like)",
     "file": "backend/src/middleware/errorHandler.js",
-    "find": "return res.status(500).json({ error: GENERIC_500 });",
-    "replace": "return res.status(500).json({ error: String(err && err.message || GENERIC_500) });",
+    "find": "return sendError(res, 500, 'server.error');",
+    "replace": "return res.status(500).json({ error: String(err && err.message || ERRORS['server.error']) });",
     "expect": "killed",
     "tests": ["async-errors.test.js"],
     "namePattern": "NONE of the error|OTHER SQLite constraint"
@@ -15608,8 +15608,8 @@
   {
     "label": "#544 errorHandler: a 4xx the caller caused is logged again (anyone can flood the in-app log)",
     "file": "backend/src/middleware/errorHandler.js",
-    "find": "const message = exposable ? err.message.slice(0, 200)",
-    "replace": "logger.warn(`[http] ${where}: ${describe(err)}`);\r\n    const message = exposable ? err.message.slice(0, 200)",
+    "find": "if (exposable) return res.status(clientStatus).json({ error: err.message.slice(0, 200) });",
+    "replace": "logger.warn(`[http] ${where}: ${describe(err)}`);\r\n    if (exposable) return res.status(clientStatus).json({ error: err.message.slice(0, 200) });",
     "expect": "killed",
     "tests": ["async-errors.test.js"],
     "namePattern": "add NO log lines"

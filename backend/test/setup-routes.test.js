@@ -160,3 +160,47 @@ test('monitor tests have a separate budget from password login', async () => {
     assert.ok(login.body.token);
   } finally { await extra.close(); }
 });
+
+// Translations phase 4 (#1282): every setup refusal carries the code the browser translates it by, with the English text it always had.
+// The codes and texts are asserted here from the real route, not from the catalogue, so a code or a sentence that drifts fails.
+test('★ #1282 each setup refusal answers with its code, its English text and, for a shared legacy code, the catalogue key', async () => {
+  const progress = await request('/progress', { method: 'PATCH', body: { activeStep: 'welcome', expectedRowVersion: 0, extra: 1 } });
+  assert.equal(progress.status, 400);
+  assert.deepEqual(progress.body, { error: 'Invalid progress fields.', code: 'INVALID_PROGRESS', key: 'setup.progress_fields_invalid' });
+
+  const start = await request('/monitor-tests', { method: 'POST', body: {} });
+  assert.deepEqual(start.body, { error: 'A camera id is required.', code: 'INVALID_CAMERA', key: 'setup.camera_id_required' });
+  const confirm = await request(`/monitor-tests/${CAMERA}/confirm`, { method: 'POST', body: {} });
+  assert.deepEqual(confirm.body, { error: 'A camera id is required.', code: 'INVALID_TEST', key: 'setup.camera_id_required' });
+  const complete = await request('/complete', { method: 'POST', body: { limited: 'yes' } });
+  assert.deepEqual(complete.body, { error: 'Limited must be true or false.', code: 'INVALID_COMPLETION' });
+
+  // The state module's own refusals (SetupError): the message is the catalogue's, the code is the one it always was.
+  const stale = await request('/progress', { method: 'PATCH', body: { activeStep: 'children', expectedRowVersion: 99 } });
+  assert.equal(stale.status, 409);
+  assert.deepEqual(stale.body, { error: 'Setup changed. Reload and try again.', code: 'STALE_VERSION' });
+  const unknown = await request('/progress', { method: 'PATCH', body: { activeStep: 'no-such-step', expectedRowVersion: 0 } });
+  assert.equal(unknown.body.code, 'INVALID_PROGRESS');
+  assert.equal(unknown.body.error, 'Choose a valid setup step and row version.');
+  assert.ok(!('key' in unknown.body), 'the state module sends its own code without a key');
+});
+
+test('★ #1282 the rate-limit refusals keep the RATE_LIMITED code, name their message in `key`, and say what they always said', async () => {
+  // The real limiters: a second admin (its own limiter key) spends the camera-test budget (30 per 15 minutes) with refused bodies, which
+  // still pass through the limiter first. The answer that finally comes back is the limiter's own message object.
+  let limited;
+  for (let i = 0; i < 40 && !limited; i += 1) {
+    const r = await request('/monitor-tests', { method: 'POST', body: {}, token: otherAdmin });
+    if (r.status === 429) limited = r;
+  }
+  assert.ok(limited, 'the camera-test limiter never answered 429');
+  assert.deepEqual(limited.body, { error: 'Too many monitor tests. Try again later.', code: 'RATE_LIMITED', key: 'setup.monitor_tests_limited' });
+
+  let changes;
+  for (let i = 0; i < 70 && !changes; i += 1) {
+    const r = await request('/progress', { method: 'PATCH', body: { bad: 1 }, token: otherAdmin });
+    if (r.status === 429) changes = r;
+  }
+  assert.ok(changes, 'the setup-changes limiter never answered 429');
+  assert.deepEqual(changes.body, { error: 'Too many setup changes. Try again later.', code: 'RATE_LIMITED', key: 'setup.changes_limited' });
+});

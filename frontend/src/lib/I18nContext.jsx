@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api.js';
+import { setErrorLanguage } from './errorText.js';
 import { useAuth } from './AuthContext.jsx';
 import { useSettings } from './SettingsContext.jsx';
 import {
@@ -114,6 +115,11 @@ export function I18nProvider({ children, registry = REGISTRY, files = WORD_FILES
   }, [view.language, registry]);
 
   const t = useMemo(() => createTranslator(view.messages, { language: view.language }), [view]);
+  // The language server errors are shown in (lib/errorText.js): api.js is not a component, so it is handed the language and its words here.
+  useEffect(() => {
+    setErrorLanguage(view.language, view.messages);
+    return () => setErrorLanguage(null, null);
+  }, [view]);
 
   // Latest refresh without making setLanguage depend on it: AuthProvider builds a new refresh function every render, and a
   // setLanguage that changed with it would change the language context's value on every auth re-render.
