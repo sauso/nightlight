@@ -84,7 +84,6 @@ export const ALLOWED = [
   { file: 'pages/RoomClimateSettings.jsx', kind: 'what', text: 'this camera', why: NOUN },
   { file: 'pages/RoomClimateSettings.jsx', kind: 'what', text: "this camera's room climate", why: NOUN },
   { file: 'pages/SleepDetail.jsx', kind: 'what', text: 'this night', why: NOUN },
-  { file: 'pages/SleepReport.jsx', kind: 'what', text: 'this report', why: NOUN },
 ];
 
 function sourceFiles(dir = SRC) {

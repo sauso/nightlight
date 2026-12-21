@@ -1,14 +1,15 @@
 import { Link } from 'react-router-dom';
 import { formatDayKey } from '../lib/homeTime.js';
 import { clockText } from '../lib/sleepScoreText.js';
-import { DRIFT_HINT, driftDomain, slotLabel, slotName, spreadText } from '../lib/reportFormat.js';
+import { driftDomain, driftHintText, slotLabel, slotName, spreadText } from '../lib/reportFormat.js';
 import { useT } from '../lib/I18nContext.jsx';
 import { useDisplay } from '../lib/useHomeTime.js';
 
-// Words (#1282, phase 2d-2): the chart's own phrases (its group label, the drift charts' descriptions and titles, the hidden table)
-// read from the word files. LEFT ENGLISH on purpose, because lib/reportFormat.js builds them and the PDF report shares them (phase 7):
-// each slot's accessible name and its label (slotName, slotLabel), the spread ("about 20 minutes either way", spreadText) and the
-// hint under the charts (DRIFT_HINT). The clock times and the dates are formatting (phase 3).
+// Words (#1282, phase 2d-2 and 7): the chart's own phrases (its group label, the drift charts' descriptions and titles, the hidden table)
+// read from the word files, and so do the sentences lib/reportFormat.js builds and the PDF report shares: each slot's accessible name
+// (slotName), the spread ("half of nights within about 20 minutes", spreadText) and the hint under the charts (driftHintText). They are
+// handed the `t` and `display` this component already holds, so the screen and the PDF word one report alike. The clock times and the
+// dates are formatting (phase 3).
 
 // The two pictures on the weekly and monthly report page (issue #1236). Both are hand-rolled, no chart library, and both
 // take a model that lib/reportFormat.js has already worked out: nothing here decides what counts, how a figure is worded or
@@ -39,7 +40,7 @@ export function NightBars({ childId, kind, slots }) {
     <ol className={`report-bars report-bars--${kind}`} aria-label={kind === 'month' ? t('reportCharts.bars.month') : t('reportCharts.bars.week')}>
       {slots.map((slot, i) => {
         const label = slotLabel(kind, slot.date, i, display);
-        const name = slotName(slot, display);
+        const name = slotName(slot, display, t);
         const inner = (
           <>
             <span className="report-slot__track" aria-hidden="true">
@@ -95,7 +96,7 @@ export function DriftChart({ title, nights, field, figure }) {
   const x = (i) => PAD.left + ((i + 0.5) * (W - PAD.left - PAD.right)) / count;
   const y = (v) => PAD.top + ((domain.hi - v) / (domain.hi - domain.lo)) * (H - PAD.top - PAD.bottom);
   const halfSpread = typical && Number.isFinite(typical.spread) ? typical.spread / 2 : 0;
-  const spread = typical ? spreadText(typical.spread) : null;
+  const spread = typical ? spreadText(typical.spread, t) : null;
   // Three whole sentences (typical time with and without the spread, and none), each a plural phrase on the number of nights drawn:
   // the count is part of the sentence, so a language can inflect it. `?? ''`: a missing clock time reads as nothing, not the
   // word "null" the template used to print (it cannot be missing here: `typical` has a finite value).
@@ -139,7 +140,7 @@ export function DriftCard({ nights, summary }) {
   return (
     <section className="card report-card" aria-labelledby="report-drift-h">
       <h2 className="card-heading" id="report-drift-h">{t('reportCharts.drift.heading')}</h2>
-      <p className="report-hint">{DRIFT_HINT}</p>
+      <p className="report-hint">{driftHintText(t)}</p>
       <DriftChart title={t('reportCharts.drift.fellAsleep')} nights={nights} field="onset_clock" figure={summary.onset_clock} />
       <DriftChart title={t('reportCharts.drift.gotUp')} nights={nights} field="wake_clock" figure={summary.wake_clock} />
       <table className="report-sr">

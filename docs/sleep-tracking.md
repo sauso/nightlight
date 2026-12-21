@@ -1040,14 +1040,28 @@ while the report loads or if loading failed, and a child with no saved night has
 - **Paper size** follows your browser's language and region: US Letter for the United States, Canada, Mexico and
   the Philippines, A4 everywhere else. Other countries that use Letter get A4, which prints fine on Letter
   paper.
+- **Language.** The file is in the language the app is showing: its headings, sentences and the weekday and month
+  names. A French app makes a French PDF. The 12 or 24 hour clock stays your browser's own, as on screen, and the
+  paper size does not follow the language. A language whose letters the PDF's font cannot print gets an English PDF
+  instead, English all the way through (the month names too, even on a browser set to another language), and the
+  page says so under the button, beside the "Saved" message the phone app shows. That is a difference from the
+  rest of the app, which follows your language wherever it can: it is the font, not the setting. Which languages
+  are in which group is listed in [translating.md](translating.md#how-the-report-and-the-pdf-are-translated). The
+  French is a machine draft that no native reader has checked.
 - **Where it goes.** In a desktop or phone browser it is a normal download, so it lands where your browser puts
   downloads (or asks). In the Android app it is saved to the phone's Downloads folder, with the share sheet
   as the fallback. In the iOS app it opens the share sheet: choose **Save to Files**. An app older than this
   feature says to update it, because it cannot save files at all.
 - **Only Western European letters print.** The PDF uses the built-in Helvetica font, so a child's name (or a
   date, if your language writes numbers in other digits) in Thai, Arabic, Chinese, Japanese, Korean, Cyrillic,
-  Greek, an emoji and the like prints as `?`. The page on screen is not affected. Adding a full font would make
-  the file and the download much larger, so this is a known limit.
+  Greek, an emoji and the like prints as `?`, in every language: a name is printed as you typed it. The page on
+  screen is not affected. Adding a full font would make the file and the download much larger, so this is a
+  known limit, and it is also why a language that needs such letters gets an English PDF (see Language above).
+- **Longer languages still fit.** A sentence is wrapped to the page, a long heading is wrapped in its column, and
+  the footer sentence ("Generated ... Nightlight is not a safety device.") moves to its own line above the
+  rule when it would run into the page number: it is never cut. A "continued" line shortens the child's name
+  first when it is too long. This is tested with made-up languages up to four times as long as English, not with a
+  real German or Finnish PDF, so a language with very long words may still need a look.
 - **Not yet checked everywhere.** The file is tested by reading it back, not in every PDF viewer, and it has not
   yet been tried in the Android and iOS apps' own viewers.
 
@@ -1369,6 +1383,8 @@ app measured the night between your times.
 - Everything the score's known limits say about wake-ups applies here too: a parent's visit or a sound
   from another room can be counted as a wake-up.
 - The wording and the cut-offs have not been tuned beyond one house. Expect them to change.
+- The weekly and monthly report, and its PDF, follow the app's language too (see [Download as PDF](#download-as-pdf)). The
+  report's French is a machine draft as well, and describes what was measured and never advises.
 - The summary's sentences follow the app's language (the headline, the lines under the score and the joined blurb on the sleep
   page). The only language other than English is a French machine draft that no native reader has checked, so expect stiff
   phrases. A language that lacks a sentence shows it in English. `°C`, `°F` and the percentage keep one shape in every

@@ -420,7 +420,8 @@ describe('notReadyWords', () => {
 });
 
 describe('gapSummary', () => {
-  const gap = (status, words = gapWords(status)) => ({ kind: 'gap', status, words });
+  // `upcoming` is the flag chartModel sets (a "no data" date after the last finished night); gapSummary reads it, never the words.
+  const gap = (status, words = gapWords(status), upcoming = false) => ({ kind: 'gap', status, words, upcoming });
 
   test('says why, in a fixed order, for a phone with no hover', () => {
     const slots = [gap('low_coverage'), gap('no_data'), gap('no_data'), gap('empty_bed'), gap('in_progress'), { kind: 'bar' }];
@@ -429,7 +430,7 @@ describe('gapSummary', () => {
 
   test('nothing to say when every night counted, and the not-yet-recorded dates are left to the "so far" line', () => {
     expect(gapSummary([{ kind: 'bar' }, { kind: 'bar' }])).toBeNull();
-    expect(gapSummary([{ kind: 'bar' }, gap('no_data', UPCOMING_WORDS)])).toBeNull();
+    expect(gapSummary([{ kind: 'bar' }, gap('no_data', UPCOMING_WORDS, true)])).toBeNull();
   });
 
   test('a class this build does not know is still counted', () => {

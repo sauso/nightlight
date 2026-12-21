@@ -25,13 +25,13 @@
 //                                                                                                           "a missing value ..."
 //   - the Children card and the alert rows, which this PR gives a translator, read French                    "the Children card ...", "the alert rows ..."
 //   - a key the language lacks shows English, never the key or a blank                                       "a phrase the language does not have"
-//   - the helpers answer English without a translator (the PDF report, which stays English, calls some of them) and the language's words with one
+//   - the helpers answer English without a translator (the PDF report calls some of them with the language it is made in) and the language's words with one
 //
 // STUBBED, and why: only English is registered in production, so French exists here as a stub registry and stub word files passed to the
 // provider (as in i18nLive.test.jsx). THE NIGHT SUMMARY'S SENTENCES (lib/nightSummaryPhrases.js: the headline and the blurb) follow the
 // language since phase 6, but they are not looked at by the walker: their keys (`summary.*`) are lists of variants, which the stub
 // words below do not mark. They are tested in the last describe of this file with the REAL French draft, and in nightSummaryWords.test.jsx.
-// LEFT ENGLISH ON PURPOSE and not looked at by the walker (docs/translating.md): the timelapse card, the PDF files, the load-failed notice, the back
+// LEFT ENGLISH ON PURPOSE and not looked at by the walker (docs/translating.md): the timelapse card, the load-failed notice, the back
 // link, the shared Modal's own chrome and the two clip viewers, the server's own text, and every date, time, number, duration and unit
 // (phase 3). NOT TESTED: a real browser or device, the drawing of the charts (jsdom has no layout), the French draft itself (no fr.json
 // ships), and right-to-left layout.
@@ -77,7 +77,7 @@ vi.mock('../src/lib/displayLocale.js', async (importOriginal) => {
   return { ...real, displayLocale: () => real.ENGLISH_DISPLAY };
 });
 
-// The PDF is made and saved by modules that are English by decision (phase 7); both are spies here, as in sleepReportDownload.test.jsx,
+// The PDF is made and saved by modules this file does not test (reportPdfLanguage.test.jsx and saveBlobDownload.test.js do); both are spies here, as in sleepReportDownload.test.jsx,
 // so the button's own words (busy label, failure and note lines) can be driven without making a file.
 vi.mock('../src/lib/reportPdf.js', () => ({ reportPdfBytes: vi.fn() }));
 vi.mock('../src/lib/saveBlobDownload.js', async (importOriginal) => ({ ...(await importOriginal()), saveBlobDownload: vi.fn() }));
@@ -857,8 +857,8 @@ describe('#1282 phase 2d-2: ★ every phrase of the report page and its charts c
     await flush();
     return view;
   }
-  // The parts of the page this phase owns. The sentences of reportFormat.js (the figures, the changes, the notes, the slot names) are
-  // English until phase 7 and are not in these elements.
+  // The parts of the page this phase owns. The sentences of reportFormat.js (the figures, the changes, the notes, the slot names) are the `report.*` keys since
+  // phase 7 and are not in these elements: reportWords.test.jsx renders the page in the real French draft and holds them.
   const OWN = ['h1', '.report-controls', '#report-typical-h', '#report-nights-h', '#report-drift-h', '.report-drift', 'table.report-sr', '.report-bars'];
   const ownLeftovers = (extra = []) => OWN.flatMap((selector) => [...document.querySelectorAll(selector)].flatMap((el) => leftovers(el, extra)))
     // the chart's slot names and labels (slotName, slotLabel: reportFormat.js, phase 7), the day names in the hidden table, and the clock times
@@ -906,7 +906,7 @@ describe('#1282 phase 2d-2: ★ every phrase of the report page and its charts c
     expect(ownLeftovers()).toEqual([]);
   });
 
-  test('not enough nights: the heading says so (the sentence under it is the report\'s own, English until phase 7)', async () => {
+  test('not enough nights: the heading says so (the sentence under it is a `report.*` phrase, held by reportWords.test.jsx)', async () => {
     await report(() => Promise.resolve(sparseWeek()));
     expect(screen.getByRole('heading', { name: `${M}Not enough nights yet` })).toBeInTheDocument();
     expect(ownLeftovers()).toEqual([]);
@@ -951,6 +951,18 @@ describe('#1282 phase 2d-2: ★ every phrase of the report page and its charts c
     await user.click(screen.getByRole('button', { name: `${M}Download PDF` }));
     expect(await screen.findByRole('status')).toHaveTextContent('Saved. Look in your Downloads folder.');
     expect(ownLeftovers(['disk full', 'Saved. Look in your Downloads folder.'])).toEqual([]);
+  });
+
+  test('the PDF button in a language the PDF cannot print: the note that the file is in English is in the APP\'s language, beside the save note', async () => {
+    reportPdfBytes.mockResolvedValue(new Uint8Array([37, 80]));
+    saveBlobDownload.mockResolvedValueOnce('Saved. Look in your Downloads folder.');
+    const noPdf = REGISTRY.map((e) => (e.code === 'fr' ? { ...e, pdf: false } : e));
+    const { user } = await report(byPeriod, { wrap: (ui) => allWords(ui, { registry: noPdf }) });
+    await user.click(screen.getByRole('button', { name: `${M}Download PDF` }));
+    const status = await screen.findByRole('status');
+    expect(status).toHaveTextContent('Saved. Look in your Downloads folder.');
+    expect(status).toHaveTextContent(`${M}The PDF is in English, because its font cannot print this language.`);
+    expect(ownLeftovers(['Saved. Look in your Downloads folder.'])).toEqual([]);
   });
 
   test('the drift description with several nights but no typical time (the plural form of the third sentence)', async () => {

@@ -16,7 +16,7 @@
 //   - the hook's time() and dateTime() are bound to the display too                                    "useHomeTime follows the language"
 //
 // NOT TESTED: a real browser's own language list (jsdom answers en-US), the staging build, a real French reader, the week start (it
-// stays on the browser and is not touched), the PDF (phase 7), relative ages, durations and decimals (3b, 3c); the About page's
+// stays on the browser and is not touched), the PDF (reportPdfLanguage.test.jsx), relative ages, durations and decimals (3b, 3c); the About page's
 // build date (numeric, and the suite's pinned en-AU is day-first like French, so no fixture here can tell the two apart); the
 // score card's "final at" time and SleepDetail's timeline ticks (their four stub-French test files pin English dates on purpose and
 // the real ticks need a full night fixture: read, not run, here).

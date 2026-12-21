@@ -14,8 +14,8 @@
 > expect stiff or wrong phrases, and report them. Weekday and month names and the date order follow the language. Ages ("3m ago"), durations
 > ("7h 12m") and clip lengths ("42s") follow the language too. File sizes ("1,20 Go") and decimal numbers ("21,5°C") follow it as well, with the unit symbols (°C, %, bpm) unchanged. Server error messages are translated too, sign-in and account ones included, apart from a few listed under "How a server message is translated". Notifications follow the
 > language as well (see "How notification text is translated"), and so do the night summary's sentences (the headline on a
-> child's card and the lines under the score; see "How the night summary is translated"). PDF reports are still English
-> whatever language is picked (the "do not translate yet" sections below list them).
+> child's card and the lines under the score; see "How the night summary is translated"). So do the weekly and monthly sleep
+> report and its PDF, in a language the PDF's font can print (see "How the report and the PDF are translated").
 
 The plan, step by step, is in [planning/translations-scope.md](../planning/translations-scope.md). The documentation
 itself stays in English.
@@ -80,7 +80,7 @@ French has checked every phrase; its `maintainer` field names that contributor.
 | `name` | The language's name in its own language (`Français`), as the picker will show it. |
 | `status` | `complete`: every phrase is translated and checked by someone who reads the language. `partial`: listed with "(partial)" beside its name, and anything not yet translated shows in English. Machine translation is fine as a first draft, but a language stays `partial` until a native reader has checked it. |
 | `dir` | `ltr` (left to right) or `rtl` (right to left). Right-to-left layout is not supported yet, so listing an `rtl` language is a deliberate decision, not something to discover later. |
-| `pdf` | Whether the weekly and monthly PDF report can print the language. The report's font covers Western European languages (French, Spanish, German, Portuguese, Italian, Dutch, the Scandinavian languages) but not, for example, Polish, Greek, Cyrillic, Arabic or Chinese. A language with `false` will get its PDF report in English, with a note (planned). |
+| `pdf` | Whether the weekly and monthly PDF report can print the language. The report's font covers Western European languages (French, Spanish, German, Portuguese, Italian, Dutch, the Scandinavian languages) but not, for example, Polish, Greek, Cyrillic, Arabic or Chinese. A language with `false` gets its PDF report in English, all the way through, with a note beside the save message (see "How the report and the PDF are translated"). Leaving the field out counts as `false`. Mark a language `true` only if the guard test passes for it. |
 | `maintainer` | Who keeps the language up to date. A language without a named maintainer for a year is removed from the list. |
 
 ## How dates and times are written
@@ -96,7 +96,7 @@ month and year go. In English nothing changes: the browser's own language still 
 | Ages ("3m ago"), durations ("7h 12m"), clip lengths ("42s") | The app's language, as words (`time.*` in the word files; `lib/timeWords.js`) | French reads "il y a 3 min", "7 h 12 min", "42 s". English is unchanged, and each screen keeps its own rounding: only the words moved. |
 | Decimal numbers ("21.5°C"), file sizes ("1.20 GB") | The app's language: the decimal separator, and the unit word for a size (`size.*`; `lib/numberWords.js`) | French reads "21,5°C", "1,20 Go", "5 Mo", "12 Ko". The digits are the ones English prints (a figure is rounded the same way in every language, so a language never moves a reported number); only the separator changes. The unit symbols °C, %, bpm and dB are the same in every language. |
 | Time zone | The household's timezone setting | Unchanged. |
-| The PDF report | English | Its labels are English until the PDF phase. |
+| The PDF report | The app's language when the registry says its `pdf` flag is `true`, otherwise English throughout | The same weekday and month names as the screen. The clock and the paper size stay on the browser; the footer's date is in the household's timezone. See "How the report and the PDF are translated". |
 
 ## What the screens before sign-in do not translate yet
 
@@ -235,9 +235,10 @@ and its dialog, "Update past nights", the report link and the "Protected" badge 
 
 - **The night summary's sentences are translated** (the headline and the short lines under the score), see "How the night
   summary is translated". The timelapse card on the night page is translated.
-- **The PDF report** (the file you save from the weekly and monthly report): its layout, headings and sentences are
-  built outside the screen and stay English. So do the sentences the report page shares with it (the figures and notes
-  under the tiles and the slot names in the charts, from `lib/reportFormat.js`): they move together, with the PDF.
+- **The weekly and monthly report and its PDF are translated** (the figures and notes under the tiles, the slot names in
+  the charts, the PDF's headings and footer), see "How the report and the PDF are translated". The note the phone app
+  shows after saving the PDF ("Saved. Look in your Downloads folder...") is the app's own and stays English until the
+  native prompts are done.
 - **The clip and picture viewers' buttons**, the "couldn't load this night" notice, the back button, the dialog's close
   button and the "unsaved changes" line read the word files. The load notice's noun "this night" is still English from
   its caller. Their titles on this page ("Wake-up", "Bed transition") are translated. The protect and unprotect buttons
@@ -245,8 +246,7 @@ and its dialog, "Update past nights", the report link and the "Protected" badge 
   on this page and on the clip management page.
 - **Units are left as they are**: "bpm" and "/min", the temperature units and the dash between two
   times. The decimal figures (the temperature, the restlessness figure) use the language's separator. The clock times, the durations ("7h 12m" / "7 h 12 min"), the clip lengths
-  ("30s") and the weekday and month names in the report follow the language, except in the PDF and the English sentences
-  the report shares with it. A sentence around one takes it as a value. The timezone and the window in "Bed cam, 19:30–07:00,
+  ("30s") and the weekday and month names in the report follow the language. A sentence around one takes it as a value. The timezone and the window in "Bed cam, 19:30–07:00,
   Australia/Melbourne" are values in the same way; the sentence that joins them, and the words for a camera that is
   switched off or gone, are translated.
 - **Messages from the server** are translated when they have a `code`, and are otherwise shown as they arrive; the two-word "Request failed" the sleep detail page
@@ -421,6 +421,51 @@ The sentences under a child's sleep score are not typed into the screen. The ser
   `frontend/test/nightSummaryEnglishFrozen.test.jsx` holds the English word for word against two fixtures written before
   the words moved (so a reworded English sentence fails there).
 
+## How the report and the PDF are translated
+
+The weekly and monthly sleep report (the page, its charts and the PDF you can save from it) is worded in the word files.
+The page's own phrases (the controls, the headings, the empty and failed states) are `sleepReport.*` and `reportCharts.*`.
+The sentences the page and the PDF **share** are `report.*`: the figures' names and units, each change line ("up 8 points",
+"15 minutes later"), the "so far", "not enough nights" and "camera changed" notes, the slot names in the charts, the "Not
+counted" line, the best and worst night rows, and the estimate note. The PDF's own headings, column heads, footer, page
+numbers and "(continued)" line are `report.pdf.*`. `en.json` is the reference, and the English is held word for word by
+`frontend/test/reportEnglishFrozen.test.jsx`.
+
+- **Which language the PDF is in is the registry's `pdf` flag.** With `pdf: true` the file is made in the app's language,
+  with its weekday and month names. With `pdf: false` (or a language the registry does not list, or a registry with no
+  `pdf` field) it is made in English **throughout**, month and weekday names included even if the browser is set to
+  another language, and the page adds a note, in the app's language, beside the phone app's own save message: "The PDF is
+  in English, because its font cannot print this language" (`sleepReport.pdf.englishOnly`). The note is not shown when
+  the save failed. A mixture, such as a French heading over English sentences, is the failure this avoids.
+- **What stays the browser's, not the language's:** the 12 or 24 hour clock (as on screen), the paper size (US Letter for
+  the browser regions listed in `lib/reportLayout.js`, else A4) and the first day of the week. The footer's date is in the
+  household's timezone.
+- **Marking a language `pdf: true` is a promise the tests check.** The PDF uses the built-in Helvetica font, which prints only
+  the Windows-1252 ("WinAnsi") characters, so French, Spanish, German, Portuguese, Italian and Dutch qualify and Polish
+  (for example "ł"), Greek, Cyrillic, Arabic and Chinese do not. `frontend/test/reportPdfLanguage.test.jsx` loads every
+  language the registry marks `true`, passes every `report.*` phrase and every page of every report case through the PDF's
+  character filter and fails if any character would print as `?`. A no-break space (U+00A0) is fine; the narrow no-break
+  space (U+202F) some browsers print before "PM" is turned into a plain space by the file, but do not type it in a phrase.
+  A child's name is data and prints as typed: letters Helvetica cannot spell print as `?` in any language.
+- **Every phrase has a plural form for the number the code gives it.** A count of wake-ups can be a half, so it is passed
+  twice: `{count}` is the number (it picks the form: French reads 1.5 as `one`, English as `other`) and `{n}` is the same
+  number as text with the language's decimal mark ("1,5 réveil"). Write both forms with the placeholders English has. The
+  French needs a `many` form too (for a million or more: "{count} de minutes").
+- **The "Not counted" line counts the same in every language.** A night is "not recorded yet" because the report says so
+  (a flag on the slot), never because its words equal the English ones, so a translation cannot change a count.
+- **The voice is the same as everywhere else.** Descriptive only, about what was measured. No advice, no cause, no sleep
+  stage, no pronoun for the child and no name in a phrase ("il", "elle", "son", "sa", "ses" and the like), and the bed is
+  "lit". The two warnings are kept in every language: "not a safety device" (every page's footer) and "not a medical
+  measurement" (the estimate note). The tests check the French phrases for the pronouns, the sleep-stage and advice words.
+- **Longer languages still fit.** The PDF measures its text with the real font. A sentence wraps; a column heading wraps in
+  its column; a footer sentence that would run into the page number moves to its own line above the rule and the page's body
+  stops short of it; the "(continued)" line shortens the child's name first. `reportPdfLanguage.test.jsx` builds every
+  report case in made-up languages from 1 to 4 times as long as English and fails if text passes the right margin, the
+  footer's parts overlap or the body reaches the footer. It does not look at a real PDF viewer.
+- **Known limits.** The French is a machine draft with no native reader. There is no right-to-left PDF (no such language is
+  registered). The report's digits are Latin. The phrases a translator is most likely to want to read twice are "Pas mesuré sur
+  assez de ces nuits", "la moitié des nuits à environ N minutes près", "Temps d’endormissement" and the column head "Mesure".
+
 ## Adding a language
 
 This works for the screens below and nothing else yet. French (`frontend/src/locales/fr.json`) is the worked example: a machine
@@ -432,7 +477,8 @@ Remote access, the push notification settings, the Users list and each user's se
 dialogs and media controls read the word files so far. Server error messages are translated through the `error.*`
 phrases (with the few exceptions under "How a server message is translated"), and notification text through the
 server's own word files (see "How notification text is translated"), and the night summary's sentences through the
-`summary.*` phrases (see "How the night summary is translated"). PDF reports and native prompts remain English. A shared load notice may include an English noun supplied by its caller.
+`summary.*` phrases (see "How the night summary is translated"), and the weekly and monthly report and its PDF through the
+`report.*` phrases (see "How the report and the PDF are translated"). Native prompts remain English. A shared load notice may include an English noun supplied by its caller.
 Adding a language is:
 
 1. Copy `frontend/src/locales/en.json` to `frontend/src/locales/<code>.json` and translate the phrases. Keep every

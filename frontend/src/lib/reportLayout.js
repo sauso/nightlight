@@ -19,6 +19,15 @@
 //      page. A name too long to fit is wrapped, and a single word too long for the line is broken by letter.
 //   5. NOTHING ASSUMES A PLACE. The paper size comes from the viewer's region (paperForLocale), dates are the screen's own, and "today"
 //      in the footer is the household's configured timezone, never a literal one (CLAUDE.md, "Building for someone else's house").
+//   6. THE WORDS AND THE DATES ARE ONE LANGUAGE (translations phase 7, #1282). `options.t` and `options.display` are the translator and the
+//      date display of the language the PDF is made in, and every word and every month and weekday name in the model comes from them
+//      (English when they are absent, word for word as before). Which language that is, is decided by the caller (pages/SleepReport.jsx:
+//      the app's language when the registry says `pdf: true`, else English): this file never looks at a registry. The PAPER stays on the
+//      browser's `locale` and is not a language choice (docs/translating.md, "How dates and times are written").
+//   7. LONGER WORDS MUST STILL FIT. A language's phrases can be a half as long again as English's. What a translated phrase can lengthen
+//      is therefore wrapped or measured, never trusted to fit: the chart descriptions wrap, the figure names wrap, and the footer is
+//      measured and, when its sentence does not fit between the "Nightlight" word and the page number, moves to its own line above the
+//      rule (see "footers" below). Tested with a stub language whose every phrase is 1.6 times longer (test/reportPdfLanguage.test.jsx).
 //
 // COORDINATES. Points (1/72 inch), ORIGIN AT THE TOP LEFT, y growing DOWN, as on a screen: layout is written top-down and a page break
 // is one comparison. `text` ops carry the BASELINE y; `rect` ops the TOP y. reportPdf.js flips them for PDF's bottom-left origin.
@@ -32,12 +41,21 @@
 //   { type: 'rect',   x, y, width, height, fill?, stroke?, strokeWidth?, dash? }
 //   { type: 'circle', x, y, r, fill?, stroke?, strokeWidth? }         (x, y is the centre)
 
-import { formatDayKey, resolveZone } from './homeTime.js';
+import { formatDayKey, resolveZone, ENGLISH_DISPLAY } from './homeTime.js';
+import { createTranslator, ENGLISH, tk } from './i18n.js';
 import { bandOfValue, bandWord, clockText, minutesText, scoreLabel } from './sleepScoreText.js';
 import {
-  DRIFT_HINT, ESTIMATE_NOTE, chartModel, comparedWithText, contextChangedText, changeText, driftDomain, extremeRows, gapSummary,
-  insufficientText, notReadyWords, periodTitle, plural, reportFigures, slotLabel, soFarText, spreadText, typicalText,
+  chartModel, comparedWithText, contextChangedText, changeText, driftDomain, driftHintText, estimateNoteText, extremeRows, gapSummary,
+  insufficientText, notReadyWords, periodTitle, reportFigures, slotLabel, soFarText, spreadText, typicalText, wakeUpsText,
 } from './reportFormat.js';
+
+// English, for a caller that passes no translator (the tests; anything with no provider).
+const english = createTranslator(ENGLISH);
+
+// The words that depend on the kind of report and on what the bars show, as tables of KEYS (tk), so the key guard sees every one.
+const KIND_TITLE = { week: tk('report.pdf.kind.week'), month: tk('report.pdf.kind.month') };
+// Keyed by chartModel's `mode`. Each hint is one whole sentence pair (the dashed-mark sentence is repeated in both), so a language words them as written.
+const BAR_HINT = { score: tk('report.pdf.barHint.score'), asleep: tk('report.pdf.barHint.time') };
 
 // ---- paper ----------------------------------------------------------------------------------------------------------------
 
@@ -99,12 +117,14 @@ const LOGO_FOOT = 12;
 // reportLayout(report, options) -> { title, page: { paper, width, height }, pages: [{ ops }] }.
 //   childName   the name to print (not the id; never anything else about the household). Missing or blank prints "Sleep report" alone.
 //   kind        'week' | 'month', the length shown. Falls back to the report's own `period.kind`.
-//   locale      a BCP 47 tag (navigator.language): picks the paper and the footer date's format.
+//   locale      a BCP 47 tag (navigator.language): picks the paper, and the footer date's format when `display` names no language of its own.
 //   now         the instant the file is made, for the footer's date. Passed in so the model is a pure function of its inputs.
 //   timeZone    the household's configured timezone, for that date.
 //   measure     (text, size, bold) -> width in points; reportPdf.js passes the real font's. See approxMeasure.
+//   t           the translator the words come from (lib/i18n.js createTranslator); English when absent.
+//   display     the date display of the same language (lib/displayLocale.js): weekday and month names, the clock. English display when absent.
 export function buildReportPage(report, options = {}) {
-  const { childName, locale, now = new Date(), timeZone, measure = approxMeasure } = options;
+  const { childName, locale, now = new Date(), timeZone, measure = approxMeasure, t = english, display = ENGLISH_DISPLAY } = options;
   // Whether the logo image could be loaded. reportPdf.js decides (it fetches the file); the model only lays out where it goes, and with
   // no logo every place it would have been is simply empty and the words move to the margin, so the PDF is complete without it.
   const logo = options.logo === true;
@@ -115,16 +135,35 @@ export function buildReportPage(report, options = {}) {
   const left = MARGIN;
   const right = W - MARGIN;
   const width = right - left;
-  const limit = H - MARGIN - FOOTER_H;
+  // `let`: the footer may need a line of its own above the rule, and the body must then stop above it (set once, before the first page).
+  let limit = H - MARGIN - FOOTER_H;
 
   const name = String(childName ?? '').replace(/\s+/g, ' ').trim();
-  const period = periodTitle(kind, report.period.from, report.period.to);
-  const kindTitle = kind === 'month' ? 'Monthly sleep report' : 'Weekly sleep report';
+  const period = periodTitle(kind, report.period.from, report.period.to, display, t);
+  const kindTitle = t(KIND_TITLE[kind]);
+  // " - " joins the three parts as it always has: a plain ASCII hyphen, which every language and the font print the same way.
   const title = `${name ? `${name} - ` : ''}${kindTitle} - ${period}`;
 
   // The running head of a continued page is ONE line, so a very long name is cut (with an ellipsis) rather than wrapped; the full name
   // is on the first page and in the file's title.
-  const runningName = !name ? 'Sleep report' : (Array.from(name).length > 40 ? `${Array.from(name).slice(0, 39).join('')}…` : name);
+  const runningName = !name ? t('report.pdf.sleepReport') : (Array.from(name).length > 40 ? `${Array.from(name).slice(0, 39).join('')}…` : name);
+
+  // The running head must be ONE line within the margins whatever the language: "{name}, {period} (continued)" is longer in a language
+  // whose words are longer (a 1.6 times longer stub ran past the right margin, reportPdfLanguage.test.jsx), and a long name was only cut
+  // at 40 letters, which fits English but is not a measurement. So when the line is too wide the NAME is shortened (letter by letter,
+  // with an ellipsis) until it fits: the period and the word for "continued" are what make a loose sheet findable, the name the most
+  // expendable (it is on the first page and in the file's title). The last resort, a head too long even with no name, is cut as a whole.
+  const runningHead = () => {
+    const head = (n) => t('report.pdf.continued', { name: n, period });
+    if (measure(head(runningName), 8.5, false) <= width) return head(runningName);
+    const letters = Array.from(runningName);
+    while (letters.length > 1) {
+      letters.pop();
+      const candidate = head(`${letters.join('')}…`);
+      if (measure(candidate, 8.5, false) <= width) return candidate;
+    }
+    return clampLines(head('…'), 8.5, false, width, 1)[0];
+  };
 
   const pages = [];
   let ops;
@@ -137,7 +176,7 @@ export function buildReportPage(report, options = {}) {
     y = MARGIN;
     // A page after the first says whose report it is and which period, small, so a loose sheet is not anonymous.
     if (pages.length > 1) {
-      ops.push({ type: 'text', x: left, y: y + 8, text: `${runningName}, ${period} (continued)`, size: 8.5, bold: false, gray: GRAY.soft });
+      ops.push({ type: 'text', x: left, y: y + 8, text: runningHead(), size: 8.5, bold: false, gray: GRAY.soft });
       y += 24;
     }
   };
@@ -210,6 +249,23 @@ export function buildReportPage(report, options = {}) {
     y += 20;
   };
 
+  // ---- the footer's shape, decided BEFORE the first page (translations phase 7) ----
+  // The footer is "[logo] Nightlight   <sentence>   .... Page i of n" on one line. The English sentence always leaves a wide gap before
+  // the page number, but a translated one may not, and text that runs into the page number is the one kind of overlap this model must
+  // never produce. So the sentence is MEASURED here, with the widest page number the file could have (two digits twice: this decision
+  // cannot wait for the page count, which is only known at the end, because the body's last line depends on it). If it fits, nothing
+  // changes (the English layout, op for op). If it does not, the sentence moves to its own line (or lines) ABOVE the rule, across the
+  // full width, and the body stops that much higher: nothing is shortened and nothing is dropped, because this is the "not a safety
+  // device" warning and it must print whole.
+  const generated = generatedDate(now, locale, timeZone, display);
+  const footerSentence = t('report.pdf.footer', { date: generated });
+  const footerWordX = left + (logo ? LOGO_FOOT + 5 : 0);
+  const footerSentenceX = footerWordX + measure('Nightlight', 8, true) + 8;
+  const widestPage = measure(t('report.pdf.page', { page: 99, pages: 99 }), 8);
+  const footerInline = footerSentenceX + measure(footerSentence, 8) + 12 <= right - widestPage;
+  const footerLines = footerInline ? [] : wrap(footerSentence, 8, false, width);
+  limit -= footerLines.length * lineHeight(8);
+
   // ---- first page: the branded header, whose report, which period ----
   newPage();
   // THE HEADER BAND (the one branded part of the page; the body below it is the same as it was before the logo). A full-width block in
@@ -247,48 +303,51 @@ export function buildReportPage(report, options = {}) {
 
   // ---- notices ----
   const figures = reportFigures(report);
-  const soFar = soFarText(report, kind, figures);
+  const soFar = soFarText(report, kind, figures, t);
   if (soFar) note(soFar);
-  if (figures.contextChanged) note(contextChangedText(kind));
+  if (figures.contextChanged) note(contextChangedText(kind, t));
 
   // ---- a typical night ----
   const { counted } = figures;
   if (figures.insufficient) {
-    heading('Not enough nights yet');
-    paragraph(insufficientText(kind, figures));
+    heading(t('sleepReport.notEnough'));
+    paragraph(insufficientText(kind, figures, t));
   } else {
-    heading('A typical night', 70);
+    heading(t('sleepReport.typical'), 70);
     // Three columns: the figure, its typical value, and how it changed since the period before (in words).
     const colValue = left + 150;
     const colChange = left + 310;
     need(20);
-    textOp('Figure', left, y + 9, 8.5, { gray: GRAY.soft });
-    textOp('Typical', colValue, y + 9, 8.5, { gray: GRAY.soft });
-    textOp('Change', colChange, y + 9, 8.5, { gray: GRAY.soft });
+    textOp(t('report.pdf.col.figure'), left, y + 9, 8.5, { gray: GRAY.soft });
+    textOp(t('report.pdf.col.typical'), colValue, y + 9, 8.5, { gray: GRAY.soft });
+    textOp(t('report.pdf.col.change'), colChange, y + 9, 8.5, { gray: GRAY.soft });
     y += 16;
     for (const { spec, figure, comparison } of figures.tiles) {
-      const text = figure?.ready ? typicalText(spec.key, figure.value) : null;
+      // The figure's name is wrapped to its own column: a longer word than English's must not run into the value beside it.
+      const labelLines = wrap(t(spec.labelKey), 10, false, colValue - left - 8);
+      const labelH = labelLines.length * lineHeight(10) + 8;
+      const text = figure?.ready ? typicalText(spec.key, figure.value, display, t) : null;
       if (text === null) {
         // Not ready: the words, never a dash or a zero, across the value and change columns.
-        const lines = wrap(notReadyWords(figure, counted), 10, false, right - colValue);
-        const h = Math.max(22, lines.length * lineHeight(10) + 8);
+        const lines = wrap(notReadyWords(figure, counted, t), 10, false, right - colValue);
+        const h = Math.max(22, lines.length * lineHeight(10) + 8, labelH);
         need(h);
-        textOp(spec.label, left, y + 15, 10);
+        labelLines.forEach((line, i) => textOp(line, left, y + 15 + i * lineHeight(10), 10));
         lines.forEach((line, i) => textOp(line, colValue, y + 15 + i * lineHeight(10), 10, { gray: GRAY.soft }));
         y += h;
         ops.push({ type: 'line', x1: left, y1: y, x2: right, y2: y, width: 0.5, gray: GRAY.hair });
         continue;
       }
       const band = spec.key === 'score' ? bandOfValue(figure.value) : null;
-      const bandText = band ? bandWord({ band }) : null;
-      const value = [text, spec.unit, bandText].filter(Boolean).join(' ');
-      const spread = spec.change === 'clock' ? spreadText(figure.spread) : null;
-      const change = changeText(spec.change, comparison).text;
+      const bandText = band ? bandWord({ band }, t) : null;
+      const value = [text, spec.unitKey ? t(spec.unitKey) : null, bandText].filter(Boolean).join(' ');
+      const spread = spec.change === 'clock' ? spreadText(figure.spread, t) : null;
+      const change = changeText(spec.change, comparison, t, display).text;
       const changeLines = wrap(change, 10, false, right - colChange);
       const spreadLines = spread ? wrap(spread, 8.5, false, right - colValue) : [];
-      const h = Math.max(22, 8 + Math.max(changeLines.length * lineHeight(10), lineHeight(10) + spreadLines.length * lineHeight(8.5)));
+      const h = Math.max(22, labelH, 8 + Math.max(changeLines.length * lineHeight(10), lineHeight(10) + spreadLines.length * lineHeight(8.5)));
       need(h);
-      textOp(spec.label, left, y + 15, 10);
+      labelLines.forEach((line, i) => textOp(line, left, y + 15 + i * lineHeight(10), 10));
       textOp(value, colValue, y + 15, 10, { bold: true });
       spreadLines.forEach((line, i) => textOp(line, colValue, y + 15 + (i + 1) * lineHeight(8.5), 8.5, { gray: GRAY.soft }));
       changeLines.forEach((line, i) => textOp(line, colChange, y + 15 + i * lineHeight(10), 10));
@@ -296,14 +355,14 @@ export function buildReportPage(report, options = {}) {
       ops.push({ type: 'line', x1: left, y1: y, x2: right, y2: y, width: 0.5, gray: GRAY.hair });
     }
     y += 4;
-    paragraph(comparedWithText(report, kind), { size: 8.5, gray: GRAY.soft, after: 8 });
+    paragraph(comparedWithText(report, kind, display, t), { size: 8.5, gray: GRAY.soft, after: 8 });
 
     // The two ends of the period, in the same columns.
-    for (const { night, label, value } of extremeRows(report.summary)) {
+    for (const { night, label, value } of extremeRows(report.summary, t)) {
       need(22);
       textOp(label, left, y + 15, 10);
       textOp(value, colValue, y + 15, 10, { bold: true });
-      textOp(formatDayKey(night.date, { weekday: 'short', day: 'numeric', month: 'short' }), colChange, y + 15, 10);
+      textOp(formatDayKey(night.date, { weekday: 'short', day: 'numeric', month: 'short' }, display), colChange, y + 15, 10);
       y += 22;
       ops.push({ type: 'line', x1: left, y1: y, x2: right, y2: y, width: 0.5, gray: GRAY.hair });
     }
@@ -311,13 +370,9 @@ export function buildReportPage(report, options = {}) {
   }
 
   // ---- night by night ----
-  const model = chartModel(report);
-  heading('Night by night', 3 * 17);
-  paragraph(
-    `${model.mode === 'score' ? 'Bar length is the sleep score, and each night says its band in words.' : 'Bar length is the time asleep.'}`
-    + ' An empty dashed mark is a night that did not count.',
-    { size: 8.5, gray: GRAY.soft },
-  );
+  const model = chartModel(report, t);
+  heading(t('sleepReport.nightByNight'), 3 * 17);
+  paragraph(t(BAR_HINT[model.mode]), { size: 8.5, gray: GRAY.soft });
   const colTrack = left + 104;
   const trackW = 170;
   const colText = colTrack + trackW + 10;
@@ -330,15 +385,16 @@ export function buildReportPage(report, options = {}) {
     } else {
       const parts = [];
       if (slot.kind === 'stub') parts.push(slot.words);
-      if (f.score !== null) parts.push(scoreLabel({ score: f.score, band: slot.band }));
-      if (f.asleep !== null) parts.push(`${model.mode === 'score' ? 'asleep ' : ''}${minutesText(f.asleep)}`);
-      if (f.wakes !== null) parts.push(plural(Math.round(f.wakes * 10) / 10, 'wake-up', 'wake-ups'));
-      words = parts.join(', ');
+      if (f.score !== null) parts.push(scoreLabel({ score: f.score, band: slot.band }, t));
+      // "asleep 10h 5m" beside a score (the figure then needs naming), the bare duration when time asleep IS what the bar shows.
+      if (f.asleep !== null) parts.push(model.mode === 'score' ? t('report.slot.asleep', { duration: minutesText(f.asleep, t) }) : minutesText(f.asleep, t));
+      if (f.wakes !== null) parts.push(wakeUpsText(f.wakes, t, display));
+      words = parts.join(t('report.separator'));
     }
     const lines = wrap(words, 9, false, right - colText);
     const h = Math.max(ROW, lines.length * lineHeight(9) + 5);
     need(h);
-    textOp(formatDayKey(slot.date, { weekday: 'short', day: 'numeric', month: 'short' }), left, y + 12, 9);
+    textOp(formatDayKey(slot.date, { weekday: 'short', day: 'numeric', month: 'short' }, display), left, y + 12, 9);
     if (slot.kind === 'bar') {
       const gray = slot.band ? BAND_GRAY[slot.band] ?? TIME_GRAY : TIME_GRAY;
       ops.push({ type: 'rect', x: colTrack, y: y + 3, width: Math.max(2, (slot.pct / 100) * trackW), height: 10, fill: gray, stroke: GRAY.text, strokeWidth: 0.5 });
@@ -351,7 +407,7 @@ export function buildReportPage(report, options = {}) {
     lines.forEach((line, i) => textOp(line, colText, y + 12 + i * lineHeight(9), 9, { gray: slot.kind === 'gap' ? GRAY.soft : GRAY.text }));
     y += h;
   }
-  const gaps = gapSummary(model.slots);
+  const gaps = gapSummary(model.slots, t);
   if (gaps) { y += 2; paragraph(gaps, { size: 8.5, gray: GRAY.soft, after: 4 }); }
 
   // ---- fell asleep and got up ----
@@ -359,11 +415,11 @@ export function buildReportPage(report, options = {}) {
   const has = (field) => nights.some((n) => Number.isFinite(n[field]));
   if (has('onset_clock') || has('wake_clock')) {
     // Keep with the heading its hint and the first chart (about 160 points), so the heading is never left alone at the foot of a page.
-    heading('Fell asleep and got up', 190);
-    paragraph(DRIFT_HINT, { size: 8.5, gray: GRAY.soft });
+    heading(t('reportCharts.drift.heading'), 190);
+    paragraph(driftHintText(t), { size: 8.5, gray: GRAY.soft });
     for (const chart of [
-      { title: 'Fell asleep', field: 'onset_clock', figure: report.summary.onset_clock },
-      { title: 'Got up', field: 'wake_clock', figure: report.summary.wake_clock },
+      { title: t('reportCharts.drift.fellAsleep'), field: 'onset_clock', figure: report.summary.onset_clock },
+      { title: t('reportCharts.drift.gotUp'), field: 'wake_clock', figure: report.summary.wake_clock },
     ]) {
       const dots = nights.map((n, i) => ({ i, value: n[chart.field] })).filter((p) => Number.isFinite(p.value));
       const typical = chart.figure?.ready && Number.isFinite(chart.figure.value) ? chart.figure : null;
@@ -371,25 +427,32 @@ export function buildReportPage(report, options = {}) {
       if (!domain) continue;
       const plotH = 96;
       const axisH = kind === 'month' ? 14 : 24;
-      need(16 + 12 + plotH + axisH + 8);
+      const spread = typical ? spreadText(typical.spread, t) : null;
+      // The same three sentences the page's charts use (one plural phrase each, on the number of nights drawn), so the screen and the
+      // PDF word a chart alike. WRAPPED, not one line: a longer language's sentence would run off the page. English is one line, as it was.
+      const desc = typical
+        ? (spread
+          ? t('reportCharts.drift.descTypicalSpread', { count: dots.length, time: clockText(typical.value, display) ?? '', spread })
+          : t('reportCharts.drift.descTypical', { count: dots.length, time: clockText(typical.value, display) ?? '' }))
+        : t('reportCharts.drift.descNoTypical', { count: dots.length });
+      const descLines = wrap(desc, 8.5, false, width);
+      // The room the chart needs grows with the extra lines of its description (none, for English).
+      const descExtra = (descLines.length - 1) * lineHeight(8.5);
+      need(16 + 12 + descExtra + plotH + axisH + 8);
       textOp(chart.title, left, y + 10, 10, { bold: true });
       y += 14;
-      const spread = typical ? spreadText(typical.spread) : null;
-      const desc = typical
-        ? `Typical time ${clockText(typical.value)}${spread ? `, ${spread}` : ''}. ${plural(dots.length, 'night', 'nights')} shown.`
-        : `${plural(dots.length, 'night', 'nights')} shown. Too few nights for a typical time.`;
-      textOp(desc, left, y + 8.5, 8.5, { gray: GRAY.soft });
-      y += 12;
+      descLines.forEach((line, i) => textOp(line, left, y + 8.5 + i * lineHeight(8.5), 8.5, { gray: GRAY.soft }));
+      y += 12 + descExtra;
       const px = left + 54;
       const plotW = right - px;
       const top = y + 4;
       const yOf = (v) => top + ((domain.hi - v) / (domain.hi - domain.lo)) * plotH;
       const xOf = (i) => px + ((i + 0.5) * plotW) / nights.length;
       const halfSpread = typical && Number.isFinite(typical.spread) ? typical.spread / 2 : 0;
-      for (const t of domain.ticks) {
-        ops.push({ type: 'line', x1: px, y1: yOf(t), x2: right, y2: yOf(t), width: 0.5, gray: GRAY.hair });
-        const label = clockText(t) ?? '';
-        textOp(label, px - 6 - measure(label, 8), yOf(t) + 3, 8, { gray: GRAY.soft });
+      for (const tick of domain.ticks) {
+        ops.push({ type: 'line', x1: px, y1: yOf(tick), x2: right, y2: yOf(tick), width: 0.5, gray: GRAY.hair });
+        const label = clockText(tick, display) ?? '';
+        textOp(label, px - 6 - measure(label, 8), yOf(tick) + 3, 8, { gray: GRAY.soft });
       }
       if (typical && halfSpread > 0) {
         ops.push({ type: 'rect', x: px, y: yOf(typical.value + halfSpread), width: plotW, height: yOf(typical.value - halfSpread) - yOf(typical.value + halfSpread), fill: GRAY.band });
@@ -398,7 +461,7 @@ export function buildReportPage(report, options = {}) {
       for (const p of dots) ops.push({ type: 'circle', x: xOf(p.i), y: yOf(p.value), r: 3.2, fill: GRAY.soft, stroke: GRAY.text, strokeWidth: 0.75 });
       // The dates under the plot, the same labels the bars carry (a week: weekday and day; a month: the 1st and every fifth day).
       nights.forEach((n, i) => {
-        const label = slotLabel(kind, n.date, i);
+        const label = slotLabel(kind, n.date, i, display);
         if (!label) return;
         textOp(label.top, xOf(i) - measure(label.top, 7) / 2, top + plotH + 10, 7, { gray: GRAY.soft });
         if (label.bottom) textOp(label.bottom, xOf(i) - measure(label.bottom, 7) / 2, top + plotH + 19, 7, { gray: GRAY.soft });
@@ -409,33 +472,44 @@ export function buildReportPage(report, options = {}) {
 
   // ---- the one-line caveat ----
   y += 4;
-  paragraph(ESTIMATE_NOTE, { size: 8.5, gray: GRAY.soft, after: 0 });
+  paragraph(estimateNoteText(t), { size: 8.5, gray: GRAY.soft, after: 0 });
 
   // ---- footers, last, because only now is the page count known ----
-  const generated = generatedDate(now, locale, timeZone);
+  // (`generated`, the sentence and whether it fits on the line were decided before the first page: see "the footer's shape".)
   pages.forEach((page, i) => {
     const base = H - MARGIN;
     page.ops.push({ type: 'line', x1: left, y1: base - 14, x2: right, y2: base - 14, width: 0.5, gray: GRAY.rule });
-    // The small logo and the word "Nightlight" at the left of every page, then the existing sentence (the date and "not a safety
-    // device" are unchanged). The logo is 12 points, bottom edge on the footer's own foot, so it clears the rule above it.
-    let footX = left;
-    if (logo) { page.ops.push({ type: 'image', name: 'logo', x: left, y: base - LOGO_FOOT, size: LOGO_FOOT, radius: LOGO_FOOT * 0.25 }); footX += LOGO_FOOT + 5; }
-    page.ops.push({ type: 'text', x: footX, y: base - 3, text: 'Nightlight', size: 8, bold: true, gray: GRAY.text });
-    footX += measure('Nightlight', 8, true) + 8;
-    page.ops.push({ type: 'text', x: footX, y: base - 3, text: `Generated ${generated}. Nightlight is not a safety device.`, size: 8, bold: false, gray: GRAY.soft });
-    const pageText = `Page ${i + 1} of ${pages.length}`;
+    // The small logo and the word "Nightlight" at the left of every page, then the sentence (the date and "not a safety device").
+    // The logo is 12 points, bottom edge on the footer's own foot, so it clears the rule above it.
+    if (logo) page.ops.push({ type: 'image', name: 'logo', x: left, y: base - LOGO_FOOT, size: LOGO_FOOT, radius: LOGO_FOOT * 0.25 });
+    page.ops.push({ type: 'text', x: footerWordX, y: base - 3, text: 'Nightlight', size: 8, bold: true, gray: GRAY.text });
+    if (footerInline) {
+      page.ops.push({ type: 'text', x: footerSentenceX, y: base - 3, text: footerSentence, size: 8, bold: false, gray: GRAY.soft });
+    } else {
+      // Above the rule, the last line's baseline 4 points over it (the rule is at base - 14, so the line sits in the 16 points the
+      // body leaves free, plus whatever `limit` was lowered by for a second line).
+      footerLines.forEach((line, j) => page.ops.push({
+        type: 'text', x: left, y: base - 18 - (footerLines.length - 1 - j) * lineHeight(8), text: line, size: 8, bold: false, gray: GRAY.soft,
+      }));
+    }
+    const pageText = t('report.pdf.page', { page: i + 1, pages: pages.length });
     page.ops.push({ type: 'text', x: right - measure(pageText, 8), y: base - 3, text: pageText, size: 8, bold: false, gray: GRAY.soft });
   });
 
   return { title, page: { paper: paper.paper, width: W, height: H }, pages };
 }
 
-// The footer's date in the household's own timezone and the viewer's own format ("29 Nov 2026"). A locale or zone the runtime cannot
-// use falls back (the home zone to UTC, the format to the runtime's default) rather than failing the whole file over a footer.
-export function generatedDate(now, locale, timeZone) {
+// The footer's date in the household's own timezone, in the language the PDF is made in ("29 Nov 2026", "29 nov. 2026"). The month's
+// name follows `display` when it names a language of its own; with no display, or the English one (`[]`, the viewer's own locale),
+// it follows `locale`, the browser's, exactly as before translations (so an English PDF prints what it always printed, in any
+// browser). A locale or zone the runtime cannot use falls back (the home zone to UTC, the format to the runtime's default) rather
+// than failing the whole file over a footer.
+export function generatedDate(now, locale, timeZone, display) {
   const opts = { day: 'numeric', month: 'short', year: 'numeric', timeZone: resolveZone(timeZone) };
+  const own = display?.locale;
+  const named = Array.isArray(own) ? own.length > 0 : Boolean(own);
   try {
-    return new Intl.DateTimeFormat(locale || [], opts).format(now);
+    return new Intl.DateTimeFormat(named ? own : (locale || []), opts).format(now);
   } catch {
     return new Intl.DateTimeFormat([], opts).format(now);
   }

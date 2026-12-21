@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { ArrowDown, ArrowRight, ArrowUp, ChevronLeft, ChevronRight, Download, Minus, Moon } from 'lucide-react';
 import { api } from '../lib/api.js';
@@ -9,13 +9,13 @@ import LoadFailed from '../components/LoadFailed.jsx';
 import NavRow from '../components/NavRow.jsx';
 import { DriftCard, NightBars } from '../components/ReportCharts.jsx';
 import { bandOfValue, bandWord } from '../lib/sleepScoreText.js';
-import { useT } from '../lib/I18nContext.jsx';
-import { tk } from '../lib/i18n.js';
+import { useLanguage, useT } from '../lib/I18nContext.jsx';
+import { ENGLISH, createTranslator, tk } from '../lib/i18n.js';
 import { fromServer, messageText } from '../lib/i18nParts.jsx';
 import { formatDayKey } from '../lib/homeTime.js';
 import { reportPdfFileName, saveBlobDownload } from '../lib/saveBlobDownload.js';
 import {
-  ESTIMATE_NOTE, comparedWithText, contextChangedText, extremeRows, insufficientText, isReportShape, notReadyWords,
+  comparedWithText, contextChangedText, estimateNoteText, extremeRows, insufficientText, isReportShape, notReadyWords,
   canGoNext, canGoPrevious, changeText, chartModel, gapSummary, localeWeekStart, nextPeriodDate, periodTitle, periodWord,
   previousPeriodDate, readReportParams, reportApiPath, reportFigures, reportQuery, soFarText, spreadText, typicalText,
 } from '../lib/reportFormat.js';
@@ -39,13 +39,12 @@ import {
 // same helpers as this page (lib/reportFormat.js), laid out by lib/reportLayout.js and drawn by lib/reportPdf.js. THE PDF LIBRARY IS
 // IMPORTED ON THE FIRST CLICK, never with this page (see downloadPdf): most visits to this page never download one.
 
-// Words (#1282, phase 2d-2): this page's own phrases (the controls, the headings, the empty and failed states, the chart hint) read from
-// the word files (`sleepReport.*`); a message held in state is a KEY or `{ text }`, resolved where it is drawn. LEFT ENGLISH on purpose,
-// because lib/reportFormat.js builds them and the PDF report shares them, so they move together with the PDF in phase 7: the period's
-// title ("Nov 2 – 8"), each tile's label and unit and its change line, the "so far" / "context changed" / "not enough nights" notes,
-// the sentence under the tiles, the line about nights that did not count, the best and worst night rows, the estimate note, and what
-// `LoadFailed` says around its `what` (phase 2g). Dates, durations and figures are formatting (phase 3). The words of the PDF file
-// itself, and the note the phone app returns after saving it (lib/saveBlobDownload.js, native: phase 8), are English too.
+// Words (#1282, phase 2d-2 and 7): this page's own phrases (the controls, the headings, the empty and failed states, the chart hint) read
+// from the word files (`sleepReport.*`), and so do the sentences lib/reportFormat.js builds and the PDF report shares (`report.*`): the
+// period's title ("Nov 2 – 8"), each tile's label and unit and its change line, the "so far" / "context changed" / "not enough nights"
+// notes, the sentence under the tiles, the line about nights that did not count, the best and worst night rows and the estimate note.
+// A message held in state is a KEY or `{ text }`, resolved where it is drawn. Dates, durations and figures are formatting (phase 3).
+// The note the phone app returns after saving the PDF (lib/saveBlobDownload.js, native) stays English until phase 8; it is shown as it came.
 const KIND_BUTTONS = [{ kind: 'week', labelKey: tk('sleepReport.kind.week') }, { kind: 'month', labelKey: tk('sleepReport.kind.month') }];
 
 const TREND_ICON = { up: ArrowUp, down: ArrowDown, steady: ArrowRight, none: Minus };
@@ -54,9 +53,17 @@ const TREND_ICON = { up: ArrowUp, down: ArrowDown, steady: ArrowRight, none: Min
 // message (an app too old to export files, no room on the device), so the two are told apart. A KEY (never the sentence): it is held
 // in state until the person leaves the period, and a language that arrives meanwhile must reach it.
 const MAKE_FAILED = { key: tk('sleepReport.pdf.makeFailed') };
+// Shown beside a successful save when the PDF was made in English because the app's language is not one the PDF font can print (the
+// registry's `pdf: false`, docs/translating.md). A KEY, for the same reason as MAKE_FAILED, and in the APP's language: the person reads
+// this note in the language they chose, and the file is in English.
+const ENGLISH_ONLY = { key: tk('sleepReport.pdf.englishOnly') };
+// The words and dates of an English PDF, for a language the PDF cannot print. Built once: a translator holds no state.
+const ENGLISH_T = createTranslator(ENGLISH);
 
 export default function SleepReport() {
   const t = useT();
+  // Which language the app is in, and the registry it came from (the provider's own list), for the PDF's `pdf` flag (see downloadPdf).
+  const { language, languages } = useLanguage();
   const { id } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const { kids } = useCameras();
@@ -96,16 +103,18 @@ export default function SleepReport() {
 
   // The PDF button. `busy` while it is being made and saved, `error` the sentence to show when it failed, `note` the quiet line a
   // phone needs because a save there has no download bar ("Saved to your Downloads folder."; a browser says nothing, see
-  // saveBlobDownload). A MOUNTED FLAG: the PDF takes a moment on first use (the library is fetched) and the person can leave the page
-  // meanwhile, and a state update on a page that has gone would be a leak, not a message anyone could read.
-  const [pdf, setPdf] = useState({ busy: false, error: '', note: '' });
+  // saveBlobDownload), and `also` the line that says the file is in English although the app is not (see downloadPdf). `note` and `also`
+  // are two lines of one status paragraph: each arrives with the save and neither replaces the other. A MOUNTED FLAG: the PDF takes a
+  // moment on first use (the library is fetched) and the person can leave the page meanwhile, and a state update on a page that has
+  // gone would be a leak, not a message anyone could read.
+  const [pdf, setPdf] = useState({ busy: false, error: '', note: '', also: '' });
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   // The period on screen NOW, for a download that finishes later (see `finish`).
   const keyRef = useRef(key);
   useEffect(() => { keyRef.current = key; }, [key]);
   // A message belongs to the period it was about: moving to another period (or a retry) clears it. Not while a PDF is being made.
-  useEffect(() => { setPdf((p) => (p.busy || (!p.error && !p.note) ? p : { busy: false, error: '', note: '' })); }, [key]);
+  useEffect(() => { setPdf((p) => (p.busy || (!p.error && !p.note && !p.also) ? p : { busy: false, error: '', note: '', also: '' })); }, [key]);
 
   async function downloadPdf() {
     // Captured now: the person may step to another period while the file is being made, and the file must be the one they asked for.
@@ -113,31 +122,42 @@ export default function SleepReport() {
     if (!shown || pdf.busy) return;
     const shownKind = kind;
     const startedFor = key;
+    // WHICH LANGUAGE THE PDF IS IN (translations phase 7). The registry says whether the PDF font can print the app's language: `pdf: true`
+    // and the file is made with the words and dates this page is showing; `pdf: false`, or a language the registry does not list (a stale
+    // code: never guess), and it is made in English throughout, with a note after the save. A MIXTURE is the failure this avoids: a French
+    // heading over English sentences, or French month names in a file that says it is English.
+    const inAppLanguage = languages.find((e) => e.code === language)?.pdf === true;
+    // `{ ...display, locale: 'en' }` and NOT ENGLISH_DISPLAY: ENGLISH_DISPLAY's locale is `[]`, "the browser's own", so a French browser
+    // would still print French month and weekday names in an "English" file. Spreading `display` keeps the person's own 12 or 24 hour
+    // clock (the clock form stays on the browser, docs/translating.md); only the language of the NAMES is forced. The paper size is not
+    // part of this: it stays on `locale: navigator.language`.
+    const pdfWords = inAppLanguage ? { t, display } : { t: ENGLISH_T, display: { ...display, locale: 'en' } };
     // A RESULT BELONGS TO THE PERIOD IT STARTED FOR. A save in the phone app can finish after the person has moved to another period;
     // its "Saved" line or its error would then sit under a period it is not about. It is dropped quietly instead (the file was still
     // saved, which is what the person asked for).
     const finish = (result) => {
       if (!mounted.current) return;
-      setPdf(keyRef.current === startedFor ? result : { busy: false, error: '', note: '' });
+      setPdf(keyRef.current === startedFor ? result : { busy: false, error: '', note: '', also: '' });
     };
-    setPdf({ busy: true, error: '', note: '' });
+    setPdf({ busy: true, error: '', note: '', also: '' });
     let bytes;
     try {
       // ⚠️ DYNAMIC IMPORT, NOT A STATIC ONE. pdf-lib is about 430 kB (about 180 kB gzipped, measured on the build) and only a person pressing this button
       // needs it; a static import would put it in this page's chunk and every visit would pay for it (the same reason hls.js is
       // imported only by the player that needs it, docs/architecture.md "What is in the first download").
       const { reportPdfBytes } = await import('../lib/reportPdf.js');
-      bytes = await reportPdfBytes(shown, { childName: kid?.name, kind: shownKind, locale: navigator.language, now: new Date(), timeZone: zone });
+      bytes = await reportPdfBytes(shown, { childName: kid?.name, kind: shownKind, locale: navigator.language, now: new Date(), timeZone: zone, ...pdfWords });
     } catch {
-      finish({ busy: false, error: MAKE_FAILED, note: '' });
+      finish({ busy: false, error: MAKE_FAILED, note: '', also: '' });
       return;
     }
     try {
       const note = await saveBlobDownload(reportPdfFileName({ childName: kid?.name, kind: shownKind, from: shown.period.from }), bytes, 'application/pdf');
-      // The note is the phone app's own English sentence (lib/saveBlobDownload.js: native, phase 8), shown as it came ({ text }).
-      finish({ busy: false, error: '', note: fromServer(note) });
+      // The note is the phone app's own English sentence (lib/saveBlobDownload.js: native, phase 8), shown as it came ({ text }). The
+      // English-only line (`also`) is shown only after a SAVE that worked, and beside the note, never instead of it.
+      finish({ busy: false, error: '', note: fromServer(note), also: inAppLanguage ? '' : ENGLISH_ONLY });
     } catch (err) {
-      finish({ busy: false, error: fromServer(err?.message) || { key: tk('sleepReport.pdf.saveFailed') }, note: '' });
+      finish({ busy: false, error: fromServer(err?.message) || { key: tk('sleepReport.pdf.saveFailed') }, note: '', also: '' });
     }
   }
 
@@ -171,14 +191,20 @@ export default function SleepReport() {
               </div>
             </div>
             {pdf.error && <p className="report-note" role="alert">{messageText(t, pdf.error)}</p>}
-            {pdf.note && <p className="report-note" role="status">{messageText(t, pdf.note)}</p>}
+            {(pdf.note || pdf.also) && (
+              <p className="report-note" role="status">
+                {[pdf.note, pdf.also].filter(Boolean).map((message, i) => (
+                  <Fragment key={i}>{i > 0 && <br />}{messageText(t, message)}</Fragment>
+                ))}
+              </p>
+            )}
             <div className="report-nav">
               <button type="button" className="report-nav__btn" aria-label={word === 'month' ? t('sleepReport.prev.month') : t('sleepReport.prev.week')} disabled={!prevOk}
                 onClick={() => go(reportQuery(kind, previousPeriodDate(report.period)))}>
                 <ChevronLeft size={20} aria-hidden="true" />
               </button>
               <h2 className="report-nav__title" aria-live="polite">
-                {report ? periodTitle(kind, report.period.from, report.period.to, display) : (loading ? t('sleepReport.loading') : '')}
+                {report ? periodTitle(kind, report.period.from, report.period.to, display, t) : (loading ? t('sleepReport.loading') : '')}
               </h2>
               <button type="button" className="report-nav__btn" aria-label={word === 'month' ? t('sleepReport.next.month') : t('sleepReport.next.week')} disabled={!nextOk}
                 onClick={() => go(reportQuery(kind, nextPeriodDate(report.period)))}>
@@ -190,7 +216,7 @@ export default function SleepReport() {
 
         {/* Loading, failed and empty are three different screens (docs/design-language.md, #375): none of them stands in for another. */}
         {loading && <div className="card"><div className="empty-state" role="status">{t('sleepReport.loadingReport')}</div></div>}
-        {current?.error && <LoadFailed what="this report" error={messageText(t, current.error)} onRetry={() => setRetry((n) => n + 1)} />}
+        {current?.error && <LoadFailed whatKey={tk('sleepReport.thisReport')} error={messageText(t, current.error)} onRetry={() => setRetry((n) => n + 1)} />}
         {empty && <EmptyReport />}
         {report && !empty && <ReportBody report={report} kind={kind} childId={id} />}
       </main>
@@ -216,27 +242,29 @@ function ReportBody({ report, kind, childId }) {
   const t = useT();
   const display = useDisplay();
   const { summary, nights } = report;
-  const model = useMemo(() => chartModel(report), [report]);
-  const gaps = gapSummary(model.slots);
+  // `t` is in the dependencies: the slots hold words (a gap's reason, a stub's), and a language that finishes loading after the first
+  // render must reach them.
+  const model = useMemo(() => chartModel(report, t), [report, t]);
+  const gaps = gapSummary(model.slots, t);
   // The figures, the "not enough nights" test and the sentences are worked out in lib/reportFormat.js, shared with the PDF
   // (lib/reportLayout.js), so the two cannot word the same report differently.
   const figures = reportFigures(report);
   const { tiles, insufficient, counted } = figures;
-  const soFar = soFarText(report, kind, figures);
+  const soFar = soFarText(report, kind, figures, t);
 
   return (
     <>
       {soFar && <p className="report-note" role="status">{soFar}</p>}
-      {figures.contextChanged && <p className="report-note">{contextChangedText(kind)}</p>}
+      {figures.contextChanged && <p className="report-note">{contextChangedText(kind, t)}</p>}
 
-      {insufficient ? <Insufficient text={insufficientText(kind, figures)} /> : (
+      {insufficient ? <Insufficient text={insufficientText(kind, figures, t)} /> : (
         <>
           <section aria-labelledby="report-typical-h">
             <h2 className="section-title" id="report-typical-h">{t('sleepReport.typical')}</h2>
             <dl className="report-tiles">
               {tiles.map((tile) => <Tile key={tile.spec.key} spec={tile.spec} figure={tile.figure} comparison={tile.comparison} counted={counted} />)}
             </dl>
-            <p className="report-hint">{comparedWithText(report, kind, display)}</p>
+            <p className="report-hint">{comparedWithText(report, kind, display, t)}</p>
           </section>
           <Extremes summary={summary} childId={childId} />
         </>
@@ -255,7 +283,7 @@ function ReportBody({ report, kind, childId }) {
       <DriftCard nights={nights} summary={summary} />
 
       <div className="report-est">
-        <Moon size={13} aria-hidden="true" /> {ESTIMATE_NOTE}
+        <Moon size={13} aria-hidden="true" /> {estimateNoteText(t)}
       </div>
     </>
   );
@@ -280,24 +308,24 @@ function Tile({ spec, figure, comparison, counted }) {
   if (text === null) {
     return (
       <div className="report-tile">
-        <dt className="report-tile__label">{spec.label}</dt>
-        <dd className="report-tile__value report-tile__value--none">{notReadyWords(figure, counted)}</dd>
+        <dt className="report-tile__label">{t(spec.labelKey)}</dt>
+        <dd className="report-tile__value report-tile__value--none">{notReadyWords(figure, counted, t)}</dd>
       </div>
     );
   }
-  const change = changeText(spec.change, comparison);
+  const change = changeText(spec.change, comparison, t, display);
   const Arrow = TREND_ICON[change.trend] || Minus;
   const isScore = spec.key === 'score';
   const band = isScore ? bandOfValue(figure.value) : null;
   const wordForBand = band ? bandWord({ band }, t) : null;
-  const spread = spec.change === 'clock' ? spreadText(figure.spread) : null;
+  const spread = spec.change === 'clock' ? spreadText(figure.spread, t) : null;
   return (
     <div className="report-tile">
-      <dt className="report-tile__label">{spec.label}</dt>
+      <dt className="report-tile__label">{t(spec.labelKey)}</dt>
       <dd className="report-tile__value">
         {band && <span className={`report-tile__mark report-tile__mark--${band}`} aria-hidden="true" />}
         <span className="report-tile__num">{text}</span>
-        {spec.unit && <span className="report-tile__unit">{spec.unit}</span>}
+        {spec.unitKey && <span className="report-tile__unit">{t(spec.unitKey)}</span>}
         {wordForBand && <span className="report-tile__unit">{wordForBand}</span>}
       </dd>
       {spread && <dd className="report-tile__sub">{spread}</dd>}

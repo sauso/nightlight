@@ -21,6 +21,11 @@ import { buildReportPage } from './reportLayout.js';
 // toWinAnsi() cleans every string first: a character it cannot print becomes '?'. That is a known limit, stated in docs/sleep-tracking.md
 // ("Download as PDF"): such a name prints as question marks. Embedding a full Unicode font would fix it at a cost of about a megabyte
 // per script; it was judged not worth it for a first version.
+// THE SAME LIMIT DECIDES WHICH LANGUAGES GET A PDF IN THEIR OWN WORDS (translations phase 7): the registry's `pdf` flag. A language whose
+// phrases are all WinAnsi (French, Spanish, German ...) is `pdf: true` and its PDF is in it; one that is not (Polish needs letters
+// WinAnsi lacks, Greek, Cyrillic, Arabic, Chinese ...) is `pdf: false` and its PDF is made in English, with a note. A guard test renders
+// the report in every `pdf: true` language and fails if any letter would print as '?', so a language cannot be marked `true` by mistake.
+// A child's NAME is data and can still be anything: it prints as '?' wherever Helvetica cannot spell it, in any language.
 
 // What WinAnsi holds: printable ASCII, the Latin-1 block from the no-break space up (U+00A0 to U+00FF), and these 27 characters that
 // Windows-1252 puts in the slots Latin-1 leaves for control codes. test/reportPdf.test.js checks this set against pdf-lib's own list for
@@ -50,7 +55,11 @@ const INVISIBLE = [[0x200b, 0x200f], [0x202a, 0x202e], [0x2060, 0x2064], [0x2066
 const CONTROLS = [[0x00, 0x1f], [0x7f, 0x9f], [0x2028, 0x2029]];
 const within = (cp, ranges) => ranges.some(([first, last]) => cp >= first && cp <= last);
 
-export function toWinAnsi(text) {
+// `lost`, when given, is an array that collects every character the function REPLACED with '?' (not a '?' that was already in the text).
+// It exists for the guard that every language marked `pdf: true` in the registry can be printed (test/reportPdfLanguage.test.jsx): the
+// guard must tell "this phrase has a letter Helvetica cannot print" from "this phrase has a question mark", and only the function that
+// does the replacing knows which it was, so the answer comes from here and not from a second copy of the rules.
+export function toWinAnsi(text, lost = null) {
   // Composed form first, so "e" + a combining accent is the single letter WinAnsi has, not an "e" and a '?'.
   // By code point, so one emoji (two UTF-16 units) is one '?' and not two.
   let out = '';
@@ -59,7 +68,8 @@ export function toWinAnsi(text) {
     if (within(cp, INVISIBLE)) continue;
     if (within(cp, SPACE_LIKE) || within(cp, CONTROLS)) out += ' ';
     else if (within(cp, HYPHEN_LIKE)) out += '-';
-    else out += WIN_ANSI.has(cp) ? ch : '?';
+    else if (WIN_ANSI.has(cp)) out += ch;
+    else { out += '?'; if (lost) lost.push(ch); }
   }
   return out;
 }
@@ -128,8 +138,10 @@ function drawRoundedImage(page, image, { x, y, size, radius }) {
 
 // ---- the writer ---------------------------------------------------------------------------------------------------------------
 
-// The report as the bytes of a PDF (a Uint8Array). `options` are buildReportPage's (childName, kind, locale, now, timeZone); the paper
-// size comes from the locale, see paperForLocale in reportLayout.js. Throws only if pdf-lib itself fails; text can never be the cause.
+// The report as the bytes of a PDF (a Uint8Array). `options` are buildReportPage's (childName, kind, locale, now, timeZone, and `t` and
+// `display`: the language the words and dates are in, English when absent); the paper size comes from the locale, see paperForLocale in
+// reportLayout.js. The language is the caller's decision (pages/SleepReport.jsx): this file draws what the model says, in WinAnsi.
+// Throws only if pdf-lib itself fails; text can never be the cause.
 export async function reportPdfBytes(report, options = {}) {
   const now = options.now ?? new Date();
   // updateMetadata false: pdf-lib would otherwise stamp its own name and the current time as Producer and dates. The file says it was
