@@ -1805,14 +1805,14 @@
   "report.slot.name": "{lead}, {details}",
   "report.slot.score": "score {score}",
   "report.soFar.month": {
-    "one": "Jusqu’ici : {counted} nuit sur {count}. Ce mois n’est pas terminé, et les chiffres peuvent encore changer.",
-    "many": "Jusqu’ici : {counted} nuits sur {count} de nuits. Ce mois n’est pas terminé, et les chiffres peuvent encore changer.",
-    "other": "Jusqu’ici : {counted} nuits sur {count}. Ce mois n’est pas terminé, et les chiffres peuvent encore changer."
+    "one": "Jusqu’ici : {counted} sur {count} nuit. Ce mois n’est pas terminé, et les chiffres peuvent encore changer.",
+    "many": "Jusqu’ici : {counted} sur {count} de nuits. Ce mois n’est pas terminé, et les chiffres peuvent encore changer.",
+    "other": "Jusqu’ici : {counted} sur {count} nuits. Ce mois n’est pas terminé, et les chiffres peuvent encore changer."
   },
   "report.soFar.week": {
-    "one": "Jusqu’ici : {counted} nuit sur {count}. Cette semaine n’est pas terminée, et les chiffres peuvent encore changer.",
-    "many": "Jusqu’ici : {counted} nuits sur {count} de nuits. Cette semaine n’est pas terminée, et les chiffres peuvent encore changer.",
-    "other": "Jusqu’ici : {counted} nuits sur {count}. Cette semaine n’est pas terminée, et les chiffres peuvent encore changer."
+    "one": "Jusqu’ici : {counted} sur {count} nuit. Cette semaine n’est pas terminée, et les chiffres peuvent encore changer.",
+    "many": "Jusqu’ici : {counted} sur {count} de nuits. Cette semaine n’est pas terminée, et les chiffres peuvent encore changer.",
+    "other": "Jusqu’ici : {counted} sur {count} nuits. Cette semaine n’est pas terminée, et les chiffres peuvent encore changer."
   },
   "report.soFarNone.month": "Jusqu’ici : aucune nuit n’est encore terminée ce mois-ci.",
   "report.soFarNone.week": "Jusqu’ici : aucune nuit n’est encore terminée cette semaine.",
