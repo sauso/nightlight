@@ -10,6 +10,12 @@ import { isNativeApp, hasFileExport, saveBlobToDownloads } from './nativeBridge.
 // An old installed app (running this newer web UI, which loads live from the server) may predate the file-export plugins: say so
 // plainly instead of a mystery "couldn't save". Shared with saveTextDownload.
 export const UPDATE_APP_MESSAGE = 'This version of the app can’t export files. Update to the latest app version and try again.';
+// The other two sentences saveBlobDownload hands back. Exported, with UPDATE_APP_MESSAGE, because they are a CONTRACT with the caller (SleepReport,
+// the same shape as SettingsEsphome's DOWNLOAD_COPY): this function stays English and does not know the app's language, and the caller
+// recognises a sentence it knows and swaps in a word-file key (translations phase 8a, #1282). Reword one here and the caller's table must
+// follow, or the sentence shows in English under a French page; phoneStringsWords.test.jsx fails on that.
+export const SAVED_MESSAGE = 'Saved. Look in your Downloads folder, or in the share sheet if one opened.';
+export const SAVE_FAILED_MESSAGE = "Couldn't save the file on this device.";
 
 // A normal browser download: a Blob behind an object URL and a hidden anchor. The URL is revoked a second after the click (revoking
 // at once can cancel the download in some browsers; never revoking would hold the whole file in memory until the tab closes).
@@ -29,15 +35,18 @@ export function browserDownload(filename, blob) {
 }
 
 // `data` is a Blob or the bytes of one (a Uint8Array, which is what the PDF writer returns).
-export async function saveBlobDownload(filename, data, mimeType) {
+// `t` is OPTIONAL and used for one thing only: the share sheet's title, which the native shell shows and this function can word in the
+// app's language when the caller hands over its translator. The returned and thrown messages stay the English sentences above (see there).
+export async function saveBlobDownload(filename, data, mimeType, t) {
   const blob = data instanceof Blob ? data : new Blob([data], { type: mimeType });
   if (isNativeApp()) {
     if (!hasFileExport()) throw new Error(UPDATE_APP_MESSAGE);
     // saveBlobToDownloads tries the Downloads folder first and the share sheet second, and answers only "handled" or not, so the
     // message cannot say which one happened; it names both.
     // The share-sheet fallback is titled for the file, not for a clip (the bridge's default is the clip player's own wording).
-    if (await saveBlobToDownloads(filename, blob, mimeType, 'Save or share report')) return 'Saved. Look in your Downloads folder, or in the share sheet if one opened.';
-    throw new Error("Couldn't save the file on this device.");
+    const shareTitle = t ? t('nativeApp.shareTitle.report') : 'Save or share report';
+    if (await saveBlobToDownloads(filename, blob, mimeType, shareTitle)) return SAVED_MESSAGE;
+    throw new Error(SAVE_FAILED_MESSAGE);
   }
   browserDownload(filename, blob);
   return '';

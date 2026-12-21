@@ -52,7 +52,7 @@ export default function DiagnosticsCard({ title }) {
         // GitHub issue. If that fails (e.g. older Android), fall back to the OS share sheet.
         if (await saveToDownloads(filename, text, 'application/json')) {
           msg = { key: tk('diagnostics.savedDownloads') };
-        } else if (await saveTextFile(filename, text)) {
+        } else if (await saveTextFile(filename, text, t('nativeApp.shareTitle.diagnostics'))) {
           msg = { key: tk('diagnostics.shared') };
         } else {
           throw { key: tk('diagnostics.error.saveDevice') };

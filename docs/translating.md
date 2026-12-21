@@ -166,7 +166,13 @@ drag-to-reorder announcements and the empty states), the two video players' own 
 - **The names of two standards** ("ONVIF", "PTZ") on a camera card, like the app's own name, are not translated.
 - **Units are left as they are**: the "°C", "°F" and "%" on a tile's temperature and humidity chips, and the recording timer. The temperature's
   decimal separator follows the language ("21,5°C"). The time a silence ends follows the language. A sentence around one takes it as a value.
-- **The native app's own prompts** (the background-audio notification, the permission dialogs) are the native app's.
+- **A few texts the web part sends to the phone app follow the app's language:** the note after saving a PDF report and its
+  failure messages, the share-sheet titles for a report, a clip and the diagnostics, the notification's "Multiple Cameras"
+  and the lock screen's "Camera" and "Multiple Cameras" (`nativeApp.*` in the word files). **The phone app's own texts**
+  (its dialogs, the rest of the background-audio notification and the permission prompts) are worded by the phone app,
+  follow the **phone's** language, and arrive with the phone-app parts of this work. Two more stay English on purpose: the
+  share-sheet title of the ESPHome readings export, and the messages the phone app returns to the web part when a call
+  fails, which the web part matches by their English text.
 
 ## What the children and alert screens do not translate yet
 
@@ -236,9 +242,8 @@ and its dialog, "Update past nights", the report link and the "Protected" badge 
 - **The night summary's sentences are translated** (the headline and the short lines under the score), see "How the night
   summary is translated". The timelapse card on the night page is translated.
 - **The weekly and monthly report and its PDF are translated** (the figures and notes under the tiles, the slot names in
-  the charts, the PDF's headings and footer), see "How the report and the PDF are translated". The note the phone app
-  shows after saving the PDF ("Saved. Look in your Downloads folder...") is the app's own and stays English until the
-  native prompts are done.
+  the charts, the PDF's headings and footer), see "How the report and the PDF are translated". The note shown after
+  saving the PDF in the phone app ("Saved. Look in your Downloads folder...") follows the app's language too.
 - **The clip and picture viewers' buttons**, the "couldn't load this night" notice, the back button, the dialog's close
   button and the "unsaved changes" line read the word files. The load notice's noun "this night" is still English from
   its caller. Their titles on this page ("Wake-up", "Bed transition") are translated. The protect and unprotect buttons
@@ -437,6 +442,10 @@ numbers and "(continued)" line are `report.pdf.*`. `en.json` is the reference, a
   another language, and the page adds a note, in the app's language, beside the phone app's own save message: "The PDF is
   in English, because its font cannot print this language" (`sleepReport.pdf.englishOnly`). The note is not shown when
   the save failed. A mixture, such as a French heading over English sentences, is the failure this avoids.
+- **The phone app's save note and failures are in the app's language** (`nativeApp.saved.downloadsOrShare`,
+  `nativeApp.saveFailed`, `nativeApp.updateApp`), and so is the share-sheet title if the phone offers one. The save
+  function itself still answers in English; the page recognises those three sentences and shows the words instead.
+  Any other message is shown as it arrived.
 - **What stays the browser's, not the language's:** the 12 or 24 hour clock (as on screen), the paper size (US Letter for
   the browser regions listed in `lib/reportLayout.js`, else A4) and the first day of the week. The footer's date is in the
   household's timezone.
@@ -478,7 +487,7 @@ dialogs and media controls read the word files so far. Server error messages are
 phrases (with the few exceptions under "How a server message is translated"), and notification text through the
 server's own word files (see "How notification text is translated"), and the night summary's sentences through the
 `summary.*` phrases (see "How the night summary is translated"), and the weekly and monthly report and its PDF through the
-`report.*` phrases (see "How the report and the PDF are translated"). Native prompts remain English. A shared load notice may include an English noun supplied by its caller.
+`report.*` phrases (see "How the report and the PDF are translated"). The few texts the web part sends to the phone app follow the app's language (`nativeApp.*`); the phone app's own prompts follow the phone's language and are not translated yet. A shared load notice may include an English noun supplied by its caller.
 Adding a language is:
 
 1. Copy `frontend/src/locales/en.json` to `frontend/src/locales/<code>.json` and translate the phrases. Keep every

@@ -13,7 +13,7 @@ import { useLanguage, useT } from '../lib/I18nContext.jsx';
 import { ENGLISH, createTranslator, tk } from '../lib/i18n.js';
 import { fromServer, messageText } from '../lib/i18nParts.jsx';
 import { formatDayKey } from '../lib/homeTime.js';
-import { reportPdfFileName, saveBlobDownload } from '../lib/saveBlobDownload.js';
+import { reportPdfFileName, saveBlobDownload, SAVED_MESSAGE, SAVE_FAILED_MESSAGE, UPDATE_APP_MESSAGE } from '../lib/saveBlobDownload.js';
 import {
   comparedWithText, contextChangedText, estimateNoteText, extremeRows, insufficientText, isReportShape, notReadyWords,
   canGoNext, canGoPrevious, changeText, chartModel, gapSummary, localeWeekStart, nextPeriodDate, periodTitle, periodWord,
@@ -44,7 +44,8 @@ import {
 // period's title ("Nov 2 – 8"), each tile's label and unit and its change line, the "so far" / "context changed" / "not enough nights"
 // notes, the sentence under the tiles, the line about nights that did not count, the best and worst night rows and the estimate note.
 // A message held in state is a KEY or `{ text }`, resolved where it is drawn. Dates, durations and figures are formatting (phase 3).
-// The note the phone app returns after saving the PDF (lib/saveBlobDownload.js, native) stays English until phase 8; it is shown as it came.
+// The note and the failures the phone app returns after saving the PDF (lib/saveBlobDownload.js, native) are three fixed English sentences;
+// SAVE_COPY below recognises them and holds a word-file key instead (phase 8a). Any other text (a browser's '', an unknown error) is shown as it came.
 const KIND_BUTTONS = [{ kind: 'week', labelKey: tk('sleepReport.kind.week') }, { kind: 'month', labelKey: tk('sleepReport.kind.month') }];
 
 const TREND_ICON = { up: ArrowUp, down: ArrowDown, steady: ArrowRight, none: Minus };
@@ -57,6 +58,16 @@ const MAKE_FAILED = { key: tk('sleepReport.pdf.makeFailed') };
 // registry's `pdf: false`, docs/translating.md). A KEY, for the same reason as MAKE_FAILED, and in the APP's language: the person reads
 // this note in the language they chose, and the file is in English.
 const ENGLISH_ONLY = { key: tk('sleepReport.pdf.englishOnly') };
+// saveBlobDownload is not given the app's language for its messages: it answers with three fixed English sentences, which are a contract
+// with its callers (SettingsEsphome keeps the same kind of table). A sentence in this table becomes a KEY (held in state until the person
+// leaves the period, so a language that arrives meanwhile reaches it); anything else is shown as it came. Read with Object.hasOwn so a
+// message such as 'constructor' or 'toString' is not mistaken for a sentence.
+const SAVE_COPY = {
+  [SAVED_MESSAGE]: tk('nativeApp.saved.downloadsOrShare'),
+  [SAVE_FAILED_MESSAGE]: tk('nativeApp.saveFailed'),
+  [UPDATE_APP_MESSAGE]: tk('nativeApp.updateApp'),
+};
+const saveMessage = (text) => (typeof text === 'string' && Object.hasOwn(SAVE_COPY, text) ? { key: SAVE_COPY[text] } : fromServer(text));
 // The words and dates of an English PDF, for a language the PDF cannot print. Built once: a translator holds no state.
 const ENGLISH_T = createTranslator(ENGLISH);
 
@@ -152,12 +163,12 @@ export default function SleepReport() {
       return;
     }
     try {
-      const note = await saveBlobDownload(reportPdfFileName({ childName: kid?.name, kind: shownKind, from: shown.period.from }), bytes, 'application/pdf');
-      // The note is the phone app's own English sentence (lib/saveBlobDownload.js: native, phase 8), shown as it came ({ text }). The
-      // English-only line (`also`) is shown only after a SAVE that worked, and beside the note, never instead of it.
-      finish({ busy: false, error: '', note: fromServer(note), also: inAppLanguage ? '' : ENGLISH_ONLY });
+      const note = await saveBlobDownload(reportPdfFileName({ childName: kid?.name, kind: shownKind, from: shown.period.from }), bytes, 'application/pdf', t);
+      // The note is the phone app's own English sentence (lib/saveBlobDownload.js: native), turned into a key by saveMessage when it is one
+      // of the known three. The English-only line (`also`) is shown only after a SAVE that worked, and beside the note, never instead of it.
+      finish({ busy: false, error: '', note: saveMessage(note), also: inAppLanguage ? '' : ENGLISH_ONLY });
     } catch (err) {
-      finish({ busy: false, error: fromServer(err?.message) || { key: tk('sleepReport.pdf.saveFailed') }, note: '', also: '' });
+      finish({ busy: false, error: saveMessage(err?.message) || { key: tk('sleepReport.pdf.saveFailed') }, note: '', also: '' });
     }
   }
 

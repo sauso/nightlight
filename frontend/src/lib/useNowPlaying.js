@@ -5,6 +5,7 @@ import {
   subscribeBackgroundAudioCommand,
   commandBackgroundAudio,
 } from './nativeBridge.js';
+import { useT } from './I18nContext.jsx';
 
 // App icon shown as the lock-screen / Now Playing artwork (same-origin URLs the OS fetches).
 // Without any artwork, iOS shows a blank tile; without metadata at all it falls back to just
@@ -31,6 +32,9 @@ export const NOW_PLAYING_ARTWORK = [
 // resume it at the live edge. Pause/Play broadcast to ALL background players (commandBackgroundAudio)
 // so several cameras pause/resume together, not just whichever one owns the media session.
 export function useNowPlayingSession({ enabled, cameraName, mediaElRef }) {
+  // The lock-screen title's two fixed words ("Multiple Cameras", "Camera") follow the APP's language (#1282 phase 8a). `t` is in the
+  // effect's dependencies so a language that arrives after the session started retitles it; the artist is the app's name and stays.
+  const t = useT();
   useEffect(() => {
     if (!('mediaSession' in navigator) || !enabled) return undefined;
     // Title shows this camera's name when it's the only one being listened to, or "Multiple
@@ -38,7 +42,7 @@ export function useNowPlayingSession({ enabled, cameraName, mediaElRef }) {
     // second camera joining (or leaving) should flip the title live.
     function applyMetadata() {
       try {
-        const title = backgroundCameraCount() >= 2 ? 'Multiple Cameras' : cameraName || 'Camera';
+        const title = backgroundCameraCount() >= 2 ? t('nativeApp.multipleCameras') : cameraName || t('nativeApp.cameraFallback');
         navigator.mediaSession.metadata = new MediaMetadata({ title, artist: 'Nightlight', artwork: NOW_PLAYING_ARTWORK });
       } catch {
         // ignore
@@ -75,5 +79,5 @@ export function useNowPlayingSession({ enabled, cameraName, mediaElRef }) {
         // ignore
       }
     };
-  }, [enabled, cameraName, mediaElRef]);
+  }, [enabled, cameraName, mediaElRef, t]);
 }

@@ -219,7 +219,7 @@ describe('MediaPlayerModal', () => {
       await user.click(screen.getByRole('button', { name: 'Download' }));
       // ⚠️ THE REASON THIS FORK EXISTS: in a WebView `<a download>` silently does nothing at all —
       // no error, no file. It looks perfect in a browser and is completely broken in the app.
-      await waitFor(() => expect(save).toHaveBeenCalledWith('Child_B_Room-ev-1.mp4', blob, 'video/mp4'));
+      await waitFor(() => expect(save).toHaveBeenCalledWith('Child_B_Room-ev-1.mp4', blob, 'video/mp4', 'Save or share clip')); // the share-sheet title, from the word files (phase 8a)
       expect(await screen.findByRole('button', { name: 'Saved to Downloads ✓' })).toBeInTheDocument();
     });
 
