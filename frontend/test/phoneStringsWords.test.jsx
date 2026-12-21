@@ -12,6 +12,7 @@
 //   - the label for several cameras can be set, ignores an empty or non-string value, updates a RUNNING
 //     notification only when it changes and two or more cameras play, and goes back to English on unmount        "the notification label"
 //   - the lock screen is titled in the language                                                                 "the lock-screen title"
+//   - each CALLER (DiagnosticsCard, CameraReportButton, MediaPlayerModal) hands the French share title to the bridge   "from the real components"
 //
 // NOT HERE: the native side's own words (Kotlin / Swift, phases 8b and 8c), a real share sheet (a device).
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -19,6 +20,9 @@ import { render, renderHook, screen, waitFor } from '@testing-library/react';
 import { Routes, Route } from 'react-router-dom';
 import { renderAs, ADMIN } from './helpers/render.jsx';
 import SleepReport from '../src/pages/SleepReport.jsx';
+import DiagnosticsCard from '../src/components/DiagnosticsCard.jsx';
+import CameraReportButton from '../src/components/CameraReportButton.jsx';
+import MediaPlayerModal from '../src/components/MediaPlayerModal.jsx';
 import { I18nProvider, useT } from '../src/lib/I18nContext.jsx';
 import { api } from '../src/lib/api.js';
 import { createTranslator } from '../src/lib/i18n.js';
@@ -205,5 +209,54 @@ describe('the lock-screen title', () => {
     mount('Nursery');
     await waitFor(() => expect(session.metadata?.title).toBe('Nursery'));
     expect(session.metadata.artist).toBe('Nightlight');
+  });
+});
+
+// THE CALLERS' WIRING: a share title that the bridge accepts is worth nothing if a caller forgets to hand it over. Each real component is
+// clicked through under the French provider (native app mocked), and the French title must reach the bridge's save.
+describe('the share sheet title, from the real components', () => {
+  const asNativeShell = () => {
+    vi.spyOn(bridge, 'isNativeApp').mockReturnValue(true);
+    vi.spyOn(bridge, 'hasFileExport').mockReturnValue(true);
+    // The Downloads folder is "unavailable", so the diagnostics-type saves fall through to the share sheet.
+    vi.spyOn(bridge, 'saveToDownloads').mockResolvedValue(false);
+    return vi.spyOn(bridge, 'saveTextFile').mockResolvedValue(true);
+  };
+
+  test('★ DiagnosticsCard hands saveTextFile the French diagnostics title', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({ version: '1' });
+    const saveText = asNativeShell();
+    const { user } = renderAs(FR_ADMIN, <FrenchProvider><DiagnosticsCard title="x" /></FrenchProvider>);
+    await user.click(await screen.findByRole('button', { name: FRENCH['diagnostics.download'] }));
+    await waitFor(() => expect(saveText).toHaveBeenCalledTimes(1));
+    expect(saveText.mock.calls[0][2]).toBe(FRENCH['nativeApp.shareTitle.diagnostics']);
+  });
+
+  test('★ CameraReportButton hands saveTextFile the French diagnostics title', async () => {
+    vi.spyOn(api, 'post').mockResolvedValue({ ok: true });
+    const saveText = asNativeShell();
+    const { user } = renderAs(FR_ADMIN, <FrenchProvider><CameraReportButton payload={{ host: '192.168.1.2' }} /></FrenchProvider>);
+    await user.click(await screen.findByRole('button', { name: FRENCH['cameraReport.generate'] }));
+    await waitFor(() => expect(saveText).toHaveBeenCalledTimes(1));
+    expect(saveText.mock.calls[0][2]).toBe(FRENCH['nativeApp.shareTitle.diagnostics']);
+  });
+
+  test('★ MediaPlayerModal hands saveBlobToDownloads the French clip title', async () => {
+    vi.spyOn(bridge, 'isNativeApp').mockReturnValue(true);
+    const saveBlob = vi.spyOn(bridge, 'saveBlobToDownloads').mockResolvedValue(true);
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn().mockResolvedValue({ ok: true, blob: () => Promise.resolve(new Blob(['x'])) });
+    try {
+      const { user } = renderAs(FR_ADMIN, (
+        <FrenchProvider>
+          <MediaPlayerModal title="t" videoPath="/c/clip" posterPath="/c/snap" filename="c.mp4" meta="m" onClose={() => {}} />
+        </FrenchProvider>
+      ));
+      await user.click(await screen.findByRole('button', { name: FRENCH['mediaPlayer.download'] }));
+      await waitFor(() => expect(saveBlob).toHaveBeenCalledTimes(1));
+      expect(saveBlob.mock.calls[0][3]).toBe(FRENCH['nativeApp.shareTitle.clip']);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
   });
 });

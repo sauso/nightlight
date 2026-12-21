@@ -57,7 +57,7 @@ export default function CameraReportButton({ payload }) {
         }
         if (await saveToDownloads(filename, text, 'application/json')) {
           msg = { key: tk('cameraReport.savedDownloads') };
-        } else if (await saveTextFile(filename, text)) {
+        } else if (await saveTextFile(filename, text, t('nativeApp.shareTitle.diagnostics'))) {
           msg = { key: tk('cameraReport.shared') };
         } else {
           throw keyed(tk('cameraReport.saveFailed'));
