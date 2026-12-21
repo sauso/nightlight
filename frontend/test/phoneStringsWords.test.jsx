@@ -167,9 +167,12 @@ describe('the notification label', () => {
   test('★ a French provider sets the label, and unmounting puts the English back (and updates a running notification)', async () => {
     const Probe = () => <p>{useT()('nativeApp.multipleCameras')}</p>;
     const { unmount } = render(<FrenchProvider><Probe /></FrenchProvider>);
-    await screen.findByText(FRENCH['nativeApp.multipleCameras']); // the French words are on screen, so the provider's effect has run
+    await screen.findByText(FRENCH['nativeApp.multipleCameras']);
     two();
-    expect(start).toHaveBeenLastCalledWith({ label: FRENCH['nativeApp.multipleCameras'] });
+    // WAIT for the label, do not assert at once: the words being on screen does not mean the provider's passive effect has run yet
+    // (it did on a dev machine and not on CI's slower runner, PR #1335). Two cameras are already playing, so the effect's change of
+    // the label also updates the running notification, which is what this waits on.
+    await waitFor(() => expect(start).toHaveBeenLastCalledWith({ label: FRENCH['nativeApp.multipleCameras'] }));
     start.mockClear();
     unmount();
     expect(start).toHaveBeenLastCalledWith({ label: 'Multiple Cameras' });
