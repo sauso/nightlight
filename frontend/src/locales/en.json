@@ -1673,6 +1673,125 @@
   "removeCamera.removing": "Removing…",
   "removeCamera.title": "Remove camera",
   "removeCamera.warning": "You can add the camera again, but none of this comes back. {question}",
+  "report.change.down": "down {amount}",
+  "report.change.earlier": "{length} earlier",
+  "report.change.later": "{length} later",
+  "report.change.none": "not enough nights to compare",
+  "report.change.steady": "steady",
+  "report.change.up": "up {amount}",
+  "report.comparedWith": "Changes are against {period}.",
+  "report.comparedWithNone.month": "There is no earlier month with saved nights to compare with.",
+  "report.comparedWithNone.week": "There is no earlier week with saved nights to compare with.",
+  "report.contextChanged.month": "The camera or sleep window changed within this and the previous month, so some comparisons may not be like for like.",
+  "report.contextChanged.week": "The camera or sleep window changed within this and the previous week, so some comparisons may not be like for like.",
+  "report.count.points": {
+    "one": "{count} point",
+    "other": "{count} points"
+  },
+  "report.count.wakeUps": {
+    "one": "{n} wake-up",
+    "other": "{n} wake-ups"
+  },
+  "report.driftHint": "Each dot is one night. The dashed line is the typical time, and the shaded band is about where half the nights fell. Later times are higher up.",
+  "report.estimateNote": "Estimated from movement & sound over each night window — a sleep-pattern guide, not a medical measurement.",
+  "report.extreme.highestScore": "Highest score",
+  "report.extreme.leastSleep": "Least sleep",
+  "report.extreme.lowestScore": "Lowest score",
+  "report.extreme.mostSleep": "Most sleep",
+  "report.gap.emptyBed": "No one was in the bed",
+  "report.gap.fallback": "This night did not count",
+  "report.gap.inProgress": "Tonight, still in progress",
+  "report.gap.lowCoverage": "Not enough of this night was watched",
+  "report.gap.noData": "No data",
+  "report.gap.summary.emptyBed": {
+    "one": "{count} night with no one in the bed",
+    "other": "{count} nights with no one in the bed"
+  },
+  "report.gap.summary.inProgress": {
+    "one": "{count} night still in progress",
+    "other": "{count} nights still in progress"
+  },
+  "report.gap.summary.lowCoverage": {
+    "one": "{count} night not watched enough",
+    "other": "{count} nights not watched enough"
+  },
+  "report.gap.summary.noData": {
+    "one": "{count} night with no data",
+    "other": "{count} nights with no data"
+  },
+  "report.gap.summary.other": {
+    "one": "{count} night that did not count",
+    "other": "{count} nights that did not count"
+  },
+  "report.gap.summary.sentence": "Not counted: {parts}.",
+  "report.gap.upcoming": "Not recorded yet",
+  "report.insufficient.join": "{lead} {tail}",
+  "report.insufficient.none.month": "No night counted this month, so there is no typical night to show.",
+  "report.insufficient.none.week": "No night counted this week, so there is no typical night to show.",
+  "report.insufficient.ofPeriod.month": {
+    "one": "Only {count} night counted of {inPeriod} this month, which is too few to say what a typical night was.",
+    "other": "Only {count} nights counted of {inPeriod} this month, which is too few to say what a typical night was."
+  },
+  "report.insufficient.ofPeriod.week": {
+    "one": "Only {count} night counted of {inPeriod} this week, which is too few to say what a typical night was.",
+    "other": "Only {count} nights counted of {inPeriod} this week, which is too few to say what a typical night was."
+  },
+  "report.insufficient.some.month": {
+    "one": "Only {count} night counted this month, which is too few to say what a typical night was.",
+    "other": "Only {count} nights counted this month, which is too few to say what a typical night was."
+  },
+  "report.insufficient.some.week": {
+    "one": "Only {count} night counted this week, which is too few to say what a typical night was.",
+    "other": "Only {count} nights counted this week, which is too few to say what a typical night was."
+  },
+  "report.insufficient.tail": "A night counts once it is over and the camera watched most of it. The chart below shows each night and why any did not count.",
+  "report.length.minutes": {
+    "one": "{count} minute",
+    "other": "{count} minutes"
+  },
+  "report.notReady.measured": "Not measured on enough of these nights",
+  "report.pdf.barHint.score": "Bar length is the sleep score, and each night says its band in words. An empty dashed mark is a night that did not count.",
+  "report.pdf.barHint.time": "Bar length is the time asleep. An empty dashed mark is a night that did not count.",
+  "report.pdf.col.change": "Change",
+  "report.pdf.col.figure": "Figure",
+  "report.pdf.col.typical": "Typical",
+  "report.pdf.continued": "{name}, {period} (continued)",
+  "report.pdf.footer": "Generated {date}. Nightlight is not a safety device.",
+  "report.pdf.kind.month": "Monthly sleep report",
+  "report.pdf.kind.week": "Weekly sleep report",
+  "report.pdf.page": "Page {page} of {pages}",
+  "report.pdf.sleepReport": "Sleep report",
+  "report.periodRange": "{from} to {to}",
+  "report.separator": ", ",
+  "report.slot.asleep": "asleep {duration}",
+  "report.slot.lead": "{weekday} {day}, {date}",
+  "report.slot.name": "{lead}, {details}",
+  "report.slot.score": "score {score}",
+  "report.soFar.month": {
+    "one": "So far: {counted} of {count} night. This month is still running, and its figures can change.",
+    "other": "So far: {counted} of {count} nights. This month is still running, and its figures can change."
+  },
+  "report.soFar.week": {
+    "one": "So far: {counted} of {count} night. This week is still running, and its figures can change.",
+    "other": "So far: {counted} of {count} nights. This week is still running, and its figures can change."
+  },
+  "report.soFarNone.month": "So far: no nights have finished yet this month.",
+  "report.soFarNone.week": "So far: no nights have finished yet this week.",
+  "report.spread.same": "half of nights at almost exactly the same time",
+  "report.spread.within": {
+    "one": "half of nights within about {count} minute",
+    "other": "half of nights within about {count} minutes"
+  },
+  "report.stub.noScore": "No score for this night",
+  "report.stub.noTime": "Time asleep is not known for this night",
+  "report.tile.asleep": "Time asleep",
+  "report.tile.fellAsleep": "Fell asleep",
+  "report.tile.gotUp": "Got up",
+  "report.tile.longestStretch": "Longest stretch",
+  "report.tile.score": "Sleep score",
+  "report.tile.settle": "Settling time",
+  "report.tile.unit.perNight": "a night",
+  "report.tile.wakeCount": "Wake-ups",
   "reportCharts.bars.month": "Each night this month",
   "reportCharts.bars.week": "Each night this week",
   "reportCharts.drift.descNoTypical": {
@@ -2152,12 +2271,14 @@
   "sleepReport.noNights": "No nights yet",
   "sleepReport.noNightsBody": "Reports appear after the first night is recorded. Once there is a night of sleep, you can see how each week and month went here.",
   "sleepReport.notEnough": "Not enough nights yet",
+  "sleepReport.pdf.englishOnly": "The PDF is in English, because its font cannot print this language.",
   "sleepReport.pdf.makeFailed": "Couldn’t make the PDF. Try again.",
   "sleepReport.pdf.saveFailed": "Couldn’t save the file on this device.",
   "sleepReport.preparing": "Preparing…",
   "sleepReport.prev.month": "Previous month",
   "sleepReport.prev.week": "Previous week",
   "sleepReport.tapHint": "Tap a night to open it. A dashed mark is a night that did not count.",
+  "sleepReport.thisReport": "this report",
   "sleepReport.title": "Reports",
   "sleepReport.typical": "A typical night",
   "sleepScore.band.fair": "Fair",

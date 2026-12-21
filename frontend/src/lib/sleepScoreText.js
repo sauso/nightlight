@@ -20,9 +20,9 @@ import { durationText } from './timeWords.js';
 import { formatDecimal } from './numberWords.js';
 
 // THE WORDS (#1282, translations phase 2d-2). Every function here that returns words takes the translator as an OPTIONAL last
-// argument and answers English without one, exactly as lib/cameraStatus.js did. That is what lets the PDF report (reportFormat.js,
-// reportLayout.js: phase 7, still English by decision) keep calling bandWord / scoreLabel unchanged, while the screens pass the
-// `t` they got from useT(). A key is held in the data tables below (tk(), so the key guard can see it) and turned into words where
+// argument and answers English without one, exactly as lib/cameraStatus.js did. That is what lets the report and its PDF (reportFormat.js,
+// reportLayout.js) call bandWord / scoreLabel with the translator they were handed (phase 7: the page's, or English for a language the
+// PDF cannot print), while the screens pass the `t` they got from useT(). A key is held in the data tables below (tk(), so the key guard can see it) and turned into words where
 // the answer is given, never at module load: a language that arrives after this file was imported still reaches it.
 // Lookups use Object.hasOwn: a server key such as "constructor" must read as unknown (rule 2 below), and a plain `table[key]`
 // answers Object's own function for it.

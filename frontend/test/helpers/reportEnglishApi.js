@@ -3,13 +3,18 @@
 // reportEnglishCases.js) and the expected words (fixtures/reportEnglishFrozen.json) never do.
 import { buildReportPage } from '../../src/lib/reportLayout.js';
 import {
-  DRIFT_HINT, ESTIMATE_NOTE, FIGURE_TILES, changeText, chartModel, comparedWithText, contextChangedText, extremeRows, gapSummary, gapWords,
+  FIGURE_TILES, changeText, chartModel, comparedWithText, contextChangedText, driftHintText, estimateNoteText, extremeRows, gapSummary, gapWords,
   insufficientText, notReadyWords, periodTitle, slotName, soFarText, spreadText, typicalText,
 } from '../../src/lib/reportFormat.js';
+import { createTranslator, ENGLISH } from '../../src/lib/i18n.js';
+
+// Phase 7: the tiles' labels and units moved from the table into the word files (`labelKey` / `unitKey`), the two fixed sentences became
+// functions of a translator, and every helper answers English with no translator. Only how the pin READS them changed.
+const english = createTranslator(ENGLISH);
 
 export const api = {
   buildReportPage,
-  tiles: () => FIGURE_TILES.map((s) => ({ key: s.key, label: s.label, unit: s.unit ?? null, change: s.change })),
+  tiles: () => FIGURE_TILES.map((s) => ({ key: s.key, label: english(s.labelKey), unit: s.unitKey ? english(s.unitKey) : null, change: s.change })),
   typicalText,
   spreadText,
   changeText,
@@ -23,7 +28,7 @@ export const api = {
   insufficientText,
   comparedWithText,
   periodTitle,
-  driftHint: () => DRIFT_HINT,
-  estimateNote: () => ESTIMATE_NOTE,
+  driftHint: () => driftHintText(),
+  estimateNote: () => estimateNoteText(),
   extremeRows,
 };

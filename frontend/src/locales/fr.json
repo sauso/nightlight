@@ -1698,6 +1698,140 @@
   "removeCamera.removing": "Retrait…",
   "removeCamera.title": "Retirer la caméra",
   "removeCamera.warning": "Vous pouvez ajouter de nouveau la caméra, mais rien de tout cela ne reviendra. {question}",
+  "report.change.down": "en baisse de {amount}",
+  "report.change.earlier": "{length} plus tôt",
+  "report.change.later": "{length} plus tard",
+  "report.change.none": "pas assez de nuits pour comparer",
+  "report.change.steady": "stable",
+  "report.change.up": "en hausse de {amount}",
+  "report.comparedWith": "Les variations sont mesurées par rapport à {period}.",
+  "report.comparedWithNone.month": "Il n’y a pas de mois précédent avec des nuits enregistrées à comparer.",
+  "report.comparedWithNone.week": "Il n’y a pas de semaine précédente avec des nuits enregistrées à comparer.",
+  "report.contextChanged.month": "La caméra ou la plage de sommeil a changé entre ce mois-ci et le précédent ; certaines comparaisons peuvent donc ne pas être équivalentes.",
+  "report.contextChanged.week": "La caméra ou la plage de sommeil a changé entre cette semaine et la précédente ; certaines comparaisons peuvent donc ne pas être équivalentes.",
+  "report.count.points": {
+    "one": "{count} point",
+    "many": "{count} de points",
+    "other": "{count} points"
+  },
+  "report.count.wakeUps": {
+    "one": "{n} réveil",
+    "many": "{n} de réveils",
+    "other": "{n} réveils"
+  },
+  "report.driftHint": "Chaque point représente une nuit. La ligne en pointillés indique l’heure typique, et la bande grisée correspond à peu près à l’endroit où se situe la moitié des nuits. Les heures plus tardives sont placées plus haut.",
+  "report.estimateNote": "Estimation à partir des mouvements et du son sur la plage de chaque nuit — un repère sur le rythme du sommeil, pas une mesure médicale.",
+  "report.extreme.highestScore": "Score le plus élevé",
+  "report.extreme.leastSleep": "Sommeil le plus court",
+  "report.extreme.lowestScore": "Score le plus bas",
+  "report.extreme.mostSleep": "Sommeil le plus long",
+  "report.gap.emptyBed": "Personne n’était dans le lit",
+  "report.gap.fallback": "Cette nuit n’a pas été comptée",
+  "report.gap.inProgress": "Cette nuit, encore en cours",
+  "report.gap.lowCoverage": "Cette nuit n’a pas été assez observée",
+  "report.gap.noData": "Aucune donnée",
+  "report.gap.summary.emptyBed": {
+    "one": "{count} nuit sans personne dans le lit",
+    "many": "{count} de nuits sans personne dans le lit",
+    "other": "{count} nuits sans personne dans le lit"
+  },
+  "report.gap.summary.inProgress": {
+    "one": "{count} nuit encore en cours",
+    "many": "{count} de nuits encore en cours",
+    "other": "{count} nuits encore en cours"
+  },
+  "report.gap.summary.lowCoverage": {
+    "one": "{count} nuit pas assez observée",
+    "many": "{count} de nuits pas assez observées",
+    "other": "{count} nuits pas assez observées"
+  },
+  "report.gap.summary.noData": {
+    "one": "{count} nuit sans données",
+    "many": "{count} de nuits sans données",
+    "other": "{count} nuits sans données"
+  },
+  "report.gap.summary.other": {
+    "one": "{count} nuit non comptée",
+    "many": "{count} de nuits non comptées",
+    "other": "{count} nuits non comptées"
+  },
+  "report.gap.summary.sentence": "Nuits non comptées : {parts}.",
+  "report.gap.upcoming": "Pas encore enregistrée",
+  "report.insufficient.join": "{lead} {tail}",
+  "report.insufficient.none.month": "Aucune nuit n’a été comptée ce mois-ci, il n’y a donc pas de nuit typique à afficher.",
+  "report.insufficient.none.week": "Aucune nuit n’a été comptée cette semaine, il n’y a donc pas de nuit typique à afficher.",
+  "report.insufficient.ofPeriod.month": {
+    "one": "Seule {count} nuit a été comptée sur {inPeriod} ce mois-ci, ce qui est trop peu pour dire ce qu’était une nuit typique.",
+    "many": "Seules {count} de nuits ont été comptées sur {inPeriod} ce mois-ci, ce qui est trop peu pour dire ce qu’était une nuit typique.",
+    "other": "Seules {count} nuits ont été comptées sur {inPeriod} ce mois-ci, ce qui est trop peu pour dire ce qu’était une nuit typique."
+  },
+  "report.insufficient.ofPeriod.week": {
+    "one": "Seule {count} nuit a été comptée sur {inPeriod} cette semaine, ce qui est trop peu pour dire ce qu’était une nuit typique.",
+    "many": "Seules {count} de nuits ont été comptées sur {inPeriod} cette semaine, ce qui est trop peu pour dire ce qu’était une nuit typique.",
+    "other": "Seules {count} nuits ont été comptées sur {inPeriod} cette semaine, ce qui est trop peu pour dire ce qu’était une nuit typique."
+  },
+  "report.insufficient.some.month": {
+    "one": "Seule {count} nuit a été comptée ce mois-ci, ce qui est trop peu pour dire ce qu’était une nuit typique.",
+    "many": "Seules {count} de nuits ont été comptées ce mois-ci, ce qui est trop peu pour dire ce qu’était une nuit typique.",
+    "other": "Seules {count} nuits ont été comptées ce mois-ci, ce qui est trop peu pour dire ce qu’était une nuit typique."
+  },
+  "report.insufficient.some.week": {
+    "one": "Seule {count} nuit a été comptée cette semaine, ce qui est trop peu pour dire ce qu’était une nuit typique.",
+    "many": "Seules {count} de nuits ont été comptées cette semaine, ce qui est trop peu pour dire ce qu’était une nuit typique.",
+    "other": "Seules {count} nuits ont été comptées cette semaine, ce qui est trop peu pour dire ce qu’était une nuit typique."
+  },
+  "report.insufficient.tail": "Une nuit est comptée une fois terminée, quand la caméra en a observé la plus grande partie. Le graphique ci-dessous montre chaque nuit et la raison pour laquelle certaines n’ont pas été comptées.",
+  "report.length.minutes": {
+    "one": "{count} minute",
+    "many": "{count} de minutes",
+    "other": "{count} minutes"
+  },
+  "report.notReady.measured": "Pas mesuré sur assez de ces nuits",
+  "report.pdf.barHint.score": "La longueur de la barre indique le score de sommeil, et chaque nuit indique en toutes lettres la tranche correspondante. Un repère vide en pointillés indique une nuit non comptée.",
+  "report.pdf.barHint.time": "La longueur de la barre indique le temps de sommeil. Un repère vide en pointillés indique une nuit non comptée.",
+  "report.pdf.col.change": "Variation",
+  "report.pdf.col.figure": "Mesure",
+  "report.pdf.col.typical": "Typique",
+  "report.pdf.continued": "{name}, {period} (suite)",
+  "report.pdf.footer": "Généré le {date}. Nightlight n’est pas un dispositif de sécurité.",
+  "report.pdf.kind.month": "Rapport de sommeil mensuel",
+  "report.pdf.kind.week": "Rapport de sommeil hebdomadaire",
+  "report.pdf.page": "Page {page} sur {pages}",
+  "report.pdf.sleepReport": "Rapport de sommeil",
+  "report.periodRange": "{from} au {to}",
+  "report.separator": ", ",
+  "report.slot.asleep": "{duration} de sommeil",
+  "report.slot.lead": "{weekday} {day}, {date}",
+  "report.slot.name": "{lead}, {details}",
+  "report.slot.score": "score {score}",
+  "report.soFar.month": {
+    "one": "Jusqu’ici : {counted} nuit sur {count}. Ce mois n’est pas terminé, et les chiffres peuvent encore changer.",
+    "many": "Jusqu’ici : {counted} nuits sur {count} de nuits. Ce mois n’est pas terminé, et les chiffres peuvent encore changer.",
+    "other": "Jusqu’ici : {counted} nuits sur {count}. Ce mois n’est pas terminé, et les chiffres peuvent encore changer."
+  },
+  "report.soFar.week": {
+    "one": "Jusqu’ici : {counted} nuit sur {count}. Cette semaine n’est pas terminée, et les chiffres peuvent encore changer.",
+    "many": "Jusqu’ici : {counted} nuits sur {count} de nuits. Cette semaine n’est pas terminée, et les chiffres peuvent encore changer.",
+    "other": "Jusqu’ici : {counted} nuits sur {count}. Cette semaine n’est pas terminée, et les chiffres peuvent encore changer."
+  },
+  "report.soFarNone.month": "Jusqu’ici : aucune nuit n’est encore terminée ce mois-ci.",
+  "report.soFarNone.week": "Jusqu’ici : aucune nuit n’est encore terminée cette semaine.",
+  "report.spread.same": "la moitié des nuits à presque exactement la même heure",
+  "report.spread.within": {
+    "one": "la moitié des nuits à environ {count} minute près",
+    "many": "la moitié des nuits à environ {count} de minutes près",
+    "other": "la moitié des nuits à environ {count} minutes près"
+  },
+  "report.stub.noScore": "Pas de score pour cette nuit",
+  "report.stub.noTime": "Temps de sommeil inconnu pour cette nuit",
+  "report.tile.asleep": "Temps de sommeil",
+  "report.tile.fellAsleep": "Endormissement",
+  "report.tile.gotUp": "Lever",
+  "report.tile.longestStretch": "Plus longue période",
+  "report.tile.score": "Score de sommeil",
+  "report.tile.settle": "Temps d’endormissement",
+  "report.tile.unit.perNight": "par nuit",
+  "report.tile.wakeCount": "Réveils",
   "reportCharts.bars.month": "Chaque nuit de ce mois",
   "reportCharts.bars.week": "Chaque nuit de cette semaine",
   "reportCharts.drift.descNoTypical": {
@@ -2195,12 +2329,14 @@
   "sleepReport.noNights": "Aucune nuit pour l’instant",
   "sleepReport.noNightsBody": "Les rapports apparaissent après l’enregistrement de la première nuit. Dès qu’il y a une nuit de sommeil, vous pouvez voir ici comment chaque semaine et chaque mois s’est passé.",
   "sleepReport.notEnough": "Pas encore assez de nuits",
+  "sleepReport.pdf.englishOnly": "Le PDF est en anglais, car sa police ne peut pas imprimer cette langue.",
   "sleepReport.pdf.makeFailed": "Impossible de créer le PDF. Réessayez.",
   "sleepReport.pdf.saveFailed": "Impossible d’enregistrer le fichier sur cet appareil.",
   "sleepReport.preparing": "Préparation…",
   "sleepReport.prev.month": "Mois précédent",
   "sleepReport.prev.week": "Semaine précédente",
   "sleepReport.tapHint": "Touchez une nuit pour l’ouvrir. Un repère en pointillés indique une nuit non comptée.",
+  "sleepReport.thisReport": "ce rapport",
   "sleepReport.title": "Rapports",
   "sleepReport.typical": "Une nuit typique",
   "sleepScore.band.fair": "Correct",

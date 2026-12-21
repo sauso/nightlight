@@ -28080,5 +28080,38 @@
       "nightSummaryPhrases.test.jsx"
     ],
     "namePattern": "a count that is not a whole number >= 1 still picks"
+  },
+  {
+    "label": "#1282 7 the PDF of a language it cannot print is made in the page's language (the pdf: false English fallback is gone)",
+    "file": "frontend/src/pages/SleepReport.jsx",
+    "find": "const pdfWords = inAppLanguage ? { t, display } : { t: ENGLISH_T, display: { ...display, locale: 'en' } };",
+    "replace": "const pdfWords = { t, display };",
+    "expect": "killed",
+    "tests": [
+      "reportPdfLanguage.test.jsx"
+    ],
+    "namePattern": "ENTIRELY in English"
+  },
+  {
+    "label": "#1282 7 gapSummary decides \"not recorded yet\" by the English words, not by the slot's upcoming flag (the count changes with the language)",
+    "file": "frontend/src/lib/reportFormat.js",
+    "find": "const n = slots.filter((s) => s.kind === 'gap' && s.status === status && !s.upcoming).length;",
+    "replace": "const n = slots.filter((s) => s.kind === 'gap' && s.status === status && s.words !== UPCOMING_WORDS).length;",
+    "expect": "killed",
+    "tests": [
+      "reportWords.test.jsx"
+    ],
+    "namePattern": "has the same numbers in English and in French"
+  },
+  {
+    "label": "#1282 7 wakeUpsText picks the plural form by the unrounded number (1.04 reads \"1 wake-ups\")",
+    "file": "frontend/src/lib/reportFormat.js",
+    "find": "return t('report.count.wakeUps', { count: n, n: tenthsText(n, display) });",
+    "replace": "return t('report.count.wakeUps', { count: v, n: tenthsText(n, display) });",
+    "expect": "killed",
+    "tests": [
+      "reportWords.test.jsx"
+    ],
+    "namePattern": "wake-ups: English"
   }
 ]

@@ -16,10 +16,13 @@ import {
 } from '../src/lib/reportFormat.js';
 import { minutesText } from '../src/lib/sleepScoreText.js';
 import { formatDayKey } from '../src/lib/homeTime.js';
+import { createTranslator, ENGLISH } from '../src/lib/i18n.js';
 import {
   COMPARISON, incompleteWeek, monthReport, sparseWeek, weekReport, weekWithoutScore,
 } from './helpers/reportFixtures.js';
 
+// The tiles' names are keys now (phase 7); the PDF in English prints exactly the English phrase of each.
+const english = createTranslator(ENGLISH);
 const NOW = new Date('2026-11-29T10:00:00Z');
 const build = (report, over = {}) => buildReportPage(report, { childName: 'Sam', kind: report.period.kind, locale: 'en-US', now: NOW, timeZone: 'UTC', ...over });
 const textsOf = (model) => model.pages.flatMap((p) => p.ops.filter((o) => o.type === 'text').map((o) => o.text));
@@ -49,7 +52,7 @@ describe('a finished week', () => {
     const texts = textsOf(model);
     const figures = reportFigures(report);
     for (const { spec, figure, comparison } of figures.tiles) {
-      expect(texts, `label ${spec.label}`).toContain(spec.label);
+      expect(texts, `label ${spec.key}`).toContain(english(spec.labelKey));
       if (!figure.ready) {
         expect(texts).toContain(notReadyWords(figure, figures.counted));
         continue;
