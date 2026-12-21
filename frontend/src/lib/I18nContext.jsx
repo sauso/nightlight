@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api.js';
 import { setErrorLanguage } from './errorText.js';
+import { setMultipleCamerasLabel, DEFAULT_MULTIPLE_CAMERAS_LABEL } from './nativeBridge.js';
 import { useAuth } from './AuthContext.jsx';
 import { useSettings } from './SettingsContext.jsx';
 import {
@@ -120,6 +121,13 @@ export function I18nProvider({ children, registry = REGISTRY, files = WORD_FILES
     setErrorLanguage(view.language, view.messages);
     return () => setErrorLanguage(null, null);
   }, [view]);
+  // The phone app's notification title for "several cameras" is the one native text the web sends, so it follows the app language
+  // (nativeBridge.js, #1282 phase 8a). The cleanup puts the English back, so an unmount (or a test) never leaves a language behind.
+  // setMultipleCamerasLabel cannot throw and ignores an empty word, so this can never blank the app.
+  useEffect(() => {
+    setMultipleCamerasLabel(t('nativeApp.multipleCameras'));
+    return () => setMultipleCamerasLabel(DEFAULT_MULTIPLE_CAMERAS_LABEL);
+  }, [t]);
 
   // Latest refresh without making setLanguage depend on it: AuthProvider builds a new refresh function every render, and a
   // setLanguage that changed with it would change the language context's value on every auth re-render.
