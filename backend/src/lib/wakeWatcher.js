@@ -508,7 +508,8 @@ export function handleMinute(payload) {
       const nightStart = night?.window_start == null ? NaN : Date.parse(
         night.window_start.includes('T') ? night.window_start : `${night.window_start.replace(' ', 'T')}Z`);
       liveOnset = night?.in_progress === true && night.analysis_camera_id === cameraId &&
-        night.onset_at != null && nightStart === st.window;
+        // #1341: an onset the card is still withholding (no bed movement yet) arms the watcher as it always did.
+        (night.onset_at ?? night.unconfirmed_onset_at) != null && nightStart === st.window;
       // The minute labels can be delivered in one event-loop tick after a stall. Require
       // the live calculation's own clock to advance too; as_of is UTC SQL time.
       const asOfMs = night?.as_of == null ? Date.now() : Date.parse(

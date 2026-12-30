@@ -515,7 +515,8 @@ function NightContentBody({ night, fmtTime, tz, tempUnit, childId, date, onAlert
   if (night.status === 'no_sleep') {
     return (
       <div className="card">
-        <div className="camera-tile__sub" style={{ padding: 14 }}>{t('sleepDetail.noSleep')}</div>
+        {/* A night still running has not ended without sleep: it says what the child's card says (#1341). */}
+        <div className="camera-tile__sub" style={{ padding: 14 }}>{night.in_progress ? t('sleepSummary.notAsleepYet') : t('sleepDetail.noSleep')}</div>
       </div>
     );
   }

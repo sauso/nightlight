@@ -15998,7 +15998,7 @@
   {
     "label": "#669 M-669-05: fail-open 1 removed (a settle near the end of the timeline is judged by the bounded count)",
     "file": "backend/src/lib/sleepAnalysis.js",
-    "find": "if (to > totalMin) return true; // not enough timeline left to judge",
+    "find": "if (to > totalMin && !(inProgress && until <= totalMin)) return true;",
     "replace": "// fail-open 1 removed (mutant)",
     "expect": "killed",
     "tests": ["sleepAnalysis.test.js"],
@@ -28113,5 +28113,56 @@
       "reportWords.test.jsx"
     ],
     "namePattern": "wake-ups: English"
+  },
+  {
+    "label": "#1341 the live rule is gone: a quiet empty room reads as asleep",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "if (moved < OCCUPANCY_MIN_MINUTES) {",
+    "replace": "if (moved < 0) {",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-bed-live.test.js"
+    ]
+  },
+  {
+    "label": "#1341 a whole-picture minute counts as the bed moving",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "const wholeFrameChange = (r) => r.motion_peak >= WHOLE_FRAME_MIN_PEAK && r.motion_out_peak >= WHOLE_FRAME_MIN_PEAK;",
+    "replace": "const wholeFrameChange = () => false;",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-bed-live.test.js"
+    ]
+  },
+  {
+    "label": "#1341 a later put-down no longer ends the wait on a night in progress",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "if (to > totalMin && !(inProgress && until <= totalMin)) return true;",
+    "replace": "if (to > totalMin) return true;",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-bed-live.test.js"
+    ]
+  },
+  {
+    "label": "#1341 the wake watcher loses the onset the card is withholding",
+    "file": "backend/src/lib/wakeWatcher.js",
+    "find": "(night.onset_at ?? night.unconfirmed_onset_at) != null",
+    "replace": "night.onset_at != null",
+    "expect": "killed",
+    "tests": [
+      "wake-watcher.test.js"
+    ],
+    "namePattern": "#1341"
+  },
+  {
+    "label": "#1341 the wait counts from the final start, so a moved start begins again at nothing",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "for (let i = Math.max(algoOnset, 0); i < totalMin; i++) if (occupancyPeakAt[i]",
+    "replace": "for (let i = Math.max(onset, 0); i < totalMin; i++) if (occupancyPeakAt[i]",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-bed-live.test.js"
+    ]
   }
 ]
