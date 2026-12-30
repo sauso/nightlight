@@ -691,7 +691,7 @@ minute in which both the bed zone and the rest of the picture changed by 90% or 
 
 **A room visit taken for the put-down (#1343).** A later put-down replaces it only when it is a long one (the bed moving
 in 10 of 15 minutes), follows an hour in which the bed moved in 2 minutes or fewer, and starts no later than 2 hours
-after the window opens. A short quiet put-down after a visit still leaves the visit's time as the start, and a very still
+after the window opens. A finished night that has no quiet stretch after such a put-down keeps the earlier answer. A short quiet put-down after a visit still leaves the visit's time as the start, and a very still
 sleeper resettled at length in the early evening is given the later time. The morning review corrects both. Measured on
 two cameras in one house.
 

@@ -28228,8 +28228,48 @@
   {
     "label": "#1343 a put-down burst can still end in \"empty\"",
     "file": "backend/src/lib/sleepAnalysis.js",
-    "find": "if (!sleepFloor && maxBedPeak",
-    "replace": "if (maxBedPeak",
+    "find": "&& !tooEarlyForEmpty && !sleepFloor) {",
+    "replace": "&& !tooEarlyForEmpty) {",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-bed-live.test.js"
+    ]
+  },
+  {
+    "label": "#1343 a finished night with no start after the burst is lost",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "if (onset == null && sleepFloor && !inProgress) {",
+    "replace": "if (false) {",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-bed-live.test.js"
+    ]
+  },
+  {
+    "label": "#1343 the live rule counts only from the new start",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "if (inProgress && !sleepFloor) {",
+    "replace": "if (inProgress) {",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-bed-live.test.js"
+    ]
+  },
+  {
+    "label": "#1343 a put-down logged at any later time validates the burst",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "p >= from && p < i + PUTDOWN_BURST_SPAN_MIN",
+    "replace": "p >= from",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-bed-live.test.js"
+    ]
+  },
+  {
+    "label": "#1343 the first burst wins",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "if (silentBefore(i)) sleepFloor = from;",
+    "replace": "if (silentBefore(i)) { sleepFloor = from; break; }",
     "expect": "killed",
     "tests": [
       "sleep-empty-bed-live.test.js"

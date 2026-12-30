@@ -273,4 +273,32 @@ describe('a long put-down after a silent bed starts the night (#1343)', () => {
     const night = evening(t, { visit: false, base: {}, events: burst(20, 7, 15, faint) });
     assert.equal(night.status, 'ok');
   });
+
+  test('a very still child stays asleep on the live card after the put-down', (t) => {
+    const night = evening(t, { now: at(21, 30), events: PUT_DOWN });
+    assert.equal(night.status, 'ok');
+    assert.ok(startsAfterPutDown(night), night.onset_at);
+    assert.ok(night.onset_at < sqlTime(at(20, 40)), night.onset_at);
+    assert.ok(night.in_bed_at <= sqlTime(at(20, 10)), night.in_bed_at);
+  });
+
+  test('a finished night with no quiet stretch after the burst is not lost', (t) => {
+    const noise = Object.fromEntries(Array.from({ length: 58 }, (_, k) => [hhmm((20 * 60 + 30 + k * 12) % 1440), { peak: 0.0001, out: 0.5 }]));
+    assert.equal(evening(t, { events: { ...PUT_DOWN, ...noise } }).status, 'ok');
+  });
+
+  test('a put-down logged long after the burst does not belong to it', (t) => {
+    assert.ok(startsAtVisit(evening(t, { events: PUT_DOWN, putDown: at(21, 30) })));
+  });
+
+  test('of two bursts that each follow a silent hour, the later one counts', (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: at(32).getTime() });
+    db.prepare('DELETE FROM activity_samples').run();
+    db.prepare('DELETE FROM bed_transitions').run();
+    watch(at(32), { ...burst(19, 20, 15), ...burst(20, 45, 15) });
+    intoBed(at(19, 22));
+    intoBed(at(20, 47));
+    const night = computeNight(CHILD, DATE);
+    assert.ok(night.onset_at >= sqlTime(at(20, 45)), night.onset_at);
+  });
 });
