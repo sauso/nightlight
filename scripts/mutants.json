@@ -28224,5 +28224,15 @@
     "tests": [
       "sleep-empty-bed-live.test.js"
     ]
+  },
+  {
+    "label": "#1343 a put-down burst can still end in \"empty\"",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "if (!sleepFloor && maxBedPeak",
+    "replace": "if (maxBedPeak",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-bed-live.test.js"
+    ]
   }
 ]

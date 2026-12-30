@@ -267,4 +267,10 @@ describe('a long put-down after a silent bed starts the night (#1343)', () => {
     assert.ok(last.onset_at >= sqlTime(at(21, 0)), last.onset_at);
     assert.ok(startsAtVisit(evening(t, { base, events: burst(21, 1, 15), putDown: at(21, 3) })));
   });
+
+  test('a camera that barely registers movement never turns the put-down into "empty"', (t) => {
+    const faint = { peak: 0.05, out: 0.0004 };
+    const night = evening(t, { visit: false, base: {}, events: burst(20, 7, 15, faint) });
+    assert.equal(night.status, 'ok');
+  });
 });

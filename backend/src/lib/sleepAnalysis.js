@@ -3196,7 +3196,10 @@ function computeNightPass(childId, nightDate, { includeTimeline = false, context
   // essentially no in-bed movement all night, no awakenings, and not one awake minute. A real child —
   // however still a sleeper — stirs: the quietest occupied night on record still peaked at 0.2883 with
   // 1 awakening and 10 awake minutes.
-  if (maxBedPeak < EMPTY_BED_MAX_PEAK && wakeCount === 0 && awake === 0) {
+  // Never when #1343 moved the start past a put-down burst: that burst is the movement this test would otherwise have
+  // counted as time awake, and it is itself proof someone was in the bed. Without this a camera that barely registers
+  // movement could turn a real night into a final `empty`.
+  if (!sleepFloor && maxBedPeak < EMPTY_BED_MAX_PEAK && wakeCount === 0 && awake === 0) {
     // ...but only on a night we actually WATCHED almost all of (see EMPTY_MIN_COVERAGE_FRAC for why this
     // is stricter than the no_data gate, and why 0.9 is a hypothesis). A night that looks empty in the
     // part we saw, with too much of it unseen, is "we could not see", never "no one was there".
