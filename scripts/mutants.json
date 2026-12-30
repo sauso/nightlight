@@ -24933,8 +24933,8 @@
   {
     "label": "#904 the never-empty rule removed: a discounted still night becomes `empty` (and loses its frames)",
     "file": "backend/src/lib/sleepAnalysis.js",
-    "find": "    if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !tooEarlyForEmpty) {",
-    "replace": "    if (true) {",
+    "find": "    if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !tooEarlyForEmpty && !sleepFloor) {",
+    "replace": "    if (true && !sleepFloor) {",
     "expect": "killed",
     "tests": ["sleep-faulty-mic.test.js"],
     "namePattern": "a still child, a quiet zone"
@@ -24951,8 +24951,8 @@
   {
     "label": "#904 the never-empty rule counts the whole window instead of the measured span: an evening-only fault blocks `empty`",
     "file": "backend/src/lib/sleepAnalysis.js",
-    "find": "    if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !tooEarlyForEmpty) {",
-    "replace": "    if (discountedIn(preMin, totalMin) === 0 && !unwitnessedSound && !tooEarlyForEmpty) {",
+    "find": "    if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !tooEarlyForEmpty && !sleepFloor) {",
+    "replace": "    if (discountedIn(preMin, totalMin) === 0 && !unwitnessedSound && !tooEarlyForEmpty && !sleepFloor) {",
     "expect": "killed",
     "tests": ["sleep-faulty-mic.test.js"],
     "namePattern": "discounted minutes all lie before its onset"
@@ -27570,8 +27570,8 @@
   {
     "label": "sleep empty in progress: the early guard is dropped",
     "file": "backend/src/lib/sleepAnalysis.js",
-    "find": "if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !tooEarlyForEmpty) {",
-    "replace": "if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound) {",
+    "find": "if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !tooEarlyForEmpty && !sleepFloor) {",
+    "replace": "if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !sleepFloor) {",
     "expect": "killed",
     "tests": [
       "sleep-empty-in-progress.test.js"
@@ -28158,8 +28158,128 @@
   {
     "label": "#1341 the wait counts from the final start, so a moved start begins again at nothing",
     "file": "backend/src/lib/sleepAnalysis.js",
-    "find": "for (let i = Math.max(algoOnset, 0); i < totalMin; i++) if (occupancyPeakAt[i]",
-    "replace": "for (let i = Math.max(onset, 0); i < totalMin; i++) if (occupancyPeakAt[i]",
+    "find": ": Math.max(algoOnset, 0);",
+    "replace": ": Math.max(onset, 0);",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-bed-live.test.js"
+    ]
+  },
+  {
+    "label": "#1343 the real put-down no longer bounds the start",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "if (silentBefore(i)) sleepFloor = from;",
+    "replace": "if (silentBefore(i)) sleepFloor = 0;",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-bed-live.test.js"
+    ]
+  },
+  {
+    "label": "#1343 the hour before need not be silent",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "moved <= PUTDOWN_SILENT_MAX_MOVED;",
+    "replace": "moved >= 0;",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-bed-live.test.js"
+    ]
+  },
+  {
+    "label": "#1343 a camera gap counts as silence",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "watched >= PUTDOWN_SILENT_MIN * EMPTY_MIN_COVERAGE_FRAC &&",
+    "replace": "watched >= 0 &&",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-bed-live.test.js"
+    ]
+  },
+  {
+    "label": "#1343 no put-down is needed in the burst",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "if (!putDownMinutes.some((p) => p >= from && p < i + PUTDOWN_BURST_SPAN_MIN)) continue;",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-bed-live.test.js"
+    ]
+  },
+  {
+    "label": "#1343 a burst at any hour counts",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "i <= preMin + PUTDOWN_LATEST_AFTER_START_MIN",
+    "replace": "i <= totalMin",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-bed-live.test.js"
+    ]
+  },
+  {
+    "label": "#1343 the plain search ignores the floor",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "firstQuietRunFrom(Math.max(preMin, sleepFloor));",
+    "replace": "firstQuietRunFrom(preMin);",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-bed-live.test.js"
+    ]
+  },
+  {
+    "label": "#1343 a put-down burst can still end in \"empty\"",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "&& !tooEarlyForEmpty && !sleepFloor) {",
+    "replace": "&& !tooEarlyForEmpty) {",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-bed-live.test.js"
+    ]
+  },
+  {
+    "label": "#1343 a finished night with no start after the burst is lost",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "if (onset == null && sleepFloor && !inProgress) {",
+    "replace": "if (false) {",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-bed-live.test.js"
+    ]
+  },
+  {
+    "label": "#1343 the live rule counts only from the new start",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "startWithoutFloor < sleepFloor ? sleepFloor :",
+    "replace": "startWithoutFloor < 0 ? sleepFloor :",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-bed-live.test.js"
+    ]
+  },
+  {
+    "label": "#1343 a put-down logged at any later time validates the burst",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "p >= from && p < i + PUTDOWN_BURST_SPAN_MIN",
+    "replace": "p >= from",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-bed-live.test.js"
+    ]
+  },
+  {
+    "label": "#1343 the first burst wins",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "if (silentBefore(i)) sleepFloor = from;",
+    "replace": "if (silentBefore(i)) { sleepFloor = from; break; }",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-bed-live.test.js"
+    ]
+  },
+  {
+    "label": "#1343 the burst counts even where the floor changed nothing",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "startWithoutFloor != null && startWithoutFloor < sleepFloor ?",
+    "replace": "sleepFloor ?",
     "expect": "killed",
     "tests": [
       "sleep-empty-bed-live.test.js"

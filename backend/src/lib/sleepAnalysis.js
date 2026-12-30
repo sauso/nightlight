@@ -80,7 +80,10 @@ const REPORT_FRESH_MS = 2 * 60 * 60 * 1000;
 // sleep figures; old stored rows are not rewritten and comparison baselines can mix rules for 28 days.
 // '11' (#1341): a minute in which the whole picture changed is no longer evidence that the bed was occupied, and a
 // night in progress is not reported asleep until the bed has moved. Closed nights can change through the first rule.
-export const SCORING_ALGO = '11';
+// '12' (#1343): a long burst of bed movement with a put-down, after a near-silent hour in the evening, means nothing
+// before it was sleep. It moves the start, and the figures computed from it, on nights where a room visit was taken
+// for the put-down.
+export const SCORING_ALGO = '12';
 
 const MOTION_ACTIVE = 0.01; // in-bed per-frame changed-fraction above this = real movement (sleeping room ~0)
 // Outside-bed changed-fraction above this = real activity outside the bed (someone in the room, or the
@@ -637,6 +640,27 @@ const OCCUPANCY_MIN_MINUTES = 3;
 // whole view reads the same way. A camera with no outside reading is never matched.
 const WHOLE_FRAME_MIN_PEAK = 0.9;
 const wholeFrameChange = (r) => r.motion_peak >= WHOLE_FRAME_MIN_PEAK && r.motion_out_peak >= WHOLE_FRAME_MIN_PEAK;
+// THE REAL PUT-DOWN AFTER A SILENT BED (issue #1343). On 2026-12-30 a visit to the room at 18:05 was logged as "into
+// bed". The child was put to bed about 20:07, and the card said asleep from 18:10: the empty bed had collected its
+// three "occupied" minutes by chance before then. No count of faint minutes separates that from a still sleeper, but the
+// shape of the evening does: a bed that hardly moved for an hour, then a long burst of movement with a put-down in it.
+// Nothing before such a burst was sleep.
+//  - BUSY: the bed moved (above MOTION_ACTIVE, whole-picture minutes excluded) in 10 of 15 minutes.
+//  - SILENT: at most 2 minutes reaching OCCUPANCY_MIN_PEAK in the hour before it, with that hour mostly watched (a camera
+//    gap is not silence). The last 2 minutes before the burst are not counted: they are the adult arriving.
+//  - PUT DOWN: an into_bed during the burst.
+//  - EVENING: the burst starts no later than 2 hours after the window opens, so a restless hour in the night is never
+//    taken for a bedtime.
+// NUMBERS from two cameras in one house (272 stored nights on each of two databases): sleeping children who were later
+// disturbed moved in 5 or more minutes an hour; the false starts 0 to 2. A hypothesis about every other house. Known
+// limits: a child who lies completely still for an hour and is then resettled at length gets the later time, and a
+// short quiet put-down is not seen by this rule.
+const PUTDOWN_BURST_SPAN_MIN = 15;
+const PUTDOWN_BURST_ACTIVE_MIN = 10;
+const PUTDOWN_SILENT_MIN = 60;
+const PUTDOWN_SILENT_MAX_MOVED = 2;
+const PUTDOWN_LEAD_IN_MIN = 2;
+const PUTDOWN_LATEST_AFTER_START_MIN = 120;
 // Use bed-transition-derived onset/wake as the AUTHORITATIVE times rather than merely showing them
 // alongside the movement-only figures. The movement timeline cannot distinguish an empty quiet bed from
 // a sleeping child; where a real transition supports a time it is simply the better estimate. Against
@@ -2066,8 +2090,35 @@ function computeNightPass(childId, nightDate, { includeTimeline = false, context
     return false;
   };
 
+  // #1343 (see PUTDOWN_BURST_SPAN_MIN): the first minute that can belong to tonight's sleep; 0 when the rule does not
+  // apply. It bounds all three searches below, not just the false candidate: rejecting only that one would fall back to
+  // the plain search, which starts "sleep" at the window edge over the same empty bed.
+  const bedBusy = (i) => occupancyPeakAt[i] > MOTION_ACTIVE;
+  const putDownMinutes = transitions.filter((t) => t.type === TRANSITION.INTO_BED).map((t) => txIdx(t.created_at));
+  const silentBefore = (burst) => {
+    const to = burst - PUTDOWN_LEAD_IN_MIN;
+    let watched = 0;
+    let moved = 0;
+    for (let i = to - PUTDOWN_SILENT_MIN; i < to; i++) {
+      if (state[i] == null) continue; // unwatched, or before the timeline
+      watched++;
+      if (occupancyPeakAt[i] >= OCCUPANCY_MIN_PEAK) moved++;
+    }
+    return watched >= PUTDOWN_SILENT_MIN * EMPTY_MIN_COVERAGE_FRAC && moved <= PUTDOWN_SILENT_MAX_MOVED;
+  };
+  let sleepFloor = 0;
+  for (let i = 0; i < totalMin && i <= preMin + PUTDOWN_LATEST_AFTER_START_MIN; i++) {
+    if (!bedBusy(i) || (sleepFloor && i < sleepFloor + PUTDOWN_BURST_SPAN_MIN)) continue; // one floor per burst
+    let busy = 0;
+    for (let j = i; j < Math.min(totalMin, i + PUTDOWN_BURST_SPAN_MIN); j++) if (bedBusy(j)) busy++;
+    if (busy < PUTDOWN_BURST_ACTIVE_MIN) continue;
+    const from = i - PUTDOWN_LEAD_IN_MIN; // the put-down is often logged as the movement begins
+    if (!putDownMinutes.some((p) => p >= from && p < i + PUTDOWN_BURST_SPAN_MIN)) continue;
+    if (silentBefore(i)) sleepFloor = from; // no break: a later one supersedes an earlier one
+  }
+
   // Onset. The baseline is the historical rule — first sustained quiet run at or after the window opens.
-  let onset = firstQuietRunFrom(preMin);
+  let onset = null;
 
   // PUT-DOWN-ANCHORED ONSET. Bedtime is never a rigid clock time. It moves nightly, and nobody is going
   // to edit the configured window to match it, so the window is a guide and the put-down is the evidence:
@@ -2224,15 +2275,37 @@ function computeNightPass(childId, nightDate, { includeTimeline = false, context
     onset = q;
     return true;
   };
-  for (const { idx: putDown } of earlyPutDowns) {
-    const qB = firstQuietRunFrom(putDown, true);
-    const failedPrewindow = { value: false };
-    if (qualifiesPutDownSettle(qB, putDown, failedPrewindow)) break;
-    // Review M-1: bridging can move the first window into a span a guard rejects. Keep the
-    // later no-bridge settle available to the same put-down before advancing to another one.
-    const qP = qB == null ? null : firstQuietRunFrom(putDown, true, false);
-    if (qP != null && qP !== qB && qualifiesPutDownSettle(qP, putDown, failedPrewindow)) break;
-    if (failedPrewindow.value) rejectedPrewindowPutDowns.add(putDown);
+  const searchOnset = () => {
+    onset = firstQuietRunFrom(Math.max(preMin, sleepFloor));
+    rejectedPrewindowPutDowns.clear();
+    for (const { idx: putDown } of earlyPutDowns) {
+      if (putDown < sleepFloor) continue;
+      const qB = firstQuietRunFrom(putDown, true);
+      const failedPrewindow = { value: false };
+      if (qualifiesPutDownSettle(qB, putDown, failedPrewindow)) break;
+      // Review M-1: bridging can move the first window into a span a guard rejects. Keep the
+      // later no-bridge settle available to the same put-down before advancing to another one.
+      const qP = qB == null ? null : firstQuietRunFrom(putDown, true, false);
+      if (qP != null && qP !== qB && qualifiesPutDownSettle(qP, putDown, failedPrewindow)) break;
+      if (failedPrewindow.value) rejectedPrewindowPutDowns.add(putDown);
+    }
+  };
+  // Only for the live rule far below: where the night would have started had there been no floor.
+  let startWithoutFloor = null;
+  if (sleepFloor && inProgress) {
+    const floor = sleepFloor;
+    sleepFloor = 0;
+    searchOnset();
+    startWithoutFloor = onset;
+    sleepFloor = floor;
+  }
+  searchOnset();
+  // A FINISHED night that finds no start after the burst (noise all night, or a very long settle) keeps the answer it
+  // had without the floor: a wrong start can be corrected in the review, "no clear sleep" loses the whole night.
+  // A night in progress stays "not asleep yet": the child is still being settled.
+  if (onset == null && sleepFloor && !inProgress) {
+    sleepFloor = 0;
+    searchOnset();
   }
   if (onset == null) return { ...result, status: 'no_sleep' };
   const algoOnset = onset;
@@ -2263,7 +2336,7 @@ function computeNightPass(childId, nightDate, { includeTimeline = false, context
   for (const t of transitions) {
     if (t.type !== TRANSITION.INTO_BED) continue;
     const idx = txIdx(t.created_at);
-    if (idx < 0 || idx >= totalMin) continue;
+    if (idx < sleepFloor || idx >= totalMin) continue;
     if (rejectedPrewindowPutDowns.has(idx)) continue; // do not revive a false early anchor as window-start sleep
     if (idx > algoOnset + maxSettleMin) continue; // too late to be the put-down that started this sleep
     const q = firstQuietRunFrom(idx, true);
@@ -3198,7 +3271,9 @@ function computeNightPass(childId, nightDate, { includeTimeline = false, context
     // `inProgress` false and goes straight past this. Placed AFTER the coverage `no_data` gate above, so a badly watched
     // open night is still `no_data`, and it skips ONLY the `empty` return below, so the night falls through to `ok`.
     const tooEarlyForEmpty = inProgress && winMin < ((endUtc.getTime() - startUtc.getTime()) / 60000) * EMPTY_IN_PROGRESS_MIN_FRAC;
-    if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !tooEarlyForEmpty) {
+    // #1343: never when a put-down burst moved the start. The burst is the movement this test would otherwise have counted
+    // as time awake, and it is itself proof someone was in the bed. Only this return is skipped, as for #904 above.
+    if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !tooEarlyForEmpty && !sleepFloor) {
       return {
         ...result,
         status: 'empty',
@@ -3226,9 +3301,14 @@ function computeNightPass(childId, nightDate, { includeTimeline = false, context
   // ONLY THE DISPLAY WAITS. The wake watcher (and through it "hold alerts until asleep") reads the live onset to start
   // recording wakes; delaying that too lost the recording of a wake that began before the third movement and held alerts
   // longer (found in review). So the withheld onset is handed to it separately, as `unconfirmed_onset_at`.
+  // #1343: when the floor moved the start past a put-down burst, that burst still counts: it is 10 minutes of the bed
+  // moving, and counting only from the new start would leave a very still child "not asleep yet" for good. Only then. On
+  // an ordinary evening the floor changes nothing, and the wait is for movement after the start as before (the first
+  // version skipped the wait after ANY burst, which showed "asleep" sooner on 10 of 70 replayed evenings).
+  const countFrom = startWithoutFloor != null && startWithoutFloor < sleepFloor ? sleepFloor : Math.max(algoOnset, 0);
   if (inProgress) {
     let moved = 0;
-    for (let i = Math.max(algoOnset, 0); i < totalMin; i++) if (occupancyPeakAt[i] >= OCCUPANCY_MIN_PEAK) moved++;
+    for (let i = countFrom; i < totalMin; i++) if (occupancyPeakAt[i] >= OCCUPANCY_MIN_PEAK) moved++;
     if (moved < OCCUPANCY_MIN_MINUTES) {
       return { ...result, status: 'no_sleep', unconfirmed_onset_at: minuteTime(onset) };
     }
