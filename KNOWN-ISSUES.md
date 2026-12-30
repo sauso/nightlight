@@ -695,6 +695,11 @@ after the window opens. A finished night that has no quiet stretch after such a 
 sleeper resettled at length in the early evening is given the later time. The morning review corrects both. Measured on
 two cameras in one house.
 
+**A late visit taken for the morning exit (#670).** Moved back only when all hold: the logged exit is after the window
+end, a light came on with it, the bed's last burst of movement was 60 minutes or more before it and within 2 hours of
+the window end, and the bed was quiet between with no cry detected. A late wake inside the window is not covered. A still child lifted after
+the window with a light switched on is given the earlier time. Measured on two cameras in one house.
+
 **Nights already stored** change only when recomputed (the nightly job's own passes in the ~3 hours after
 the window closes, or **Recompute this night**). Recompute never turns a scored night into "no data", so a
 night stored before this update whose video stalled for most of it keeps its old numbers. With today's

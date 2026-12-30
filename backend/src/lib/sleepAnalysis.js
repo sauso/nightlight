@@ -83,7 +83,9 @@ const REPORT_FRESH_MS = 2 * 60 * 60 * 1000;
 // '12' (#1343): a long burst of bed movement with a put-down, after a near-silent hour in the evening, means nothing
 // before it was sleep. It moves the start, and the figures computed from it, on nights where a room visit was taken
 // for the put-down.
-export const SCORING_ALGO = '12';
+// '13' (#670): an exit logged after the window closed, an hour or more after the bed's last burst of movement, is not
+// the child leaving; the wake moves back to where that burst ended. Moves the wake and the figures computed from it.
+export const SCORING_ALGO = '13';
 
 const MOTION_ACTIVE = 0.01; // in-bed per-frame changed-fraction above this = real movement (sleeping room ~0)
 // Outside-bed changed-fraction above this = real activity outside the bed (someone in the room, or the
@@ -640,6 +642,26 @@ const OCCUPANCY_MIN_MINUTES = 3;
 // whole view reads the same way. A camera with no outside reading is never matched.
 const WHOLE_FRAME_MIN_PEAK = 0.9;
 const wholeFrameChange = (r) => r.motion_peak >= WHOLE_FRAME_MIN_PEAK && r.motion_out_peak >= WHOLE_FRAME_MIN_PEAK;
+// A LATE EXIT OVER A BED THAT HAD ALREADY GONE QUIET (issue #670). On 2026-12-05 two children left their beds about
+// 06:00 and 06:12. Both beds then lay flat for 87 and 100 minutes, until an adult came in at 07:39, put the light on and
+// was logged as an exit, after the 07:00 window had closed. One real exit had been set aside as a settling tail; the
+// other was never logged, so picking among logged exits cannot fix it.
+// EVERY condition must hold, because a child sleeping still and carried out late looks much the same:
+//  - the exit is after the window end (inside it, 30 to 77 quiet minutes before a wake a parent confirmed were common);
+//  - a LIGHT: a whole-picture minute in the 5 minutes up to the exit (someone came in and lit the room);
+//  - the bed's last BURST (3 moving minutes within 5) ended within 2 hours of the window end, an hour or more earlier;
+//  - from there to the light the bed was watched and quiet, and no cry was detected (a child heard after the last
+//    movement is still there: the #509 C5 shape, where nothing else holds the exit);
+//  - no return to bed was logged after an exit taken from the burst;
+//  - the night's bed movement is not at the empty-bed line, so shortening the night cannot turn it `empty`.
+// Measured on about 60 nights in each of two databases, two cameras, one house: only 2026-12-05 changes. The numbers are
+// a hypothesis about every other house. Known limits: with no light (broad daylight) the late exit stands; a child who
+// stirs, sleeps still past the window and is lifted by someone switching a light on is given the earlier time.
+const LATE_EXIT_QUIET_MIN = 60;
+const LATE_EXIT_BURST_MOVES = 3;
+const LATE_EXIT_BURST_SPAN_MIN = 5;
+const LATE_EXIT_BURST_BEFORE_END_MIN = 120;
+const LATE_EXIT_LIGHT_MIN = 5;
 // THE REAL PUT-DOWN AFTER A SILENT BED (issue #1343). On 2026-12-30 a visit to the room at 18:05 was logged as "into
 // bed". The child was put to bed about 20:07, and the card said asleep from 18:10: the empty bed had collected its
 // three "occupied" minutes by chance before then. No count of faint minutes separates that from a still sleeper, but the
@@ -2369,6 +2391,7 @@ function computeNightPass(childId, nightDate, { includeTimeline = false, context
   // need its own hoist — bedOccupiedFrom's closure keeps it alive for as long as anything still holds
   // a reference to the function itself, the ordinary JS closure guarantee, not a special case.
   let cribActExt = null;
+  let lightMinutes = null; // #670, set with cribActExt
   let bedOccupiedFrom = null;
   // #700: the earliest exit the lead test flagged, read into `wake_unconfirmed` on the result. Hoisted for the same
   // reason as the two above (set only inside the block below); stays null on a night in progress, where no
@@ -2403,7 +2426,7 @@ function computeNightPass(childId, nightDate, { includeTimeline = false, context
     totalMinExt = evidenceEndMin;
     const extRows = db
       .prepare(
-        `SELECT bucket_start AS t, motion_peak, motion_frames FROM activity_samples
+        `SELECT bucket_start AS t, motion_peak, motion_out_peak, motion_frames FROM activity_samples
            WHERE camera_id IN (${placeholders}) AND bucket_start >= ? AND bucket_start < ?`
       )
       .all(...scoreCams, analysisStartSql, txEndSql);
@@ -2417,9 +2440,11 @@ function computeNightPass(childId, nightDate, { includeTimeline = false, context
     // MOTION_ACTIVE, and it answers a different question: not "did something happen in this bed" but
     // "is anyone in it at all". `null` = no sample, a gap that must not read as an empty bed.
     const cribOccExt = new Array(totalMinExt).fill(null);
+    lightMinutes = new Set(); // #670: minutes in which the whole picture changed
     for (const r of extRows) {
       const i = idxOf(r.t);
       if (i < 0 || i >= totalMinExt) continue;
+      if (wholeFrameChange(r)) lightMinutes.add(i); // #670: a row this bright was watched by definition
       // Only a WATCHED row is evidence here (issue #508, see motionSeen). A clone-only minute (#493:
       // frames 0, motion_peak 0) used to pass the `motion_peak != null` test below as CONFIRMED QUIET
       // and not-occupied — proof the bed was empty, from a camera that saw nothing: #350's failure mode
@@ -3150,6 +3175,47 @@ function computeNightPass(childId, nightDate, { includeTimeline = false, context
       transitionExitIdx = null;
     }
   }
+  // #670 (see LATE_EXIT_QUIET_MIN). Beside the #509 veto because it moves the same variables together: the wake, the
+  // metrics span, the timeline marker and the child-out interval. `wake_at_shadow` keeps the raw exit.
+  if (USE_TRANSITION_TIMES && !inProgress && transitionExitMs != null && transitionExitMs > endUtc.getTime()
+      && maxBedPeak >= EMPTY_BED_MAX_PEAK) {
+    let light = null;
+    for (let i = transitionExitIdx - LATE_EXIT_LIGHT_MIN; i <= transitionExitIdx && light == null; i++) {
+      if (lightMinutes.has(i)) light = i;
+    }
+    const moves = [];
+    for (let i = Math.max(onset, 0); light != null && i < light; i++) {
+      if (cribActExt[i] === true && !lightMinutes.has(i)) moves.push(i);
+    }
+    let burstEnd = null; // first minute after the last burst
+    for (let k = moves.length - 1; k >= LATE_EXIT_BURST_MOVES - 1 && burstEnd == null; k--) {
+      if (moves[k] - moves[k - LATE_EXIT_BURST_MOVES + 1] < LATE_EXIT_BURST_SPAN_MIN) burstEnd = moves[k] + 1;
+    }
+    let still = 0;
+    if (burstEnd != null) for (let i = burstEnd; i < light; i++) if (cribActExt[i] === false) still++;
+    if (burstEnd != null && burstEnd < totalMin && totalMin - burstEnd <= LATE_EXIT_BURST_BEFORE_END_MIN
+        && transitionExitIdx - burstEnd >= LATE_EXIT_QUIET_MIN
+        // A camera gap is not quiet, and neither is a restless child: watched AND quiet, nearly all the way.
+        && still >= (light - burstEnd) * EMPTY_MIN_COVERAGE_FRAC
+        // The movement-only reading must not have the child still awake from later than the burst.
+        && (algoSleepEnd === totalMin || algoSleepEnd <= burstEnd)
+        && !cryAt.slice(burstEnd, light).includes(true)) {
+      const burstEndMs = analysisStartUtc.getTime() + burstEnd * 60000;
+      let logged = null; // the exit nearest the end of the burst, if one was logged there
+      for (const t of transitions) {
+        if (t.type !== TRANSITION.OUT_OF_BED || Math.abs(txMs(t.created_at) - burstEndMs) > WAKE_SNAP_MS) continue;
+        if (logged == null || Math.abs(txMs(t.created_at) - burstEndMs) < Math.abs(txMs(logged) - burstEndMs)) logged = t.created_at;
+      }
+      const returnWithinMs = MORNING_ABSENCE_MIN * 60000;
+      const returned = logged != null && transitions.some((t) => t.type === TRANSITION.INTO_BED
+        && txMs(t.created_at) > txMs(logged) && txMs(t.created_at) - txMs(logged) <= returnWithinMs);
+      if (!returned) {
+        transitionExitMs = logged == null ? burstEndMs : txMs(logged);
+        exitTransitionAt = logged; // no marker is drawn for a time no exit was logged at
+        transitionExitIdx = txIdx(toSqlUtc(new Date(transitionExitMs)));
+      }
+    }
+  }
   if (USE_TRANSITION_TIMES && transitionExitIdx != null) {
     // Clamped because the metrics can only count minutes we hold per-minute state for, while the
     // departure scan deliberately looks PAST the window end (a child can sleep past it). The reported
@@ -3541,7 +3607,7 @@ function computeNightPass(childId, nightDate, { includeTimeline = false, context
     }
 
     // The transition-derived times, recorded whether or not they were adopted. When USE_TRANSITION_TIMES
-    // is on these match onset_at/wake_at (except on a night where #509 set the exit aside: the headline is
+    // is on these match onset_at/wake_at (except on a night where #670 moved a late exit, or #509 set the exit aside: the headline is
     // then the movement-only wake, or the exit #618 handed back in its place, and the shadow keeps the raw
     // exit); the pair worth comparing is then *_algo vs the headline.
     out.onset_at_shadow = transitionOnset != null ? minuteTime(transitionOnset) : minuteTime(algoOnset);
