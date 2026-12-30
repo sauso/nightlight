@@ -301,4 +301,11 @@ describe('a long put-down after a silent bed starts the night (#1343)', () => {
     const night = computeNight(CHILD, DATE);
     assert.ok(night.onset_at >= sqlTime(at(20, 45)), night.onset_at);
   });
+
+  test('where the floor changes nothing, a still child is still "not asleep yet"', (t) => {
+    // The put-down is at the window edge, so without the floor the start would be after it too.
+    const night = evening(t, { now: at(19, 45), visit: false, base: {}, events: burst(19, 0, 15), putDown: at(19, 2) });
+    assert.equal(night.status, 'no_sleep');
+    assert.ok(night.unconfirmed_onset_at >= sqlTime(at(19, 15)), night.unconfirmed_onset_at);
+  });
 });

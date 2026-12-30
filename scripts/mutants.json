@@ -28158,8 +28158,8 @@
   {
     "label": "#1341 the wait counts from the final start, so a moved start begins again at nothing",
     "file": "backend/src/lib/sleepAnalysis.js",
-    "find": "for (let i = Math.max(algoOnset, 0); i < totalMin; i++) if (occupancyPeakAt[i]",
-    "replace": "for (let i = Math.max(onset, 0); i < totalMin; i++) if (occupancyPeakAt[i]",
+    "find": ": Math.max(algoOnset, 0);",
+    "replace": ": Math.max(onset, 0);",
     "expect": "killed",
     "tests": [
       "sleep-empty-bed-live.test.js"
@@ -28248,8 +28248,8 @@
   {
     "label": "#1343 the live rule counts only from the new start",
     "file": "backend/src/lib/sleepAnalysis.js",
-    "find": "if (inProgress && !sleepFloor) {",
-    "replace": "if (inProgress) {",
+    "find": "startWithoutFloor < sleepFloor ? sleepFloor :",
+    "replace": "startWithoutFloor < 0 ? sleepFloor :",
     "expect": "killed",
     "tests": [
       "sleep-empty-bed-live.test.js"
@@ -28270,6 +28270,16 @@
     "file": "backend/src/lib/sleepAnalysis.js",
     "find": "if (silentBefore(i)) sleepFloor = from;",
     "replace": "if (silentBefore(i)) { sleepFloor = from; break; }",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-bed-live.test.js"
+    ]
+  },
+  {
+    "label": "#1343 the burst counts even where the floor changed nothing",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "startWithoutFloor != null && startWithoutFloor < sleepFloor ?",
+    "replace": "sleepFloor ?",
     "expect": "killed",
     "tests": [
       "sleep-empty-bed-live.test.js"

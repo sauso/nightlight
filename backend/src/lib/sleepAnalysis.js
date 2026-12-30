@@ -2290,6 +2290,15 @@ function computeNightPass(childId, nightDate, { includeTimeline = false, context
       if (failedPrewindow.value) rejectedPrewindowPutDowns.add(putDown);
     }
   };
+  // Only for the live rule far below: where the night would have started had there been no floor.
+  let startWithoutFloor = null;
+  if (sleepFloor && inProgress) {
+    const floor = sleepFloor;
+    sleepFloor = 0;
+    searchOnset();
+    startWithoutFloor = onset;
+    sleepFloor = floor;
+  }
   searchOnset();
   // A FINISHED night that finds no start after the burst (noise all night, or a very long settle) keeps the answer it
   // had without the floor: a wrong start can be corrected in the review, "no clear sleep" loses the whole night.
@@ -3292,11 +3301,14 @@ function computeNightPass(childId, nightDate, { includeTimeline = false, context
   // ONLY THE DISPLAY WAITS. The wake watcher (and through it "hold alerts until asleep") reads the live onset to start
   // recording wakes; delaying that too lost the recording of a wake that began before the third movement and held alerts
   // longer (found in review). So the withheld onset is handed to it separately, as `unconfirmed_onset_at`.
-  // #1343: not after a put-down burst, which is itself 10 minutes of the bed moving. Counting only from the new start
-  // would send a very still child back to "not asleep yet" for good.
-  if (inProgress && !sleepFloor) {
+  // #1343: when the floor moved the start past a put-down burst, that burst still counts: it is 10 minutes of the bed
+  // moving, and counting only from the new start would leave a very still child "not asleep yet" for good. Only then. On
+  // an ordinary evening the floor changes nothing, and the wait is for movement after the start as before (the first
+  // version skipped the wait after ANY burst, which showed "asleep" sooner on 10 of 70 replayed evenings).
+  const countFrom = startWithoutFloor != null && startWithoutFloor < sleepFloor ? sleepFloor : Math.max(algoOnset, 0);
+  if (inProgress) {
     let moved = 0;
-    for (let i = Math.max(algoOnset, 0); i < totalMin; i++) if (occupancyPeakAt[i] >= OCCUPANCY_MIN_PEAK) moved++;
+    for (let i = countFrom; i < totalMin; i++) if (occupancyPeakAt[i] >= OCCUPANCY_MIN_PEAK) moved++;
     if (moved < OCCUPANCY_MIN_MINUTES) {
       return { ...result, status: 'no_sleep', unconfirmed_onset_at: minuteTime(onset) };
     }
