@@ -90,7 +90,8 @@ describe('an open night is not "no one in the bed" before half of its window has
   test('the line is exactly half the FULL window: one minute before it `ok`, at it `empty` (a window where 0.499 / 0.5 / 0.501 are different lines)', (t) => {
     // Half of the 1000-minute window is 500. 0.499 would put the line at 499 (the 499 case would already be empty), 0.501 at 501
     // (the 500 case would still be ok): each side below is killed by one of them.
-    assert.equal(nightAt(t, LONG, 499, { still: STILL_EMPTY }).status, 'ok', '499 of 1000');
+    // #1341: before half, a bed that has never moved is "not asleep yet" (it read `ok` until then).
+    assert.equal(nightAt(t, LONG, 499, { still: STILL_EMPTY }).status, 'no_sleep', '499 of 1000');
     db.prepare('DELETE FROM activity_samples').run();
     assert.equal(nightAt(t, LONG, 500, { still: STILL_EMPTY }).status, 'empty', '500 of 1000: half has gone');
     db.prepare('DELETE FROM activity_samples').run();
