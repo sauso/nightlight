@@ -60,6 +60,13 @@ earlier time can show until about 10 minutes into the put-down. Known limits: a 
 hour and is then resettled at length is given the later time, and a short, quiet put-down does not count. The numbers
 come from one house; correct a wrong night in the morning review.
 
+**A late visit does not set the wake time.** If someone comes in after the sleep window has closed, switches a light
+on and is recorded as "got out of bed", but the bed had last moved in a burst an hour or more earlier (no more than two
+hours before the window closed) and lay quiet since with no crying detected, the wake is where that movement ended. Inside the window a long
+quiet bed is read as a child sleeping still, and nothing changes. Known limits: with no light (broad daylight) the late
+time stands, and a child who sleeps completely still past the window and is lifted then is given the earlier time. The
+numbers come from one house; correct a wrong night in the morning review.
+
 ### In bed, then asleep
 
 On a night where your child was put down a while before they fell asleep

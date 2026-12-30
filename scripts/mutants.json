@@ -28284,5 +28284,125 @@
     "tests": [
       "sleep-empty-bed-live.test.js"
     ]
+  },
+  {
+    "label": "#670 the late exit stands",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "if (!returned) {",
+    "replace": "if (false) {",
+    "expect": "killed",
+    "tests": [
+      "sleep-late-exit.test.js"
+    ]
+  },
+  {
+    "label": "#670 exits inside the window are moved too",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "transitionExitMs > endUtc.getTime()\n",
+    "replace": "transitionExitMs > 0\n",
+    "expect": "killed",
+    "tests": [
+      "sleep-late-exit.test.js"
+    ]
+  },
+  {
+    "label": "#670 no light is needed",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "if (lightMinutes.has(i)) light = i;",
+    "replace": "light = i;",
+    "expect": "killed",
+    "tests": [
+      "sleep-late-exit.test.js"
+    ]
+  },
+  {
+    "label": "#670 any length of quiet moves the wake",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "const LATE_EXIT_QUIET_MIN = 60;",
+    "replace": "const LATE_EXIT_QUIET_MIN = 1;",
+    "expect": "killed",
+    "tests": [
+      "sleep-late-exit.test.js"
+    ]
+  },
+  {
+    "label": "#670 any burst however old",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "totalMin - burstEnd <= LATE_EXIT_BURST_BEFORE_END_MIN",
+    "replace": "true",
+    "expect": "killed",
+    "tests": [
+      "sleep-late-exit.test.js"
+    ]
+  },
+  {
+    "label": "#670 a burst after the window counts",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "burstEnd < totalMin && totalMin",
+    "replace": "totalMin",
+    "expect": "killed",
+    "tests": [
+      "sleep-late-exit.test.js"
+    ]
+  },
+  {
+    "label": "#670 the stretch need not be quiet",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "still >= (light - burstEnd) * EMPTY_MIN_COVERAGE_FRAC",
+    "replace": "true",
+    "expect": "killed",
+    "tests": [
+      "sleep-late-exit.test.js"
+    ]
+  },
+  {
+    "label": "#670 a child awake to the window end is ignored",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "(algoSleepEnd === totalMin || algoSleepEnd <= burstEnd)",
+    "replace": "true",
+    "expect": "killed",
+    "tests": [
+      "sleep-late-exit.test.js"
+    ]
+  },
+  {
+    "label": "#670 a return to bed is ignored",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "if (!returned) {",
+    "replace": "if (true) {",
+    "expect": "killed",
+    "tests": [
+      "sleep-late-exit.test.js"
+    ]
+  },
+  {
+    "label": "#670 the logged exit is ignored",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "transitionExitMs = logged == null ? burstEndMs : txMs(logged);",
+    "replace": "transitionExitMs = burstEndMs;",
+    "expect": "killed",
+    "tests": [
+      "sleep-late-exit.test.js"
+    ]
+  },
+  {
+    "label": "#670 the empty-bed line is ignored",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "&& maxBedPeak >= EMPTY_BED_MAX_PEAK) {\n    let light",
+    "replace": ") {\n    let light",
+    "expect": "killed",
+    "tests": [
+      "sleep-late-exit.test.js"
+    ]
+  },
+  {
+    "label": "#670 a cry in the quiet stretch is ignored",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "&& !cryAt.slice(burstEnd, light).includes(true)) {",
+    "replace": ") {",
+    "expect": "killed",
+    "tests": [
+      "sleep-late-exit.test.js"
+    ]
   }
 ]

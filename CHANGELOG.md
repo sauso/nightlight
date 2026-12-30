@@ -25,6 +25,9 @@ features, patch bumps for fixes. History before 0.1.0 exists only as git history
   by quiet, could read as sleep. While a night is in progress the card now says **Not asleep yet** until the bed has moved in
   at least 3 separate minutes, so a very still child can show as asleep late. A light being switched on or off no longer
   counts as someone moving in the bed.
+- **Going into the room long after your child is up no longer sets the morning wake time (#670).** If the bed has been
+  still for an hour or more and a light then comes on with a "got out of bed" after the sleep window has closed, the wake
+  time is when the movement stopped.
 - **A visit to the room before bedtime no longer sets the time your child fell asleep, once you really put them to bed
   (#1343).** When the bed has been still for an hour and then you settle your child for a while, the night starts after
   that. The evening card can show the earlier time until you have been settling them for about 10 minutes.
