@@ -35,6 +35,14 @@ Treat those live figures as provisional: a night in progress is judged only on w
 happened so far, so a bedtime can be revised later in the evening and the morning wake isn't
 looked for at all until the night is complete. The settled numbers are the ones on the card the
 following day.
+
+**While a night is in progress, "asleep" waits for the bed to move.** A quiet empty room looks the same as a sleeping
+child, so the card reads **Not asleep yet** until the bed has moved in at least 3 separate minutes since the time it
+would call sleep. That is usually within a quarter of an hour, but a very still child can be shown as asleep late,
+sometimes by an hour or more (measured in one house). The finished night is not held back this way. A minute in which
+the whole picture changed at once, such as a light being switched, does not count as the bed moving, here or in the
+"was anyone in the bed" checks. Known limits: a real movement in that same minute is not counted either, and the live
+card can still be wrong if the bed zone sees movement while nobody is in it (a pet, a fan, a parent making the bed).
 - **"Last night" is always the last night that has finished.** The saved summary for a night is
   written by the nightly update, which runs every 30 minutes, so for up to half an hour after the
   window closes (and for as long as that update is refused or skipped, for example for a night you

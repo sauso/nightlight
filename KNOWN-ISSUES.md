@@ -684,6 +684,13 @@ bed" early in the evening; that is only a display. The report comes only from th
 ever scores a night whose window has closed, against the whole window, and the frames are deleted only for a
 saved "no one was in the bed" night whose answer is final, never for a night still in progress.
 
+**Live "asleep" waits for the bed to move (#1341).** A night in progress reads "not asleep yet" until the bed has
+moved in 3 separate minutes since onset. On about 60 nights in each of two databases from one house, the third
+movement came a median 8 to 13 minutes after onset, 55 to 63 minutes at the 90th percentile and 178 at worst. A
+minute in which both the bed zone and the rest of the picture changed by 90% or more (a light) is not counted. Still
+open: if a room visit before bedtime is logged as a put-down and the child is put to bed later, the earlier time can
+still be used as the start of the night. The morning review corrects it.
+
 **Nights already stored** change only when recomputed (the nightly job's own passes in the ~3 hours after
 the window closes, or **Recompute this night**). Recompute never turns a scored night into "no data", so a
 night stored before this update whose video stalled for most of it keeps its old numbers. With today's

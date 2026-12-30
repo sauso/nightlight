@@ -78,7 +78,9 @@ const REPORT_FRESH_MS = 2 * 60 * 60 * 1000;
 // '10': the settling-tail witness no longer counts the minute after the into_bed of a settling pair as proof
 // the child stayed. A real exit previously set aside can become the wake, moving stored and reported
 // sleep figures; old stored rows are not rewritten and comparison baselines can mix rules for 28 days.
-export const SCORING_ALGO = '10';
+// '11' (#1341): a minute in which the whole picture changed is no longer evidence that the bed was occupied, and a
+// night in progress is not reported asleep until the bed has moved. Closed nights can change through the first rule.
+export const SCORING_ALGO = '11';
 
 const MOTION_ACTIVE = 0.01; // in-bed per-frame changed-fraction above this = real movement (sleeping room ~0)
 // Outside-bed changed-fraction above this = real activity outside the bed (someone in the room, or the
@@ -627,6 +629,14 @@ export function settlingQuietWitness(from, until = Infinity, totalMinExt, cribOc
 }
 const OCCUPANCY_MIN_PEAK = 0.0005;
 const OCCUPANCY_MIN_MINUTES = 3;
+// A WHOLE-PICTURE CHANGE IS NOT THE BED MOVING (issue #1341). A light switched on or off changes nearly every pixel, so
+// it reads as the hardest in-bed movement there is. On 2026-12-30 one such minute at 19:20, over an empty bed, was the
+// third of the three "occupied" minutes that would have let a false 18:10 sleep start stand. Both readings must be
+// this high: a child moving fills the bed zone without filling the room around it. 0.9 was measured on two cameras in
+// one house. Known limits: a real movement in the same minute as the light is not counted, and someone filling the
+// whole view reads the same way. A camera with no outside reading is never matched.
+const WHOLE_FRAME_MIN_PEAK = 0.9;
+const wholeFrameChange = (r) => r.motion_peak >= WHOLE_FRAME_MIN_PEAK && r.motion_out_peak >= WHOLE_FRAME_MIN_PEAK;
 // Use bed-transition-derived onset/wake as the AUTHORITATIVE times rather than merely showing them
 // alongside the movement-only figures. The movement timeline cannot distinguish an empty quiet bed from
 // a sleeping child; where a real transition supports a time it is simply the better estimate. Against
@@ -1773,6 +1783,10 @@ function computeNightPass(childId, nightDate, { includeTimeline = false, context
   // whole-night maxBedPeak cannot answer "was the bed occupied at this candidate onset" — that needs the
   // peaks kept where they happened (see OCCUPANCY_MIN_PEAK).
   const bedPeakAt = new Array(totalMin).fill(0);
+  // The same peaks with whole-picture changes left out (#1341). Read ONLY by the tests that ask "is anyone in the bed";
+  // bedPeakAt keeps every reading for the stir count and the wake evidence.
+  const occupancyPeakAt = new Array(totalMin).fill(0);
+  let maxOccupancyPeak = 0;
   for (const r of rows) {
     const i = idxOf(r.t);
     if (i < 0 || i >= totalMin) continue;
@@ -1800,6 +1814,10 @@ function computeNightPass(childId, nightDate, { includeTimeline = false, context
     if (heard) soundAt[i] = true;
     if (i >= preMin && r.motion_peak != null && r.motion_peak > maxBedPeak) maxBedPeak = r.motion_peak;
     if (r.motion_peak != null && r.motion_peak > bedPeakAt[i]) bedPeakAt[i] = r.motion_peak;
+    if (r.motion_peak != null && !wholeFrameChange(r)) {
+      if (r.motion_peak > occupancyPeakAt[i]) occupancyPeakAt[i] = r.motion_peak;
+      if (i >= preMin && r.motion_peak > maxOccupancyPeak) maxOccupancyPeak = r.motion_peak;
+    }
   }
   // Run length uses every counted, watched sound minute, including post-window evidence. Build the
   // whole run before marking its first minute: waiting until minute 20 would lose the start of a wake.
@@ -2016,7 +2034,7 @@ function computeNightPass(childId, nightDate, { includeTimeline = false, context
     let moved = 0;
     for (let i = from; i < end; i++) {
       if (state[i] === null) return true; // a gap: can't prove the bed was empty through it
-      if (bedPeakAt[i] >= OCCUPANCY_MIN_PEAK && ++moved >= OCCUPANCY_MIN_MINUTES) return true;
+      if (occupancyPeakAt[i] >= OCCUPANCY_MIN_PEAK && ++moved >= OCCUPANCY_MIN_MINUTES) return true;
     }
     return false;
   };
@@ -2192,7 +2210,7 @@ function computeNightPass(childId, nightDate, { includeTimeline = false, context
       for (let i = q; i < preMin; i++) {
         if (state[i] === null) continue;
         watched++;
-        if (i < end && bedPeakAt[i] >= OCCUPANCY_MIN_PEAK) occupied++;
+        if (i < end && occupancyPeakAt[i] >= OCCUPANCY_MIN_PEAK) occupied++;
       }
       if (occupied < Math.ceil(watched / PREWINDOW_EVIDENCE_PER_MIN)) {
         failedPrewindow.value = true;
@@ -3123,7 +3141,7 @@ function computeNightPass(childId, nightDate, { includeTimeline = false, context
   // essentially no in-bed movement all night, no awakenings, and not one awake minute. A real child —
   // however still a sleeper — stirs: the quietest occupied night on record still peaked at 0.2883 with
   // 1 awakening and 10 awake minutes.
-  if (maxBedPeak < EMPTY_BED_MAX_PEAK && wakeCount === 0 && awake === 0) {
+  if (maxOccupancyPeak < EMPTY_BED_MAX_PEAK && wakeCount === 0 && awake === 0) {
     // ...but only on a night we actually WATCHED almost all of (see EMPTY_MIN_COVERAGE_FRAC for why this
     // is stricter than the no_data gate, and why 0.9 is a hypothesis). A night that looks empty in the
     // part we saw, with too much of it unseen, is "we could not see", never "no one was there".
@@ -3189,6 +3207,20 @@ function computeNightPass(childId, nightDate, { includeTimeline = false, context
         summary_facts: summaryFactsJson(climate, null),
       };
     }
+  }
+
+  // A NIGHT IN PROGRESS IS NOT "ASLEEP" UNTIL THE BED HAS MOVED (issue #1341). A quiet empty room looks exactly like a
+  // sleeping child, and the occupancy test above cannot judge a put-down until OCCUPANCY_WITNESS_MIN has passed, so on
+  // 2026-12-30 a visit to the room an hour before bedtime read as "asleep" with nobody there. Live, require the same
+  // positive evidence that test asks for, counted from onset to now; the card says "Not asleep yet" until then. The
+  // count only grows, so the answer does not flip back. AFTER the empty test, so `empty` still wins later in the night.
+  // The cost, the owner's choice: on the nights on record the third movement came a median 8-13 minutes after onset,
+  // 55-63 at the 90th percentile and 178 at worst, so a very still sleeper is shown as asleep late. A finished night is
+  // not held back by this.
+  if (inProgress) {
+    let moved = 0;
+    for (let i = Math.max(onset, 0); i < totalMin; i++) if (occupancyPeakAt[i] >= OCCUPANCY_MIN_PEAK) moved++;
+    if (moved < OCCUPANCY_MIN_MINUTES) return { ...result, status: 'no_sleep' };
   }
 
   // ⚠️ ONLY NOW, AFTER STATUS IS SETTLED (issue #352). A real, transition-confirmed post-window wake IS
