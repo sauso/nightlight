@@ -687,9 +687,13 @@ saved "no one was in the bed" night whose answer is final, never for a night sti
 **Live "asleep" waits for the bed to move (#1341).** A night in progress reads "not asleep yet" until the bed has
 moved in 3 separate minutes since onset. On about 60 nights in each of two databases from one house, the third
 movement came a median 8 to 13 minutes after onset, 55 to 63 minutes at the 90th percentile and 178 at worst. A
-minute in which both the bed zone and the rest of the picture changed by 90% or more (a light) is not counted. Still
-open: if a room visit before bedtime is logged as a put-down and the child is put to bed later, the earlier time can
-still be used as the start of the night. The morning review corrects it.
+minute in which both the bed zone and the rest of the picture changed by 90% or more (a light) is not counted.
+
+**A room visit taken for the put-down (#1343).** A later put-down replaces it only when it is a long one (the bed moving
+in 10 of 15 minutes), follows an hour in which the bed moved in 2 minutes or fewer, and starts no later than 2 hours
+after the window opens. A short quiet put-down after a visit still leaves the visit's time as the start, and a very still
+sleeper resettled at length in the early evening is given the later time. The morning review corrects both. Measured on
+two cameras in one house.
 
 **Nights already stored** change only when recomputed (the nightly job's own passes in the ~3 hours after
 the window closes, or **Recompute this night**). Recompute never turns a scored night into "no data", so a

@@ -52,6 +52,14 @@ the whole picture changed at once, such as a light being switched, does not coun
 Nightlight decides whether a put-down was real. Known limits: a real movement in that same minute is not counted either, and the live
 card can still be wrong if the bed zone sees movement while nobody is in it (a pet, a fan, a parent making the bed).
 
+**A long put-down after an empty hour starts the night.** Someone can visit the room, be recorded as putting your child
+to bed, and leave the bed empty. So if the bed has hardly moved for an hour (no more than 2 minutes with any movement,
+with the camera watching), and then moves in at least 10 of 15 minutes with a put-down recorded, nothing before that
+counts as sleep. This applies to bursts starting up to 2 hours after the sleep window opens. On the evening itself the
+earlier time can show until about 10 minutes into the put-down. Known limits: a child who lies completely still for an
+hour and is then resettled at length is given the later time, and a short, quiet put-down does not count. The numbers
+come from one house; correct a wrong night in the morning review.
+
 ### In bed, then asleep
 
 On a night where your child was put down a while before they fell asleep
