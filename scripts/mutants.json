@@ -11094,8 +11094,8 @@
   {
     "label": "#454 M17: the detection PUT forgets the stamp INSIDE its `if (!updated.disabled)` block, ahead of the start/stop calls",
     "file": "backend/src/routes/cameras.js",
-    "find": "    if (motionLegWanted(updated)) {\r\n      await startMotionDetector(updated).catch((e) =>",
-    "replace": "    forgetMotionAlert(updated.id);\r\n    if (motionLegWanted(updated)) {\r\n      await startMotionDetector(updated).catch((e) =>",
+    "find": "    await applyDetectionLegs(updated);",
+    "replace": "    forgetMotionAlert(req.params.id); await applyDetectionLegs(updated);",
     "expect": "killed",
     "tests": ["motion-alert-cooldown-routes.test.js"],
     "namePattern": "^#454 C5:.*ENABLED"
@@ -11103,8 +11103,8 @@
   {
     "label": "#454 M17b: PUT /:id forgets the stamp INSIDE its `if (!existing.disabled)` block",
     "file": "backend/src/routes/cameras.js",
-    "find": "    // ONVIF motion subscription follows the same restart (its endpoint/creds may have changed).",
-    "replace": "    forgetMotionAlert(updated.id);\r\n    // ONVIF motion subscription follows the same restart (its endpoint/creds may have changed).",
+    "find": "if (now && !now.disabled) await applyDetectionLegs(now);",
+    "replace": "forgetMotionAlert(req.params.id); if (now && !now.disabled) await applyDetectionLegs(now);",
     "expect": "killed",
     "tests": ["motion-alert-cooldown-routes.test.js"],
     "namePattern": "^#454 C5:.*ENABLED"
@@ -11112,8 +11112,8 @@
   {
     "label": "#454 M17c: PUT /:id/assign forgets the stamp INSIDE its `if (!updated.disabled)` block",
     "file": "backend/src/routes/cameras.js",
-    "find": "    else await stopMotionDetector(updated.id).catch(() => {});\r\n    reconcileClipRing(updated);",
-    "replace": "    else await stopMotionDetector(updated.id).catch(() => {});\r\n    forgetMotionAlert(updated.id);\r\n    reconcileClipRing(updated);",
+    "find": "    await motion.catch(() => {});",
+    "replace": "    forgetMotionAlert(req.params.id); await motion.catch(() => {});",
     "expect": "killed",
     "tests": ["motion-alert-cooldown-routes.test.js"],
     "namePattern": "^#454 C5:.*ENABLED"
@@ -11121,8 +11121,8 @@
   {
     "label": "#454 M17d: PUT /:id/enabled (enabled=true) forgets the stamp ahead of the detector start",
     "file": "backend/src/routes/cameras.js",
-    "find": "  if (motionLegWanted(cam)) await startMotionDetector(cam).catch(() => {});",
-    "replace": "  forgetMotionAlert(cam.id);\r\n  if (motionLegWanted(cam)) await startMotionDetector(cam).catch(() => {});",
+    "find": "  if (saved) await applyDetectionLegs(",
+    "replace": "  forgetMotionAlert(cam.id); if (saved) await applyDetectionLegs(",
     "expect": "killed",
     "tests": ["motion-alert-cooldown-routes.test.js"],
     "namePattern": "^#454 C5:.*enabled=true"
@@ -11130,8 +11130,8 @@
   {
     "label": "#454 M17e: PUT /:id/enabled (enabled=false) forgets the stamp inside the disable branch",
     "file": "backend/src/routes/cameras.js",
-    "find": "    await stopMotionDetector(req.params.id).catch(() => {});\r\n    await stopOnvifMotion(req.params.id).catch(() => {});",
-    "replace": "    await stopMotionDetector(req.params.id).catch(() => {});\r\n    forgetMotionAlert(req.params.id);\r\n    await stopOnvifMotion(req.params.id).catch(() => {});",
+    "find": "    await stopDetectionLegs(req.params.id);\r\n",
+    "replace": "    forgetMotionAlert(req.params.id); await stopDetectionLegs(req.params.id);\r\n",
     "expect": "killed",
     "tests": ["motion-alert-cooldown-routes.test.js"],
     "namePattern": "^#454 C5:.*enabled=false on an ENABLED"
@@ -22490,8 +22490,8 @@
   {
     "label": "#490 a camera save stops and restarts the clip ring again (every hold cleared, every segment deleted)",
     "file": "backend/src/routes/cameras.js",
-    "find": "    reconcileClipRing(updated);\r\n  }\r\n  subscribeAllCameraTopics();",
-    "replace": "    stopClipCapture(updated.id);\r\n    startClipCapture(updated);\r\n  }\r\n  subscribeAllCameraTopics();",
+    "find": "if (now && !now.disabled) await applyDetectionLegs(now);",
+    "replace": "stopClipCapture(now.id); if (now && !now.disabled) await applyDetectionLegs(now);",
     "expect": "killed",
     "tests": ["camera-edit-keeps-ring.test.js"],
     "namePattern": "a rename keeps the running ring"
@@ -29029,5 +29029,115 @@
       "sound-digital-silence.test.js"
     ],
     "namePattern": "#1370"
+  },
+  {
+    "label": "#1365 a save waits before it claims its legs",
+    "file": "backend/src/routes/cameras.js",
+    "find": "function applyDetectionLegs(cam) {",
+    "replace": "async function applyDetectionLegs(cam) { await stopMotionDetector(cam.id);",
+    "expect": "killed",
+    "tests": [
+      "camera-save-overlap-routes.test.js"
+    ],
+    "namePattern": "#1365"
+  },
+  {
+    "label": "#1365 a delete does not stop what started meanwhile",
+    "file": "backend/src/routes/cameras.js",
+    "find": "  await stopDetectionLegs(req.params.id); // a save may",
+    "replace": "  // a save may",
+    "expect": "killed",
+    "tests": [
+      "camera-save-overlap-routes.test.js"
+    ],
+    "namePattern": "#1365"
+  },
+  {
+    "label": "#1365 a disable does not stop what started meanwhile",
+    "file": "backend/src/routes/cameras.js",
+    "find": "  if (!enabled) await stopDetectionLegs(req.params.id);",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "camera-save-overlap-routes.test.js"
+    ],
+    "namePattern": "#1365"
+  },
+  {
+    "label": "#1365 an edit starts legs from the row it read before the sub-stream change",
+    "file": "backend/src/routes/cameras.js",
+    "find": "    const now = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);",
+    "replace": "    const now = updated;",
+    "expect": "killed",
+    "tests": [
+      "camera-save-overlap-routes.test.js"
+    ],
+    "namePattern": "#1365"
+  },
+  {
+    "label": "#1365 an enable starts legs from the row it read first",
+    "file": "backend/src/routes/cameras.js",
+    "find": "  const saved = db.prepare('SELECT * FROM cameras WHERE id = ?').get(cam.id);",
+    "replace": "  const saved = cam;",
+    "expect": "killed",
+    "tests": [
+      "camera-save-overlap-routes.test.js"
+    ],
+    "namePattern": "#1365"
+  },
+  {
+    "label": "#1372 a refused login is tried on every path",
+    "file": "backend/src/lib/onvif.js",
+    "find": "  if (first.refused) return { path: null, answered: true };",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "onvif-events-path.test.js"
+    ],
+    "namePattern": "#1372"
+  },
+  {
+    "label": "#1372 a web page on the usual path ends the search",
+    "file": "backend/src/lib/onvif.js",
+    "find": "  return saysLocked(msg) || saysBadLogin(msg)",
+    "replace": "  return !!friendlyAuthError(err) || saysLocked(msg) || saysBadLogin(msg)",
+    "expect": "killed",
+    "tests": [
+      "onvif-events-path.test.js"
+    ],
+    "namePattern": "#1372"
+  },
+  {
+    "label": "#1373 a \"no\" from an alarm field hides a state that says motion",
+    "file": "backend/src/lib/mqttClient.js",
+    "find": "state.some((f) => namesMotion(j[f]))",
+    "replace": "false",
+    "expect": "killed",
+    "tests": [
+      "mqtt-motion-payload.test.js"
+    ],
+    "namePattern": "#1373"
+  },
+  {
+    "label": "#1373 a status that names motion outvotes \"motion: false\"",
+    "file": "backend/src/lib/mqttClient.js",
+    "find": " && !MOTION_ONLY_FIELDS.some((f) => saysNoMotion(j[f]))",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "mqtt-motion-payload.test.js"
+    ],
+    "namePattern": "#1373"
+  },
+  {
+    "label": "#1365 an enable misses a detection save made while it was starting the legs",
+    "file": "backend/src/routes/cameras.js",
+    "find": "reapply.push(applyDetectionLegs(fresh));",
+    "replace": "{}",
+    "expect": "killed",
+    "tests": [
+      "camera-save-overlap-routes.test.js"
+    ],
+    "namePattern": "#1365"
   }
 ]
