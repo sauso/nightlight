@@ -25226,7 +25226,7 @@
   {
     "label": "#917 M-917-24: a corrected wake keeps the sensor wake beside the parent's time",
     "file": "backend/src/lib/sleepReviews.js",
-    "find": "  if (wakeChanged) for (const k of SENSOR_SHADOW_KEYS) if (k in out) out[k] = null;\r\n",
+    "find": "  if (wakeCorrected) for (const k of SENSOR_SHADOW_KEYS) if (k in out) out[k] = null;\r\n",
     "replace": "",
     "expect": "killed",
     "tests": ["sleep-sensor-shadow.test.js"],
@@ -25236,7 +25236,7 @@
   {
     "label": "#917 M-917-25: every correction (in bed, onset, an unchanged wake) hides the sensor wake",
     "file": "backend/src/lib/sleepReviews.js",
-    "find": "  if (wakeChanged) for (const k of SENSOR_SHADOW_KEYS) if (k in out) out[k] = null;",
+    "find": "  if (wakeCorrected) for (const k of SENSOR_SHADOW_KEYS) if (k in out) out[k] = null;",
     "replace": "  if (true) for (const k of SENSOR_SHADOW_KEYS) if (k in out) out[k] = null;",
     "expect": "killed",
     "tests": ["sleep-sensor-shadow.test.js", "review-in-bed-and-lock.test.js"],
@@ -26658,8 +26658,8 @@
   {
     "label": "#355-F7 stored endpoint validates snapshot despite fresh drift",
     "file": "backend/src/lib/sleepReviews.js",
-    "find": "const snapshot = storedSpan ? validSnapshot(r, storedSpan) : null;",
-    "replace": "const snapshot = storedSpan ? validSnapshot(r, { ...storedSpan, onset_at: night.onset_at, wake_at: night.wake_at }) : null;",
+    "find": ": validSnapshot(r, storedSpan);",
+    "replace": ": validSnapshot(r, { ...storedSpan, onset_at: night.onset_at, wake_at: night.wake_at });",
     "expect": "killed",
     "tests": ["sleep-night-facts.test.js"],
     "namePattern": "snapshot freezes the uncorrected endpoint"
@@ -29139,5 +29139,71 @@
       "camera-save-overlap-routes.test.js"
     ],
     "namePattern": "#1365"
+  },
+  {
+    "label": "#1376 a camera that never alerted counts as missing alert history",
+    "file": "backend/src/lib/sleepRewrite.js",
+    "find": "if (!audioOn || !lastEventId.get()?.seq) return true;",
+    "replace": "if (!audioOn) return true;",
+    "expect": "killed",
+    "tests": [
+      "sleep-rewrite.test.js"
+    ],
+    "namePattern": "#1376"
+  },
+  {
+    "label": "#1377 the summary quotes the detector's wake list beside a re-measured count",
+    "file": "backend/src/lib/nightSummary.js",
+    "find": "if (counted && input.corrected && finite(night.wake_count)",
+    "replace": "if (false && input.corrected && finite(night.wake_count)",
+    "expect": "killed",
+    "tests": [
+      "night-summary.test.js"
+    ],
+    "namePattern": "#1377"
+  },
+  {
+    "label": "#1378 today's view of a corrected night shows the saved camera's figures",
+    "file": "backend/src/routes/children.js",
+    "find": "night.scoring_view?.applied === 'current';",
+    "replace": "false;",
+    "expect": "killed",
+    "tests": [
+      "display-stored-context.test.js"
+    ],
+    "namePattern": "#1378"
+  },
+  {
+    "label": "#1381 the sensor wake is judged against the fresh compute's wake",
+    "file": "backend/src/lib/sleepReviews.js",
+    "find": "(snapshot ? storedSpan.wake_at : night.wake_at)",
+    "replace": "night.wake_at",
+    "expect": "killed",
+    "tests": [
+      "sleep-night-facts.test.js"
+    ],
+    "namePattern": "#1381"
+  },
+  {
+    "label": "#1382 the longest stretch of a reopened corrected night is not capped",
+    "file": "backend/src/lib/sleepReviews.js",
+    "find": "  if (night.status === 'ok') {\n    if (snapshot) {",
+    "replace": "  if (finished) {\n    if (snapshot) {",
+    "expect": "killed",
+    "tests": [
+      "sleep-night-facts.test.js"
+    ],
+    "namePattern": "#1382"
+  },
+  {
+    "label": "#1382 a review is stored under a date that does not exist",
+    "file": "backend/src/routes/children.js",
+    "find": "  if (!isCalendarDate(req.params.date)) return sendError(res, 400, 'sleep.date_format');\n\n  const body = req.body || {};",
+    "replace": "  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(req.params.date)) return sendError(res, 400, 'sleep.date_format');\n\n  const body = req.body || {};",
+    "expect": "killed",
+    "tests": [
+      "morning-review.test.js"
+    ],
+    "namePattern": "#1382"
   }
 ]
