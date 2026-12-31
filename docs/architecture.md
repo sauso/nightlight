@@ -155,7 +155,9 @@ reconciliation. Three independent mechanisms keep the pipeline alive without man
 - `reconcileCameraPaths()` runs at startup and every 5 minutes: re-creates any MediaMTX path
   that's missing/misconfigured and restarts any camera whose transcoder isn't running. It only
   *writes* to MediaMTX when something is actually wrong, since every write forces a path reload
-  that disconnects the current publisher.
+  that disconnects the current publisher. What it does for one camera is in `lib/cameraReconcile.js`, which reads the
+  camera's row again before every start or stop, so a camera disabled or edited during the pass is not started from
+  the old row (#1400).
 - The same pass decides each camera's pixel-diff motion leg through `reconcileMotionLeg()`
   (`lib/motionDetector.js`; it lives there, not inline, because `index.js` spawns MediaMTX at import so
   no test can import it). A frame-diff camera with alerts on runs around the clock; an *activity-only*

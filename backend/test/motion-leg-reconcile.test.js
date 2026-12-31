@@ -1,7 +1,7 @@
 // #353: the REAL reconcile decision for the pixel-diff motion leg, driven through frozen instants.
 //
 // sleep-sampling-horizon.test.js pins the predicate (childSamplingActiveNow) by assertion. This file pins
-// what acts on it: reconcileMotionLeg(cam), the start/stop decision that index.js reconcileCameraPaths runs
+// what acts on it: reconcileMotionLeg(cam), the start/stop decision that lib/cameraReconcile.js runs
 // for every camera every 5 minutes (it used to be inline there; index.js spawns MediaMTX and the transcoders
 // at import so no test can import it, which is why the decision was extracted to motionDetector.js).
 //
@@ -214,14 +214,10 @@ test('#353 an unassigned camera and a tracking-off child both stop a running act
 });
 
 // C11 (S1). STRUCTURAL, and weak by nature: index.js cannot be imported by a test (it spawns MediaMTX and the
-// transcoders at load), so this reads its SOURCE TEXT. It cannot prove runtime behaviour. What it DOES fail on: the
-// call being removed, commented out (`// await ...`), or reduced to a one-line conditional (`if (x) await ...`),
-// because the statement must stand alone on its own line; and the old inline pair coming back. What it cannot
-// fail on: a call that is present as a statement but made unreachable some other way (a dead branch built
-// differently). That is inherent to a structural test; the soak of the REAL index.js on the soak box is what
-// covers it (the same honest limit as the clip-ring call site beside it). Reads the file the way
-// shutdown-grace-declared.test.js reads a repo file.
-test('#353 index.js reconcileCameraPaths calls reconcileMotionLeg and no longer carries the inline start/stop pair (structural; cannot prove runtime behaviour) (kills: index.js call site reverted to the inline form)', () => {
+// transcoders at load), so this reads its SOURCE TEXT. It cannot prove runtime behaviour. What the pass does for one camera,
+// this leg included, is tested for real in camera-reconcile.test.js since #1400 moved it to lib/cameraReconcile.js; all
+// that is left to pin here is that index.js still hands every camera to it.
+test('#353 #1400 index.js reconcileCameraPaths hands each camera to reconcileCamera (structural; cannot prove runtime behaviour)', () => {
   const src = fs.readFileSync(fileURLToPath(new URL('../src/index.js', import.meta.url)), 'utf8').replace(/\r\n/g, '\n');
   const start = src.indexOf('async function reconcileCameraPaths');
   assert.ok(start >= 0, 'reconcileCameraPaths must exist');
@@ -229,10 +225,7 @@ test('#353 index.js reconcileCameraPaths calls reconcileMotionLeg and no longer 
   const rest = src.slice(start + 1);
   const next = rest.search(/\n(async function|function|const|let) /);
   const body = rest.slice(0, next >= 0 ? next : undefined);
-  // A real statement: only whitespace before `await`, nothing after the semicolon. (Anchored per line.)
-  assert.match(body, /^[ \t]*await reconcileMotionLeg\(cam\);[ \t]*\r?$/m,
-    'reconcileCameraPaths must call reconcileMotionLeg(cam) as a statement of its own (not commented out, not one-line conditional)');
-  assert.ok(!src.includes('motionLegWanted(cam) && !isDetecting(cam.id)'), 'the inline start condition must be gone');
-  assert.ok(!src.includes('!motionLegWanted(cam) && isDetecting(cam.id)'), 'the inline stop condition must be gone');
-  assert.match(src, /import \{[^}]*\breconcileMotionLeg\b[^}]*\} from '\.\/lib\/motionDetector\.js'/, 'and it must be imported');
+  // A real statement at the start of its line, so commenting it out fails.
+  assert.match(body, /^[ \t]*if \(await reconcileCamera\(cam\.id\)\) fixedCount\+\+;/m);
+  assert.match(src, /import \{ reconcileCamera \} from '\.\/lib\/cameraReconcile\.js'/, 'and it must be imported');
 });

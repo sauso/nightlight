@@ -3550,7 +3550,7 @@
   },
   {
     "label": "#451 M20c: reconcileCameraPaths writes a path on an unknown config read",
-    "file": "backend/src/index.js",
+    "file": "backend/src/lib/cameraReconcile.js",
     "find": "if ((await isPathConfiguredCorrectly(cam.mediamtx_path)) === false) {",
     "replace": "if (!(await isPathConfiguredCorrectly(cam.mediamtx_path))) {",
     "expect": "killed",
@@ -11689,16 +11689,6 @@
     "namePattern": "^#353 an ALERTING"
   },
   {
-    "label": "#353 M-353-17: the index.js call site is reverted to the inline start/stop pair",
-    "file": "backend/src/index.js",
-    "find": "await reconcileMotionLeg(cam);",
-    "replace": "if (motionLegWanted(cam) && !isDetecting(cam.id)) { await startMotionDetector(cam); }",
-    "expect": "killed",
-    "tests": ["motion-leg-reconcile.test.js"],
-    "namePattern": "^#353 index.js reconcileCameraPaths",
-    "note": "A source-text check only (index.js cannot be imported by a test): it stops the call site being silently reverted, it does not prove the runtime behaviour."
-  },
-  {
     "label": "#353 M-353-18: the tail is long only for yesterday's night (a window that does not cross midnight loses its tail)",
     "file": "backend/src/lib/sleepAnalysis.js",
     "find": "now < endUtc.getTime() + trailMs",
@@ -11728,14 +11718,13 @@
     "namePattern": "^#353 MQTT source, alerts ON"
   },
   {
-    "label": "#353 M-353-21: the index.js call site is commented out",
-    "file": "backend/src/index.js",
+    "label": "#353 M-353-21: the call site in the camera check is commented out",
+    "file": "backend/src/lib/cameraReconcile.js",
     "find": "await reconcileMotionLeg(cam);",
     "replace": "// await reconcileMotionLeg(cam);",
     "expect": "killed",
-    "tests": ["motion-leg-reconcile.test.js"],
-    "namePattern": "^#353 index.js reconcileCameraPaths",
-    "note": "A source-text check only; the strengthened test requires the call to be a statement on its own line."
+    "tests": ["camera-reconcile.test.js"],
+    "namePattern": "^#1400 an undisturbed"
   },
   {
     "label": "#412 M-412-01: motion rises record every sample, not only the ones that raised the running peak",
@@ -29359,5 +29348,88 @@
       "sleep-sound-level.test.js"
     ],
     "namePattern": "#1394"
+  },
+  {
+    "label": "#1399 a silent subscription is never made again",
+    "file": "backend/src/lib/onvif.js",
+    "find": "    drop(current);\r\n    start();",
+    "replace": "    drop(current);",
+    "expect": "killed",
+    "tests": ["onvif-events-path.test.js"],
+    "namePattern": "^#1399 (motion comes back|a pull the camera)"
+  },
+  {
+    "label": "#1399 the old client is left running beside the new one",
+    "timeoutMs": 60000,
+    "note": "Reported as HANG: the client this leaks keeps the test process alive after the assertion failed.",
+    "file": "backend/src/lib/onvif.js",
+    "find": "    drop(current);\r\n    start();",
+    "replace": "    start();",
+    "expect": "killed",
+    "tests": ["onvif-events-path.test.js"],
+    "namePattern": "^#1399 a pull the camera"
+  },
+  {
+    "label": "#1399 an answered pull does not count",
+    "file": "backend/src/lib/onvif.js",
+    "find": "      wait = silenceMs;\r\n      told = false;\r\n      toldRefused = false;\r\n      watch();",
+    "replace": "      told = false;\r\n      toldRefused = false;",
+    "expect": "killed",
+    "tests": ["onvif-events-path.test.js"],
+    "namePattern": "^#1399 a quiet camera"
+  },
+  {
+    "label": "#1399 a refused login is tried again as soon as anything else",
+    "file": "backend/src/lib/onvif.js",
+    "find": "      wait = refusedMs;\r\n      watch();",
+    "replace": "",
+    "expect": "killed",
+    "tests": ["onvif-events-path.test.js"],
+    "namePattern": "^#1399 a refused login"
+  },
+  {
+    "label": "#1399 the wait does not double",
+    "file": "backend/src/lib/onvif.js",
+    "find": "Math.min(wait * 2, maxSilenceMs)",
+    "replace": "wait",
+    "expect": "killed",
+    "tests": ["onvif-events-path.test.js"],
+    "namePattern": "^#1399 the wait doubles"
+  },
+  {
+    "label": "#1399 stop() leaves the watchdog going",
+    "file": "backend/src/lib/onvif.js",
+    "find": "      clearTimeout(timer);\r\n      drop(current);",
+    "replace": "      drop(current);",
+    "expect": "killed",
+    "tests": ["onvif-events-path.test.js"],
+    "namePattern": "^#1399 stop"
+  },
+  {
+    "label": "#1400 a camera disabled during the pass is started",
+    "file": "backend/src/lib/cameraReconcile.js",
+    "find": "return row && !row.disabled ? row : null;",
+    "replace": "return row || null;",
+    "expect": "killed",
+    "tests": ["camera-reconcile.test.js"],
+    "namePattern": "^#1400"
+  },
+  {
+    "label": "#1400 the transcoder starts from the row read before the path check",
+    "file": "backend/src/lib/cameraReconcile.js",
+    "find": "  if (!(cam = enabledRow())) return fixed;\r\n  if (!isRunning(cam.id)) {",
+    "replace": "  if (!isRunning(cam.id)) {",
+    "expect": "killed",
+    "tests": ["camera-reconcile.test.js"],
+    "namePattern": "^#1400"
+  },
+  {
+    "label": "#1400 sound starts from the row read before the ONVIF start",
+    "file": "backend/src/lib/cameraReconcile.js",
+    "find": "  if (!(cam = enabledRow())) return fixed;\r\n  if (cam.detect_sound_enabled",
+    "replace": "  if (cam.detect_sound_enabled",
+    "expect": "killed",
+    "tests": ["camera-reconcile.test.js"],
+    "namePattern": "^#1400"
   }
 ]
