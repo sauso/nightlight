@@ -2052,6 +2052,20 @@ change that fails with an error is logged as a separate warning.
 control (the Windows folder's permissions, the share's mount options), so set that up instead. See
 [Who can read the data directory](docs/operations.md#who-can-read-the-data-directory).
 
+## An early sleep score gives full marks for duration on a broken night
+
+**What you see:** In a child's first week, a night with hours awake, or hours the camera did not see, can show a full
+duration score. The part's figure is the whole time from falling asleep to waking, not the time asleep.
+
+**Why:** Until there are 7 nights to go on, duration is compared with a published figure for the child's age, and that
+figure is time in **bed**, as parents reported it. Comparing it with minutes asleep scored ordinary nights close to zero,
+so the whole span is used on purpose. Minutes awake still pull the score down through the continuity part, which caps the
+total, and a night with missed minutes is marked low confidence. The score is also labelled an early estimate and gets no word.
+
+**What to do:** Nothing. From the seventh usable night, duration is minutes asleep against your child's own usual, and
+earlier nights are read the same way they always were. See
+[The early estimate](docs/sleep-tracking.md#the-early-estimate).
+
 ## Confirmed bugs (fix pending)
 
 ### Compatibility (HLS) mode doesn't play when the app is served over plain HTTP

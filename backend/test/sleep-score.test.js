@@ -198,6 +198,18 @@ describe('when there is no score, and the age figure', () => {
     assert.equal(score(stored(), baselineOf(), null).score, 100);
   });
 
+  test('#1383 known limit: an early estimate\'s duration counts awake and unwatched minutes, and continuity and the flag say so', () => {
+    // Kept on purpose (the age figure is a time in bed, so it is compared with the time in bed), documented in
+    // KNOWN-ISSUES.md. If this changes, SCORE_VERSION must too.
+    const none = baselineOf(USUAL, 6);
+    const awake = score(stored({ asleep_minutes: 351, awake_minutes: 351, longest_stretch_minutes: 60 }), none, 12);
+    assert.deepEqual([comp(awake, 'duration').value, comp(awake, 'duration').score], [702, 100]);
+    assert.equal(awake.capped_by, 'continuity', 'half a night awake is held down by its continuity');
+    const dark = score(stored({ asleep_minutes: 351, awake_minutes: 0, unknown_minutes: 351, longest_stretch_minutes: 60 }), none, 12);
+    assert.deepEqual([comp(dark, 'duration').value, comp(dark, 'duration').score], [702, 100]);
+    assert.ok(dark.low_confidence_reasons.includes('unwatched'), 'an outage is flagged low confidence');
+  });
+
   test('the age figure: used from 12 months, refused at 11; an early estimate carries no band word', () => {
     const none = baselineOf(USUAL, 6);
     assert.equal(score(stored(), none, 11).reason, 'under_12_months_no_baseline');
