@@ -881,7 +881,15 @@ export function applyVerdicts(childId, nightDate, verdicts, reasons, shown = und
 // columns, a fresh compute both keys), so no key is added. The stored row keeps both, untouched like everything else
 // here, and the comparison they exist for is made from the stored row and this review (docs/esphome.md).
 const SENSOR_SHADOW_KEYS = ['wake_at_sensor', 'sensor_rejects'];
-export function applyCorrection(childId, night) {
+
+// `remeasure` (#1378): the "Show with today's settings" view of the detail page. The saved snapshot was measured from
+// the camera and window the night was SAVED with; laid over a compute from today's settings it put one camera's
+// figures on another camera's timeline, and scored them against today's camera's usual. With `remeasure` the parent's
+// times are measured on the night handed in (its `span_basis`), and the detector times beside them are that night's.
+// Nothing is stored: the snapshot stays the authority for the card and for the page's ordinary view. A plain read has
+// no `span_basis`, so it falls back to the derivation below, as a correction without a snapshot does (no page asks
+// for that combination: the detail page always sends `detail=1`).
+export function applyCorrection(childId, night, { remeasure = false } = {}) {
   if (!night || !night.night_date) return night;
   const r = getReviewStmt.get(childId, night.night_date);
   if (!r) return night;
@@ -921,9 +929,10 @@ export function applyCorrection(childId, night) {
   // nothing about the sleep is re-derived. See "AN UNCHANGED TIME" above.
   const onsetChanged = Boolean(r.true_onset_at) && r.true_onset_at !== night.onset_at;
   const wakeChanged = Boolean(r.true_wake_at) && r.true_wake_at !== night.wake_at;
-  const storedSpan = night.status === 'ok' && !nightNotOverYet(night)
-    ? storedSpanNight.get(childId, night.night_date) : null;
-  const snapshot = storedSpan ? validSnapshot(r, storedSpan) : null;
+  const finished = night.status === 'ok' && !nightNotOverYet(night);
+  const storedSpan = !finished ? null : remeasure ? night : storedSpanNight.get(childId, night.night_date);
+  const snapshot = !storedSpan ? null
+    : remeasure ? measuredHere(night, onset, wake, onsetChanged || wakeChanged) : validSnapshot(r, storedSpan);
   // #355 review (Codex High, a staging night: onset 08:04 on the card, 08:02 on
   // the detail page): a valid snapshot owns both displayed endpoints, including
   // the one the parent did not edit, which a later fresh compute may have moved.
@@ -944,7 +953,11 @@ export function applyCorrection(childId, night) {
     out.algo_in_bed_at = storedSpan.in_bed_at ?? null;
     if (!r.true_in_bed_at) out.in_bed_at = storedSpan.in_bed_at ?? null;
   }
-  if (wakeChanged) for (const k of SENSOR_SHADOW_KEYS) if (k in out) out[k] = null;
+  // #1381: judged against the detector wake this night SHOWS. With a snapshot that is the stored row's, not the wake
+  // of the compute handed in: a compute that had drifted onto the parent's time left the sensor wake on the detail
+  // page beside a corrected wake, and one that had drifted off an unchanged wake cleared it there and not on the card.
+  const wakeCorrected = Boolean(r.true_wake_at) && r.true_wake_at !== (snapshot ? storedSpan.wake_at : night.wake_at);
+  if (wakeCorrected) for (const k of SENSOR_SHADOW_KEYS) if (k in out) out[k] = null;
   // #355: the fresh detector may drift until it equals the parent's answer.
   // The snapshot still wins, or card and detail could show different totals.
   if (!onsetChanged && !wakeChanged && !snapshot) return out;
@@ -953,7 +966,9 @@ export function applyCorrection(childId, night) {
     if (night.status === 'empty' && span > 0 && !nightNotOverYet(night)) return asScoredFromEmpty(out, night, span);
     out.asleep_minutes = Math.max(0, span - (night.awake_minutes ?? 0) - (night.unknown_minutes ?? 0));
   }
-  if (night.status === 'ok' && !nightNotOverYet(night)) {
+  // #1382: a night still in progress too. A window end moved later after the correction reopens the night, and its
+  // asleep total was re-derived above for the parent's times while the longest stretch stayed uncapped.
+  if (night.status === 'ok') {
     if (snapshot) {
       // #355: every surface reads these figures from the same stored revision,
       // even when a later fresh compute sees different wake minutes.
@@ -968,6 +983,14 @@ export function applyCorrection(childId, night) {
     }
   }
   return out;
+}
+
+// The parent's times measured on one compute's own minutes (applyCorrection's `remeasure`), in a snapshot's shape. Null
+// when no time moved (the detector's figures stand) or there are no minutes to measure on.
+function measuredHere(night, onset, wake, moved) {
+  if (!moved || !night.span_basis || !onset || !wake) return null;
+  const figures = correctedSpanFigures(night.span_basis, onset, wake);
+  return figures ? { onset_at: onset, wake_at: wake, ...figures } : null;
 }
 
 function rebuildCorrectionLists(out, snapshot, raw) {

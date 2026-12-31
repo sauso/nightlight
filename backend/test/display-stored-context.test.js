@@ -610,3 +610,50 @@ test('route: a caregiver\'s store=1&context=auto is a read that honours auto, an
   assert.equal(res.body.scoring_view.applied, 'stored');
   assert.deepEqual(rowOf(), before);
 });
+
+// --- 7. a corrected night in the two views (#1378) -----------------------------------------------------------------
+
+const { saveNightReview } = await import('../src/lib/sleepReviews.js');
+const FIGURES = ['asleep_minutes', 'awake_minutes', 'unknown_minutes', 'wake_count', 'longest_stretch_minutes'];
+
+test('#1378 "today\'s settings" measures a corrected night from today\'s camera, not from the saved correction', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: NOON_AFTER });
+  addCamera(CAM2, CHILD, 1, 'Door cam');
+  layA(CAM);
+  layB(CAM2);
+  storeOriginal();
+  saveNightReview(CHILD, DATE, { trueOnsetAt: sqlTime(at(20, 30)), trueWakeAt: sqlTime(at(5, 0, 1)) });
+  setPrimary(CAM2);
+
+  const saved = (await get('?detail=1&context=auto')).body;
+  const today = (await get('?detail=1&context=current')).body;
+  for (const n of [saved, today]) {
+    assert.deepEqual([n.onset_at, n.wake_at], [sqlTime(at(20, 30)), sqlTime(at(5, 0, 1))], 'the parent\'s times in both views');
+  }
+  // The bed camera saw no awakening; the door camera saw one of 15 minutes, 01:00 to 01:15.
+  assert.deepEqual(FIGURES.map((k) => saved[k]), [510, 0, 0, 0, 510]);
+  assert.deepEqual(FIGURES.map((k) => today[k]), [495, 15, 0, 1, 270]);
+  // The wake list and the timeline tell the same story as the count above them.
+  assert.equal(today.wakes[0].start_at, sqlTime(at(1, 0, 1)));
+  assert.equal(today.segments.filter((s) => s.state === 'wake' && s.to_at <= today.wake_at).length, 1);
+  // The detector times beside them are the ones today's settings gave, not the saved row's.
+  assert.equal(today.algo_wake_at, plain().wake_at);
+  assert.notEqual(today.algo_wake_at, saved.algo_wake_at);
+});
+
+test('#1378 a corrected night today\'s settings cannot score keeps the way back to the saved settings', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: NOON_AFTER });
+  layA(CAM);
+  storeOriginal();
+  saveNightReview(CHILD, DATE, { trueWakeAt: sqlTime(at(5, 0, 1)) });
+  db.prepare('UPDATE cameras SET disabled = 1 WHERE id = ?').run(CAM);
+  const today = (await get('?detail=1&context=current')).body;
+  assert.equal(today.status, 'no_data', 'today\'s settings have no camera: not the saved figures under "today\'s settings"');
+  assert.equal(today.scoring_view?.applied, 'current');
+  // The samples have gone: the saved settings show the saved correction, and still say so.
+  db.prepare('DELETE FROM activity_samples').run();
+  const saved = (await get('?detail=1&context=auto')).body;
+  assert.equal(saved.status, 'ok');
+  assert.equal(saved.wake_at, sqlTime(at(5, 0, 1)));
+  assert.equal(saved.scoring_view?.applied, 'stored');
+});
