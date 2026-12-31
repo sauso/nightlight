@@ -25325,11 +25325,11 @@
   {
     "label": "#919 cap boundary is exclusive",
     "file": "backend/src/lib/alertHold.js",
-    "find": "nowMs - entry.firstAt >= HOLD_CAP_MS",
-    "replace": "nowMs - entry.firstAt > HOLD_CAP_MS",
+    "find": "const held = nowMs < start + HOLD_CAP_MS;",
+    "replace": "const held = nowMs <= start + HOLD_CAP_MS;",
     "expect": "killed",
     "tests": ["alert-hold.test.js"],
-    "namePattern": "#919 first held alert"
+    "namePattern": "a put-down counts down"
   },
   {
     "label": "#919 cap is doubled",
@@ -25338,7 +25338,7 @@
     "replace": "90 * 60 * 1000",
     "expect": "killed",
     "tests": ["alert-hold.test.js"],
-    "namePattern": "#919 first held alert"
+    "namePattern": "a put-down counts down"
   },
   {
     "label": "#919 outside the window is allowed",
@@ -25371,7 +25371,7 @@
     "label": "#919 outside the window starts a cap clock",
     "file": "backend/src/lib/alertHold.js",
     "find": "if (asleep === undefined) return true;",
-    "replace": "if (asleep === undefined) { firstHeld.set(childId, { key: 0, firstAt: nowMs, expired: false }); return true; }",
+    "replace": "if (asleep === undefined) { logged.set(childId, { key: 0, start: 0, expired: false }); return true; }",
     "expect": "killed",
     "tests": ["alert-hold.test.js"],
     "namePattern": "#919 outside the gate holds"
@@ -25392,7 +25392,7 @@
     "replace": "import { childTracksSleep, currentNightDate as childWindowKeyNow } from './sleepAnalysis.js';",
     "expect": "killed",
     "tests": ["alert-hold.test.js"],
-    "namePattern": "#919 outside the gate has no clock"
+    "namePattern": "#602 a 00:02"
   },
   {
     "label": "#919 an asleep child is held",
@@ -28395,5 +28395,59 @@
     "tests": [
       "sleep-late-exit.test.js"
     ]
+  },
+  {
+    "label": "#919 hold countdown: a put-down is ignored",
+    "file": "backend/src/lib/alertHold.js",
+    "find": "if (!at) return",
+    "replace": "if (true) return",
+    "expect": "killed",
+    "tests": ["alert-hold.test.js"],
+    "namePattern": "noise before the put-down"
+  },
+  {
+    "label": "#919 hold countdown: a wrong-marked into_bed counts",
+    "file": "backend/src/lib/alertHold.js",
+    "find": "AND COALESCE(t.verdict, '') <> 'wrong' ",
+    "replace": "",
+    "expect": "killed",
+    "tests": ["alert-hold.test.js"],
+    "namePattern": "own enabled cameras"
+  },
+  {
+    "label": "#919 hold countdown: a disabled camera counts",
+    "file": "backend/src/lib/alertHold.js",
+    "find": "c.disabled = 0 AND ",
+    "replace": "",
+    "expect": "killed",
+    "tests": ["alert-hold.test.js"],
+    "namePattern": "own enabled cameras"
+  },
+  {
+    "label": "#919 hold countdown: no-put-down backstop starts at the window",
+    "file": "backend/src/lib/alertHold.js",
+    "find": "{ start: key + PUTDOWN_LATEST_MS, putDown: false }",
+    "replace": "{ start: key, putDown: false }",
+    "expect": "killed",
+    "tests": ["alert-hold.test.js"],
+    "namePattern": "no put-down seen"
+  },
+  {
+    "label": "#919 hold countdown: the earliest put-down wins",
+    "file": "backend/src/lib/alertHold.js",
+    "find": "SELECT MAX(t.created_at)",
+    "replace": "SELECT MIN(t.created_at)",
+    "expect": "killed",
+    "tests": ["alert-hold.test.js"],
+    "namePattern": "a later put-down restarts"
+  },
+  {
+    "label": "#919 hold countdown: an early put-down is not moved to the gate",
+    "file": "backend/src/lib/alertHold.js",
+    "find": "Math.max(Date.parse(`${at.replace(' ', 'T')}Z`), key - GATE_LEAD_MS)",
+    "replace": "Date.parse(`${at.replace(' ', 'T')}Z`)",
+    "expect": "killed",
+    "tests": ["alert-hold.test.js"],
+    "namePattern": "up to 60 minutes early"
   }
 ]
