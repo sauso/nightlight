@@ -3398,8 +3398,8 @@
   {
     "label": "#451 M5: a refused or failed status call is also marked unknown",
     "file": "backend/src/lib/mediamtx.js",
-    "find": "? { ready: false, tracks: [], unknown: true } : { ready: false, tracks: [] }",
-    "replace": "? { ready: false, tracks: [], unknown: true } : { ready: false, tracks: [], unknown: true }",
+    "find": "unknown: true } : { ready: false, tracks: [], failed: true }",
+    "replace": "unknown: true } : { ready: false, tracks: [], unknown: true }",
     "expect": "killed",
     "tests": ["mediamtx-api-deadline.test.js"],
     "namePattern": "^T9:"
@@ -9481,8 +9481,8 @@
   {
     "label": "#453 R9 (fix round 1): the staleness reset is skipped for a silent window (the 2026-09-02 defect, through silence after an outage)",
     "file": "backend/src/lib/soundBaseline.js",
-    "find": "    if (lastPush && now - lastPush > staleMs) {",
-    "replace": "    if (!silent && lastPush && now - lastPush > staleMs) {",
+    "find": "    if (elapsed > staleMs) {",
+    "replace": "    if (!silent && elapsed > staleMs) {",
     "expect": "killed",
     "tests": ["soundBaseline.test.js"],
     "namePattern": "#453"
@@ -9551,10 +9551,10 @@
     "namePattern": "#453"
   },
   {
-    "label": "#453 L1 (fix round 1): a silent window on a settled analyser does not advance the stream clock (lastPush)",
+    "label": "#453 L1 (fix round 1): a silent window on a settled analyser does not advance the stream clock",
     "file": "backend/src/lib/soundBaseline.js",
-    "find": "    lastPush = now;\r\n",
-    "replace": "    if (!silent) lastPush = now;\r\n",
+    "find": "= sinceLastPush(now, mono);",
+    "replace": "= silent ? { elapsed: 0, behind: 0 } : sinceLastPush(now, mono);",
     "expect": "killed",
     "tests": ["soundBaseline.test.js"],
     "namePattern": "#453"
@@ -9906,8 +9906,8 @@
   {
     "label": "#452 M1: the tracker drops its gap branch on BOTH sides (a gap is never seen)",
     "file": "backend/src/lib/bedTransitionTracker.js",
-    "find": "const gap = gapDetector.observe(now);",
-    "replace": "const gap = (gapDetector.observe(now), null);",
+    "find": "const gap = gapDetector.observe(now, elapsed);",
+    "replace": "const gap = (gapDetector.observe(now, elapsed), null);",
     "expect": "killed",
     "tests": ["bedTransitionTracker.test.js"],
     "namePattern": "#452"
@@ -9915,8 +9915,8 @@
   {
     "label": "#452 M2: the gap bound is exclusive instead of inclusive (a delta equal to the bound counts as a gap)",
     "file": "backend/src/lib/bedTransitionRules.js",
-    "find": "const isGap = delta < 0 || delta > bound;",
-    "replace": "const isGap = delta < 0 || delta >= bound;",
+    "find": "const isGap = steppedBack || delta > bound;",
+    "replace": "const isGap = steppedBack || delta >= bound;",
     "expect": "killed",
     "tests": ["bedTransitionLink.test.js", "bedTransitionTracker.test.js"],
     "namePattern": "#452"
@@ -9996,7 +9996,7 @@
   {
     "label": "#452 M8: a backward clock step is not a gap (negative deltas are ignored)",
     "file": "backend/src/lib/bedTransitionRules.js",
-    "find": "const isGap = delta < 0 || delta > bound;",
+    "find": "const isGap = steppedBack || delta > bound;",
     "replace": "const isGap = delta > bound;",
     "expect": "killed",
     "tests": ["bedTransitionLink.test.js", "bedTransitionTracker.test.js"],
@@ -10030,8 +10030,8 @@
   {
     "label": "#452 M12 (replaces the plan's dropped M12): the tracker's gap detector observes only while a candidate is pending",
     "file": "backend/src/lib/bedTransitionTracker.js",
-    "find": "const gap = gapDetector.observe(now);",
-    "replace": "const gap = (oobPendingAt || ibPendingAt) ? gapDetector.observe(now) : null;",
+    "find": "const gap = gapDetector.observe(now, elapsed);",
+    "replace": "const gap = (oobPendingAt || ibPendingAt) ? gapDetector.observe(now, elapsed) : null;",
     "expect": "killed",
     "tests": ["bedTransitionTracker.test.js"],
     "namePattern": "#452"
@@ -28923,7 +28923,7 @@
   {
     "label": "#1375 ffmpeg is started against a stream that is not there",
     "file": "backend/src/lib/soundDetector.js",
-    "find": "    if (st?.unknown && Date.now() > deadline) return main;",
+    "find": "    if ((!st || st.unknown || st.failed) && Date.now() > deadline) return main;",
     "replace": "    if (Date.now() > deadline) return main;",
     "expect": "killed",
     "tests": [
@@ -28934,12 +28934,100 @@
   {
     "label": "#1375 a failure on an unconfirmed stream counts as no microphone",
     "file": "backend/src/lib/soundDetector.js",
-    "find": "      } else if (!sawReading && !entry.pathReady) {",
+    "find": "      } else if (!sawReading && !entry.pathReady && !entry.inputOpened) {",
     "replace": "      } else if (false) {",
     "expect": "killed",
     "tests": [
       "sound-camera-outage.test.js"
     ],
     "namePattern": "#1375"
+  },
+  {
+    "label": "#1375 an error answer from MediaMTX is waited out for ever",
+    "file": "backend/src/lib/soundDetector.js",
+    "find": "st.unknown || st.failed)",
+    "replace": "st.unknown)",
+    "expect": "killed",
+    "tests": [
+      "sound-camera-outage.test.js"
+    ],
+    "namePattern": "#1375"
+  },
+  {
+    "label": "#1375 a silent camera is never reported while MediaMTX cannot say",
+    "file": "backend/src/lib/soundDetector.js",
+    "find": "      if (line.includes('Input #0,')) entry.inputOpened = true;",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "sound-camera-outage.test.js"
+    ],
+    "namePattern": "#1375"
+  },
+  {
+    "label": "#1365 a third motion start does not wait for the first process",
+    "file": "backend/src/lib/motionDetector.js",
+    "find": "  if (!entry) return stopping.get(cameraId) ?? Promise.resolve();",
+    "replace": "  if (!entry) return Promise.resolve();",
+    "expect": "killed",
+    "tests": [
+      "detector-double-start.test.js"
+    ],
+    "namePattern": "#1365 motion"
+  },
+  {
+    "label": "#1365 a third sound start does not wait for the first process",
+    "file": "backend/src/lib/soundDetector.js",
+    "find": "  if (!entry) return stopping.get(cameraId) ?? Promise.resolve();",
+    "replace": "  if (!entry) return Promise.resolve();",
+    "expect": "killed",
+    "tests": [
+      "detector-double-start.test.js"
+    ],
+    "namePattern": "#1365 sound"
+  },
+  {
+    "label": "#1372 a camera that answers only a subscription is called absent",
+    "file": "backend/src/lib/onvif.js",
+    "find": "answered: answered || (await answersSubscription(cam))",
+    "replace": "answered",
+    "expect": "killed",
+    "tests": [
+      "onvif-events-path.test.js"
+    ],
+    "namePattern": "#1372"
+  },
+  {
+    "label": "#1369 a clock step hides an outage from the bed exits",
+    "file": "backend/src/lib/bedTransitionTracker.js",
+    "find": "sinceLastFrame(now, mono)",
+    "replace": "sinceLastFrame(now, null)",
+    "expect": "killed",
+    "tests": [
+      "detection-clock-steps.test.js"
+    ],
+    "namePattern": "#1369"
+  },
+  {
+    "label": "#1369 the motion alert does not see an outage a clock step hides",
+    "file": "backend/src/lib/motionDetector.js",
+    "find": "sinceLastFrame(now, mono).elapsed",
+    "replace": "sinceLastFrame(now, null).elapsed",
+    "expect": "killed",
+    "tests": [
+      "motion-frame-gap.test.js"
+    ],
+    "namePattern": "#1369"
+  },
+  {
+    "label": "#1370 a clock step hides an outage from the sound alerts",
+    "file": "backend/src/lib/soundDetector.js",
+    "find": "analyser.push(rms, now, performance.now())",
+    "replace": "analyser.push(rms, now)",
+    "expect": "killed",
+    "tests": [
+      "sound-digital-silence.test.js"
+    ],
+    "namePattern": "#1370"
   }
 ]
