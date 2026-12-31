@@ -118,16 +118,17 @@ test('#1372 a camera that is off is asked again until it answers, and then subsc
 // #1399: the library's event loop can end for good. A camera with a working subscription, whose behaviour a test changes
 // while the client is on it. `mode`: 'ok' answers everything (a pull after 20 ms, with nothing to report unless `motion`);
 // 'fault' and 'refuse' fault every request, the second for its login; 'hold' answers all but the pulls, which it keeps
-// until `release()`; 'off' closes every connection. `creates` = subscriptions asked for, `pulledBy` = which subscription each pull was for.
+// until `release()`; 'off' closes every connection. `requests` = everything asked, `creates` = subscriptions asked for, `pulledBy` = which subscription each pull was for.
 const stamps = '<wsnt:CurrentTime xmlns:wsnt="z">2026-01-01T00:00:00Z</wsnt:CurrentTime><wsnt:TerminationTime xmlns:wsnt="z">2026-01-01T00:02:00Z</wsnt:TerminationTime>';
 const pulledMotion = '<wsnt:NotificationMessage xmlns:wsnt="z"><wsnt:Topic Dialect="d">tns1:VideoSource/MotionAlarm</wsnt:Topic><wsnt:Message><tt:Message xmlns:tt="y"><tt:Data><tt:SimpleItem Name="State" Value="true"/></tt:Data></tt:Message></wsnt:Message></wsnt:NotificationMessage>';
 async function liveCamera({ mode = 'ok' } = {}) {
-  const cam = { mode, motion: false, creates: 0, pulledBy: [] };
+  const cam = { mode, motion: false, requests: 0, creates: 0, pulledBy: [] };
   const held = [];
   const server = createServer((req, res) => {
     let body = '';
     req.on('data', (c) => { body += c; });
     req.on('end', () => {
+      cam.requests += 1;
       if (cam.mode === 'off') return req.socket.destroy();
       res.setHeader('content-type', 'application/soap+xml');
       if (body.includes('<CreatePullPointSubscription')) cam.creates += 1;
@@ -220,9 +221,9 @@ test('#1399 the wait doubles while nothing succeeds, up to the limit', async () 
   subscribe(limited.port, { silenceMs: 50, maxSilenceMs: 100 });
   await until(() => doubling.creates > 0, 'the first try');
   await pause(1500);
-  // Each try asks twice: once whether the camera answers at all, once for real. Tries at 0, 100, 300, 700, 1500 ms.
-  assert.ok(doubling.creates <= 10, `${doubling.creates} requests in 1.5 s: the wait does not grow`);
-  // At most 100 ms apart: 12 tries take about a second. Growing without a limit they would take over a minute.
+  // Tries at 0, 100, 300, 700 and 1500 ms. Without doubling there would be about 14.
+  assert.ok(doubling.creates <= 6, `${doubling.creates} tries in 1.5 s: the wait does not grow`);
+  // At most 100 ms apart: 24 tries take under 3 seconds. Growing without a limit they would take days.
   await until(() => limited.creates >= 24, 'tries at the limit');
 });
 
@@ -241,13 +242,13 @@ test('#1399 a success puts the wait back to the short one', async () => {
 
 test('#1399 stop() ends the retries', async () => {
   const cam = await liveCamera({ mode: 'fault' });
-  const s = subscribe(cam.port, { silenceMs: 100, maxSilenceMs: 100 });
-  await until(() => cam.creates >= 4, 'two tries');
+  const s = subscribe(cam.port, { silenceMs: 200, maxSilenceMs: 200 });
+  await until(() => cam.creates >= 2, 'a second try');
   s.stop();
   await pause(50); // a request already on its way
-  const before = cam.creates;
+  const before = cam.requests; // all of them: a leftover try gives up before it asks for a subscription
   await pause(500);
-  assert.equal(cam.creates, before);
+  assert.equal(cam.requests, before);
 });
 
 test('#1399 a wrong password is reported even when the camera was off first', async () => {

@@ -29360,6 +29360,8 @@
   },
   {
     "label": "#1399 the old client is left running beside the new one",
+    "timeoutMs": 60000,
+    "note": "Reported as HANG: the client this leaks keeps the test process alive after the assertion failed.",
     "file": "backend/src/lib/onvif.js",
     "find": "    drop(current);\r\n    start();",
     "replace": "    start();",
