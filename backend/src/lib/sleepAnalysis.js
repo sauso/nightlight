@@ -1936,6 +1936,9 @@ function computeNightPass(childId, nightDate, { includeTimeline = false, context
   // nights in the whole-night A/B. A window inside an actual wake cannot declare onset
   // when it only qualifies because blip-adjacent sound was ignored. Vetoing overlap
   // with the unchanged wake run leaves no night with a new wake in that A/B.
+  // The run may begin with the put-down's own movement (#1361): settling that goes on after a gap of 3 minutes or
+  // less is still settling, the WAKE_GAP_MIN rule. Kept as measured. What it can delay is small: the part of such a
+  // run after the put-down that would not be a wake by itself is at most 4 active minutes and the gaps before them.
   const activeForWake = new Array(totalMin);
   for (let i = 0; i < totalMin; i++) {
     if (state[i] === null) activeForWake[i] = null;
@@ -2372,6 +2375,12 @@ function computeNightPass(childId, nightDate, { includeTimeline = false, context
   // the night had no bedtime into_bed at all. On a night like that the earliest into_bed on the timeline
   // can be a 2am re-settle, and delaying onset to it reports a 10-hour night as a 5-hour one. A
   // put-down hours after the room went quiet is not the one that began the sleep.
+  //
+  // The SETTLE is deliberately not bounded (#1357 asked for 45 minutes): a child put down at 19:30 in a room that was
+  // quiet from 19:00, who then fights sleep until 22:20, really does start at 22:20, and a limit would hand the night
+  // back to 19:00, an empty bed. The cost, a known limit: a child already asleep at 19:00 whose put-down was missed, and
+  // who is checked at 19:30 and restless until 22:20, gets the same answer. The two differ only by faint movement before
+  // 19:30, which has not been measured as a way to tell them apart.
   let transitionOnset = null;
   for (const t of transitions) {
     if (t.type !== TRANSITION.INTO_BED) continue;

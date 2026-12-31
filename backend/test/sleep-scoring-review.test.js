@@ -1,5 +1,5 @@
 // Scoring faults found by reading the code (issues #1356, #1358, #1359, #1360, #1364), each reproduced here through
-// computeNight before it was fixed. Every test names the wrong answer the old code gave.
+// computeNight before it was fixed. #1357 was looked at too and kept; its test pins why.
 import { test, before, after, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { useTempDataDir, cleanupTempDataDirs } from './helpers/harness.js';
@@ -122,6 +122,15 @@ describe('activity after the child is up (#1364)', () => {
     const n = night(t, { events: [...evening, ...span(29, 55, 10, move)], transitions: markers, base: breathing });
     assert.equal(n.wake_at, sqlTime(at(30, 0)));
     assert.deepEqual(states(n, at(29, 55)), [['wake', '19:55'], ['awake', '20:05']]);
+  });
+});
+
+describe('a long settle after the put-down (#1357, kept on purpose)', () => {
+  test('a quiet empty room before the put-down never becomes the start, however long the child fights sleep', (t) => {
+    // Three moving minutes in every twelve from 19:30, so no quiet quarter of an hour before 22:21.
+    const restless = [0, 1, 2].flatMap((o) => span(19, 30 + o, 15, move, 12));
+    const n = night(t, { events: restless, transitions: [['into_bed', at(19, 30)]] });
+    assert.equal(n.onset_at, sqlTime(at(22, 21)));
   });
 });
 
