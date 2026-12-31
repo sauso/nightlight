@@ -154,6 +154,17 @@ test('only the sleep camera says the child is asleep', () => {
   assert.equal(nightPutDown('room', childWindowKeyNow('a')), null);
 });
 
+test('a latch armed without the gate does not count when the sleep camera becomes one that has it', () => {
+  zone(null); // the sleep camera cannot see a put-down, so nothing is gated
+  quiet(0, 15, { camera: 'room' });
+  assert.equal(armed('room'), true);
+  db.prepare("UPDATE cameras SET detect_zone = ? WHERE id = 'room'").run(ZONE);
+  db.prepare("UPDATE cameras SET disabled = 1 WHERE id = 'bed'").run();
+  assert.equal(isChildAsleep('a'), false);
+  assert.equal(shouldHold({ id: 'room' }), true);
+  db.prepare("UPDATE cameras SET detect_zone = NULL WHERE id = 'room'").run();
+});
+
 test('#1366 a camera moved to another child mid-night does not take the asleep state with it', () => {
   zone(null);
   quiet(0, 15);

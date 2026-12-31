@@ -246,10 +246,14 @@ function liveNightFor(childId, windowStart, at) {
 // #1393: a latch made before any put-down was seen is wrong once one arrives. The empty, quiet room was not the
 // child. Checked on the payload path AND in isChildAsleep, because the put-down's own noise can raise an alert
 // before the next minute's payload.
+// It is also wrong while it is too early for the gate to have allowed it: a camera armed under another sleep
+// camera with no bed zone (no gate) must not release the hold once it, or another that can see a put-down,
+// becomes the sleep camera (Codex review).
 function superseded(childId, st, key) {
-  if (st.hadPutDown) return false;
+  if (st.hadPutDown !== false) return false;
   const main = mainCameraId(childId);
-  return main !== null && canSeePutDown(main) && nightPutDown(main, key) !== null;
+  if (main === null || !canSeePutDown(main)) return false;
+  return nightPutDown(main, key) !== null || Date.now() < key + NO_PUTDOWN_QUIET_FROM_MS + ONSET_QUIET_MIN * MINUTE_MS;
 }
 
 // #919/#922: consult today's gate and key, since a stale latch can survive a closure or a silent key flip.

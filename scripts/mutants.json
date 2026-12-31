@@ -28589,5 +28589,16 @@
       "put-down-gate.test.js"
     ],
     "namePattern": "#1366"
+  },
+  {
+    "label": "#1393 a latch from before the gate applied counts at once",
+    "file": "backend/src/lib/wakeWatcher.js",
+    "find": " || Date.now() < key + NO_PUTDOWN_QUIET_FROM_MS + ONSET_QUIET_MIN * MINUTE_MS;",
+    "replace": ";",
+    "expect": "killed",
+    "tests": [
+      "put-down-gate.test.js"
+    ],
+    "namePattern": "armed without the gate"
   }
 ]
