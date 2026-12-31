@@ -80,7 +80,7 @@ test('delete during address validation returns 404 without recreating its path',
     call(`${server.url}/api/cameras/${CAM}`, { method: 'DELETE', token }));
   assert.equal(middle.status, 204, JSON.stringify(middle.body));
   assert.equal(finish.status, 404, JSON.stringify(finish.body));
-  assert.deepEqual(finish.body, { error: 'Camera not found' });
+  assert.deepEqual(finish.body, { error: 'Camera not found', code: 'camera.not_found' });
   assert.equal(writesForCamera().length, 0);
   assert.equal(row(), undefined);
 });
@@ -124,7 +124,9 @@ test('validation failure keeps the existing 422 and registers no path', async ()
   probe = async () => ({ ok: false, error: 'unreachable' });
   const finish = await put({ rtsp_host: 'new.example' });
   assert.equal(finish.status, 422, JSON.stringify(finish.body));
-  assert.deepEqual(finish.body, { error: "Couldn't reach the camera stream: unreachable", needsConfirm: true });
+  assert.deepEqual(finish.body, {
+    error: "Couldn't reach the camera stream: unreachable", code: 'camera.stream_unreachable', params: { detail: 'unreachable' }, needsConfirm: true,
+  });
   assert.deepEqual(probeUrls, [NEW]);
   assert.notEqual(row().rtsp_url, NEW);
   assert.equal(writesForCamera().length, 0);

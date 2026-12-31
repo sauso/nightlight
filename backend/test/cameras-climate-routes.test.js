@@ -141,25 +141,31 @@ test('a refused MQTT topic changes nothing, not even a valid sensor choice sent 
     assert.equal(topicOf('cam-a'), 'zigbee/keep');
   }
   assert.equal((await put('cam-a', { mqtt_topic: 'x'.repeat(512) })).status, 200, 'the bound is inclusive');
+  // The limit travels as a param so the French sentence can say it too (#1282 phase 4b).
+  const tooLong = await put('cam-a', { mqtt_topic: 'x'.repeat(513) });
+  assert.deepEqual(tooLong.body, { error: 'The MQTT topic is too long (at most 512 characters).', code: 'camera.mqtt_topic_too_long', params: { max: 512 } });
+  const notText = await put('cam-a', { mqtt_topic: 5 });
+  assert.deepEqual(notText.body, { error: 'mqtt_topic must be text or null', code: 'camera.mqtt_topic_text' });
 });
 
 test('PUT refuses what Nightlight could not read, with a 4xx and its message, and changes nothing, not even the valid half', async () => {
   const before = eid('temp');
   await put('cam-a', { temperature_entity: before });
   const cases = [
-    [{ temperature_entity: '5' }, /sensor id or null/],
-    [{ temperature_entity: 1.5 }, /sensor id or null/],
-    [{ temperature_entity: 99999 }, /not reported by any ESPHome device/],
-    [{ temperature_entity: eid('hum') }, /not a temperature sensor/],
-    [{ humidity_entity: eid('temp') }, /not a humidity sensor/],
-    [{ temperature_entity: eid('temp_k') }, /another unit/],
-    [{ temperature_entity: eid('door') }, /not reported by any ESPHome device/],
-    [{ temperature_entity: eid('temp_f'), humidity_entity: eid('lux') }, /not a humidity sensor/],
+    [{ temperature_entity: '5' }, /sensor id or null/, 'camera.sensor_id_invalid'],
+    [{ temperature_entity: 1.5 }, /sensor id or null/, 'camera.sensor_id_invalid'],
+    [{ temperature_entity: 99999 }, /not reported by any ESPHome device/, 'camera.sensor_unknown'],
+    [{ temperature_entity: eid('hum') }, /not a temperature sensor/, 'camera.sensor_not_temperature'],
+    [{ humidity_entity: eid('temp') }, /not a humidity sensor/, 'camera.sensor_not_humidity'],
+    [{ temperature_entity: eid('temp_k') }, /another unit/, 'camera.sensor_unit_temperature'],
+    [{ temperature_entity: eid('door') }, /not reported by any ESPHome device/, 'camera.sensor_unknown'],
+    [{ temperature_entity: eid('temp_f'), humidity_entity: eid('lux') }, /not a humidity sensor/, 'camera.sensor_not_humidity'],
   ];
-  for (const [body, message] of cases) {
+  for (const [body, message, code] of cases) {
     const r = await put('cam-a', body);
     assert.equal(r.status, 400, JSON.stringify(body));
     assert.match(r.body.error, message);
+    assert.equal(r.body.code, code, JSON.stringify(body)); // the browser translates by this (#1282 phase 4b)
     assert.deepEqual(stored('cam-a'), { t: before, h: null }, `${JSON.stringify(body)} changed something`);
   }
   const retired = eid('silent');

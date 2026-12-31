@@ -10,6 +10,7 @@ import {
   deleteRecording,
   setWakeClipProtected,
 } from '../lib/recordings.js';
+import { sendError } from '../lib/apiError.js';
 
 // On-demand ("Record" button) recordings. Kept out of the clip/alert routes for the same reason they
 // have their own table: a recording is a keepsake someone chose to make, not a detection event.
@@ -22,11 +23,11 @@ router.get('/child/:childId', requireAuth, (req, res) => {
   // querying; silently returning page one can make a paging client loop forever.
   const decimal = (value) => typeof value === 'string' && /^[1-9][0-9]{0,14}$/.test(value) && Number.isSafeInteger(Number(value));
   if (limit !== undefined && (!decimal(limit) || Number(limit) > 200)) {
-    return res.status(400).json({ error: 'limit must be an integer from 1 to 200' });
+    return sendError(res, 400, 'recording.limit_range');
   }
   if ((createdAt === undefined) !== (beforeId === undefined) ||
       (createdAt !== undefined && (typeof createdAt !== 'string' || !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(createdAt) || !decimal(beforeId)))) {
-    return res.status(400).json({ error: 'before_created_at and before_id must be a valid cursor together' });
+    return sendError(res, 400, 'recording.cursor_invalid');
   }
   res.json(listChildRecordings(req.params.childId, {
     limit: limit === undefined ? 50 : Number(limit),
@@ -40,19 +41,19 @@ router.get('/child/:childId', requireAuth, (req, res) => {
 // descriptor (lib/mediaFiles.js, #553 phase 2b): ffmpeg wrote it, possibly as another user.
 router.get('/:id/video', requireAuthQueryOrHeader, (req, res) => {
   const file = getRecordingVideoFile(req.params.id);
-  if (!file) return res.status(404).json({ error: 'No recording for this id' });
+  if (!file) return sendError(res, 404, 'recording.not_found');
   serveMediaFile(req, res, joinPath(file.root, file.path), { contentType: 'video/mp4', root: file.root });
 });
 
 router.get('/:id/thumb', requireAuthQueryOrHeader, (req, res) => {
   const file = getRecordingThumbFile(req.params.id);
-  if (!file) return res.status(404).json({ error: 'No thumbnail for this id' });
+  if (!file) return sendError(res, 404, 'recording.thumbnail_not_found');
   serveMediaFile(req, res, joinPath(file.root, file.path), { contentType: 'image/jpeg', root: file.root });
 });
 
 router.put('/:id/protected', requireAuth, requireAdmin, (req, res) => {
-  if (typeof req.body?.protected !== 'boolean') return res.status(400).json({ error: 'protected must be a boolean' });
-  if (!setWakeClipProtected(req.params.id, req.body.protected)) return res.status(404).json({ error: 'No ready wake clip for this id' });
+  if (typeof req.body?.protected !== 'boolean') return sendError(res, 400, 'recording.protected_flag');
+  if (!setWakeClipProtected(req.params.id, req.body.protected)) return sendError(res, 404, 'recording.wake_clip_not_found');
   res.json({ protected: req.body.protected });
 });
 
@@ -65,9 +66,9 @@ router.put('/:id/protected', requireAuth, requireAdmin, (req, res) => {
 // get 401 (same note as timelapses.js).
 router.delete('/:id', requireAuth, requireAdmin, (req, res) => {
   const row = db.prepare('SELECT id, protected FROM recordings WHERE id = ?').get(req.params.id);
-  if (!row) return res.status(404).json({ error: 'No recording for this id' });
+  if (!row) return sendError(res, 404, 'recording.not_found');
   // #932: direct deletion needs an explicit unlock; child/camera purge still removes all owned data.
-  if (row.protected) return res.status(409).json({ error: 'This clip is protected. Unprotect it first.' });
+  if (row.protected) return sendError(res, 409, 'recording.protected');
   deleteRecording(req.params.id);
   res.json({ ok: true });
 });

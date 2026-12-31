@@ -197,6 +197,8 @@ test('#967 wedged stop reports busy and uncertain disable reports 409', async ()
   const disabled = await put(false);
   assert.equal(disabled.status, 409);
   assert.equal(disabled.body.code, 'stop_uncertain');
+  // The legacy code stays what the card reads; `key` names the exact message the browser translates (#1282 phase 4d).
+  assert.equal(disabled.body.key, 'tailscale.stop_uncertain');
   assert.equal(disabled.body.enabled, false);
 });
 
@@ -731,7 +733,7 @@ test('#974 Apply now is admin-only, works with the daemon off, and reports failu
   assert.equal(bad.body.applied, false); assert.equal(bad.body.video_address_pending, true);
   applied = null;
   const busy = await action();
-  assert.equal(busy.status, 409); assert.equal(busy.body.code, 'busy');
+  assert.equal(busy.status, 409); assert.equal(busy.body.code, 'busy'); assert.equal(busy.body.key, 'tailscale.busy');
   assert.equal(busy.body.error, 'A video address check is in progress. Try again in a moment.');
   assert.equal(busy.body.applied, false); assert.equal(busy.body.video_address_pending, true);
   process.env.DEMO_MODE = 'true';

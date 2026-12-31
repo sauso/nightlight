@@ -485,6 +485,17 @@ if (!usersColumns.includes('password_set')) {
 if (!usersColumns.includes('disabled')) {
   db.exec('ALTER TABLE users ADD COLUMN disabled INTEGER NOT NULL DEFAULT 0');
 }
+// #1282 (translations, phase 0): the language this person chose for the app's words. Nullable with NO default, on
+// purpose: NULL means "not chosen", and a person who has not chosen follows the household's language (settings.language
+// below) and then English (lib/languages.js, resolveLanguage). A DEFAULT 'en' would make every existing account look as
+// if it had picked English, so a household that later chose another default would still show English to everyone who
+// never touched the setting. Only a registry code is ever written (PUT /api/auth/me stores the registry's own spelling,
+// so 'en-GB' is stored as 'en'), and the value is checked against the registry again on every read (toPublicUser), so a
+// hand-edited or no-longer-listed value is answered as null, never as itself. Existing rows get NULL, which is exactly
+// today's behaviour. An older build ignores the column.
+if (!usersColumns.includes('language')) {
+  db.exec('ALTER TABLE users ADD COLUMN language TEXT');
+}
 // #1237 (phase 2 of the Android TV app, the restricted session; planning/tv-pairing-design.md §4.3). Four columns, all
 // additive:
 //   kind               'user' (every sign-in there has ever been, and the DEFAULT, so every existing row stays one) or
@@ -699,6 +710,17 @@ if (!settingsColumns.includes('font_choice')) {
 }
 if (!settingsColumns.includes('temp_unit')) {
   db.exec("ALTER TABLE settings ADD COLUMN temp_unit TEXT NOT NULL DEFAULT 'C'");
+}
+// #1282 (translations, phase 0): the household's language: the default behind each person's own choice (users.language
+// above, which is nullable) and the language of the signed-out screens (GET /api/settings answers it without a token).
+// NOT NULL DEFAULT 'en', unlike users.language, because a household always has a language and there is no "not chosen"
+// state to keep apart from English: every existing row reads 'en', which is what every install shows today, so the
+// upgrade changes nothing anyone can see. Written only by PUT /api/settings (admin) with a registry code, and checked
+// against the registry again on every read (an invalid value is answered as 'en'). Here, before the settings-row seed
+// further down, so a fresh install's row takes the DEFAULT without the seed INSERT naming the column. An older build
+// ignores the column.
+if (!settingsColumns.includes('language')) {
+  db.exec("ALTER TABLE settings ADD COLUMN language TEXT NOT NULL DEFAULT 'en'");
 }
 if (!settingsColumns.includes('mqtt_host')) {
   db.exec('ALTER TABLE settings ADD COLUMN mqtt_host TEXT');

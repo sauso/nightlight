@@ -5,6 +5,7 @@ import { requireAuth, requireAdmin, isAdminRequest } from '../middleware/auth.js
 import { normalizePhoto } from '../lib/photo.js';
 import { actorOf } from '../lib/actor.js';
 import { logger } from '../lib/logger.js';
+import { sendError, sendCaught } from '../lib/apiError.js';
 import { primaryCameraRowFor } from '../lib/primaryCamera.js';
 import {
   getStoredNights, computeNight, computeAndStoreNight, currentNightDate, lastCompletedNightDate,
@@ -52,7 +53,7 @@ function withCameras(child) {
 // `primary_camera_id` as sent: `undefined` = not sent (keep the stored one), `null` or `''` = automatic
 // (the edit form's "Automatic" option has the value ''), a string = a camera id. Anything else is a 400
 // rather than reaching SQLite as an unbindable value, which would be a 500 whose body Cloudflare strips.
-const PRIMARY_NOT_ID = 'The sleep camera must be a camera id, or empty for automatic';
+const PRIMARY_NOT_ID = 'child.primary_not_id'; // the catalogue key (lib/errorCatalogue.js); its English is "The sleep camera must be a camera id, or empty for automatic"
 const primaryNotId = (v) => v !== undefined && v !== null && typeof v !== 'string';
 
 // The two per-child sleep-report switches (#397, #398), as sent: `undefined` = not sent (keep the stored value), then
@@ -66,9 +67,9 @@ const REPORT_FLAGS = ['sleep_report_enabled', 'sleep_report_show_name'];
 // (what a child's pages show is a decision for the household, not for whoever is minding them tonight). While it is
 // off the sleep routes below leave `score` out of every night (lib/sleepScoreAttach.js reads the column itself).
 const CHILD_FLAGS = [...REPORT_FLAGS, 'hold_alerts_until_asleep', 'show_sleep_score'];
-const REPORT_FLAG_INVALID = 'Sleep report settings must be on or off (true or false)';
-const HOLD_FLAG_INVALID = 'Hold alerts until asleep must be on or off (true or false)';
-const SCORE_FLAG_INVALID = 'Show sleep score must be on or off (true or false)';
+const REPORT_FLAG_INVALID = 'child.report_flag_invalid'; // the catalogue key (lib/errorCatalogue.js); its English is "Sleep report settings must be on or off (true or false)"
+const HOLD_FLAG_INVALID = 'child.hold_flag_invalid'; // the catalogue key (lib/errorCatalogue.js); its English is "Hold alerts until asleep must be on or off (true or false)"
+const SCORE_FLAG_INVALID = 'child.score_flag_invalid'; // the catalogue key (lib/errorCatalogue.js); its English is "Show sleep score must be on or off (true or false)"
 const flagInvalid = (v) => v !== undefined && ![true, false, 1, 0].includes(v);
 
 // A child's sleep-tracking state or window changed — (re)evaluate the motion activity leg for each of
@@ -103,7 +104,7 @@ router.get('/', (req, res) => {
 // that omits the name keeps the stored one, and `null` has always been treated like a blank (kept on PUT,
 // "required" on POST). The only answers that change are the ones that used to crash (a truthy non-string)
 // and a POST of `0` or `false`, which was already a 400 and now says "must be text" instead of "required".
-const NAME_NOT_TEXT = 'Name must be text';
+const NAME_NOT_TEXT = 'child.name_not_text'; // the catalogue key (lib/errorCatalogue.js); its English is "Name must be text"
 
 // #555 bullet 1: colour and birthday were stored as any string (`red;background:url(//evil/x)` returned 201). The
 // SPA sets the colour through a style object and the CSP blocks external images, so no injection was found; this
@@ -122,8 +123,8 @@ const NAME_NOT_TEXT = 'Name must be text';
 // (as for photos and the primary camera) only when it CHANGES: the edit form re-sends the whole record, so a value
 // stored before this check must not block every later save of that child.
 const CHILD_COLOR = /^#[0-9a-fA-F]{6}$/;
-const COLOR_INVALID = 'Colour must be a hex colour like #F5D9A8';
-const BIRTHDAY_INVALID = 'Birthday must be a date like 2023-04-01';
+const COLOR_INVALID = 'child.color_invalid'; // the catalogue key (lib/errorCatalogue.js); its English is "Colour must be a hex colour like #F5D9A8"
+const BIRTHDAY_INVALID = 'child.birthday_invalid'; // the catalogue key (lib/errorCatalogue.js); its English is "Birthday must be a date like 2023-04-01"
 const isBlank = (v) => v === undefined || v === null || v === '';
 function badColor(color, existing) {
   if (isBlank(color) || color === existing) return false;
@@ -145,26 +146,26 @@ const isNotText = (name) => name !== undefined && name !== null && typeof name !
 // decision as turning tracking on for an existing one (which the PUT below also keeps for admins).
 router.post('/', requireAdmin, (req, res) => {
   const { name, birthday, color, track_sleep, sleep_window_start, sleep_window_end } = req.body || {};
-  if (isNotText(name)) return res.status(400).json({ error: NAME_NOT_TEXT });
-  if (REPORT_FLAGS.some((k) => flagInvalid(req.body?.[k]))) return res.status(400).json({ error: REPORT_FLAG_INVALID });
-  if (flagInvalid(req.body?.hold_alerts_until_asleep)) return res.status(400).json({ error: HOLD_FLAG_INVALID });
-  if (flagInvalid(req.body?.show_sleep_score)) return res.status(400).json({ error: SCORE_FLAG_INVALID });
-  if (!name || !name.trim()) return res.status(400).json({ error: 'Name is required' });
-  if (badColor(color, null)) return res.status(400).json({ error: COLOR_INVALID });
-  if (badBirthday(birthday, null)) return res.status(400).json({ error: BIRTHDAY_INVALID });
+  if (isNotText(name)) return sendError(res, 400, NAME_NOT_TEXT);
+  if (REPORT_FLAGS.some((k) => flagInvalid(req.body?.[k]))) return sendError(res, 400, REPORT_FLAG_INVALID);
+  if (flagInvalid(req.body?.hold_alerts_until_asleep)) return sendError(res, 400, HOLD_FLAG_INVALID);
+  if (flagInvalid(req.body?.show_sleep_score)) return sendError(res, 400, SCORE_FLAG_INVALID);
+  if (!name || !name.trim()) return sendError(res, 400, 'child.name_required');
+  if (badColor(color, null)) return sendError(res, 400, COLOR_INVALID);
+  if (badBirthday(birthday, null)) return sendError(res, 400, BIRTHDAY_INVALID);
   let photo;
-  try { photo = normalizePhoto(req.body?.photo, null); } catch (e) { return res.status(400).json({ error: e.message }); }
-  if (sleep_window_start !== undefined && !HHMM.test(sleep_window_start)) return res.status(400).json({ error: 'Bedtime must be a time like 19:00' });
-  if (sleep_window_end !== undefined && !HHMM.test(sleep_window_end)) return res.status(400).json({ error: 'Wake time must be a time like 07:00' });
+  try { photo = normalizePhoto(req.body?.photo, null); } catch (e) { return sendCaught(res, 400, e); }
+  if (sleep_window_start !== undefined && !HHMM.test(sleep_window_start)) return sendError(res, 400, 'child.bedtime_invalid');
+  if (sleep_window_end !== undefined && !HHMM.test(sleep_window_end)) return sendError(res, 400, 'child.waketime_invalid');
   // A new child has no cameras yet, so the only valid primary camera is "automatic" (null / '' / not sent),
   // which is what the column defaults to; it is not written. A camera id is refused rather than ignored:
   // it can never be this child's camera, and silently dropping it would leave the caller believing it was set.
   // The type check comes FIRST and is not redundant with the truthiness check below: `false` and `0` are
   // falsy, so without it they would create the child as if "automatic" had been sent.
   const { primary_camera_id: requestedPrimary } = req.body || {};
-  if (primaryNotId(requestedPrimary)) return res.status(400).json({ error: PRIMARY_NOT_ID });
+  if (primaryNotId(requestedPrimary)) return sendError(res, 400, PRIMARY_NOT_ID);
   if (requestedPrimary) {
-    return res.status(400).json({ error: 'A new child has no cameras yet. Assign a camera to them first, then choose it in their settings.' });
+    return sendError(res, 400, 'child.new_has_no_cameras');
   }
   const id = uuid();
   db.prepare(
@@ -193,20 +194,20 @@ router.post('/', requireAdmin, (req, res) => {
 
 router.put('/:id', (req, res) => {
   const existing = db.prepare('SELECT * FROM children WHERE id = ?').get(req.params.id);
-  if (!existing) return res.status(404).json({ error: 'Child not found' });
+  if (!existing) return sendError(res, 404, 'child.not_found');
   const { name, birthday, color, track_sleep, sleep_window_start, sleep_window_end } = req.body || {};
-  if (isNotText(name)) return res.status(400).json({ error: NAME_NOT_TEXT });
-  if (badColor(color, existing.color)) return res.status(400).json({ error: COLOR_INVALID });
-  if (badBirthday(birthday, existing.birthday)) return res.status(400).json({ error: BIRTHDAY_INVALID });
+  if (isNotText(name)) return sendError(res, 400, NAME_NOT_TEXT);
+  if (badColor(color, existing.color)) return sendError(res, 400, COLOR_INVALID);
+  if (badBirthday(birthday, existing.birthday)) return sendError(res, 400, BIRTHDAY_INVALID);
   let photo;
-  try { photo = normalizePhoto(req.body?.photo, existing.photo); } catch (e) { return res.status(400).json({ error: e.message }); }
-  if (sleep_window_start !== undefined && !HHMM.test(sleep_window_start)) return res.status(400).json({ error: 'Bedtime must be a time like 19:00' });
-  if (sleep_window_end !== undefined && !HHMM.test(sleep_window_end)) return res.status(400).json({ error: 'Wake time must be a time like 07:00' });
-  if (REPORT_FLAGS.some((k) => flagInvalid(req.body?.[k]))) return res.status(400).json({ error: REPORT_FLAG_INVALID });
-  if (flagInvalid(req.body?.hold_alerts_until_asleep)) return res.status(400).json({ error: HOLD_FLAG_INVALID });
-  if (flagInvalid(req.body?.show_sleep_score)) return res.status(400).json({ error: SCORE_FLAG_INVALID });
+  try { photo = normalizePhoto(req.body?.photo, existing.photo); } catch (e) { return sendCaught(res, 400, e); }
+  if (sleep_window_start !== undefined && !HHMM.test(sleep_window_start)) return sendError(res, 400, 'child.bedtime_invalid');
+  if (sleep_window_end !== undefined && !HHMM.test(sleep_window_end)) return sendError(res, 400, 'child.waketime_invalid');
+  if (REPORT_FLAGS.some((k) => flagInvalid(req.body?.[k]))) return sendError(res, 400, REPORT_FLAG_INVALID);
+  if (flagInvalid(req.body?.hold_alerts_until_asleep)) return sendError(res, 400, HOLD_FLAG_INVALID);
+  if (flagInvalid(req.body?.show_sleep_score)) return sendError(res, 400, SCORE_FLAG_INVALID);
   const { primary_camera_id } = req.body || {};
-  if (primaryNotId(primary_camera_id)) return res.status(400).json({ error: PRIMARY_NOT_ID });
+  if (primaryNotId(primary_camera_id)) return sendError(res, 400, PRIMARY_NOT_ID);
   // The four sleep values the UPDATE below will write, computed once so the role gate and the write
   // cannot disagree about them. '' and null both mean "automatic" and are written as NULL, so a form
   // re-sending '' for a child with no primary compares equal to the stored NULL.
@@ -243,12 +244,7 @@ router.put('/:id', (req, res) => {
     // values so an unchanged form sent by a caregiver remains valid.
     for (const k of CHILD_FLAGS) if (nextReport[k] !== existing[k]) fields.push(k);
     if (fields.length > 0) {
-      return res.status(403).json({
-        error: 'Only an admin can turn sleep tracking on or off, change the sleep window or choose the camera '
-          + "a child's sleep is measured from, or hold alerts until asleep. Your other changes were not saved.",
-        reason: 'admin_only_fields',
-        fields,
-      });
+      return sendError(res, 403, 'child.admin_only_fields', { extra: { reason: 'admin_only_fields', fields } });
     }
   }
   // A CHANGED primary must be one of this child's cameras. Only a change is checked, never the stored
@@ -262,9 +258,7 @@ router.put('/:id', (req, res) => {
   if (primaryChanged && nextPrimary !== null) {
     const cam = db.prepare('SELECT id FROM cameras WHERE id = ? AND child_id = ?').get(nextPrimary, req.params.id);
     if (!cam) {
-      return res.status(400).json({
-        error: "That camera isn't assigned to this child. Assign it to them first, or choose another camera.",
-      });
+      return sendError(res, 400, 'child.primary_not_assigned');
     }
   }
   db.prepare(
@@ -319,7 +313,7 @@ router.put('/:id', (req, res) => {
 // readings, so a night older than the ESPHome retention (default 30 days) has none even when its stored row is `ok`.
 router.get('/:id/sleep/live', (req, res) => {
   const child = db.prepare('SELECT id, birthday FROM children WHERE id = ?').get(req.params.id);
-  if (!child) return res.status(404).json({ error: 'Child not found' });
+  if (!child) return sendError(res, 404, 'child.not_found');
   if (!childTracksSleep(req.params.id)) return res.json({ scope: 'off', night: null });
   const current = currentNightDate(req.params.id);
   if (current) {
@@ -365,7 +359,7 @@ router.get('/:id/sleep/live', (req, res) => {
 // before '/:id/sleep/:date' so "insights" isn't captured as a date. Computed on demand from stored nights.
 router.get('/:id/sleep/insights', (req, res) => {
   const child = db.prepare('SELECT id FROM children WHERE id = ?').get(req.params.id);
-  if (!child) return res.status(404).json({ error: 'Child not found' });
+  if (!child) return sendError(res, 404, 'child.not_found');
   res.json(sleepInsights(req.params.id));
 });
 
@@ -378,9 +372,9 @@ router.get('/:id/sleep/insights', (req, res) => {
 // Declared before '/:id/sleep/:date' so "report" isn't captured as a date.
 router.get('/:id/sleep/report', (req, res) => {
   const child = db.prepare('SELECT id, birthday FROM children WHERE id = ?').get(req.params.id);
-  if (!child) return res.status(404).json({ error: 'Child not found' });
+  if (!child) return sendError(res, 404, 'child.not_found');
   const query = parseReportQuery(req.query);
-  if (query.error) return res.status(400).json({ error: query.error });
+  if (query.error) return sendError(res, 400, query.key, { params: query.params });
   res.json(buildSleepReport(child, { kind: query.kind, date: query.date, weekStart: query.weekStart, nowMs: Date.now() }));
 });
 
@@ -389,7 +383,7 @@ router.get('/:id/sleep/report', (req, res) => {
 // row's own `scoring_context`. One clock reading for the whole list, so two nights cannot be judged at two times.
 router.get('/:id/sleep', (req, res) => {
   const child = db.prepare('SELECT id, birthday FROM children WHERE id = ?').get(req.params.id);
-  if (!child) return res.status(404).json({ error: 'Child not found' });
+  if (!child) return sendError(res, 404, 'child.not_found');
   const nights = Math.min(60, Math.max(1, parseInt(req.query.nights, 10) || 14));
   const nowMs = Date.now();
   res.json({
@@ -421,8 +415,8 @@ router.get('/:id/sleep', (req, res) => {
 // camera is gone), the score is the SAVED night's and `score_source: 'stored'` is added (attachScore says why).
 router.get('/:id/sleep/:date', (req, res) => {
   const child = db.prepare('SELECT id, birthday FROM children WHERE id = ?').get(req.params.id);
-  if (!child) return res.status(404).json({ error: 'Child not found' });
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(req.params.date)) return res.status(400).json({ error: 'date must be YYYY-MM-DD' });
+  if (!child) return sendError(res, 404, 'child.not_found');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(req.params.date)) return sendError(res, 400, 'sleep.date_format');
   // The SAVED row, computed once the morning after and never revisited. This is what the child's
   // "last night" card shows, and it is the only thing a recompute can actually change — so it is the
   // only honest "before" to compare against.
@@ -479,14 +473,11 @@ router.get('/:id/sleep/:date', (req, res) => {
   // a 4xx with a readable `error` (and a `reason` to branch on): a 5xx body is stripped by Cloudflare.
   const contextChoice = req.query.context;
   if (contextChoice !== undefined && !CONTEXT_CHOICES.has(contextChoice)) {
-    return res.status(400).json({ error: 'context must be "stored" or "current", or "auto" on a read' });
+    return sendError(res, 400, 'sleep.context_invalid');
   }
   const wantStore = req.query.store === '1' && req.user?.role === 'admin';
   if (wantStore && contextChoice === 'auto') {
-    return res.status(400).json({
-      error: 'context=auto is only for reading a night. To save it, use context=stored, or context=current '
-        + "(or no context) for today's settings.",
-    });
+    return sendError(res, 400, 'sleep.context_auto_store');
   }
   let context = null;
   if (contextChoice === 'stored') {
@@ -498,11 +489,7 @@ router.get('/:id/sleep/:date', (req, res) => {
     // the parser refuses. computeNight would THROW on a bad context, so it is checked here and answered as a
     // readable 400 rather than becoming a 500 the browser cannot read.
     if (!context) {
-      return res.status(400).json({
-        error: "This night has no saved settings that can be used (it was saved before the app recorded them, "
-          + "or what was saved can't be read). Recompute it with the current settings instead.",
-        reason: 'no_stored_context',
-      });
+      return sendError(res, 400, 'sleep.no_stored_context', { extra: { reason: 'no_stored_context' } });
     }
     // The write must be the one the person previewed (#361 plan R2). Between opening the dialog and pressing
     // Save, another phone can re-save this night (an admin's Recompute, a review save that stores first, the
@@ -511,10 +498,7 @@ router.get('/:id/sleep/:date', (req, res) => {
     // nothing written. Compared as a string, in the same synchronous tick as the store below (better-sqlite3
     // cannot yield), so nothing can slip in between this check and the write. Optional for an API caller.
     if (wantStore && req.query.expect_context !== undefined && req.query.expect_context !== saved.scoring_context) {
-      return res.status(409).json({
-        error: 'This night was saved again while you were looking at it. Close this and open Recompute again.',
-        reason: 'context_changed',
-      });
+      return sendError(res, 409, 'sleep.context_changed', { extra: { reason: 'context_changed' } });
     }
   }
   if (!wantStore) {
@@ -593,23 +577,14 @@ router.get('/:id/sleep/:date', (req, res) => {
   // stripped by Cloudflare. Checked before `would_downgrade` inside computeAndStoreNight, so a locked night
   // is never told its data "aged out".
   if (summary.refused === 'reviewed') {
-    return res.status(409).json({
-      error: "This night can't be recomputed: it was corrected in the morning review, and a corrected night "
-        + 'is locked. To change it, change or remove the correction ("Change what you told us about this '
-        + 'night"). The saved summary has been left as it is.',
-      reason: 'reviewed',
-    });
+    return sendError(res, 409, 'sleep.recompute_reviewed', { extra: { reason: 'reviewed' } });
   }
   // #361 PR 3: `context=stored` asked for the camera this night was saved from, and that camera has since been
   // deleted. computeAndStoreNight refuses it whatever the saved row says (see its comment): there is nothing to
   // re-score from, and over a scored row the `would_downgrade` wording below would blame aged-out data for what
   // is really a deleted camera. Only a stored-settings request can reach this; the default never passes a context.
   if (summary.refused === 'stored_camera_missing') {
-    return res.status(409).json({
-      error: 'The camera this night was saved from no longer exists, so it cannot be re-scored with those settings. '
-        + 'Nothing was saved. Recompute with the current settings instead.',
-      reason: 'stored_camera_missing',
-    });
+    return sendError(res, 409, 'sleep.stored_camera_missing', { extra: { reason: 'stored_camera_missing' } });
   }
   if (summary.refused === 'would_downgrade') {
     // THREE different things reach this refusal, and the message must not claim the wrong one (issue #508;
@@ -649,26 +624,22 @@ router.get('/:id/sleep/:date', (req, res) => {
     const pct = (frac) => Math.round(frac * 100);
     const watchedSome = summary.coverage_minutes > 0;
     const reason = summary.status !== 'no_data' ? 'no_longer_scored' : watchedSome ? 'too_little_watched' : 'aged_out';
-    const READS_AS = { no_sleep: 'no clear sleep', off: 'sleep tracking is off for this child' };
-    const MESSAGES = {
-      aged_out: "This night can't be re-scored: its minute-by-minute data has aged out (kept 30 days). ",
-      too_little_watched:
-        `This night can't be re-scored: the camera's video was only seen for ${summary.coverage_minutes} `
-        + `minute${summary.coverage_minutes === 1 ? '' : 's'} of it. `
-        + 'That is too little to score it the way it now reads (a night needs at least '
-        + `${pct(MIN_COVERAGE_FRAC)}% of its window watched to be scored at all, and ${pct(EMPTY_MIN_COVERAGE_FRAC)}% `
-        + 'before it can be called "no one in the bed"); the video was missing for the rest, or that part of '
-        + 'the data has aged out. ',
-      no_longer_scored:
-        "This night can't be re-scored: re-scored with the current rules it no longer counts as a scored "
-        + `night (it now reads "${READS_AS[summary.status] || summary.status}"). `
-        + 'This is not because data is missing or has aged out. ',
-    };
-    return res.status(409).json({
-      error: MESSAGES[reason] + 'The saved summary has been left as it is.',
-      reason,
-      status: summary.status,
-      coverage_minutes: summary.coverage_minutes,
+    // One catalogue entry per WORDING (lib/errorCatalogue.js, `sleep.rescore_*`): the plural of "minute" and the three readings of a night are
+    // chosen here, so each language gets a whole sentence. The English of each is exactly what this route sent before (the old MESSAGES[reason]
+    // + "The saved summary has been left as it is."). A status the route does not name falls to `_other`, which shows it as it is.
+    const READS_AS_KEY = { no_sleep: 'sleep.rescore_no_longer_scored_no_sleep', off: 'sleep.rescore_no_longer_scored_off' };
+    let messageKey = 'sleep.rescore_aged_out';
+    let messageParams;
+    if (reason === 'too_little_watched') {
+      messageKey = summary.coverage_minutes === 1 ? 'sleep.rescore_too_little_watched_one' : 'sleep.rescore_too_little_watched_other';
+      messageParams = { minutes: summary.coverage_minutes, min: pct(MIN_COVERAGE_FRAC), empty: pct(EMPTY_MIN_COVERAGE_FRAC) };
+    } else if (reason === 'no_longer_scored') {
+      messageKey = Object.hasOwn(READS_AS_KEY, summary.status) ? READS_AS_KEY[summary.status] : 'sleep.rescore_no_longer_scored_other';
+      if (!Object.hasOwn(READS_AS_KEY, summary.status)) messageParams = { status: String(summary.status) };
+    }
+    return sendError(res, 409, messageKey, {
+      params: messageParams,
+      extra: { reason, status: summary.status, coverage_minutes: summary.coverage_minutes },
     });
   }
   // ROADMAP §1.6: a follow-up notification already told the parent a specific wake time — refusing to
@@ -677,10 +648,7 @@ router.get('/:id/sleep/:date', (req, res) => {
   // SleepDetail would repaint with numbers that were never actually saved — "a claim that state changed
   // is verified by reading the state back, never by a UI report."
   if (summary.refused === 'would_blank_notified_wake') {
-    return res.status(409).json({
-      error: 'This night already has a wake time a parent was notified about. Recomputing would have '
-        + 'cleared it back to unknown, so nothing was saved — the existing wake time has been left as it is.',
-    });
+    return sendError(res, 409, 'sleep.would_blank_notified_wake');
   }
   // The raw recompute, not overlaid, like ?stored=1 above: it reports what the detector just SAVED. A
   // parent's correction is untouched by this write (it lives in sleep_reviews) and still applies on the
@@ -699,14 +667,14 @@ router.get('/:id/sleep/:date', (req, res) => {
 // to review" is a normal answer, not an error, and a 404 here would light up the console every morning.
 router.get('/:id/review/pending', (req, res) => {
   const child = db.prepare('SELECT id FROM children WHERE id = ?').get(req.params.id);
-  if (!child) return res.status(404).json({ error: 'Child not found' });
+  if (!child) return sendError(res, 404, 'child.not_found');
   res.json(reviewCardState(req.params.id));
 });
 
 router.get('/:id/review/:date', (req, res) => {
   const child = db.prepare('SELECT id FROM children WHERE id = ?').get(req.params.id);
-  if (!child) return res.status(404).json({ error: 'Child not found' });
-  if (!DATE_ONLY.test(req.params.date)) return res.status(400).json({ error: 'date must be YYYY-MM-DD' });
+  if (!child) return sendError(res, 404, 'child.not_found');
+  if (!DATE_ONLY.test(req.params.date)) return sendError(res, 400, 'sleep.date_format');
   const review = getNightReview(req.params.id, req.params.date);
   // `wake_range` (additive, lib/wakeRange.js) for the review screen's "Up between X and Y" question, and ONLY
   // here: the hold-out check of 2026-10-27 showed the range on 3 of 9 RIGHT nights (33%, above the 25% bar
@@ -728,8 +696,8 @@ router.get('/:id/review/:date', (req, res) => {
 // as every other part of a review (owner decision 2026-10-10: stays open to caregivers).
 router.put('/:id/review/:date', (req, res) => {
   const child = db.prepare('SELECT id FROM children WHERE id = ?').get(req.params.id);
-  if (!child) return res.status(404).json({ error: 'Child not found' });
-  if (!DATE_ONLY.test(req.params.date)) return res.status(400).json({ error: 'date must be YYYY-MM-DD' });
+  if (!child) return sendError(res, 404, 'child.not_found');
+  if (!DATE_ONLY.test(req.params.date)) return sendError(res, 400, 'sleep.date_format');
 
   const body = req.body || {};
   // `reasons` is additive: an older open tab never sends it, and `undefined` means "unchanged", exactly
@@ -758,12 +726,9 @@ router.put('/:id/review/:date', (req, res) => {
   // context has the key '' before and after a settings change, so this check cannot see the change there.
   const shown = displayContextFor(req.params.id, req.params.date);
   if (body.settings_key !== undefined) {
-    if (typeof body.settings_key !== 'string') return res.status(400).json({ error: 'settings_key must be text' });
+    if (typeof body.settings_key !== 'string') return sendError(res, 400, 'sleep.settings_key_text');
     if (body.settings_key !== (shown?.key ?? '')) {
-      return res.status(409).json({
-        reason: 'settings_changed',
-        error: 'The settings for this night changed while you were reviewing. Reload the page and check your times.',
-      });
+      return sendError(res, 409, 'sleep.settings_changed', { extra: { reason: 'settings_changed' } });
     }
   }
 
@@ -775,7 +740,7 @@ router.put('/:id/review/:date', (req, res) => {
   // here, before the typed times below, because those now read the echo (see localHmToUtcSql).
   for (const [label, v] of [['computed_onset_at', body.computed_onset_at], ['computed_wake_at', body.computed_wake_at]]) {
     if (v != null && (typeof v !== 'string' || !UTC_TIMESTAMP.test(v))) {
-      return res.status(400).json({ error: `${label} must be 'YYYY-MM-DD HH:MM:SS' in UTC` });
+      return sendError(res, 400, 'sleep.timestamp_format', { params: { label } });
     }
   }
 
@@ -794,7 +759,7 @@ router.put('/:id/review/:date', (req, res) => {
   const wakeHm2 = localHmToUtcSql(req.params.date, wakeHm, body.computed_wake_at, echoSpan);
   const inBedHm2 = localHmToUtcSql(req.params.date, inBedHm);
   for (const [label, v] of [['true_onset_local', onsetHm2], ['true_wake_local', wakeHm2], ['true_in_bed_local', inBedHm2]]) {
-    if (v === undefined) return res.status(400).json({ error: `${label} must be a time like 19:33` });
+    if (v === undefined) return sendError(res, 400, 'sleep.time_format', { params: { label } });
   }
 
   // Naming a recorded frame beats typing a time: it is second-accurate rather than rounded from
@@ -820,20 +785,20 @@ router.put('/:id/review/:date', (req, res) => {
   const onsetFromFrame = transitionInstant(req.params.id, req.params.date, onsetFrameId, null, shown);
   const wakeFromFrame = transitionInstant(req.params.id, req.params.date, wakeFrameId, null, shown);
   for (const [label, v] of [['true_onset_transition_id', onsetFromFrame], ['true_wake_transition_id', wakeFromFrame]]) {
-    if (v === undefined) return res.status(400).json({ error: `${label} is not an event of this night` });
+    if (v === undefined) return sendError(res, 400, 'sleep.event_not_in_night', { params: { label } });
   }
   // The put-down frame must be a GOT-INTO-BED event of this night: "they went into bed" cannot be read
   // off a got-out-of-bed frame. New with this field only; the onset and wake ids keep their old,
   // untyped check (see transitionInstant) so an already-open page cannot start failing.
   const inBedFromFrame = transitionInstant(req.params.id, req.params.date, inBedFrameId, TRANSITION.INTO_BED, shown);
   if (inBedFromFrame === undefined) {
-    return res.status(400).json({ error: 'true_in_bed_transition_id is not a got-into-bed event of this night' });
+    return sendError(res, 400, 'sleep.in_bed_event_invalid');
   }
   const onset = onsetFromFrame ?? onsetHm2;
   const wake = wakeFromFrame ?? wakeHm2;
   const inBed = inBedFromFrame ?? inBedHm2;
   if (note != null && typeof note !== 'string') {
-    return res.status(400).json({ error: 'note must be text' });
+    return sendError(res, 400, 'sleep.note_text');
   }
 
   // "No one was in the bed" for the whole night. Additive: an older open page never sends it, and
@@ -845,7 +810,7 @@ router.put('/:id/review/:date', (req, res) => {
   // not read as a yes.
   const nobodyInBed = body.nobody_in_bed;
   if (nobodyInBed != null && typeof nobodyInBed !== 'boolean') {
-    return res.status(400).json({ error: 'nobody_in_bed must be true or false' });
+    return sendError(res, 400, 'sleep.nobody_in_bed_boolean');
   }
   // Both at once is a contradiction, and guessing which one the person meant would store a claim they
   // did not make (plan review R1). `onset`/`wake` are the RESOLVED times, so an explicit null or an
@@ -854,7 +819,7 @@ router.put('/:id/review/:date', (req, res) => {
   // them alongside the flag. saveNightReview refuses the same combination on its own, for any caller
   // that skips this route. The in-bed time is one of "the times" for this rule (2026-09-30).
   if (nobodyInBed === true && (onset != null || wake != null || inBed != null)) {
-    return res.status(400).json({ error: 'Choose either "no one was in the bed" or the times, not both' });
+    return sendError(res, 400, 'sleep.nobody_or_times');
   }
 
   // The patch stores the frame ids parsed and checked above: `undefined` (not sent) keeps what is stored,
@@ -894,17 +859,13 @@ router.put('/:id/review/:date', (req, res) => {
   // input. If it saves an asleep time earlier than an in-bed time a newer page already stored, it gets this
   // 400 about a field it cannot show or change, until it is reloaded.
   if (inBedAfterOnset(merged)) {
-    return res.status(400).json({
-      error: '"In bed" can\'t be after "Fell asleep" — they go into bed first. Check both times.',
-    });
+    return sendError(res, 400, 'sleep.in_bed_after_asleep');
   }
   // "Asleep" after "up for the day" (fix round 2, 2026-09-30, Opus #4): the same kind of contradiction, with
   // the same minute of slack; see asleepAfterWake. A typed time before 12:00 is the morning after (see
   // localHmToUtcSql), so this is also what a mistyped "07:30" asleep beside a "06:30" wake meets.
   if (asleepAfterWake(merged)) {
-    return res.status(400).json({
-      error: '"Fell asleep" can\'t be after "Got up for the day". Check both times.',
-    });
+    return sendError(res, 400, 'sleep.asleep_after_wake');
   }
   // THE STORED NIGHT FILLS IN WHAT THE REVIEW LEAVES OUT, so the two ordering rules above are also checked
   // against it. A time the review does not hold is shown from the night's STORED row (applyCorrection lays
@@ -938,10 +899,7 @@ router.put('/:id/review/:date', (req, res) => {
   // it. No stored night (or none with an asleep time): nothing to check against.
   if ((patch.trueInBedAt != null || patch.trueOnsetAt === null) && !merged.true_onset_at) {
     if (inBedAfterOnset({ true_in_bed_at: merged.true_in_bed_at, true_onset_at: storedNight()?.onset_at })) {
-      return res.status(400).json({
-        error: '"In bed" can\'t be after the time they fell asleep — they go into bed first. Check "In bed", '
-          + 'or give "Fell asleep" too.',
-      });
+      return sendError(res, 400, 'sleep.in_bed_after_stored_asleep');
     }
   }
   // Asleep against the STORED wake, when the review has no wake time of its own (fix round 3, Codex #1,
@@ -953,10 +911,7 @@ router.put('/:id/review/:date', (req, res) => {
   // the wake on its own, so it now reaches here unchecked. Documented in docs/sleep-tracking.md).
   if (patch.trueOnsetAt != null && !merged.true_wake_at) {
     if (asleepAfterWake({ true_onset_at: merged.true_onset_at, true_wake_at: storedNight()?.wake_at })) {
-      return res.status(400).json({
-        error: '"Fell asleep" can\'t be after the time they got up for the day. Check "Fell asleep", '
-          + 'or give "Got up for the day" too.',
-      });
+      return sendError(res, 400, 'sleep.asleep_after_stored_wake');
     }
   }
   // The other way round, which used to be a documented gap: a WAKE saved while the review has no asleep time
@@ -972,10 +927,7 @@ router.put('/:id/review/:date', (req, res) => {
   // carries an asleep time for the person to look at.
   if (patch.trueWakeAt != null && !merged.true_onset_at) {
     if (asleepAfterWake({ true_onset_at: storedNight()?.onset_at, true_wake_at: merged.true_wake_at })) {
-      return res.status(400).json({
-        error: '"Got up for the day" can\'t be before the time they fell asleep, which this night already has. '
-          + 'Check the time, or open "Change bedtime or fell-asleep time" and fix "Fell asleep" too.',
-      });
+      return sendError(res, 400, 'sleep.wake_before_stored_asleep');
     }
   }
 
@@ -1006,7 +958,7 @@ router.put('/:id/review/:date', (req, res) => {
   // Against `shown`, the list the page was built from: the store-first above may just have re-saved the night with
   // today's settings, and a fresh decision would then refuse the page's own events (#361 PR 4b; see applyVerdicts).
   const check = applyVerdicts(req.params.id, req.params.date, verdicts, reasons, shown);
-  if (check.error) return res.status(400).json({ error: check.error });
+  if (check.error) return sendError(res, 400, check.key, { params: check.params });
 
   // Is this save an ANSWER, for "Answered by" (#552, review finding A5)? Yes if it carries a time (typed or a
   // frame), "no one was in the bed" either way, a note, or at least one event answer or reason. A dismissal
@@ -1065,17 +1017,15 @@ router.delete('/:id', requireAdmin, (req, res) => {
   // so the file would stay on disk for good. Same rule and wording as DELETE /api/cameras/:id.
   const recordingCam = db.prepare('SELECT id FROM cameras WHERE child_id = ?').all(id).find((c) => isRecording(c.id));
   if (recordingCam) {
-    return res.status(409).json({ error: "One of this child's cameras is recording. Stop the recording first, then remove the child." });
+    return sendError(res, 409, 'child.recording_remove_blocked');
   }
   let affectedCameraIds;
   try {
     affectedCameraIds = purgeChild(id);
   } catch (e) {
     logger.error(`Failed to delete child ${id}:`, e.message);
-    return res.status(409).json({
-      error: `Could not delete everything for this child (${purgeFailureReason(e)}), so the child was not `
-        + 'removed. Try again, and check the server log if it keeps failing.',
-    });
+    // The reason (lib/entityPurge.js) is English and stays so; the sentence around it is translated.
+    return sendError(res, 409, 'child.delete_refused', { params: { reason: purgeFailureReason(e) } });
   }
   // After the unassign, so a wake-only ring on one of these cameras is told to stop at once (issue #387
   // adversarial review: clipRingWanted flips true->false across this delete and nothing else issues the

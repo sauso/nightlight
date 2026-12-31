@@ -25,5 +25,9 @@ export function hasUnsavedEdits(form, saved, secrets = []) {
 
 // What the push pages print under the buttons while Send test is held back. One sentence so the three
 // pages say the same thing.
+//
+// Translations (#1282, phase 2f-3): the pages no longer read this constant; they draw `push.unsavedTestHint` through t(), so the
+// sentence follows the person's language. It stays here as the English source (unsavedEdits.test.js pins its wording), and
+// i18nPushSettings.test.jsx fails if the two ever drift apart.
 export const UNSAVED_TEST_HINT =
   'Save your changes first — Send test uses the settings you last saved, not what is on screen.';

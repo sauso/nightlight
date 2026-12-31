@@ -85,7 +85,7 @@ describe('pressing it', () => {
     expect(saveBlobDownload).not.toHaveBeenCalled();
     await act(async () => { made.resolve(BYTES); });
     await waitFor(() => expect(saveBlobDownload).toHaveBeenCalledTimes(1));
-    expect(saveBlobDownload).toHaveBeenCalledWith('nightlight-child-b-week-2026-11-02.pdf', BYTES, 'application/pdf');
+    expect(saveBlobDownload).toHaveBeenCalledWith('nightlight-child-b-week-2026-11-02.pdf', BYTES, 'application/pdf', expect.any(Function)); // the 4th is the page's translator, for the share-sheet title (phase 8a)
     await waitFor(() => expect(button()).toHaveTextContent('Download PDF'));
     expect(button()).toBeEnabled();
     // Success is quiet in a browser: no message, no alert.

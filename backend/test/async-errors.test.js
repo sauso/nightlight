@@ -199,7 +199,10 @@ describe('errorHandler over real HTTP', () => {
   test('a rejected handler is a 500 with the generic JSON message, and the 500 body carries NONE of the error', async () => {
     const res = await get('/reject');
     assert.equal(res.status, 500);
-    assert.deepEqual(Object.keys(res.body), ['error']);
+    // Phase 4 (#1282): the answer also names the message by code so the browser can translate it.
+    // Nothing else may ride along: still no detail of the error.
+    assert.deepEqual(Object.keys(res.body), ['error', 'code']);
+    assert.equal(res.body.code, 'server.error');
     assert.equal(typeof res.body.error, 'string');
     noLeak(res);
   });
@@ -315,7 +318,8 @@ describe('errorHandler over real HTTP', () => {
     for (const p of ['/reject-undefined', '/reject-zero']) {
       const res = await get(p);
       assert.equal(res.status, 500, p);
-      assert.deepEqual(Object.keys(res.body), ['error'], p);
+      assert.deepEqual(Object.keys(res.body), ['error', 'code'], p);
+      assert.equal(res.body.code, 'server.error', p);
     }
     assert.ok(logText().includes('Handler rejected without a value'), 'and it is logged');
   });
@@ -423,7 +427,7 @@ describe('issue #544 repros against the real routers', () => {
   test('PUT /api/cameras/:id with a child_id that no longer exists is a 400 (like /assign), and nothing is written', async () => {
     const res = await callWithin(`${cams.url}/api/cameras/cam-1`, { method: 'PUT', token: adminToken, body: { name: 'Renamed', child_id: 'deleted-in-another-tab' } });
     assert.equal(res.status, 400);
-    assert.deepEqual(res.body, { error: 'Child not found' });
+    assert.deepEqual(res.body, { error: 'Child not found', code: 'child.not_found' });
     assert.deepEqual(row(), { name: 'Original', child_id: 'kid-1' });
   });
 
@@ -453,20 +457,20 @@ describe('issue #544 repros against the real routers', () => {
   test('PUT /:id /assign still answers its own 400 for a missing child (unchanged by the shared helper)', async () => {
     const res = await callWithin(`${cams.url}/api/cameras/cam-1/assign`, { method: 'PUT', token: adminToken, body: { child_id: 'ghost' } });
     assert.equal(res.status, 400);
-    assert.deepEqual(res.body, { error: 'Child not found' });
+    assert.deepEqual(res.body, { error: 'Child not found', code: 'child.not_found' });
   });
 
   test('POST /api/cameras with name: 5 is a 400, not a hang', async () => {
     const res = await callWithin(`${cams.url}/api/cameras`, { method: 'POST', token: adminToken, body: { name: 5, rtsp_host: '192.0.2.1', force: true } });
     assert.equal(res.status, 400);
-    assert.deepEqual(res.body, { error: 'Name is required' });
+    assert.deepEqual(res.body, { error: 'Name is required', code: 'camera.name_required' });
   });
 
   test('POST /api/cameras with a child that does not exist is a 400 and registers nothing', async () => {
     const before = db.prepare('SELECT COUNT(*) AS n FROM cameras').get().n;
     const res = await callWithin(`${cams.url}/api/cameras`, { method: 'POST', token: adminToken, body: { name: 'New', rtsp_host: '192.0.2.1', force: true, child_id: 'ghost' } });
     assert.equal(res.status, 400);
-    assert.deepEqual(res.body, { error: 'Child not found' });
+    assert.deepEqual(res.body, { error: 'Child not found', code: 'child.not_found' });
     assert.equal(db.prepare('SELECT COUNT(*) AS n FROM cameras').get().n, before);
   });
 
@@ -492,7 +496,8 @@ describe('issue #544 repros against the real routers', () => {
   test('a failure no validation anticipates (PUT /:id with talk_username: 5) is a generic 500 JSON, no internals, and the request is answered', async () => {
     const res = await callWithin(`${cams.url}/api/cameras/cam-1`, { method: 'PUT', token: adminToken, body: { talk_username: 5 } });
     assert.equal(res.status, 500);
-    assert.deepEqual(Object.keys(res.body), ['error']);
+    assert.deepEqual(Object.keys(res.body), ['error', 'code']);
+    assert.equal(res.body.code, 'server.error');
     for (const needle of ['trim', 'TypeError', 'cameras.js', 'is not a function']) {
       assert.ok(!res.body.error.includes(needle), needle);
     }

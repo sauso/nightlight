@@ -5,6 +5,7 @@ import { asyncHandler } from '../lib/asyncHandler.js';
 import { buildRemoteAccess } from '../lib/remoteAccess.js';
 import tailscaleRoutes from './tailscale.js';
 import { customUrl } from '../lib/customUrl.js';
+import { sendError } from '../lib/apiError.js';
 
 export function createRemoteAccessRouter({ env = process.env, resolver = lookup, timeoutMs = 3000,
   resolveAddress = tailscaleRoutes.resolveAddress } = {}) {
@@ -14,7 +15,7 @@ export function createRemoteAccessRouter({ env = process.env, resolver = lookup,
     if (custom) return res.json({ url: custom, kind: 'custom' });
     const answer = await resolveAddress();
     if (answer.known) return res.json({ url: answer.url, kind: answer.url ? 'tailscale' : null });
-    return res.status(409).json({ error: 'The Tailscale address is not known right now.', code: 'status_unavailable' });
+    return sendError(res, 409, 'tailscale.status_unavailable', { code: 'status_unavailable' });
   }));
   // Reads local configuration only; request query and body never supply a DNS host or port.
   router.get('/', requireAuth, requireAdmin, asyncHandler(async (req, res) => {

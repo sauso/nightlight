@@ -3,6 +3,7 @@ import { api } from '../lib/api.js';
 import { isNativeApp, saveBlobToDownloads } from '../lib/nativeBridge.js';
 import Modal from './Modal.jsx';
 import { useLater } from '../lib/useLater.js';
+import { useT } from '../lib/I18nContext.jsx';
 
 // The shared in-app video player: a modal <video> with a meta line and a Download button. Used by BOTH
 // the alert clip player (ClipPlayerModal) and the nightly timelapse, so a recording and a keepsake look
@@ -24,6 +25,7 @@ export default function MediaPlayerModal({
   headerAction,
   footer,
 }) {
+  const t = useT();
   const [dl, setDl] = useState(''); // '' | 'saving' | 'saved' | 'error'
   const later = useLater(); // blanks the download tick; cancelled if the player closes first (#855)
 
@@ -47,7 +49,7 @@ export default function MediaPlayerModal({
       const res = await fetch(url);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const blob = await res.blob();
-      const handled = await saveBlobToDownloads(safeName, blob, 'video/mp4');
+      const handled = await saveBlobToDownloads(safeName, blob, 'video/mp4', t('nativeApp.shareTitle.clip'));
       setDl(handled ? 'saved' : 'error');
     } catch {
       setDl('error');
@@ -71,10 +73,10 @@ export default function MediaPlayerModal({
       {afterMeta}
       {footer ?? (
         <button type="button" className="btn btn-block" onClick={download} disabled={dl === 'saving'}>
-          {dl === 'saving' ? 'Saving…'
-            : dl === 'saved' ? 'Saved to Downloads ✓'
-            : dl === 'error' ? 'Couldn’t save — try again'
-            : 'Download'}
+          {dl === 'saving' ? t('mediaPlayer.saving')
+            : dl === 'saved' ? t('mediaPlayer.saved')
+            : dl === 'error' ? t('mediaPlayer.saveFailed')
+            : t('mediaPlayer.download')}
         </button>
       )}
     </Modal>

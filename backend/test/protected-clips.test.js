@@ -312,7 +312,9 @@ test('admin protect routes validate role, boolean, ready kind and existing file;
     assert.deepEqual((await call(url, { method: 'PUT', token: admin, body: { protected: true } })).body, { protected: true });
     const refused = await call(`${base}/${id}${base.includes('/alerts') ? '/clip' : ''}`, { method: 'DELETE', token: admin });
     assert.equal(refused.status, 409);
-    assert.deepEqual(refused.body, { error: 'This clip is protected. Unprotect it first.' });
+    // Both routes answer through the catalogue now (#1282 phases 4b and 4d); the code names which route said it.
+    assert.deepEqual(refused.body, { error: 'This clip is protected. Unprotect it first.',
+      code: base.includes('/alerts') ? 'camera.clip_protected' : 'recording.protected' });
     assert.deepEqual((await call(url, { method: 'PUT', token: admin, body: { protected: false } })).body, { protected: false });
   }
   assert.ok(fs.existsSync(a.file));

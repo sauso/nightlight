@@ -6,6 +6,8 @@ import { useSettings } from '../lib/SettingsContext.jsx';
 import { holdReload } from '../lib/reloadGuard.js';
 import { stashInviteToken, readInviteToken, clearInviteToken } from '../lib/inviteToken.js';
 import Logo from '../components/Logo.jsx';
+import { useT } from '../lib/I18nContext.jsx';
+import { tk, splitAround, stripMarker, MARKER } from '../lib/i18n.js';
 
 // The page a caregiver lands on from an invite link or QR code (#1094): `#/invite/<token>`. PUBLIC: it sits outside the signed-in shell
 // (App.jsx), because the person has no account to sign in to yet, and it is styled like the sign-in page.
@@ -30,8 +32,14 @@ import Logo from '../components/Logo.jsx';
 
 const MIN_PASSWORD = 8;
 
-const GENERIC_BUSY = 'Just a moment. If you just chose a password, try signing in with it.';
-const GENERIC_LIMIT = 'Too many attempts. Please wait a few minutes and try again.';
+// OUR OWN messages (busy, limit) are held in state as a KEY, and turned into words where they are shown (#1282, phase 1b). The
+// invite check runs ONCE and its answer is set long before a slow language file may have arrived; a finished sentence put in
+// state then would stay in the language of that moment for good. A message that came from the server or the client
+// (err.message) is `{ text }` and is shown as it is: it stays English until phase 4 gives errors codes (the client's own
+// text lives in lib/imageResize.js and lib/api.js).
+const GENERIC_BUSY = { key: tk('invite.busy') };
+const GENERIC_LIMIT = { key: tk('invite.limit') };
+const shownMessage = (message, t) => (message?.key ? t(message.key) : message?.text);
 
 // A DIFFERENT invite opened in the same tab (review of #1096). The route is `/invite/:token?`, so the router keeps ONE mounted
 // AcceptInvite across `#/invite/A` -> `#/invite` -> `#/invite/B`, and the page below holds its token, its one-time check and its form
@@ -54,6 +62,7 @@ export default function AcceptInvite() {
 }
 
 function InvitePage({ routeToken }) {
+  const t = useT(); // first hook: the early returns below must not change which hooks run
   const navigate = useNavigate();
   const { user, login, logout } = useAuth();
   const { settings } = useSettings();
@@ -85,7 +94,7 @@ function InvitePage({ routeToken }) {
   // 'checking' | 'ready' | 'invalid' | 'failed'
   const [phase, setPhase] = useState('checking');
   const [invite, setInvite] = useState(null); // { first_name, username, app_name } once the check passes
-  const [failure, setFailure] = useState('');
+  const [failure, setFailure] = useState(null); // { key } for our own message, { text } for the server's or client's (see GENERIC_LIMIT)
   const checkStarted = useRef(false);
 
   useEffect(() => {
@@ -103,7 +112,7 @@ function InvitePage({ routeToken }) {
       // The server answers 404 for EVERY unusable link (unknown, used, expired, revoked, malformed), by design, so nothing finer can
       // be said and nothing is guessed.
       if (err.status === 404) { clearInviteToken(); setPhase('invalid'); return; }
-      setFailure(err.status === 429 ? GENERIC_LIMIT : err.message);
+      setFailure(err.status === 429 ? GENERIC_LIMIT : { text: err.message });
       setPhase('failed');
     });
   }, [user, token]);
@@ -113,7 +122,7 @@ function InvitePage({ routeToken }) {
   const [submitted, setSubmitted] = useState(false); // show the validation messages even for a field not yet typed in
   const [pending, setPending] = useState(false);
   const [finished, setFinished] = useState(false);   // redeemed: signing in, so do not flash the "already signed in" view
-  const [error, setError] = useState(null);          // { text, signIn } from a refused submit
+  const [error, setError] = useState(null);          // { key | text, signIn } from a refused submit (key: ours, text: the server's)
   const [claimed, setClaimed] = useState(false);     // the password IS set, but signing in with it failed (see submit)
 
   const tooShort = password.length < MIN_PASSWORD;
@@ -137,8 +146,8 @@ function InvitePage({ routeToken }) {
     } catch (err) {
       if (!alive.current) return; // a different invite replaced this page meanwhile: its stored token is not ours to clear
       if (err.status === 404) { clearInviteToken(); setPhase('invalid'); }
-      else if (err.status === 409) setError({ text: GENERIC_BUSY, signIn: true });
-      else if (err.status === 429) setError({ text: GENERIC_LIMIT, signIn: false });
+      else if (err.status === 409) setError({ ...GENERIC_BUSY, signIn: true });
+      else if (err.status === 429) setError({ ...GENERIC_LIMIT, signIn: false });
       else setError({ text: err.message, signIn: false });
       setPending(false);
       return;
@@ -182,19 +191,19 @@ function InvitePage({ routeToken }) {
     </div>
   );
 
-  if (finished) return shell(<p className="tagline" role="status">Signing you in…</p>);
+  if (finished) return shell(<p className="tagline" role="status">{t('invite.signingIn')}</p>);
 
   if (user) {
     const name = [user.first_name, user.last_name].filter(Boolean).join(' ') || user.username;
     return shell(
       <>
         <p className="tagline">
-          You are already signed in as {name}. Opening an invite replaces nothing: sign out first if this link is for someone else.
+          {t('invite.alreadySignedIn', { name })}
         </p>
         <button className="btn btn-primary" type="button" onClick={() => { clearInviteToken(); navigate('/', { replace: true }); }}>
-          Go to Nightlight
+          {t('invite.goToApp')}
         </button>
-        <button className="btn btn-secondary" type="button" style={{ marginTop: 8 }} onClick={logout}>Sign out</button>
+        <button className="btn btn-secondary" type="button" style={{ marginTop: 8 }} onClick={logout}>{t('invite.signOut')}</button>
       </>
     );
   }
@@ -204,22 +213,22 @@ function InvitePage({ routeToken }) {
     return shell(
       <>
         <p className="tagline" role="alert">
-          Your password is set. Sign in with your username and the password you just chose.
+          {t('invite.claimed')}
         </p>
-        <Link className="btn btn-primary" to="/login">Go to sign in</Link>
+        <Link className="btn btn-primary" to="/login">{t('invite.goToSignIn')}</Link>
       </>
     );
   }
 
-  if (phase === 'checking') return shell(<p className="tagline" role="status">Checking your invite…</p>);
+  if (phase === 'checking') return shell(<p className="tagline" role="status">{t('invite.checking')}</p>);
 
   if (phase === 'invalid') {
     return shell(
       <>
         <p className="tagline" role="alert">
-          This invite isn&rsquo;t valid any more. If you never used this link, tell the person who invited you. If you just chose a password, try signing in with it.
+          {t('invite.invalid')}
         </p>
-        <Link className="btn btn-primary" to="/login" onClick={clearInviteToken}>Go to sign in</Link>
+        <Link className="btn btn-primary" to="/login" onClick={clearInviteToken}>{t('invite.goToSignIn')}</Link>
       </>
     );
   }
@@ -227,8 +236,8 @@ function InvitePage({ routeToken }) {
   if (phase === 'failed') {
     return shell(
       <>
-        <div className="error-banner" role="alert">{failure}</div>
-        <Link className="btn btn-secondary" to="/login" onClick={clearInviteToken}>Go to sign in</Link>
+        <div className="error-banner" role="alert">{shownMessage(failure, t)}</div>
+        <Link className="btn btn-secondary" to="/login" onClick={clearInviteToken}>{t('invite.goToSignIn')}</Link>
       </>
     );
   }
@@ -236,37 +245,44 @@ function InvitePage({ routeToken }) {
   const welcomeName = invite?.first_name?.trim();
   return shell(
     <>
-      <p className="tagline">{welcomeName ? `Welcome, ${welcomeName}.` : 'Welcome.'} Choose a password to finish setting up your account.</p>
+      {/* The whole sentence is one key each way (not "Welcome, X." + a shared tail): word order is the translator's. */}
+      <p className="tagline">{welcomeName ? t('invite.welcomeNamed', { name: welcomeName }) : t('invite.welcome')}</p>
       {error && (
         <div className="error-banner" role="alert">
-          {error.text}
-          {error.signIn && <> <Link to="/login" onClick={clearInviteToken}>Go to sign in</Link></>}
+          {shownMessage(error, t)}
+          {error.signIn && <> <Link to="/login" onClick={clearInviteToken}>{t('invite.goToSignIn')}</Link></>}
         </div>
       )}
       <form onSubmit={submit} noValidate>
         {/* The username is shown as text, and held in a hidden field so a password manager saves the username WITH the new password
             (otherwise it saves a password with no account to attach it to). Off-screen rather than display:none or `hidden`, which
             some password managers skip. */}
-        <p className="camera-tile__sub" style={{ marginTop: 0 }}>Your username is <strong>{invite?.username}</strong></p>
+        {/* The bold wraps exactly the username wherever the translator put it: the value goes in between two markers and the
+            translated sentence is cut at them (lib/i18n.js, splitAround). stripMarker: a value holding the marker itself
+            would shift every cut. */}
+        <p className="camera-tile__sub" style={{ marginTop: 0 }}>
+          {splitAround(t('invite.usernameLine', { username: `${MARKER}${stripMarker(invite?.username)}${MARKER}` }), MARKER)
+            .map((part, index) => (part.marked ? <strong key={index}>{part.text}</strong> : part.text))}
+        </p>
         <input type="text" name="username" autoComplete="username" value={invite?.username || ''} readOnly tabIndex={-1} aria-hidden="true"
           style={{ position: 'absolute', left: -9999, width: 1, height: 1, opacity: 0 }} />
         <div className="field">
-          <label htmlFor="invite-password">Choose a password</label>
+          <label htmlFor="invite-password">{t('invite.choosePassword')}</label>
           <input id="invite-password" type="password" autoComplete="new-password" minLength={MIN_PASSWORD} value={password}
             onChange={(e) => setPassword(e.target.value)} aria-describedby="invite-password-help"
             aria-invalid={showShort ? 'true' : undefined} />
           {showShort
-            ? <div id="invite-password-help" role="alert" className="camera-tile__sub" style={{ color: 'var(--offline)' }}>Use at least {MIN_PASSWORD} characters.</div>
-            : <div id="invite-password-help" className="camera-tile__sub">At least {MIN_PASSWORD} characters.</div>}
+            ? <div id="invite-password-help" role="alert" className="camera-tile__sub" style={{ color: 'var(--offline)' }}>{t('invite.passwordShort', { count: MIN_PASSWORD })}</div>
+            : <div id="invite-password-help" className="camera-tile__sub">{t('invite.passwordHelp', { count: MIN_PASSWORD })}</div>}
         </div>
         <div className="field">
-          <label htmlFor="invite-confirm">Confirm password</label>
+          <label htmlFor="invite-confirm">{t('invite.confirmPassword')}</label>
           <input id="invite-confirm" type="password" autoComplete="new-password" value={confirm}
             onChange={(e) => setConfirm(e.target.value)} aria-describedby={showMismatch ? 'invite-confirm-error' : undefined}
             aria-invalid={showMismatch ? 'true' : undefined} />
-          {showMismatch && <div id="invite-confirm-error" role="alert" className="camera-tile__sub" style={{ color: 'var(--offline)' }}>The two passwords do not match.</div>}
+          {showMismatch && <div id="invite-confirm-error" role="alert" className="camera-tile__sub" style={{ color: 'var(--offline)' }}>{t('invite.mismatch')}</div>}
         </div>
-        <button className="btn btn-primary" type="submit" disabled={pending}>{pending ? 'Please wait…' : 'Set password and sign in'}</button>
+        <button className="btn btn-primary" type="submit" disabled={pending}>{pending ? t('invite.pleaseWait') : t('invite.submit')}</button>
       </form>
     </>
   );

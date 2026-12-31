@@ -209,8 +209,8 @@
   {
     "label": "#967 in-lock revoked session check dropped",
     "file": "backend/src/routes/tailscale.js",
-    "find": "if (!live) return res.status(401).json({ error: 'Invalid or expired session' });",
-    "replace": "if (false) return res.status(401).json({ error: 'Invalid or expired session' });",
+    "find": "if (!live) return sendError(res, 401, 'auth.session_invalid');",
+    "replace": "if (false) return sendError(res, 401, 'auth.session_invalid');",
     "expect": "killed",
     "tests": ["tailscale-routes.test.js"],
     "namePattern": "queued admin revocation is checked after middleware"
@@ -218,8 +218,8 @@
   {
     "label": "#967 in-lock admin role check dropped",
     "file": "backend/src/routes/tailscale.js",
-    "find": "if (!live) return res.status(401).json({ error: 'Invalid or expired session' });\n      if (live.role !== 'admin') return res.status(403).json({ error: 'Admin access required' });",
-    "replace": "if (!live) return res.status(401).json({ error: 'Invalid or expired session' });\n      if (false) return res.status(403).json({ error: 'Admin access required' });",
+    "find": "if (!live) return sendError(res, 401, 'auth.session_invalid');\n      if (live.role !== 'admin') return sendError(res, 403, 'auth.admin_required');",
+    "replace": "if (!live) return sendError(res, 401, 'auth.session_invalid');\n      if (false) return sendError(res, 403, 'auth.admin_required');",
     "expect": "killed",
     "tests": ["tailscale-routes.test.js"],
     "namePattern": "queued admin demotion is checked after middleware"
@@ -245,8 +245,8 @@
   {
     "label": "#967 disable stops before clearing intent",
     "file": "backend/src/routes/tailscale.js",
-    "find": "          try { write(0); }\n          catch { return conflict(res, 'could_not_save', 'The Tailscale setting could not be saved.'); }\n          lastError = null; // Opus review of #970: an old action error must not outlive a disable.\n          setTailnetAddress(null);\n          await cancelTailscaleCli();\n          await stop();",
-    "replace": "          await stop();\n          try { write(0); }\n          catch { return conflict(res, 'could_not_save', 'The Tailscale setting could not be saved.'); }\n          lastError = null; // Opus review of #970: an old action error must not outlive a disable.\n          setTailnetAddress(null);\n          await cancelTailscaleCli();",
+    "find": "          try { write(0); }\n          catch { return conflict(res, 'could_not_save', 'tailscale.could_not_save'); }\n          lastError = null; // Opus review of #970: an old action error must not outlive a disable.\n          setTailnetAddress(null);\n          await cancelTailscaleCli();\n          await stop();",
+    "replace": "          await stop();\n          try { write(0); }\n          catch { return conflict(res, 'could_not_save', 'tailscale.could_not_save'); }\n          lastError = null; // Opus review of #970: an old action error must not outlive a disable.\n          setTailnetAddress(null);\n          await cancelTailscaleCli();",
     "expect": "killed",
     "tests": ["tailscale-routes.test.js"],
     "namePattern": "intent is saved after a started state"
@@ -263,8 +263,8 @@
   {
     "label": "#967 uncertain stop reported as success",
     "file": "backend/src/routes/tailscale.js",
-    "find": "return res.status(409).json({ ...await view(), error: 'The tunnel daemon may still be running.', code: 'stop_uncertain' });",
-    "replace": "return res.status(200).json({ ...await view(), error: 'The tunnel daemon may still be running.', code: 'stop_uncertain' });",
+    "find": "return sendError(res, 409, 'tailscale.stop_uncertain', { code: 'stop_uncertain', extra: await view() });",
+    "replace": "return sendError(res, 200, 'tailscale.stop_uncertain', { code: 'stop_uncertain', extra: await view() });",
     "expect": "killed",
     "tests": ["tailscale-routes.test.js"],
     "namePattern": "wedged stop reports busy and uncertain disable"
@@ -629,7 +629,7 @@
   {
     "label": "#787 delete during probe misses 404",
     "file": "backend/src/routes/cameras.js",
-    "find": "  if (!fresh) return res.status(404).json({ error: 'Camera not found' });\r\n",
+    "find": "  if (!fresh) return sendError(res, 404, 'camera.not_found');\r\n",
     "replace": "",
     "expect": "killed",
     "tests": [
@@ -640,7 +640,7 @@
   {
     "label": "#787 delete during transcoder start misses 404",
     "file": "backend/src/routes/cameras.js",
-    "find": "  if (!updated) return res.status(404).json({ error: 'Camera not found' });\r\n",
+    "find": "  if (!updated) return sendError(res, 404, 'camera.not_found');\r\n",
     "replace": "",
     "expect": "killed",
     "tests": [
@@ -1540,7 +1540,7 @@
   {
     "label": "routes/recordings: DELETE reports success for an id that does not exist",
     "file": "backend/src/routes/recordings.js",
-    "find": "  if (!row) return res.status(404).json({ error: 'No recording for this id' });\r\n  // #932: direct deletion needs an explicit unlock; child/camera purge still removes all owned data.",
+    "find": "  if (!row) return sendError(res, 404, 'recording.not_found');\n  // #932: direct deletion needs an explicit unlock; child/camera purge still removes all owned data.",
     "replace": "  // #932: direct deletion needs an explicit unlock; child/camera purge still removes all owned data.",
     "expect": "killed",
     "tests": [
@@ -2870,8 +2870,8 @@
   {
     "label": "push public URL: sendToAll pairs each token with the NEXT device's address",
     "file": "backend/src/lib/push.js",
-    "find": "const messages = rows.map(({ token, base_url }) => {",
-    "replace": "const messages = rows.map(({ token }, i) => { const { base_url } = rows[(i + 1) % rows.length];",
+    "find": "const messages = rows.map(({ token, base_url, language }) => {",
+    "replace": "const messages = rows.map(({ token, language }, i) => { const { base_url } = rows[(i + 1) % rows.length];",
     "expect": "killed",
     "tests": [
       "push-public-url.test.js"
@@ -3116,8 +3116,8 @@
   {
     "label": "demo frontend: banner ignores the configured lobby URL",
     "file": "frontend/src/components/DemoBanner.jsx",
-    "find": "<a href={demo.lobbyUrl}>start again</a>",
-    "replace": "<a href=\"https://hard-coded.example.test/\">start again</a>",
+    "find": "<a href={demo.lobbyUrl}>{t('demoBanner.startAgain')}</a>",
+    "replace": "<a href=\"https://hard-coded.example.test/\">{t('demoBanner.startAgain')}</a>",
     "expect": "killed",
     "tests": ["demoMode.test.jsx"],
     "namePattern": "links back to the lobby"
@@ -3125,8 +3125,8 @@
   {
     "label": "demo frontend: start-again link appears without a lobby URL",
     "file": "frontend/src/components/DemoBanner.jsx",
-    "find": "{demo.lobbyUrl && <a href={demo.lobbyUrl}>start again</a>}",
-    "replace": "{<a href={demo.lobbyUrl}>start again</a>}",
+    "find": "{demo.lobbyUrl && <a href={demo.lobbyUrl}>{t('demoBanner.startAgain')}</a>}",
+    "replace": "{<a href={demo.lobbyUrl}>{t('demoBanner.startAgain')}</a>}",
     "expect": "killed",
     "tests": ["demoMode.test.jsx"],
     "namePattern": "no lobby URL"
@@ -3216,7 +3216,7 @@
   {
     "label": "#441: DELETE /users/:id's keepingAnAdmin wrapper removed",
     "file": "backend/src/routes/auth.js",
-    "find": "  try {\r\n    keepingAnAdmin(() => {\r\n      // push_tokens.user_id has no FK/cascade (GHSA-q98f) — a removed caregiver's device otherwise kept\r\n      // receiving alerts, including camera-snapshot image links, indefinitely. sendToAll (lib/push.js)\r\n      // also filters its recipient query against live users as defense in depth, so a row missed here (or\r\n      // by a future caller of this route's logic) still can't be delivered to — but the row should still\r\n      // be deleted, not just excluded, since a stale row otherwise makes push.js's recipient count read\r\n      // wrong forever.\r\n      db.prepare('DELETE FROM push_tokens WHERE user_id = ?').run(req.params.id);\r\n      db.prepare('DELETE FROM users WHERE id = ?').run(req.params.id);\r\n    });\r\n  } catch (e) {\r\n    if (e instanceof LastAdminError) return res.status(409).json({ error: LAST_ADMIN_MESSAGE });\r\n    throw e;\r\n  }",
+    "find": "  try {\r\n    keepingAnAdmin(() => {\r\n      // push_tokens.user_id has no FK/cascade (GHSA-q98f) — a removed caregiver's device otherwise kept\r\n      // receiving alerts, including camera-snapshot image links, indefinitely. sendToAll (lib/push.js)\r\n      // also filters its recipient query against live users as defense in depth, so a row missed here (or\r\n      // by a future caller of this route's logic) still can't be delivered to — but the row should still\r\n      // be deleted, not just excluded, since a stale row otherwise makes push.js's recipient count read\r\n      // wrong forever.\r\n      db.prepare('DELETE FROM push_tokens WHERE user_id = ?').run(req.params.id);\r\n      db.prepare('DELETE FROM users WHERE id = ?').run(req.params.id);\r\n    });\r\n  } catch (e) {\r\n    if (e instanceof LastAdminError) return sendError(res, 409, LAST_ADMIN);\r\n    throw e;\r\n  }",
     "replace": "    // push_tokens.user_id has no FK/cascade (GHSA-q98f) — a removed caregiver's device otherwise kept\r\n    // receiving alerts, including camera-snapshot image links, indefinitely. sendToAll (lib/push.js)\r\n    // also filters its recipient query against live users as defense in depth, so a row missed here (or\r\n    // by a future caller of this route's logic) still can't be delivered to — but the row should still\r\n    // be deleted, not just excluded, since a stale row otherwise makes push.js's recipient count read\r\n    // wrong forever.\r\n    db.prepare('DELETE FROM push_tokens WHERE user_id = ?').run(req.params.id);\r\n    db.prepare('DELETE FROM users WHERE id = ?').run(req.params.id);",
     "expect": "equivalent",
     "tests": ["auth-routes.test.js"],
@@ -3704,15 +3704,6 @@
     "namePattern": "^T3:"
   },
   {
-    "label": "#455 M8: nested gaxios uuid lock regresses",
-    "file": "backend/package-lock.json",
-    "find": "\"version\": \"11.1.1\"",
-    "replace": "\"version\": \"9.0.1\"",
-    "expect": "killed",
-    "tests": ["dependency-hygiene.test.js"],
-    "namePattern": "^T3:"
-  },
-  {
     "label": "#455 M6: Playwright pin regresses below its advisory floor",
     "file": "e2e/playwright/package.json",
     "find": "\"@playwright/test\": \"1.",
@@ -3785,7 +3776,7 @@
   {
     "label": "#501 reason: an unknown reason value is not refused",
     "file": "backend/src/lib/sleepReviews.js",
-    "find": "if (reason != null && !WRONG_REASONS.includes(reason)) return { error: `Not a valid reason for transition ${id}` };",
+    "find": "if (reason != null && !WRONG_REASONS.includes(reason)) return refuse('sleep.reason_invalid', id);",
     "replace": "",
     "expect": "killed",
     "tests": ["morning-review.test.js"]
@@ -3889,8 +3880,8 @@
   {
     "label": "#501 in bed: the detail page shows the stat whenever",
     "file": "frontend/src/pages/SleepDetail.jsx",
-    "find": "{showsInBed(night) && <Stat label=\"In bed\"",
-    "replace": "{<Stat label=\"In bed\"",
+    "find": "{showsInBed(night) && <Stat label={t('sleepDetail.stat.inBed')}",
+    "replace": "{<Stat label={t('sleepDetail.stat.inBed')}",
     "expect": "killed",
     "tests": ["sleepDetail.test.jsx"]
   },
@@ -3943,8 +3934,8 @@
   {
     "label": "#E2 M5: POST /users accepts a sub-8-character password",
     "file": "backend/src/routes/auth.js",
-    "find": "  const { username, password, role, first_name, last_name } = req.body || {};\r\n  // As in PUT /me/password (#1093/#1095), a malformed body gets this route's 400 before hashing.\r\n  if (!username || typeof password !== 'string' || password.length < 8) {\r\n    return res.status(400).json({ error: 'Username and an 8+ character password are required' });\r\n  }",
-    "replace": "  const { username, password, role, first_name, last_name } = req.body || {};\r\n  // As in PUT /me/password (#1093/#1095), a malformed body gets this route's 400 before hashing.\r\n  if (!username || typeof password !== 'string') {\r\n    return res.status(400).json({ error: 'Username and an 8+ character password are required' });\r\n  }",
+    "find": "  const { username, password, role, first_name, last_name } = req.body || {};\r\n  // As in PUT /me/password (#1093/#1095), a malformed body gets this route's 400 before hashing.\r\n  if (!username || typeof password !== 'string' || password.length < 8) {\r\n    return sendError(res, 400, 'auth.username_password_required');\r\n  }",
+    "replace": "  const { username, password, role, first_name, last_name } = req.body || {};\r\n  // As in PUT /me/password (#1093/#1095), a malformed body gets this route's 400 before hashing.\r\n  if (!username || typeof password !== 'string') {\r\n    return sendError(res, 400, 'auth.username_password_required');\r\n  }",
     "expect": "killed",
     "tests": [
       "auth-routes-branches.test.js"
@@ -3954,8 +3945,8 @@
   {
     "label": "#E2 M6: PUT /users/:id swallows a non-LastAdminError instead of rethrowing",
     "file": "backend/src/routes/auth.js",
-    "find": "  } catch (e) {\r\n    if (e instanceof LastAdminError) return res.status(409).json({ error: LAST_ADMIN_MESSAGE });\r\n    throw e;\r\n  }\r\n  // After the transaction, so a refused (rolled-back) change leaves it alone",
-    "replace": "  } catch (e) {\r\n    if (e instanceof LastAdminError) return res.status(409).json({ error: LAST_ADMIN_MESSAGE });\r\n  }\r\n  // After the transaction, so a refused (rolled-back) change leaves it alone",
+    "find": "  } catch (e) {\r\n    if (e instanceof LastAdminError) return sendError(res, 409, LAST_ADMIN);\r\n    throw e;\r\n  }\r\n  // After the transaction, so a refused (rolled-back) change leaves it alone",
+    "replace": "  } catch (e) {\r\n    if (e instanceof LastAdminError) return sendError(res, 409, LAST_ADMIN);\r\n  }\r\n  // After the transaction, so a refused (rolled-back) change leaves it alone",
     "expect": "killed",
     "tests": [
       "auth-routes-branches.test.js"
@@ -3965,8 +3956,8 @@
   {
     "label": "#E2 M7: DELETE /users/:id swallows a non-LastAdminError instead of rethrowing",
     "file": "backend/src/routes/auth.js",
-    "find": "  } catch (e) {\r\n    if (e instanceof LastAdminError) return res.status(409).json({ error: LAST_ADMIN_MESSAGE });\r\n    throw e;\r\n  }\r\n  // A removed account must not leave",
-    "replace": "  } catch (e) {\r\n    if (e instanceof LastAdminError) return res.status(409).json({ error: LAST_ADMIN_MESSAGE });\r\n  }\r\n  // A removed account must not leave",
+    "find": "  } catch (e) {\r\n    if (e instanceof LastAdminError) return sendError(res, 409, LAST_ADMIN);\r\n    throw e;\r\n  }\r\n  // A removed account must not leave",
+    "replace": "  } catch (e) {\r\n    if (e instanceof LastAdminError) return sendError(res, 409, LAST_ADMIN);\r\n  }\r\n  // A removed account must not leave",
     "expect": "killed",
     "tests": [
       "auth-routes-branches.test.js"
@@ -13850,8 +13841,8 @@
   {
     "label": "#563 validation: post-roll ceiling 120 raised to 12000",
     "file": "backend/src/routes/settings.js",
-    "find": "n > 120) {\n      return res.status(400).json({ error: 'Post-roll",
-    "replace": "n > 12000) {\n      return res.status(400).json({ error: 'Post-roll",
+    "find": "n > 120) {\n      return sendError(res, 400, 'settings.postroll_range'",
+    "replace": "n > 12000) {\n      return sendError(res, 400, 'settings.postroll_range'",
     "expect": "killed",
     "tests": ["input-validation.test.js"],
     "note": "The mutant #563 names. docs/recording.md documents 5-120."
@@ -14023,7 +14014,7 @@
   {
     "label": "#563 MFA: /me/mfa/setup replaces the secret of an account that already has MFA on",
     "file": "backend/src/routes/auth.js",
-    "find": "if (user.mfa_enabled) return res.status(400).json({ error: 'Two-factor is already on. Turn it off first to re-enrol.' });",
+    "find": "if (user.mfa_enabled) return sendError(res, 400, SETUP_ALREADY_ON);",
     "replace": "/* #563 mutant: guard removed */",
     "expect": "killed",
     "tests": ["input-validation.test.js"],
@@ -14032,7 +14023,7 @@
   {
     "label": "#563 MFA: /me/mfa/enable regenerates the backup codes of an account that already has MFA on",
     "file": "backend/src/routes/auth.js",
-    "find": "if (user.mfa_enabled) return res.status(400).json({ error: 'Two-factor is already on.' });",
+    "find": "if (user.mfa_enabled) return sendError(res, 400, 'auth.mfa_already_on');",
     "replace": "/* #563 mutant: guard removed */",
     "expect": "killed",
     "tests": ["input-validation.test.js"]
@@ -14040,7 +14031,7 @@
   {
     "label": "#563 MFA: /me/mfa/enable before setup no longer says to start setup",
     "file": "backend/src/routes/auth.js",
-    "find": "if (!user.mfa_secret) return res.status(400).json({ error: 'Start setup first.' });",
+    "find": "if (!user.mfa_secret) return sendError(res, 400, 'auth.mfa_setup_first');",
     "replace": "/* #563 mutant: guard removed */",
     "expect": "killed",
     "tests": ["input-validation.test.js"],
@@ -14272,8 +14263,8 @@
   {
     "label": "W5 role UI M14: a 403 on a clip or recording delete shows the generic 'try again' instead of the server's reason",
     "file": "frontend/src/components/ClipPlayerModal.jsx",
-    "find": "  return (err?.status === 403 || err?.status === 409) && err.message ? err.message : fallback;",
-    "replace": "  return fallback;",
+    "find": "  return (err?.status === 403 || err?.status === 409) && err.message ? { text: err.message } : { key: fallbackKey };",
+    "replace": "  return { key: fallbackKey };",
     "expect": "killed",
     "tests": ["mediaCards.test.jsx"],
     "namePattern": "403"
@@ -14290,8 +14281,8 @@
   {
     "label": "W5 role UI M16: the tracking switch stays enabled for a caregiver",
     "file": "frontend/src/pages/ChildSettings.jsx",
-    "find": "<SwitchRow label=\"Track sleep\" checked={form.track_sleep} disabled={!isAdmin}",
-    "replace": "<SwitchRow label=\"Track sleep\" checked={form.track_sleep} disabled={false}",
+    "find": "<SwitchRow label={t('childSettings.trackSleep')} checked={form.track_sleep} disabled={!isAdmin}",
+    "replace": "<SwitchRow label={t('childSettings.trackSleep')} checked={form.track_sleep} disabled={false}",
     "expect": "killed",
     "tests": ["childSettings.test.jsx"],
     "namePattern": "shown but disabled"
@@ -14437,8 +14428,8 @@
   {
     "label": "#552 PR2 M02: restart reads the actor AFTER the await (an account deleted mid-restart is named by its stale token claim)",
     "file": "backend/src/routes/cameras.js",
-    "find": "  const actor = actorOf(req);\r\n  const cam = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);\r\n  if (!cam) return res.status(404).json({ error: 'Camera not found' });\r\n  if (cam.disabled) return res.status(400).json({ error: 'Camera is disabled' });\r\n  try {\r\n    await startTranscoder(cam.id, cam.rtsp_url, cam.mediamtx_path, cam.name);",
-    "replace": "  let actor = null;\r\n  const cam = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);\r\n  if (!cam) return res.status(404).json({ error: 'Camera not found' });\r\n  if (cam.disabled) return res.status(400).json({ error: 'Camera is disabled' });\r\n  try {\r\n    await startTranscoder(cam.id, cam.rtsp_url, cam.mediamtx_path, cam.name);\r\n    actor = actorOf(req);",
+    "find": "  const actor = actorOf(req);\r\n  const cam = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);\r\n  if (!cam) return sendError(res, 404, 'camera.not_found');\r\n  if (cam.disabled) return sendError(res, 400, 'camera.disabled');\r\n  try {\r\n    await startTranscoder(cam.id, cam.rtsp_url, cam.mediamtx_path, cam.name);",
+    "replace": "  let actor = null;\r\n  const cam = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);\r\n  if (!cam) return sendError(res, 404, 'camera.not_found');\r\n  if (cam.disabled) return sendError(res, 400, 'camera.disabled');\r\n  try {\r\n    await startTranscoder(cam.id, cam.rtsp_url, cam.mediamtx_path, cam.name);\r\n    actor = actorOf(req);",
     "expect": "killed",
     "tests": [
       "who-did-it.test.js"
@@ -14623,8 +14614,8 @@
   {
     "label": "#552 PR2 M19: the tile says \"by null\" when the server sent no name",
     "file": "frontend/src/components/CameraTile.jsx",
-    "find": "const snoozeText = snoozedBy ? `${snoozeLabel} by ${snoozedBy}` : snoozeLabel;",
-    "replace": "const snoozeText = `${snoozeLabel} by ${snoozedBy}`;",
+    "find": "const mutedUntil = () => (snoozedBy",
+    "replace": "const mutedUntil = () => (true",
     "expect": "killed",
     "tests": [
       "liveMonitor.test.jsx"
@@ -14634,8 +14625,8 @@
   {
     "label": "#552 PR2 M20: the un-mute button no longer names who silenced the camera",
     "file": "frontend/src/components/CameraTile.jsx",
-    "find": "Muted until {snoozeText} · tap to un-mute",
-    "replace": "Muted until {snoozeLabel} · tap to un-mute",
+    "find": "? t('camera.mutedUntilBy', { time: snoozeLabel, user: snoozedBy })",
+    "replace": "? t('camera.mutedUntil', { time: snoozeLabel })",
     "expect": "killed",
     "tests": [
       "liveMonitor.test.jsx"
@@ -14645,8 +14636,8 @@
   {
     "label": "#552 PR2 M21: Camera history says \"by null\" on a system row",
     "file": "frontend/src/components/EventLog.jsx",
-    "find": "ev.actor_username ? `by ${ev.actor_username}` : null",
-    "replace": "`by ${ev.actor_username}`",
+    "find": "ev.actor_username ? t('eventLog.by', { user: ev.actor_username }) : null",
+    "replace": "t('eventLog.by', { user: ev.actor_username })",
     "expect": "killed",
     "tests": [
       "twoFactorAndEvents.test.jsx"
@@ -14929,10 +14920,10 @@
     "namePattern": "messages only the other admins"
   },
   {
-    "label": "#552 PR3 M17: fanOut does not hand the tag and the narrowing to sendToAll",
+    "label": "#552 PR3 M17: fanOut does not hand the tag and the narrowing to sendToEach",
     "file": "backend/src/lib/cameraStatusAlert.js",
-    "find": "sendToAll(title, body, { cameraId, type }, null, { tag, adminsOnly, excludeUserId })",
-    "replace": "sendToAll(title, body, { cameraId, type })",
+    "find": "sendToEach(compose, { cameraId, type }, null, { tag, adminsOnly, excludeUserId })",
+    "replace": "sendToEach(compose, { cameraId, type })",
     "expect": "killed",
     "tests": [
       "long-silence-notice.test.js"
@@ -15175,8 +15166,8 @@
   {
     "label": "#552 PR3 M39: the notice text names the account that set the silence (it leaves the house on Pushover/ntfy/Gotify)",
     "file": "backend/src/lib/cameraStatusAlert.js",
-    "find": "have been silenced on and off for ${length}.",
-    "replace": "have been silenced on and off for ${length} (by ${actorUserId}).",
+    "find": "body: t('alert.camera.silence_body', { camera: camera.name, length }),",
+    "replace": "body: t('alert.camera.silence_body', { camera: camera.name, length: `${length} (by ${actorUserId})` }),",
     "expect": "killed",
     "tests": [
       "long-silence-notice.test.js"
@@ -15451,8 +15442,8 @@
   {
     "label": "#552 PR4 single-flight M23 (PR #665 review R13): the no-frame answer is a 500 instead of a 503",
     "file": "backend/src/routes/cameras.js",
-    "find": "if (!img) return res.status(503).json({ error: 'Could not grab a frame right now' });",
-    "replace": "if (!img) return res.status(500).json({ error: 'Could not grab a frame right now' });",
+    "find": "if (!img) return sendError(res, 503, 'camera.frame_unavailable');",
+    "replace": "if (!img) return sendError(res, 500, 'camera.frame_unavailable');",
     "expect": "killed",
     "tests": [
       "snapshot-single-flight.test.js"
@@ -15462,7 +15453,7 @@
   {
     "label": "#552 PR4 single-flight M24 (PR #665 review R13): the no-frame answer's JSON body changes",
     "file": "backend/src/routes/cameras.js",
-    "find": "res.status(503).json({ error: 'Could not grab a frame right now' })",
+    "find": "sendError(res, 503, 'camera.frame_unavailable')",
     "replace": "res.status(503).json({ error: 'No frame' })",
     "expect": "killed",
     "tests": [
@@ -15500,8 +15491,8 @@
   {
     "label": "#544 errorHandler: a 500 answers with the error's own message (leaks SqliteError text and the like)",
     "file": "backend/src/middleware/errorHandler.js",
-    "find": "return res.status(500).json({ error: GENERIC_500 });",
-    "replace": "return res.status(500).json({ error: String(err && err.message || GENERIC_500) });",
+    "find": "return sendError(res, 500, 'server.error');",
+    "replace": "return res.status(500).json({ error: String(err && err.message || ERRORS['server.error']) });",
     "expect": "killed",
     "tests": ["async-errors.test.js"],
     "namePattern": "NONE of the error|OTHER SQLite constraint"
@@ -15608,8 +15599,8 @@
   {
     "label": "#544 errorHandler: a 4xx the caller caused is logged again (anyone can flood the in-app log)",
     "file": "backend/src/middleware/errorHandler.js",
-    "find": "const message = exposable ? err.message.slice(0, 200)",
-    "replace": "logger.warn(`[http] ${where}: ${describe(err)}`);\r\n    const message = exposable ? err.message.slice(0, 200)",
+    "find": "if (exposable) return res.status(clientStatus).json({ error: err.message.slice(0, 200) });",
+    "replace": "logger.warn(`[http] ${where}: ${describe(err)}`);\r\n    if (exposable) return res.status(clientStatus).json({ error: err.message.slice(0, 200) });",
     "expect": "killed",
     "tests": ["async-errors.test.js"],
     "namePattern": "add NO log lines"
@@ -15824,8 +15815,8 @@
   {
     "label": "#655 UI: Currently measured from is re-derived from the stored choice instead of the server's answer",
     "file": "frontend/src/pages/ChildSettings.jsx",
-    "find": "<>Currently measured from <strong>{kid.primary_camera.name}</strong>.</>",
-    "replace": "<>Currently measured from <strong>{assignedCams.find((c) => c.id === storedPrimary)?.name || kid.primary_camera.name}</strong>.</>",
+    "find": "{ name: bold(kid.primary_camera.name) }",
+    "replace": "{ name: bold(assignedCams.find((c) => c.id === storedPrimary)?.name || kid.primary_camera.name) }",
     "expect": "killed",
     "tests": ["childSettings.test.jsx"],
     "namePattern": "names the camera the SERVER resolved"
@@ -15842,7 +15833,7 @@
   {
     "label": "#655 POST child: the POST type check is deleted (false and 0 create the child as automatic)",
     "file": "backend/src/routes/children.js",
-    "find": "if (primaryNotId(requestedPrimary)) return res.status(400).json({ error: PRIMARY_NOT_ID });",
+    "find": "if (primaryNotId(requestedPrimary)) return sendError(res, 400, PRIMARY_NOT_ID);",
     "replace": "",
     "expect": "killed",
     "tests": ["children-primary-camera.test.js"],
@@ -15998,7 +15989,7 @@
   {
     "label": "#669 M-669-05: fail-open 1 removed (a settle near the end of the timeline is judged by the bounded count)",
     "file": "backend/src/lib/sleepAnalysis.js",
-    "find": "if (to > totalMin) return true; // not enough timeline left to judge",
+    "find": "if (to > totalMin && !(inProgress && until <= totalMin)) return true;",
     "replace": "// fail-open 1 removed (mutant)",
     "expect": "killed",
     "tests": ["sleepAnalysis.test.js"],
@@ -16603,7 +16594,7 @@
   {
     "label": "#383 CameraSettings: Back and the landing go to the retired /family again",
     "file": "frontend/src/components/CameraForm.jsx",
-    "find": "const back = location.state?.from || { to: '/cameras', label: 'Cameras' };",
+    "find": "const back = location.state?.from || { to: '/cameras', label: t('nav.cameras') };",
     "replace": "const back = { to: '/family', label: 'Family' };",
     "expect": "killed",
     "tests": ["cameraSettings.test.jsx"],
@@ -16612,8 +16603,8 @@
   {
     "label": "#383 CameraSettings: the landing ignores where the page was opened from",
     "file": "frontend/src/components/CameraForm.jsx",
-    "find": "const back = location.state?.from || { to: '/cameras', label: 'Cameras' };",
-    "replace": "const back = { to: '/cameras', label: 'Cameras' };",
+    "find": "const back = location.state?.from || { to: '/cameras', label: t('nav.cameras') };",
+    "replace": "const back = { to: '/cameras', label: t('nav.cameras') };",
     "expect": "killed",
     "tests": ["cameraSettings.test.jsx"],
     "namePattern": "opened from a child"
@@ -16621,8 +16612,8 @@
   {
     "label": "#380 LiveMonitor: a caregiver is told to add a camera again",
     "file": "frontend/src/components/LiveMonitor.jsx",
-    "find": ": 'No cameras yet. Ask an administrator to add or enable a camera.'",
-    "replace": ": 'No cameras yet. Add one from the Cameras tab to start watching.'",
+    "find": ": t('live.emptyCaregiver')",
+    "replace": ": t('live.emptyAdmin')",
     "expect": "killed",
     "tests": ["liveMonitor.test.jsx"],
     "namePattern": "#380 a caregiver is NOT sent"
@@ -16630,8 +16621,8 @@
   {
     "label": "#380 LiveMonitor: an admin is no longer told to add one",
     "file": "frontend/src/components/LiveMonitor.jsx",
-    "find": "? 'No cameras yet. Add one from the Cameras tab to start watching.'",
-    "replace": "? 'No cameras yet. Ask an administrator to add or enable a camera.'",
+    "find": "{isAdmin ? t('live.emptyAdmin')",
+    "replace": "{isAdmin ? t('live.emptyCaregiver')",
     "expect": "killed",
     "tests": ["liveMonitor.test.jsx"],
     "namePattern": "#380 an admin is told"
@@ -16846,7 +16837,7 @@
   {
     "label": "#385 SettingsPush: a provider with nothing saved shows no badge",
     "file": "frontend/src/pages/SettingsPush.jsx",
-    "find": "return { text: 'Not set up', cls: 'status-badge--off' };",
+    "find": "return { key: tk('push.badge.notSetUp'), cls: 'status-badge--off' };",
     "replace": "return null;",
     "expect": "killed",
     "tests": ["settingsPush.test.jsx"],
@@ -16873,8 +16864,8 @@
   {
     "label": "#385 SettingsPush: a badge is shown while the status is still loading",
     "file": "frontend/src/pages/SettingsPush.jsx",
-    "find": ": status ? badgeFor(status[key]) : null);",
-    "replace": ": badgeFor(status?.[key]));",
+    "find": ": status ? badgeFor(status[key]) : null;",
+    "replace": ": badgeFor(status?.[key]);",
     "expect": "killed",
     "tests": ["settingsPush.test.jsx"],
     "namePattern": "#385 no badge while"
@@ -16882,8 +16873,8 @@
   {
     "label": "#381 Cameras: the label is not tied to the select",
     "file": "frontend/src/pages/Cameras.jsx",
-    "find": "<label htmlFor={`assign-${cam.id}`}>Assigned to</label>",
-    "replace": "<label data-x=\"1\">Assigned to</label>",
+    "find": "<label htmlFor={`assign-${cam.id}`}>{t('cameras.assignedTo')}</label>",
+    "replace": "<label data-x=\"1\">{t('cameras.assignedTo')}</label>",
     "expect": "killed",
     "tests": ["cameras.test.jsx"],
     "namePattern": "label is tied to ITS OWN select"
@@ -18200,8 +18191,8 @@
   {
     "label": "#540 children route: a failed purge answers 5xx (a body Cloudflare strips, so the dialog cannot show it)",
     "file": "backend/src/routes/children.js",
-    "find": "    return res.status(409).json({\n      error: `Could not delete everything for this child",
-    "replace": "    return res.status(500).json({\n      error: `Could not delete everything for this child",
+    "find": "return sendError(res, 409, 'child.delete_refused'",
+    "replace": "return sendError(res, 500, 'child.delete_refused'",
     "expect": "killed",
     "tests": ["entity-purge.test.js"],
     "namePattern": "a failure part-way"
@@ -18326,8 +18317,8 @@
   {
     "label": "#554 cameras route: a failed purge answers 5xx (a body Cloudflare strips, so the dialog cannot show it)",
     "file": "backend/src/routes/cameras.js",
-    "find": "      }\n    }\n    return res.status(409).json({ error: refusal(e) });",
-    "replace": "      }\n    }\n    return res.status(500).json({ error: refusal(e) });",
+    "find": "      }\n    }\n    return refusal(res, e);",
+    "replace": "      }\n    }\n    return sendError(res, 500, 'camera.delete_refused', { params: { reason: purgeFailureReason(e) } });",
     "expect": "killed",
     "tests": ["entity-purge.test.js"],
     "namePattern": "a failure part-way"
@@ -18335,7 +18326,7 @@
   {
     "label": "#540 ChildSettings: the Remove dialog stops asking \"Are you sure?\"",
     "file": "frontend/src/pages/ChildSettings.jsx",
-    "find": "<strong>Are you sure?</strong>",
+    "find": "<strong>{t('childSettings.remove.sure')}</strong>",
     "replace": "<strong>Done?</strong>",
     "expect": "killed",
     "tests": ["childSettings.test.jsx"]
@@ -18343,7 +18334,7 @@
   {
     "label": "#540 ChildSettings: the Remove dialog drops the activity-history line",
     "file": "frontend/src/pages/ChildSettings.jsx",
-    "find": "            <li>the activity history their cameras recorded</li>\n",
+    "find": "            <li>{t('childSettings.remove.activity')}</li>\n",
     "replace": "",
     "expect": "killed",
     "tests": ["childSettings.test.jsx"]
@@ -18351,7 +18342,7 @@
   {
     "label": "#540 ChildSettings: the Remove dialog drops the snapshot-photos line",
     "file": "frontend/src/pages/ChildSettings.jsx",
-    "find": "            <li>bed transitions and their snapshot photos</li>\n",
+    "find": "            <li>{t('childSettings.remove.transitions')}</li>\n",
     "replace": "",
     "expect": "killed",
     "tests": ["childSettings.test.jsx"]
@@ -18359,15 +18350,15 @@
   {
     "label": "#554 CameraSettings: the Remove dialog stops asking \"Are you sure?\"",
     "file": "frontend/src/components/RemoveCameraDialog.jsx",
-    "find": "<strong>Are you sure?</strong>",
-    "replace": "<strong>Done?</strong>",
+    "find": "t('removeCamera.areYouSure')",
+    "replace": "t('removeCamera.cancel')",
     "expect": "killed",
     "tests": ["cameraSettings.test.jsx"]
   },
   {
     "label": "#554 CameraSettings: the Remove dialog drops the event-log line",
     "file": "frontend/src/components/RemoveCameraDialog.jsx",
-    "find": "        <li>its event log and temperature and humidity history</li>\n",
+    "find": "        <li>{t('removeCamera.eventLog')}</li>\n",
     "replace": "",
     "expect": "killed",
     "tests": ["cameraSettings.test.jsx"]
@@ -18375,8 +18366,8 @@
   {
     "label": "#554 CameraSettings: the Remove dialog promises adding the camera back restores it",
     "file": "frontend/src/components/RemoveCameraDialog.jsx",
-    "find": "You can add the camera again, but none of this comes back.",
-    "replace": "You can add the camera again.",
+    "find": "t('removeCamera.warning', { question: bold(t('removeCamera.areYouSure')) })",
+    "replace": "t('removeCamera.areYouSure')",
     "expect": "killed",
     "tests": ["cameraSettings.test.jsx"]
   },
@@ -18690,7 +18681,7 @@
   {
     "label": "#548 enable: the single-flight guard is removed (every simultaneous enable hashes ten backup codes)",
     "file": "backend/src/routes/auth.js",
-    "find": "  if (mfaEnableInFlight.has(user.id)) return res.status(400).json({ error: 'Two-factor is already on.' });",
+    "find": "  if (mfaEnableInFlight.has(user.id)) return sendError(res, 400, 'auth.mfa_already_on');",
     "replace": "  /* #548 mutant: single-flight guard removed */",
     "expect": "killed",
     "tests": [
@@ -18774,8 +18765,8 @@
   {
     "label": "#548 password change: the request that loses the race answers 401 again (signs the person out)",
     "file": "backend/src/routes/auth.js",
-    "find": "if (swapped.changes !== 1) return res.status(400).json({ error: 'Current password is incorrect' });",
-    "replace": "if (swapped.changes !== 1) return res.status(401).json({ error: 'Current password is incorrect' });",
+    "find": "if (swapped.changes !== 1) return sendError(res, 400, 'auth.current_password_wrong');",
+    "replace": "if (swapped.changes !== 1) return sendError(res, 401, 'auth.current_password_wrong');",
     "expect": "killed",
     "tests": [
       "mfa-replay-and-async-bcrypt.test.js"
@@ -18798,7 +18789,7 @@
   {
     "label": "#550 /login/mfa: the purpose check is removed (a full session token is exchanged for another session)",
     "file": "backend/src/routes/auth.js",
-    "find": "if (payload.purpose !== 'mfa') return res.status(401).json({ error: 'Invalid verification token' });",
+    "find": "if (payload.purpose !== 'mfa') return sendError(res, 401, 'auth.mfa_token_invalid');",
     "replace": "/* #550 mutant: purpose check removed */",
     "expect": "killed",
     "tests": [
@@ -19131,8 +19122,8 @@
   {"label": "#365 insights: min_group_nights is not returned", "file": "backend/src/lib/sleepAnalysis.js", "find": "    min_group_nights: INSIGHT_MIN_GROUP_NIGHTS, // additive", "replace": "    // additive", "expect": "killed", "tests": ["sleepInsights.test.js"], "namePattern": "#365 golden"},
   {"label": "#365 card: the not-enough-nights verdict is ignored and the comparison is shown", "file": "frontend/src/pages/SleepDetail.jsx", "find": "if (ins.verdict === 'not_enough_nights') {", "replace": "if (false) {", "expect": "killed", "tests": ["sleepDetail.test.jsx"], "namePattern": "too few nights in a group"},
   {"label": "#365 card: the target is hard-written instead of read from the server", "file": "frontend/src/pages/SleepDetail.jsx", "find": "const need = ins.min_group_nights;", "replace": "const need = 5;", "expect": "killed", "tests": ["sleepDetail.test.jsx"], "namePattern": "too few nights in a group"},
-  {"label": "#365 card: a missing (null) cooler group is shown as 1 night, not 0", "file": "frontend/src/pages/SleepDetail.jsx", "find": "{cool?.nights ?? 0} cooler and", "replace": "{cool?.nights ?? 1} cooler and", "expect": "killed", "tests": ["sleepDetail.test.jsx"], "namePattern": "a missing cooler group"},
-  {"label": "#365 card: a missing (null) warmer group is shown as 1 night, not 0", "file": "frontend/src/pages/SleepDetail.jsx", "find": "{warm?.nights ?? 0} warmer.", "replace": "{warm?.nights ?? 1} warmer.", "expect": "killed", "tests": ["sleepDetail.test.jsx"], "namePattern": "a missing warmer group"},
+  {"label": "#365 card: a missing (null) cooler group is shown as 1 night, not 0", "file": "frontend/src/pages/SleepDetail.jsx", "find": "need: need ?? '', cooler: cool?.nights ?? 0,", "replace": "need: need ?? '', cooler: cool?.nights ?? 1,", "expect": "killed", "tests": ["sleepDetail.test.jsx"], "namePattern": "a missing cooler group"},
+  {"label": "#365 card: a missing (null) warmer group is shown as 1 night, not 0", "file": "frontend/src/pages/SleepDetail.jsx", "find": "need: need ?? '', cooler: cool?.nights ?? 0, warmer: warm?.nights ?? 0", "replace": "need: need ?? '', cooler: cool?.nights ?? 0, warmer: warm?.nights ?? 1", "expect": "killed", "tests": ["sleepDetail.test.jsx"], "namePattern": "a missing warmer group"},
   {"label": "#365 insights: leave-one-out gate is removed", "file": "backend/src/lib/sleepAnalysis.js", "find": "if (!leaveOneOutStable(temps, rates, median, verdict)) {", "replace": "if (false) {", "expect": "killed", "tests": ["sleepInsights.test.js"], "namePattern": "#365 one influential night"},
   {"label": "#365 insights: leave-one-out uses the opposite threshold class", "file": "backend/src/lib/sleepAnalysis.js", "find": "remainingR < INSIGHT_R", "replace": "remainingR < -INSIGHT_R", "expect": "killed", "tests": ["sleepInsights.test.js"], "namePattern": "#365 leaving one night out"},
   {"label": "#365 insights: leave-one-out uses the opposite threshold class (fewer)", "file": "backend/src/lib/sleepAnalysis.js", "find": "remainingR > -INSIGHT_R", "replace": "remainingR > INSIGHT_R", "expect": "killed", "tests": ["sleepInsights.test.js"], "namePattern": "#365 leaving one night out: fewer wakes"},
@@ -19146,8 +19137,8 @@
   {
     "label": "#697 /me/password: a wrong current password answers 401 again (signs the person out)",
     "file": "backend/src/routes/auth.js",
-    "find": "demo marker.\n    return res.status(400).json({ error: 'Current password is incorrect' });",
-    "replace": "demo marker.\n    return res.status(401).json({ error: 'Current password is incorrect' });",
+    "find": "demo marker.\r\n    return sendError(res, 400, 'auth.current_password_wrong');",
+    "replace": "demo marker.\r\n    return sendError(res, 401, 'auth.current_password_wrong');",
     "expect": "killed",
     "tests": ["auth-routes.test.js"],
     "namePattern": "PUT /me/password: wrong password answers a 4xx",
@@ -19183,8 +19174,8 @@
   {
     "label": "#697 /me/mfa/disable: a wrong password answers 401 again (signs the person out)",
     "file": "backend/src/routes/auth.js",
-    "find": "return res.status(400).json({ error: 'Password is incorrect' });",
-    "replace": "return res.status(401).json({ error: 'Password is incorrect' });",
+    "find": "    // 400 not 401, same reason as /me/password above (#697): a mistyped confirmation must not sign the person out.\r\n    return sendError(res, 400, WRONG_CONFIRMATION_PASSWORD);",
+    "replace": "    // 400 not 401, same reason as /me/password above (#697): a mistyped confirmation must not sign the person out.\r\n    return sendError(res, 401, WRONG_CONFIRMATION_PASSWORD);",
     "expect": "killed",
     "tests": ["auth-routes.test.js"],
     "namePattern": "POST /me/mfa/disable: wrong password answers a 4xx",
@@ -19193,8 +19184,8 @@
   {
     "label": "#697 /me/password: a wrong current password signs the user's OTHER devices out",
     "file": "backend/src/routes/auth.js",
-    "find": "demo marker.\n    return res.status(400).json({ error: 'Current password is incorrect' });",
-    "replace": "demo marker.\n    db.prepare('DELETE FROM sessions WHERE user_id = ? AND id != ?').run(req.user.id, req.user.sid); return res.status(400).json({ error: 'Current password is incorrect' });",
+    "find": "demo marker.\r\n    return sendError(res, 400, 'auth.current_password_wrong');",
+    "replace": "demo marker.\r\n    db.prepare('DELETE FROM sessions WHERE user_id = ? AND id != ?').run(req.user.id, req.user.sid); return sendError(res, 400, 'auth.current_password_wrong');",
     "expect": "killed",
     "tests": ["auth-routes.test.js"],
     "namePattern": "PUT /me/password: a wrong password signs no OTHER device out",
@@ -19203,8 +19194,8 @@
   {
     "label": "#697 /me/mfa/disable: a wrong password signs the user's OTHER devices out",
     "file": "backend/src/routes/auth.js",
-    "find": "return res.status(400).json({ error: 'Password is incorrect' });",
-    "replace": "db.prepare('DELETE FROM sessions WHERE user_id = ? AND id != ?').run(req.user.id, req.user.sid); return res.status(400).json({ error: 'Password is incorrect' });",
+    "find": "    // 400 not 401, same reason as /me/password above (#697): a mistyped confirmation must not sign the person out.\r\n    return sendError(res, 400, WRONG_CONFIRMATION_PASSWORD);",
+    "replace": "    // 400 not 401, same reason as /me/password above (#697): a mistyped confirmation must not sign the person out.\r\n    db.prepare('DELETE FROM sessions WHERE user_id = ? AND id != ?').run(req.user.id, req.user.sid); return sendError(res, 400, WRONG_CONFIRMATION_PASSWORD);",
     "expect": "killed",
     "tests": ["auth-routes.test.js"],
     "namePattern": "POST /me/mfa/disable: a wrong password signs no OTHER device out",
@@ -19213,8 +19204,8 @@
   {
     "label": "#697 /me/mfa/disable: a wrong password clears the two-factor secret but leaves mfa_enabled on",
     "file": "backend/src/routes/auth.js",
-    "find": "return res.status(400).json({ error: 'Password is incorrect' });",
-    "replace": "db.prepare('UPDATE users SET mfa_secret = NULL WHERE id = ?').run(user.id); return res.status(400).json({ error: 'Password is incorrect' });",
+    "find": "    // 400 not 401, same reason as /me/password above (#697): a mistyped confirmation must not sign the person out.\r\n    return sendError(res, 400, WRONG_CONFIRMATION_PASSWORD);",
+    "replace": "    // 400 not 401, same reason as /me/password above (#697): a mistyped confirmation must not sign the person out.\r\n    db.prepare('UPDATE users SET mfa_secret = NULL WHERE id = ?').run(user.id); return sendError(res, 400, WRONG_CONFIRMATION_PASSWORD);",
     "expect": "killed",
     "tests": ["auth-routes.test.js"],
     "namePattern": "POST /me/mfa/disable: a wrong password leaves the second factor exactly as it was",
@@ -19223,8 +19214,8 @@
   {
     "label": "#697 /me/mfa/disable: a wrong password clears the backup codes but leaves mfa_enabled on",
     "file": "backend/src/routes/auth.js",
-    "find": "return res.status(400).json({ error: 'Password is incorrect' });",
-    "replace": "db.prepare('UPDATE users SET mfa_backup_codes = NULL WHERE id = ?').run(user.id); return res.status(400).json({ error: 'Password is incorrect' });",
+    "find": "    // 400 not 401, same reason as /me/password above (#697): a mistyped confirmation must not sign the person out.\r\n    return sendError(res, 400, WRONG_CONFIRMATION_PASSWORD);",
+    "replace": "    // 400 not 401, same reason as /me/password above (#697): a mistyped confirmation must not sign the person out.\r\n    db.prepare('UPDATE users SET mfa_backup_codes = NULL WHERE id = ?').run(user.id); return sendError(res, 400, WRONG_CONFIRMATION_PASSWORD);",
     "expect": "killed",
     "tests": ["auth-routes.test.js"],
     "namePattern": "POST /me/mfa/disable: a wrong password leaves the second factor exactly as it was",
@@ -19363,7 +19354,7 @@
   {
     "label": "#555 children.js: PUT no longer checks the colour",
     "file": "backend/src/routes/children.js",
-    "find": "  if (badColor(color, existing.color)) return res.status(400).json({ error: COLOR_INVALID });\n",
+    "find": "  if (badColor(color, existing.color)) return sendError(res, 400, COLOR_INVALID);\n",
     "replace": "",
     "expect": "killed",
     "tests": ["children-field-validation.test.js"],
@@ -19372,7 +19363,7 @@
   {
     "label": "#555 children.js: POST no longer checks the colour",
     "file": "backend/src/routes/children.js",
-    "find": "  if (badColor(color, null)) return res.status(400).json({ error: COLOR_INVALID });\n",
+    "find": "  if (badColor(color, null)) return sendError(res, 400, COLOR_INVALID);\n",
     "replace": "",
     "expect": "killed",
     "tests": ["children-field-validation.test.js"],
@@ -19381,7 +19372,7 @@
   {
     "label": "#555 children.js: PUT no longer checks the birthday",
     "file": "backend/src/routes/children.js",
-    "find": "  if (badBirthday(birthday, existing.birthday)) return res.status(400).json({ error: BIRTHDAY_INVALID });\n",
+    "find": "  if (badBirthday(birthday, existing.birthday)) return sendError(res, 400, BIRTHDAY_INVALID);\n",
     "replace": "",
     "expect": "killed",
     "tests": ["children-field-validation.test.js"],
@@ -19390,7 +19381,7 @@
   {
     "label": "#555 children.js: POST no longer checks the birthday",
     "file": "backend/src/routes/children.js",
-    "find": "  if (badBirthday(birthday, null)) return res.status(400).json({ error: BIRTHDAY_INVALID });\n",
+    "find": "  if (badBirthday(birthday, null)) return sendError(res, 400, BIRTHDAY_INVALID);\n",
     "replace": "",
     "expect": "killed",
     "tests": ["children-field-validation.test.js"],
@@ -20433,8 +20424,8 @@
   {
     "label": "#394 panel: a detector that is not running is shown as neutral",
     "file": "frontend/src/lib/recordingScope.js",
-    "find": "not_running: { state: 'bad', text: 'Not running' },",
-    "replace": "not_running: { state: 'off', text: 'Not running' },",
+    "find": "not_running: { state: 'bad', text: tk('recordingScope.status.notRunning') },",
+    "replace": "not_running: { state: 'off', text: tk('recordingScope.status.notRunning') },",
     "expect": "killed",
     "tests": [
       "recordingScope.test.jsx"
@@ -20444,8 +20435,8 @@
   {
     "label": "#394 panel: a ready buffer is shown as neutral",
     "file": "frontend/src/lib/recordingScope.js",
-    "find": "ready: { state: 'ok', text: 'Ready', note: null },",
-    "replace": "ready: { state: 'off', text: 'Ready', note: null },",
+    "find": "ready: { state: 'ok', text: tk('recordingScope.status.ready'), note: null },",
+    "replace": "ready: { state: 'off', text: tk('recordingScope.status.ready'), note: null },",
     "expect": "killed",
     "tests": [
       "recordingScope.test.jsx"
@@ -20466,8 +20457,8 @@
   {
     "label": "#394 panel: a disabled camera reads as waiting on the buffer",
     "file": "frontend/src/lib/recordingScope.js",
-    "find": "if (disabled) return { state: 'off', text: 'Camera disabled' };",
-    "replace": "if (false) return { state: 'off', text: 'Camera disabled' };",
+    "find": "if (disabled) return { state: 'off', text: t('recordingScope.status.cameraDisabled') };",
+    "replace": "if (false) return { state: 'off', text: t('recordingScope.status.cameraDisabled') };",
     "expect": "killed",
     "tests": [
       "recordingScope.test.jsx"
@@ -21317,8 +21308,8 @@
   {
     "label": "#371 sound limits: the cooldown shown is a fixed 120 s, not the camera's",
     "file": "frontend/src/pages/DetectionSettings.jsx",
-    "find": "a {cooldownS}-second wait",
-    "replace": "a 120-second wait",
+    "find": "t('detection.limits.sustainedBody', { seconds: cooldownS ?? '' })",
+    "replace": "t('detection.limits.sustainedBody', { seconds: 120 })",
     "expect": "killed",
     "tests": [
       "soundCalibration.test.jsx"
@@ -21405,8 +21396,8 @@
   {
     "label": "#371 sound calibration: the listening box claims the room's level has been learned",
     "file": "frontend/src/pages/DetectionSettings.jsx",
-    "find": "<strong>Listening.</strong> Sound readings are coming in.",
-    "replace": "<strong>Listening.</strong> The room’s level has been learned.",
+    "find": "<strong>{t('detection.calibration.listeningLead')}</strong>{' '}{t('detection.calibration.listeningBody')}",
+    "replace": "<strong>{t('detection.calibration.listeningLead')}</strong>{' '}The room’s level has been learned.",
     "expect": "killed",
     "tests": [
       "soundCalibration.test.jsx"
@@ -21573,8 +21564,8 @@
   {
     "label": "#375 clip management: a failed list request becomes an empty list",
     "file": "frontend/src/pages/ClipManagement.jsx",
-    "find": "      setError(e.message || 'Failed to load clips');\n    }\n  }",
-    "replace": "      setError(e.message || 'Failed to load clips');\n      setClips([]);\n    }\n  }",
+    "find": "      setError(fromServer(e.message) || { key: tk('clipManagement.error.load') });\n    }\n  }",
+    "replace": "      setError(fromServer(e.message) || { key: tk('clipManagement.error.load') });\n      setClips([]);\n    }\n  }",
     "expect": "killed",
     "tests": ["loadStates.test.jsx"],
     "namePattern": "Clip management"
@@ -21638,8 +21629,8 @@
   {
     "label": "#694 review W3+W5 (a pair): the `cancelled` check moved after the body read AND the cleanup no longer resets resourceUrl, so a run cancelled mid-read DELETEs twice",
     "file": "frontend/src/components/WhepPlayer.jsx",
-    "find": "        if (cancelled) {\n          if (resourceUrl) deleteWhepSession(resourceUrl);\n          return;\n        }\n        const answerSdp = await res.text();\n        await pc.setRemoteDescription({ type: 'answer', sdp: answerSdp });\n      } catch (err) {\n        if (!cancelled) {\n          setState('error');\n          setErrorMsg(err.message || 'Could not connect to camera');\n          if (!everConnectedRef.current) onFirstConnectFailed?.();\n        }\n      }\n    }\n\n    connect();\n\n    return () => {\n      cancelled = true;\n      clearTimeout(firstConnectTimeoutId);\n      if (pcRef.current) {\n        pcRef.current.close();\n        pcRef.current = null;\n      }\n      if (resourceUrl) {\n        deleteWhepSession(resourceUrl);\n        resourceUrl = null;\n      }",
-    "replace": "        const answerSdp = await res.text();\n        if (cancelled) {\n          if (resourceUrl) deleteWhepSession(resourceUrl);\n          return;\n        }\n        await pc.setRemoteDescription({ type: 'answer', sdp: answerSdp });\n      } catch (err) {\n        if (!cancelled) {\n          setState('error');\n          setErrorMsg(err.message || 'Could not connect to camera');\n          if (!everConnectedRef.current) onFirstConnectFailed?.();\n        }\n      }\n    }\n\n    connect();\n\n    return () => {\n      cancelled = true;\n      clearTimeout(firstConnectTimeoutId);\n      if (pcRef.current) {\n        pcRef.current.close();\n        pcRef.current = null;\n      }\n      if (resourceUrl) {\n        deleteWhepSession(resourceUrl);\n      }",
+    "find": "        if (cancelled) {\n          if (resourceUrl) deleteWhepSession(resourceUrl);\n          return;\n        }\n        const answerSdp = await res.text();\n        await pc.setRemoteDescription({ type: 'answer', sdp: answerSdp });\n      } catch (err) {\n        if (!cancelled) {\n          setState('error');\n          setErrorMsg(\n            err.streamStatus != null\n              ? { key: tk('player.streamUnavailable'), params: { status: err.streamStatus } }\n              : fromServer(err.message) || { key: tk('player.couldNotConnect') },\n          );\n          if (!everConnectedRef.current) onFirstConnectFailed?.();\n        }\n      }\n    }\n\n    connect();\n\n    return () => {\n      cancelled = true;\n      clearTimeout(firstConnectTimeoutId);\n      if (pcRef.current) {\n        pcRef.current.close();\n        pcRef.current = null;\n      }\n      if (resourceUrl) {\n        deleteWhepSession(resourceUrl);\n        resourceUrl = null;\n      }",
+    "replace": "        const answerSdp = await res.text();\n        if (cancelled) {\n          if (resourceUrl) deleteWhepSession(resourceUrl);\n          return;\n        }\n        await pc.setRemoteDescription({ type: 'answer', sdp: answerSdp });\n      } catch (err) {\n        if (!cancelled) {\n          setState('error');\n          setErrorMsg(\n            err.streamStatus != null\n              ? { key: tk('player.streamUnavailable'), params: { status: err.streamStatus } }\n              : fromServer(err.message) || { key: tk('player.couldNotConnect') },\n          );\n          if (!everConnectedRef.current) onFirstConnectFailed?.();\n        }\n      }\n    }\n\n    connect();\n\n    return () => {\n      cancelled = true;\n      clearTimeout(firstConnectTimeoutId);\n      if (pcRef.current) {\n        pcRef.current.close();\n        pcRef.current = null;\n      }\n      if (resourceUrl) {\n        deleteWhepSession(resourceUrl);\n      }",
     "expect": "killed",
     "tests": ["whepPlayer.test.jsx"],
     "namePattern": "while the answer body is being read",
@@ -22472,8 +22463,8 @@
   {
     "label": "#397 the sleep report tray tag is worked out before a switched-off child is dropped",
     "file": "backend/src/lib/sleepReportAlert.js",
-    "find": "fanOut(title, body, 'sleep_report', reportTag(reports));",
-    "replace": "fanOut(title, body, 'sleep_report', reportTag(all));",
+    "find": "fanOut(compose, 'sleep_report', reportTag(reports));",
+    "replace": "fanOut(compose, 'sleep_report', reportTag(all));",
     "expect": "killed",
     "tests": ["sleep-report-prefs.test.js"],
     "namePattern": "ONE-child message"
@@ -24933,8 +24924,8 @@
   {
     "label": "#904 the never-empty rule removed: a discounted still night becomes `empty` (and loses its frames)",
     "file": "backend/src/lib/sleepAnalysis.js",
-    "find": "    if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !tooEarlyForEmpty) {",
-    "replace": "    if (true) {",
+    "find": "    if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !tooEarlyForEmpty && !sleepFloor) {",
+    "replace": "    if (true && !sleepFloor) {",
     "expect": "killed",
     "tests": ["sleep-faulty-mic.test.js"],
     "namePattern": "a still child, a quiet zone"
@@ -24951,8 +24942,8 @@
   {
     "label": "#904 the never-empty rule counts the whole window instead of the measured span: an evening-only fault blocks `empty`",
     "file": "backend/src/lib/sleepAnalysis.js",
-    "find": "    if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !tooEarlyForEmpty) {",
-    "replace": "    if (discountedIn(preMin, totalMin) === 0 && !unwitnessedSound && !tooEarlyForEmpty) {",
+    "find": "    if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !tooEarlyForEmpty && !sleepFloor) {",
+    "replace": "    if (discountedIn(preMin, totalMin) === 0 && !unwitnessedSound && !tooEarlyForEmpty && !sleepFloor) {",
     "expect": "killed",
     "tests": ["sleep-faulty-mic.test.js"],
     "namePattern": "discounted minutes all lie before its onset"
@@ -25514,8 +25505,8 @@
   {
     "label": "#932 alert single delete ignores protection",
     "file": "backend/src/routes/cameras.js",
-    "find": "if (isProtectedEvent(req.params.id)) return res.status(409).json({ error: 'This clip is protected. Unprotect it first.' });",
-    "replace": "if (false) return res.status(409).json({ error: 'This clip is protected. Unprotect it first.' });",
+    "find": "if (isProtectedEvent(req.params.id)) return sendError(res, 409, 'camera.clip_protected');",
+    "replace": "if (false) return sendError(res, 409, 'camera.clip_protected');",
     "expect": "killed",
     "tests": ["protected-clips.test.js"],
     "namePattern": "admin protect routes validate role"
@@ -25523,8 +25514,8 @@
   {
     "label": "#932 recording single delete ignores protection",
     "file": "backend/src/routes/recordings.js",
-    "find": "if (row.protected) return res.status(409).json({ error: 'This clip is protected. Unprotect it first.' });",
-    "replace": "if (false) return res.status(409).json({ error: 'This clip is protected. Unprotect it first.' });",
+    "find": "if (row.protected) return sendError(res, 409, 'recording.protected');",
+    "replace": "if (false) return sendError(res, 409, 'recording.protected');",
     "expect": "killed",
     "tests": ["protected-clips.test.js"],
     "namePattern": "admin protect routes validate role"
@@ -25837,8 +25828,8 @@
   {
     "label": "#969 queued admin session gate removed",
     "file": "backend/src/routes/tailscale.js",
-    "find": "if (!live?.id) return res.status(401).json({ error: 'Invalid or expired session' });",
-    "replace": "if (false) return res.status(401).json({ error: 'Invalid or expired session' });",
+    "find": "if (!live?.id) return sendError(res, 401, 'auth.session_invalid');",
+    "replace": "if (false) return sendError(res, 401, 'auth.session_invalid');",
     "expect": "killed",
     "tests": ["tailscale-routes.test.js"],
     "namePattern": "action queue rechecks a revoked session"
@@ -25954,8 +25945,8 @@
   {
     "label": "#974 busy Apply now mapped to patch failure",
     "file": "backend/src/routes/tailscale.js",
-    "find": "if (applied === null) return res.status(409).json({ ...await view(), applied: false,",
-    "replace": "if (applied === false) return res.status(409).json({ ...await view(), applied: false,",
+    "find": "if (applied === null) return sendError(res, 409, 'tailscale.busy', { code: 'busy', extra: { ...await view(), applied: false } });",
+    "replace": "if (applied === false) return sendError(res, 409, 'tailscale.busy', { code: 'busy', extra: { ...await view(), applied: false } });",
     "expect": "killed",
     "tests": ["tailscale-routes.test.js"],
     "namePattern": "Apply now is admin-only"
@@ -26204,8 +26195,8 @@
   {
     "label": "#1094 invite: /login/mfa lets a pending account finish the second step",
     "file": "backend/src/routes/auth.js",
-    "find": "if (user.password_set !== 1) return res.status(401).json({ error: 'Invalid verification token' });",
-    "replace": "if (false) return res.status(401).json({ error: 'Invalid verification token' });",
+    "find": "if (user.password_set !== 1) return sendError(res, 401, 'auth.mfa_token_invalid');",
+    "replace": "if (false) return sendError(res, 401, 'auth.mfa_token_invalid');",
     "expect": "killed",
     "tests": ["auth-invite.test.js"],
     "namePattern": "refuses an MFA token for a pending account",
@@ -26953,7 +26944,7 @@
     "replace": "u.role AS role",
     "expect": "killed",
     "tests": ["tv-session.test.js"],
-    "namePattern": "EFFECTIVE role caregiver|public seven|as a caregiver of kind tv",
+    "namePattern": "EFFECTIVE role caregiver|caregiver's public fields|as a caregiver of kind tv",
     "note": "The role is forced in sessionWithUser, so /me, /settings (optionalAuth) and verifyToken all see it; the projection fixture's account is an admin."
   },
   {
@@ -27505,8 +27496,8 @@
   {
     "label": "esphome climate: PUT accepts a sensor of the wrong device class",
     "file": "backend/src/routes/cameras.js",
-    "find": "    if (row.device_class !== CLIMATE_CLASS[kind]) return res.status(400)",
-    "replace": "    if (false) return res.status(400)",
+    "find": "    if (row.device_class !== CLIMATE_CLASS[kind]) return sendError(res, 400",
+    "replace": "    if (false) return sendError(res, 400",
     "expect": "killed",
     "tests": ["cameras-climate-routes.test.js"],
     "namePattern": "PUT refuses what Nightlight could not read"
@@ -27570,8 +27561,8 @@
   {
     "label": "sleep empty in progress: the early guard is dropped",
     "file": "backend/src/lib/sleepAnalysis.js",
-    "find": "if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !tooEarlyForEmpty) {",
-    "replace": "if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound) {",
+    "find": "if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !tooEarlyForEmpty && !sleepFloor) {",
+    "replace": "if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !sleepFloor) {",
     "expect": "killed",
     "tests": [
       "sleep-empty-in-progress.test.js"
@@ -27610,5 +27601,799 @@
       "sleep-empty-in-progress.test.js"
     ],
     "namePattern": "the line is exactly half the FULL window"
+  },
+  {
+    "label": "#1282 language: knownLanguage accepts any well-formed code, listed or not",
+    "file": "backend/src/lib/languages.js",
+    "find": "    if (registry.some((entry) => entry.code === candidate)) return candidate;",
+    "replace": "    return candidate;",
+    "expect": "killed",
+    "tests": ["language-registry.test.js"],
+    "namePattern": "a well-formed code that is not listed is null"
+  },
+  {
+    "label": "#1282 language: knownLanguage no longer drops a region ('fr-CA' no longer finds 'fr')",
+    "file": "backend/src/lib/languages.js",
+    "find": "    for (let n = subtags.length; n >= 1; n -= 1) candidates.push(subtags.slice(0, n).join('-'));",
+    "replace": "    for (let n = subtags.length; n >= subtags.length; n -= 1) candidates.push(subtags.slice(0, n).join('-'));",
+    "expect": "killed",
+    "tests": ["language-registry.test.js"],
+    "namePattern": "the region is dropped only when the exact code is not listed"
+  },
+  {
+    "label": "#1282 language: resolveLanguage puts the household before the person",
+    "file": "backend/src/lib/languages.js",
+    "find": "  return knownLanguage(user, registry) ?? knownLanguage(household, registry) ?? DEFAULT_LANGUAGE;",
+    "replace": "  return knownLanguage(household, registry) ?? knownLanguage(user, registry) ?? DEFAULT_LANGUAGE;",
+    "expect": "killed",
+    "tests": ["language-registry.test.js"],
+    "namePattern": "own choice wins|English wins over a French household"
+  },
+  {
+    "label": "#1282 language: PUT /me stores a language that is not in the registry",
+    "file": "backend/src/routes/auth.js",
+    "find": "    if (!language) return sendError(res, 400, 'settings.language_unavailable');",
+    "replace": "    if (!language) language = askedLanguage;",
+    "expect": "killed",
+    "tests": ["language-setting.test.js"],
+    "namePattern": "me refuses an unknown code"
+  },
+  {
+    "label": "#1282 language: PUT /me without `language` clears the stored one (an older client resets it)",
+    "file": "backend/src/routes/auth.js",
+    "find": "  let language = existing.language;",
+    "replace": "  let language = null;",
+    "expect": "killed",
+    "tests": ["language-setting.test.js"],
+    "namePattern": "me omitted: an older client"
+  },
+  {
+    "label": "#1282 language: user objects answer the stored language unchecked",
+    "file": "backend/src/routes/auth.js",
+    "find": "    language: knownLanguage(u.language),",
+    "replace": "    language: u.language ?? null,",
+    "expect": "killed",
+    "tests": ["language-setting.test.js"],
+    "namePattern": "planted in the column, is answered as null everywhere"
+  },
+  {
+    "label": "#1282 language: PUT /settings stores a language that is not in the registry",
+    "file": "backend/src/routes/settings.js",
+    "find": "    if (!languageVal) return sendError(res, 400, 'settings.language_unavailable');",
+    "replace": "    if (!languageVal) languageVal = language;",
+    "expect": "killed",
+    "tests": ["language-setting.test.js"],
+    "namePattern": "PUT refuses an unknown code"
+  },
+  {
+    "label": "#1282 language: PUT /settings without `language` resets the household to en",
+    "file": "backend/src/routes/settings.js",
+    "find": "  let languageVal = existing.language;",
+    "replace": "  let languageVal = 'en';",
+    "expect": "killed",
+    "tests": ["language-setting.test.js"],
+    "namePattern": "PUT omitted"
+  },
+  {
+    "label": "#1282 language: GET /settings leaves the household language out of the public fields",
+    "file": "backend/src/routes/settings.js",
+    "find": "  'language',",
+    "replace": "  // 'language',",
+    "expect": "killed",
+    "tests": ["language-setting.test.js"],
+    "namePattern": "GET without a token carries"
+  },
+  {
+    "label": "#1282 language: GET /settings answers the stored household language unchecked",
+    "file": "backend/src/routes/settings.js",
+    "find": "  if ('language' in out) out.language = knownLanguage(out.language) ?? DEFAULT_LANGUAGE;",
+    "replace": "  if ('language' in out) out.language = out.language;",
+    "expect": "killed",
+    "tests": ["language-setting.test.js"],
+    "namePattern": "planted in the column is answered as en"
+  },
+  {
+    "label": "#1282 language: t() has no English fallback (a missing key shows its name)",
+    "file": "frontend/src/lib/i18n.js",
+    "find": "    const phrase = phraseIn(active, key, activeRules, values) ?? phraseIn(english, key, englishRules, values);",
+    "replace": "    const phrase = phraseIn(active, key, activeRules, values);",
+    "expect": "killed",
+    "tests": ["i18n.test.js"],
+    "namePattern": "falls back to the English phrase"
+  },
+  {
+    "label": "#1282 provider: resolution order swapped (the household's language before the person's)",
+    "file": "frontend/src/lib/I18nContext.jsx",
+    "find": "{ signedIn, user: chosen, household: settings?.language, device, browser: browsers }",
+    "replace": "{ signedIn, user: settings?.language, household: chosen, device, browser: browsers }",
+    "expect": "killed",
+    "tests": ["i18nContext.test.jsx"],
+    "namePattern": "provider order"
+  },
+  {
+    "label": "#1282 provider: the signed-out screens use the signed-in order (the browser's languages are skipped)",
+    "file": "frontend/src/lib/I18nContext.jsx",
+    "find": "  const signedIn = !!user;",
+    "replace": "  const signedIn = true;",
+    "expect": "killed",
+    "tests": ["i18nContext.test.jsx"],
+    "namePattern": "signed-out path"
+  },
+  {
+    "label": "#1282 provider: <html lang> is never set",
+    "file": "frontend/src/lib/I18nContext.jsx",
+    "find": "    root.setAttribute('lang', view.language);",
+    "replace": "    void view.language;",
+    "expect": "killed",
+    "tests": ["i18nContext.test.jsx"],
+    "namePattern": "html lang"
+  },
+  {
+    "label": "#1282 provider: with no provider useT() answers the key, not the English words",
+    "file": "frontend/src/lib/I18nContext.jsx",
+    "find": "const TranslatorContext = createContext(ENGLISH_T);",
+    "replace": "const TranslatorContext = createContext((key) => key);",
+    "expect": "killed",
+    "tests": ["i18nContext.test.jsx"],
+    "namePattern": "the navigation bar reads exactly as it always has|the Settings hub reads exactly as it always has"
+  },
+  {
+    "label": "#1282 4e login unknown user: the 401 for a name that does not exist gets a code of its own",
+    "file": "backend/src/routes/auth.js",
+    "find": "    return sendError(res, 401, 'auth.wrong_credentials');\r\n  }\r\n  // The compare yields",
+    "replace": "    return sendError(res, 401, 'auth.wrong_credentials', user ? undefined : { code: 'auth.unknown_user' });\r\n  }\r\n  // The compare yields",
+    "expect": "killed",
+    "tests": ["error-codes-phase4e.test.js"],
+    "namePattern": "unknown name, wrong password, pending account",
+    "note": "The enumeration contract: the text never said whether the name exists, so the code must not. The text is unchanged here; only a whole-body assertion sees it."
+  },
+  {
+    "label": "#1282 4e login replaced credential: the 401 of a credential replaced mid-compare gets a code of its own",
+    "file": "backend/src/routes/auth.js",
+    "find": "  if (!current || current.password_hash !== user.password_hash) {\r\n    return sendError(res, 401, 'auth.wrong_credentials');",
+    "replace": "  if (!current || current.password_hash !== user.password_hash) {\r\n    return sendError(res, 401, 'auth.wrong_credentials', { code: 'auth.credential_replaced' });",
+    "expect": "killed",
+    "tests": ["error-codes-phase4e.test.js"],
+    "namePattern": "unknown name, wrong password, pending account",
+    "note": "That code would say the password WAS right a moment ago. Reached only by replacing the hash while the compare runs (duringTheHash)."
+  },
+  {
+    "label": "#1282 4e mfa token disabled: /login/mfa's refusal for a disabled account gets a code of its own",
+    "file": "backend/src/routes/auth.js",
+    "find": "  if (user.disabled !== 0) return sendError(res, 401, 'auth.mfa_token_invalid');",
+    "replace": "  if (user.disabled !== 0) return sendError(res, 401, 'auth.mfa_token_invalid', { code: 'ACCOUNT_DISABLED' });",
+    "expect": "killed",
+    "tests": ["error-codes-phase4e.test.js"],
+    "namePattern": "the five refusals of a token that verified"
+  },
+  {
+    "label": "#1282 4e mfa token after the backup-code compare: the re-check gets a code of its own",
+    "file": "backend/src/routes/auth.js",
+    "find": "  if (accountDisabledOrGone(user.id)) return sendError(res, 401, 'auth.mfa_token_invalid');",
+    "replace": "  if (accountDisabledOrGone(user.id)) return sendError(res, 401, 'auth.mfa_token_invalid', { code: 'ACCOUNT_DISABLED' });",
+    "expect": "killed",
+    "tests": ["error-codes-phase4e.test.js"],
+    "namePattern": "the five refusals of a token that verified",
+    "note": "Reached only by disabling the account while the backup code is being compared (duringTheHash)."
+  },
+  {
+    "label": "#1282 4e middleware: a request with no token is answered as a bad token",
+    "file": "backend/src/middleware/auth.js",
+    "find": "  if (!token) return sendError(res, 401, 'auth.not_authenticated');\r\n  try {\r\n    const payload = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });\r\n    // A media-scoped token",
+    "replace": "  if (!token) return sendError(res, 401, 'auth.session_invalid');\r\n  try {\r\n    const payload = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });\r\n    // A media-scoped token",
+    "expect": "killed",
+    "tests": ["error-codes-phase4e.test.js"],
+    "namePattern": "every token that does not authenticate gets ONE body"
+  },
+  {
+    "label": "#1282 4e middleware: a mistyped key inside requireAuth's try (answered as the 401, so only the key scan sees it)",
+    "file": "backend/src/middleware/auth.js",
+    "find": "    if (payload.purpose === 'media') return sendError(res, 401, 'auth.session_invalid');",
+    "replace": "    if (payload.purpose === 'media') return sendError(res, 401, 'auth.sesion_invalid');",
+    "expect": "killed",
+    "tests": ["error-catalogue.test.js"],
+    "namePattern": "every key these files name is a catalogue entry",
+    "note": "sendError throws for the unknown key, the catch answers the identical session_invalid body, so no request (error-codes-phase4e.test.js included) can see it. This is the case the static scan exists for."
+  },
+  {
+    "label": "#1282 4e ACCOUNT_DISABLED: the disabled answer loses its legacy code",
+    "file": "backend/src/routes/auth.js",
+    "find": "    return sendError(res, 403, ACCOUNT_DISABLED);",
+    "replace": "    return sendError(res, 403, ACCOUNT_DISABLED, { code: 'auth.account_disabled' });",
+    "expect": "killed",
+    "tests": ["error-codes-phase4e.test.js"],
+    "namePattern": "ACCOUNT_DISABLED and TV_SESSION_RESTRICTED keep their answers exactly"
+  },
+  {
+    "label": "#1282 4e TV_SESSION_RESTRICTED: the TV refusal loses its legacy code",
+    "file": "backend/src/middleware/auth.js",
+    "find": "  return sendError(res, 403, TV_SESSION_RESTRICTED);",
+    "replace": "  return sendError(res, 403, TV_SESSION_RESTRICTED, { code: 'auth.tv_restricted' });",
+    "expect": "killed",
+    "tests": ["error-codes-phase4e.test.js"],
+    "namePattern": "ACCOUNT_DISABLED and TV_SESSION_RESTRICTED keep their answers exactly"
+  },
+  {
+    "label": "#1282 4e param carries what was typed: field_not_text sends the submitted username beside the field",
+    "file": "backend/src/routes/auth.js",
+    "find": "  sendError(res, 400, 'auth.field_not_text', { params: { field: bad } });",
+    "replace": "  sendError(res, 400, 'auth.field_not_text', { params: { field: bad, value: String(username) } });",
+    "expect": "killed",
+    "tests": ["error-codes-phase4e.test.js"],
+    "namePattern": "field_not_text names the field"
+  },
+  {
+    "label": "#1282 4e limiter loses its code: every limit on guessing answers without RATE_LIMITED",
+    "file": "backend/src/routes/auth.js",
+    "find": "const limiterMessage = apiErrorBody('auth.too_many_attempts', { code: 'RATE_LIMITED' });",
+    "replace": "const limiterMessage = apiErrorBody('auth.too_many_attempts');",
+    "expect": "killed",
+    "tests": ["error-codes-phase4e.test.js"],
+    "namePattern": "the throttle, the second-step limiters and the invite limiter answer ONE body"
+  },
+  {
+    "label": "#1282 4e mfaUserLimiter gets its own body: the cross-address limit tells a guesser which limit stopped them",
+    "file": "backend/src/routes/auth.js",
+    "find": "  message: limiterMessage,\r\n  skipSuccessfulRequests: true,\r\n  skip: (req) => verifiedMfaUserId(req) === null,",
+    "replace": "  message: apiErrorBody('auth.too_many_attempts', { code: 'MFA_USER_LIMIT' }),\r\n  skipSuccessfulRequests: true,\r\n  skip: (req) => verifiedMfaUserId(req) === null,",
+    "expect": "killed",
+    "tests": ["error-codes-phase4e.test.js"],
+    "namePattern": "the throttle, the second-step limiters and the invite limiter answer ONE body"
+  },
+  {
+    "label": "#1282 4e a machine token gains a code: invite_invalid is sent with a code beside it",
+    "file": "backend/src/routes/auth.js",
+    "find": "const INVITE_INVALID = { error: 'invite_invalid' };",
+    "replace": "const INVITE_INVALID = { error: 'invite_invalid', code: 'invite_invalid' };",
+    "expect": "killed",
+    "tests": ["error-codes-phase4e.test.js", "error-catalogue.test.js"],
+    "namePattern": "the machine tokens are sent as before|no answer object is typed out"
+  },
+  {
+    "label": "#1282 4e dispatch without return: /device/start sends the label refusal and starts the pairing anyway",
+    "file": "backend/src/routes/auth.js",
+    "find": "  if (refused) return sendError(res, 400, refused);\r\n  purgeDeadPairings",
+    "replace": "  if (refused) sendError(res, 400, refused);\r\n  purgeDeadPairings",
+    "expect": "killed",
+    "tests": ["error-codes-phase4e.test.js"],
+    "namePattern": "a pairing label that is not text",
+    "note": "The helpers return data and the route sends (labelFromBody / tvSignInAsk). Without the return the refused request still writes a pairing row; the table case asserts none was written."
+  },
+  {
+    "label": "#1282 4e demo guard: the mutating-request refusal gets a code of its own",
+    "file": "backend/src/middleware/demoMode.js",
+    "find": "  if (MUTATING_METHODS.has(method) && !MUTATION_ALLOWLIST.has(`${method} ${path}`)) {\r\n    return sendError(res, 403, BLOCKED);",
+    "replace": "  if (MUTATING_METHODS.has(method) && !MUTATION_ALLOWLIST.has(`${method} ${path}`)) {\r\n    return sendError(res, 403, BLOCKED, { code: 'DEMO_MUTATION' });",
+    "expect": "killed",
+    "tests": ["error-codes-phase4e.test.js"],
+    "namePattern": "the demo guard refuses with DEMO_READ_ONLY from every branch"
+  },
+  {
+    "label": "#1282 5 control - a comment edit in lib/alertText.js must change nothing",
+    "file": "backend/src/lib/alertText.js",
+    "find": "// The words of the notifications the server sends, in a language",
+    "replace": "// The words of the notifications the server sends, in a language [CONTROL MUTANT]",
+    "expect": "survives",
+    "tests": ["alert-text.test.js"],
+    "note": "Validates the harness for the lib/alertText.js mutants below."
+  },
+  {
+    "label": "#1282 5 push: the per-language memo ignores the language (every device gets the first language composed)",
+    "file": "backend/src/lib/push.js",
+    "find": "    return memo.get(language);",
+    "replace": "    return memo.values().next().value;",
+    "expect": "killed",
+    "tests": ["push-language.test.js"],
+    "namePattern": "R3 a French person, an English person"
+  },
+  {
+    "label": "#1282 5 push: the person's and the household's language are swapped",
+    "file": "backend/src/lib/push.js",
+    "find": "language: resolveLanguage({ user: user_language, household }),",
+    "replace": "language: resolveLanguage({ user: household, household: user_language }),",
+    "expect": "killed",
+    "tests": ["push-language.test.js"],
+    "namePattern": "R3 a French person, an English person"
+  },
+  {
+    "label": "#1282 5 push: a person's language is read once per device, not at every send",
+    "file": "backend/src/lib/push.js",
+    "find": "language: resolveLanguage({ user: user_language, household }),",
+    "replace": "language: resolveLanguage({ user: ((activePushTokens.seen ??= new Map()).has(token) ? activePushTokens.seen.get(token) : (activePushTokens.seen.set(token, user_language), user_language)), household }),",
+    "expect": "killed",
+    "tests": ["push-language.test.js"],
+    "namePattern": "R3 a person who changes language between two sends"
+  },
+  {
+    "label": "#1282 5 push: the household language is read once, not at every send",
+    "file": "backend/src/lib/push.js",
+    "find": "  const household = householdLanguage();",
+    "replace": "  const household = (activePushTokens.household ??= householdLanguage());",
+    "expect": "killed",
+    "tests": ["push-language.test.js"],
+    "namePattern": "R3 a household change between two sends"
+  },
+  {
+    "label": "#1282 5 push: reading the language joins users and adds rows (the recipient set widens)",
+    "file": "backend/src/lib/push.js",
+    "find": "(SELECT language FROM users WHERE id = pt.user_id) AS user_language FROM push_tokens pt",
+    "replace": "lu.language AS user_language FROM push_tokens pt LEFT JOIN users lu ON lu.disabled = 0",
+    "expect": "killed",
+    "tests": ["push-language.test.js"],
+    "namePattern": "R2 the same tokens"
+  },
+  {
+    "label": "#1282 5 push: a composer's result reaches FCM unchecked (a bad text unregisters the device)",
+    "file": "backend/src/lib/push.js",
+    "find": "    } else if (usableField(result?.title, MAX_TITLE) && usableField(result?.body, MAX_BODY)) {",
+    "replace": "    } else if (result) {",
+    "expect": "killed",
+    "tests": ["push-language.test.js"],
+    "namePattern": "R4 a composer that returns an empty title"
+  },
+  {
+    "label": "#1282 5 push: a composer that throws is not caught (the alert is lost for every device)",
+    "file": "backend/src/lib/push.js",
+    "find": "  } catch (e) {\n    logger.warn(`[push] the alert's text in \"${language}\" could not be built",
+    "replace": "  } catch (e) {\n    throw e;\n    logger.warn(`[push] the alert's text in \"${language}\" could not be built",
+    "expect": "killed",
+    "tests": ["push-language.test.js"],
+    "namePattern": "R4 a composer that throws in French"
+  },
+  {
+    "label": "#1282 5 push: the collapse tag is derived from the language (a follow-up stops replacing its original)",
+    "file": "backend/src/lib/push.js",
+    "find": "channelId: ANDROID_CHANNEL, ...(tag ? { tag } : {})",
+    "replace": "channelId: ANDROID_CHANNEL, ...(tag ? { tag: `${tag}_${language}` } : {})",
+    "expect": "killed",
+    "tests": ["push-language.test.js"],
+    "namePattern": "R4 the tag, the data"
+  },
+  {
+    "label": "#1282 5 alertText: the shared channels use a person's language instead of the household's",
+    "file": "backend/src/lib/alertText.js",
+    "find": "  return alertTranslator(householdLanguage());",
+    "replace": "  return alertTranslator(db.prepare('SELECT language FROM users WHERE language IS NOT NULL').get()?.language ?? householdLanguage());",
+    "expect": "killed",
+    "tests": ["push-language.test.js"],
+    "namePattern": "R5 a French household whose every person reads English"
+  },
+  {
+    "label": "#1282 5 alertText: a phrase is used without its values (an unfilled {placeholder} reaches a phone)",
+    "file": "backend/src/lib/alertText.js",
+    "find": "        phrase !== undefined && [...neededByEnglish(key), ...placeholdersIn(phrase)].every((name) => Object.hasOwn(values, name));",
+    "replace": "        phrase !== undefined;",
+    "expect": "killed",
+    "tests": ["alert-text.test.js"],
+    "namePattern": "falls back to the English phrase, not to"
+  },
+  {
+    "label": "#1282 5 alertText: no English fallback (a phrase a partial language lacks becomes the last resort)",
+    "file": "backend/src/lib/alertText.js",
+    "find": "      if (!usable(phrase)) phrase = phraseIn(english, key, englishRules, values);",
+    "replace": "      // no English fallback",
+    "expect": "killed",
+    "tests": ["alert-text.test.js"],
+    "namePattern": "a partial language"
+  },
+  {
+    "label": "#1282 5 alertText: any code names a word file, not only a registry code (path selection)",
+    "file": "backend/src/lib/alertText.js",
+    "find": "    const code = knownLanguage(language, registry) ?? DEFAULT_LANGUAGE;",
+    "replace": "    const code = typeof language === 'string' && language ? language : DEFAULT_LANGUAGE;",
+    "expect": "killed",
+    "tests": ["alert-text.test.js"],
+    "namePattern": "only a registry code names a file"
+  },
+  {
+    "label": "#1282 5 alertText: a language's plural forms are picked by English's rules",
+    "file": "backend/src/lib/alertText.js",
+    "find": "    const rules = code === DEFAULT_LANGUAGE ? englishRules : pluralRules(code);",
+    "replace": "    const rules = englishRules;",
+    "expect": "killed",
+    "tests": ["alert-text.test.js"],
+    "namePattern": "French: 0 and 1 are"
+  },
+  {
+    "label": "#1282 5 alertText: an unreadable word file throws instead of reading English",
+    "file": "backend/src/lib/alertText.js",
+    "find": "    return null; // missing (ENOENT) or malformed: that language reads English",
+    "replace": "    throw new Error('unreadable word file');",
+    "expect": "killed",
+    "tests": ["alert-text.test.js"],
+    "namePattern": "a malformed word file reads English"
+  },
+  {
+    "label": "#1282 5 push: the assembled message is not measured (3-byte text inside the caps passes FCM's 4096 bytes and the device is deleted)",
+    "file": "backend/src/lib/push.js",
+    "find": "      if (messageBytes(msg) <= MAX_MESSAGE_BYTES) {",
+    "replace": "      if (true) {",
+    "expect": "killed",
+    "tests": ["push-language.test.js"],
+    "namePattern": "R4 a text inside the caps but over the byte limit once assembled"
+  },
+  {
+    "label": "#1282 5 push: a composer's non-string field passes the check (an array title reaches FCM)",
+    "file": "backend/src/lib/push.js",
+    "find": "const usableField = (v, max) => typeof v === 'string' && v !== '' && v.length <= max;",
+    "replace": "const usableField = (v, max) => v !== '' && v.length <= max;",
+    "expect": "killed",
+    "tests": ["push-language.test.js"],
+    "namePattern": "R4 a composer that returns an array title"
+  },
+  {
+    "label": "#1282 5 detection: Pushover, ntfy and Gotify are worded in English, not the household language",
+    "file": "backend/src/lib/detectionAlert.js",
+    "find": "  const ht = householdTranslator();",
+    "replace": "  const ht = (await import('./alertText.js')).alertTranslator('en');",
+    "expect": "killed",
+    "tests": ["push-language.test.js"],
+    "namePattern": "R5 a detection alert in a French household"
+  },
+  {
+    "label": "#1282 5 detection: Pushover's link title stays the English literal",
+    "file": "backend/src/lib/detectionAlert.js",
+    "find": "urlTitle: ht('alert.common.link_title'), image })",
+    "replace": "urlTitle: 'Open in Nightlight', image })",
+    "expect": "killed",
+    "tests": ["push-language.test.js"],
+    "namePattern": "R5 a detection alert in a French household"
+  },
+  {
+    "label": "#1282 6 the `none` selector: a count of 0 is its own group, not a plural form",
+    "file": "frontend/src/lib/nightSummaryPhrases.js",
+    "find": "count: (params) => (params.count === 0 ? 'none' : 'count'),",
+    "replace": "count: (params) => (params.count === 0 ? 'count' : 'count'),",
+    "expect": "killed",
+    "tests": [
+      "nightSummaryPhrases.test.jsx"
+    ],
+    "namePattern": "0 is the .none. sentence"
+  },
+  {
+    "label": "#1282 6 t.variants falls back to English per key",
+    "file": "frontend/src/lib/i18n.js",
+    "find": "return variantsIn(active, key, activeRules, values) ?? variantsIn(english, key, englishRules, values) ?? [];",
+    "replace": "return variantsIn(active, key, activeRules, values) ?? [];",
+    "expect": "killed",
+    "tests": [
+      "i18n.test.js"
+    ],
+    "namePattern": "a key the language lacks falls back to English"
+  },
+  {
+    "label": "#1282 6 the plural pick: a count that is not a whole number >= 1 is asked as 2 (the `other` sentence)",
+    "file": "frontend/src/lib/nightSummaryPhrases.js",
+    "find": "export const pluralCount = (count) => (Number.isInteger(count) && count >= 1 ? count : 2);",
+    "replace": "export const pluralCount = (count) => (Number.isInteger(count) && count >= 1 ? count : count);",
+    "expect": "killed",
+    "tests": [
+      "nightSummaryPhrases.test.jsx"
+    ],
+    "namePattern": "a count that is not a whole number >= 1 still picks"
+  },
+  {
+    "label": "#1282 7 the PDF of a language it cannot print is made in the page's language (the pdf: false English fallback is gone)",
+    "file": "frontend/src/pages/SleepReport.jsx",
+    "find": "const pdfWords = inAppLanguage ? { t, display } : { t: ENGLISH_T, display: { ...display, locale: 'en' } };",
+    "replace": "const pdfWords = { t, display };",
+    "expect": "killed",
+    "tests": [
+      "reportPdfLanguage.test.jsx"
+    ],
+    "namePattern": "ENTIRELY in English"
+  },
+  {
+    "label": "#1282 7 gapSummary decides \"not recorded yet\" by the English words, not by the slot's upcoming flag (the count changes with the language)",
+    "file": "frontend/src/lib/reportFormat.js",
+    "find": "const n = slots.filter((s) => s.kind === 'gap' && s.status === status && !s.upcoming).length;",
+    "replace": "const n = slots.filter((s) => s.kind === 'gap' && s.status === status && s.words !== UPCOMING_WORDS).length;",
+    "expect": "killed",
+    "tests": [
+      "reportWords.test.jsx"
+    ],
+    "namePattern": "has the same numbers in English and in French"
+  },
+  {
+    "label": "#1282 7 wakeUpsText picks the plural form by the unrounded number (1.04 reads \"1 wake-ups\")",
+    "file": "frontend/src/lib/reportFormat.js",
+    "find": "return t('report.count.wakeUps', { count: n, n: tenthsText(n, display) });",
+    "replace": "return t('report.count.wakeUps', { count: v, n: tenthsText(n, display) });",
+    "expect": "killed",
+    "tests": [
+      "reportWords.test.jsx"
+    ],
+    "namePattern": "wake-ups: English"
+  },
+  {
+    "label": "#1341 the live rule is gone: a quiet empty room reads as asleep",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "if (moved < OCCUPANCY_MIN_MINUTES) {",
+    "replace": "if (moved < 0) {",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-bed-live.test.js"
+    ]
+  },
+  {
+    "label": "#1341 a whole-picture minute counts as the bed moving",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "const wholeFrameChange = (r) => r.motion_peak >= WHOLE_FRAME_MIN_PEAK && r.motion_out_peak >= WHOLE_FRAME_MIN_PEAK;",
+    "replace": "const wholeFrameChange = () => false;",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-bed-live.test.js"
+    ]
+  },
+  {
+    "label": "#1341 a later put-down no longer ends the wait on a night in progress",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "if (to > totalMin && !(inProgress && until <= totalMin)) return true;",
+    "replace": "if (to > totalMin) return true;",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-bed-live.test.js"
+    ]
+  },
+  {
+    "label": "#1341 the wake watcher loses the onset the card is withholding",
+    "file": "backend/src/lib/wakeWatcher.js",
+    "find": "(night.onset_at ?? night.unconfirmed_onset_at) != null",
+    "replace": "night.onset_at != null",
+    "expect": "killed",
+    "tests": [
+      "wake-watcher.test.js"
+    ],
+    "namePattern": "#1341"
+  },
+  {
+    "label": "#1341 the wait counts from the final start, so a moved start begins again at nothing",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": ": Math.max(algoOnset, 0);",
+    "replace": ": Math.max(onset, 0);",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-bed-live.test.js"
+    ]
+  },
+  {
+    "label": "#1343 the real put-down no longer bounds the start",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "if (silentBefore(i)) sleepFloor = from;",
+    "replace": "if (silentBefore(i)) sleepFloor = 0;",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-bed-live.test.js"
+    ]
+  },
+  {
+    "label": "#1343 the hour before need not be silent",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "moved <= PUTDOWN_SILENT_MAX_MOVED;",
+    "replace": "moved >= 0;",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-bed-live.test.js"
+    ]
+  },
+  {
+    "label": "#1343 a camera gap counts as silence",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "watched >= PUTDOWN_SILENT_MIN * EMPTY_MIN_COVERAGE_FRAC &&",
+    "replace": "watched >= 0 &&",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-bed-live.test.js"
+    ]
+  },
+  {
+    "label": "#1343 no put-down is needed in the burst",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "if (!putDownMinutes.some((p) => p >= from && p < i + PUTDOWN_BURST_SPAN_MIN)) continue;",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-bed-live.test.js"
+    ]
+  },
+  {
+    "label": "#1343 a burst at any hour counts",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "i <= preMin + PUTDOWN_LATEST_AFTER_START_MIN",
+    "replace": "i <= totalMin",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-bed-live.test.js"
+    ]
+  },
+  {
+    "label": "#1343 the plain search ignores the floor",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "firstQuietRunFrom(Math.max(preMin, sleepFloor));",
+    "replace": "firstQuietRunFrom(preMin);",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-bed-live.test.js"
+    ]
+  },
+  {
+    "label": "#1343 a put-down burst can still end in \"empty\"",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "&& !tooEarlyForEmpty && !sleepFloor) {",
+    "replace": "&& !tooEarlyForEmpty) {",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-bed-live.test.js"
+    ]
+  },
+  {
+    "label": "#1343 a finished night with no start after the burst is lost",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "if (onset == null && sleepFloor && !inProgress) {",
+    "replace": "if (false) {",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-bed-live.test.js"
+    ]
+  },
+  {
+    "label": "#1343 the live rule counts only from the new start",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "startWithoutFloor < sleepFloor ? sleepFloor :",
+    "replace": "startWithoutFloor < 0 ? sleepFloor :",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-bed-live.test.js"
+    ]
+  },
+  {
+    "label": "#1343 a put-down logged at any later time validates the burst",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "p >= from && p < i + PUTDOWN_BURST_SPAN_MIN",
+    "replace": "p >= from",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-bed-live.test.js"
+    ]
+  },
+  {
+    "label": "#1343 the first burst wins",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "if (silentBefore(i)) sleepFloor = from;",
+    "replace": "if (silentBefore(i)) { sleepFloor = from; break; }",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-bed-live.test.js"
+    ]
+  },
+  {
+    "label": "#1343 the burst counts even where the floor changed nothing",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "startWithoutFloor != null && startWithoutFloor < sleepFloor ?",
+    "replace": "sleepFloor ?",
+    "expect": "killed",
+    "tests": [
+      "sleep-empty-bed-live.test.js"
+    ]
+  },
+  {
+    "label": "#670 the late exit stands",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "if (!returned) {",
+    "replace": "if (false) {",
+    "expect": "killed",
+    "tests": [
+      "sleep-late-exit.test.js"
+    ]
+  },
+  {
+    "label": "#670 exits inside the window are moved too",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "transitionExitMs > endUtc.getTime()\n",
+    "replace": "transitionExitMs > 0\n",
+    "expect": "killed",
+    "tests": [
+      "sleep-late-exit.test.js"
+    ]
+  },
+  {
+    "label": "#670 no light is needed",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "if (lightMinutes.has(i)) light = i;",
+    "replace": "light = i;",
+    "expect": "killed",
+    "tests": [
+      "sleep-late-exit.test.js"
+    ]
+  },
+  {
+    "label": "#670 any length of quiet moves the wake",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "const LATE_EXIT_QUIET_MIN = 60;",
+    "replace": "const LATE_EXIT_QUIET_MIN = 1;",
+    "expect": "killed",
+    "tests": [
+      "sleep-late-exit.test.js"
+    ]
+  },
+  {
+    "label": "#670 any burst however old",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "totalMin - burstEnd <= LATE_EXIT_BURST_BEFORE_END_MIN",
+    "replace": "true",
+    "expect": "killed",
+    "tests": [
+      "sleep-late-exit.test.js"
+    ]
+  },
+  {
+    "label": "#670 a burst after the window counts",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "burstEnd < totalMin && totalMin",
+    "replace": "totalMin",
+    "expect": "killed",
+    "tests": [
+      "sleep-late-exit.test.js"
+    ]
+  },
+  {
+    "label": "#670 the stretch need not be quiet",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "still >= (light - burstEnd) * EMPTY_MIN_COVERAGE_FRAC",
+    "replace": "true",
+    "expect": "killed",
+    "tests": [
+      "sleep-late-exit.test.js"
+    ]
+  },
+  {
+    "label": "#670 a child awake to the window end is ignored",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "(algoSleepEnd === totalMin || algoSleepEnd <= burstEnd)",
+    "replace": "true",
+    "expect": "killed",
+    "tests": [
+      "sleep-late-exit.test.js"
+    ]
+  },
+  {
+    "label": "#670 a return to bed is ignored",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "if (!returned) {",
+    "replace": "if (true) {",
+    "expect": "killed",
+    "tests": [
+      "sleep-late-exit.test.js"
+    ]
+  },
+  {
+    "label": "#670 the logged exit is ignored",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "transitionExitMs = logged == null ? burstEndMs : txMs(logged);",
+    "replace": "transitionExitMs = burstEndMs;",
+    "expect": "killed",
+    "tests": [
+      "sleep-late-exit.test.js"
+    ]
+  },
+  {
+    "label": "#670 the empty-bed line is ignored",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "&& maxBedPeak >= EMPTY_BED_MAX_PEAK) {\n    let light",
+    "replace": ") {\n    let light",
+    "expect": "killed",
+    "tests": [
+      "sleep-late-exit.test.js"
+    ]
+  },
+  {
+    "label": "#670 a cry in the quiet stretch is ignored",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "&& !cryAt.slice(burstEnd, light).includes(true)) {",
+    "replace": ") {",
+    "expect": "killed",
+    "tests": [
+      "sleep-late-exit.test.js"
+    ]
   }
 ]

@@ -87,9 +87,10 @@ describe('the status-bar strip', () => {
   test('★ <html> carries setup-wizard on the welcome screen AND the account screen, and not after the screens are gone', async () => {
     const { user, unmount } = mount();
     await screen.findByRole('heading', { name: 'Welcome to Nightlight' });
-    expect(on(), 'welcome').toBe(true);
+    // Waited for, not read once: the class is added by an effect, which can run after the heading is found (#1304).
+    await waitFor(() => expect(on(), 'welcome').toBe(true));
     await toAccount(user);
-    expect(on(), 'account').toBe(true);
+    await waitFor(() => expect(on(), 'account').toBe(true));
     unmount();
     expect(on(), 'removed on unmount, so a signed-in page has its bottom bar').toBe(false);
   });

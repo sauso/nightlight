@@ -89,6 +89,7 @@ test('#963 exposed loopback setup refuses forged forwarded LAN address without a
     assert.equal(passwordWorkerStats().submitted, hashesBefore, 'a refused setup still paid for a password hash');
     assert.deepEqual(result.body, {
       error: 'Finish setup from a device on your home network, not through Tailscale.',
+      code: 'auth.setup_from_home_network',
     });
     assert.equal(count('users'), 0);
     assert.equal(count('sessions'), 0);
@@ -110,7 +111,7 @@ test('#963 completed setup keeps its existing 400 even while exposed', async () 
     setLoopbackExposed(true);
     const result = await setup();
     assert.equal(result.status, 400);
-    assert.deepEqual(result.body, { error: 'Setup already completed' });
+    assert.deepEqual(result.body, { error: 'Setup already completed', code: 'auth.setup_already_completed' });
     assert.equal(count('users'), 1);
   } finally {
     setLoopbackExposed(false);
@@ -166,6 +167,7 @@ test('#963 flag turning on during the setup hash refuses the insert', async () =
     assert.equal(result.status, 403);
     assert.deepEqual(result.body, {
       error: 'Finish setup from a device on your home network, not through Tailscale.',
+      code: 'auth.setup_from_home_network',
     });
     assert.equal(count('users'), 0);
     assert.equal(count('sessions'), 0);

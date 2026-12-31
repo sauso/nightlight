@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import db from '../db.js';
 import { logger } from './logger.js';
+import { CatalogueError } from './apiError.js';
 import {
   computeAndStoreNight, isEvidenceFinal, lastCompletedNightDate,
   ONSET_LOOKBEHIND_MS, parseScoringContext, toSqlUtc,
@@ -42,14 +43,15 @@ function factsWithOriginalClimate(beforeText, afterText) {
   return JSON.stringify(after);
 }
 
-function refusal(reason, error, status = 409) {
-  return Object.assign(new Error(error), { reason, status });
+// The refusal names its catalogue entry; `reason` and `status` stay beside it, as before: the screen branches on `reason`.
+function refusal(reason, key, status = 409) {
+  return Object.assign(new CatalogueError(key), { reason, status });
 }
 function hash(value) {
   return crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');
 }
 function takeFlag() {
-  if (inFlight) throw refusal('in_progress', 'An update or undo is already running');
+  if (inFlight) throw refusal('in_progress', 'sleep.rewrite_in_progress');
   inFlight = true;
 }
 function skip(report, reason) {
@@ -76,7 +78,7 @@ function hasFullData(row, ctx, audioOn) {
 // That keeps the preview honest even when the score of a later night reads a rewritten earlier night.
 export function rewritePastNights({ apply = false, expect, userId = null } = {}) {
   if (apply && (typeof expect !== 'string' || !/^[0-9a-f]{64}$/.test(expect))) {
-    throw refusal('preview_required', 'Check what would change first, then update.', 400);
+    throw refusal('preview_required', 'sleep.rewrite_preview_required', 400);
   }
   takeFlag();
   const rollback = Symbol('preview rollback');
@@ -157,7 +159,7 @@ export function rewritePastNights({ apply = false, expect, userId = null } = {})
         facts_only: children.flatMap((c) => c.changed).filter((c) => !c.figures_changed).length,
         preview: hash(outcomes) };
       if (apply && expect !== report.preview) {
-        throw refusal('changed_since_preview', 'Past nights changed since the check. Check what would change again.');
+        throw refusal('changed_since_preview', 'sleep.rewrite_changed_since_preview');
       }
       if (!apply) throw rollback;
     });
@@ -184,10 +186,10 @@ export function latestRewrite() {
 export function undoRewrite({ batchId } = {}) {
   takeFlag();
   try {
-    if (typeof batchId !== 'string' || !batchId) throw refusal('invalid_batch', 'Choose a rewrite batch to undo', 400);
+    if (typeof batchId !== 'string' || !batchId) throw refusal('invalid_batch', 'sleep.rewrite_invalid_batch', 400);
     const latest = latestRewrite();
-    if (!latest || latest.batch_id !== batchId) throw refusal('not_latest', 'Only the latest update can be undone');
-    if (!latest.undoable) throw refusal('already_undone', 'This update has already been undone');
+    if (!latest || latest.batch_id !== batchId) throw refusal('not_latest', 'sleep.rewrite_not_latest');
+    if (!latest.undoable) throw refusal('already_undone', 'sleep.rewrite_already_undone');
     return db.transaction(() => {
       const result = { restored: 0, skipped: {} };
       const rows = db.prepare('SELECT * FROM sleep_night_rewrites WHERE batch_id = ? AND undone_at IS NULL AND undo_skip_reason IS NULL ORDER BY child_id, night_date').all(batchId);

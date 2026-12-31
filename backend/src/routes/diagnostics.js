@@ -17,6 +17,8 @@ import { pushoverConfigured, pushoverEnabled } from '../lib/pushover.js';
 import { findCredentialLeak } from '../lib/urlCredentials.js';
 import { createIdentityRedactor } from '../lib/identityRedaction.js';
 import { asyncHandler } from '../lib/asyncHandler.js';
+import { knownLanguage, DEFAULT_LANGUAGE } from '../lib/languages.js';
+import { sendError, detailOf } from '../lib/apiError.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -217,6 +219,9 @@ router.get('/', requireAuth, requireAdmin, asyncHandler(async (req, res) => {
         timezone: settings.timezone,
         font_choice: settings.font_choice,
         temp_unit: settings.temp_unit,
+        // #1282: the household language the app actually uses, mapped as GET /api/settings maps it (a value not in the
+        // registry reads 'en'), so the bundle never carries free text from that column.
+        language: knownLanguage(settings.language) ?? DEFAULT_LANGUAGE,
         ptz_step: settings.ptz_step,
         accent_color: settings.accent_color,
         live_color: settings.live_color,
@@ -287,21 +292,21 @@ router.get('/', requireAuth, requireAdmin, asyncHandler(async (req, res) => {
     const leak = findCredentialLeak(published) || esphomeKeys.map((key) => findCredentialLeak(published, key)).find(Boolean);
     if (leak) {
       logger.error(`[diagnostics] refused to send a bundle that still contained a credential: ${leak}`);
-      return res.status(500).json({ error: 'Diagnostics bundle failed a safety check — nothing was sent. Please report this.' });
+      return sendError(res, 500, 'diagnostics.safety_check');
     }
     // The same check for names (#547), on what would be SENT, for the same reason: the scrub above passes a
     // class instance through untouched, and a future field is not in this file yet.
     const nameLeak = ident.findLeak(withoutExempt(published));
     if (nameLeak) {
       logger.error(`[diagnostics] refused to send a bundle that still contained a name: ${nameLeak}`);
-      return res.status(500).json({ error: 'Diagnostics bundle failed a privacy check — nothing was sent. Please report this.' });
+      return sendError(res, 500, 'diagnostics.privacy_check');
     }
 
     res.json(published);
   } catch (err) {
     logger.error(`[diagnostics] failed to build bundle: ${err.message}`);
     // 4xx (not 5xx): a reverse proxy replaces origin 5xx bodies, hiding the message.
-    res.status(400).json({ error: `Failed to build diagnostics: ${err.message}` });
+    sendError(res, 400, 'diagnostics.build_failed', { params: { detail: detailOf(err) } });
   }
 }));
 

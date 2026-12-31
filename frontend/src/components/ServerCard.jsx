@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api.js';
+import { useT } from '../lib/I18nContext.jsx';
 
 const ISOLATION_DOCS_URL = 'https://github.com/sauso/nightlight/blob/main/docs/operations.md#media-isolation';
 
@@ -11,6 +12,7 @@ const ISOLATION_DOCS_URL = 'https://github.com/sauso/nightlight/blob/main/docs/o
 // kill switch (docs/operations.md, "Media isolation"). The loud warning for an off that was NOT asked for (`fallback`, `id-clash`)
 // stays at the top of About, where an admin sees it first. A failed load shows nothing: this is an extra, never an error.
 export default function ServerCard() {
+  const t = useT();
   const [isolation, setIsolation] = useState(null);
 
   useEffect(() => {
@@ -26,15 +28,14 @@ export default function ServerCard() {
   if (!isolation) return null;
   return (
     <div className="card">
-      <h2 className="card-heading">Server</h2>
+      <h2 className="card-heading">{t('serverCard.server')}</h2>
       <div className="list-row">
-        <span>Media isolation</span>
-        <span className="camera-tile__sub">{isolation === 'on' ? 'On' : 'Off'}</span>
+        <span>{t('serverCard.mediaIsolation')}</span>
+        <span className="camera-tile__sub">{isolation === 'on' ? t('serverCard.on') : t('serverCard.off')}</span>
       </div>
       <div className="camera-tile__sub" style={{ marginTop: 8 }}>
-        Runs the camera programs (FFmpeg and MediaMTX) as a separate user, so a fault in one cannot read the database. Off is
-        normal on a host that cannot support it.{' '}
-        <a href={ISOLATION_DOCS_URL} target="_blank" rel="noreferrer">What this means</a>
+        {t('serverCard.explanation')}{' '}
+        <a href={ISOLATION_DOCS_URL} target="_blank" rel="noreferrer">{t('serverCard.whatThisMeans')}</a>
       </div>
     </div>
   );

@@ -105,7 +105,7 @@ describe('PUT /api/children/:id — an admin chooses the primary camera', () => 
     test(`a non-string (${JSON.stringify(value)}) is a 400, not a 500`, async () => {
       const res = await put({ name: 'Renamed', primary_camera_id: value });
       assert.equal(res.status, 400, JSON.stringify(res.body));
-      assert.deepEqual(res.body, { error: 'The sleep camera must be a camera id, or empty for automatic' });
+      assert.deepEqual(res.body, { error: 'The sleep camera must be a camera id, or empty for automatic', code: 'child.primary_not_id' });
       assert.equal(row().name, 'Original');
     });
   }
@@ -178,7 +178,7 @@ describe('POST /api/children — a new child has no cameras, so only automatic',
       const before = count();
       const res = await post({ name: 'New child', primary_camera_id: value });
       assert.equal(res.status, 400, JSON.stringify(res.body));
-      assert.deepEqual(res.body, { error: 'The sleep camera must be a camera id, or empty for automatic' });
+      assert.deepEqual(res.body, { error: 'The sleep camera must be a camera id, or empty for automatic', code: 'child.primary_not_id' });
       assert.equal(count(), before);
     });
   }

@@ -62,7 +62,7 @@ describe('DELETE /api/cameras/alerts/:id/clip (#538)', () => {
     const clip = alertWithClip();
     const res = await del(clip.id, caregiverToken);
     assert.equal(res.status, 403);
-    assert.deepEqual(res.body, { error: 'Admin access required' });
+    assert.deepEqual(res.body, { error: 'Admin access required', code: 'auth.admin_required' });
     assert.deepEqual(clipRow(clip.id), { clip_status: 'ready', clip_path: clip.rel });
     assert.equal(fs.existsSync(clip.abs), true, 'the mp4 was deleted for a caregiver');
   });

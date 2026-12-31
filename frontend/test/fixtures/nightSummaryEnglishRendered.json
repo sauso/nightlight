@@ -1,0 +1,449 @@
+{
+  "child-a|2026-03-10": {
+    "headlines": {
+      "settled": "Steady through most of the night.",
+      "typical": "Steady, with some waking or stirring.",
+      "mixed": "Some measures steady, some not.",
+      "unsettled": "A restless night overall.",
+      "neutral_last_night": "A look at what was measured.",
+      "neutral_so_far": "Sleep so far tonight, as measured.",
+      "a_class_from_next_year": "A look at what was measured."
+    },
+    "celsius": {
+      "headline": "Steady, with some waking or stirring.",
+      "observations": [
+        "A total of 7h 35m asleep.",
+        "Asleep for 10h 0m, more than the usual 10h 40m.",
+        "Asleep for 10h 0m, less than the usual 10h 40m.",
+        "Asleep for 10h 0m, about the usual 10h 40m.",
+        "No wake-ups were counted overnight.",
+        "One wake-up was counted overnight.",
+        "2 wake-ups were counted overnight.",
+        "3 wake-ups were counted overnight.",
+        "25 wake-ups were counted overnight.",
+        "The count of wake-ups was 4, above the usual 3.",
+        "The count of wake-ups was 4, below the usual 3.",
+        "The count of wake-ups was 4, in line with the usual 3.",
+        "Longest stretch without waking: 3h 10m.",
+        "Longest stretch without waking: 3h 10m, a larger share of the night than usual.",
+        "Longest stretch without waking: 3h 10m, a smaller share of the night than usual.",
+        "Longest stretch without waking: 3h 10m, about the usual share of the night.",
+        "12m passed between being put down and falling asleep.",
+        "Most wake-ups were close together, with 3 between 02:00 and 03:37.",
+        "2 of the 4 wake-ups had movement outside the bed nearby.",
+        "Room temperature ranged from 19°C to 21°C.",
+        "Room temperature held near 20°C.",
+        "The camera watched about 69% of the sleep window.",
+        "About 69% of the window was watched; 25m of sleep went unobserved.",
+        "What is usual for this child is still being worked out.",
+        "No clear sleep was measured overnight.",
+        "These times were entered by hand, not measured.",
+        "The times entered were 21:10 asleep and 07:00 up.",
+        "The bed was noted as empty for this night.",
+        "Time asleep so far is 4h 35m.",
+        "So far, no wake-ups have been counted.",
+        "There has been one wake-up so far.",
+        "2 wake-ups have been counted so far.",
+        "3 wake-ups have been counted so far.",
+        "25 wake-ups have been counted so far.",
+        "The longest run of sleep so far has lasted 2h 10m."
+      ]
+    },
+    "fahrenheit": {
+      "headline": "Steady, with some waking or stirring.",
+      "observations": [
+        "Room temperature ranged from 67°F to 71°F.",
+        "Room temperature ranged from 67°F to 69°F."
+      ]
+    },
+    "blurb": {
+      "stretch_settle": {
+        "plain": [
+          "The longest stretch was 3h 10m, and settling took 12m."
+        ],
+        "durationShown": [
+          "The longest stretch was 3h 10m, and settling took 12m."
+        ]
+      },
+      "stretch_settle_more": {
+        "plain": [
+          "The longest stretch was 3h 10m, a larger share than usual; settling took 12m."
+        ],
+        "durationShown": [
+          "The longest stretch was 3h 10m, a larger share than usual; settling took 12m."
+        ]
+      },
+      "stretch_settle_less": {
+        "plain": [
+          "The longest stretch was 3h 10m, a smaller share than usual; settling took 12m."
+        ],
+        "durationShown": [
+          "The longest stretch was 3h 10m, a smaller share than usual; settling took 12m."
+        ]
+      },
+      "stretch_settle_about_the_same": {
+        "plain": [
+          "A 3h 10m stretch was about the usual share of the night; settling took 12m."
+        ],
+        "durationShown": [
+          "A 3h 10m stretch was about the usual share of the night; settling took 12m."
+        ]
+      },
+      "usual_more": {
+        "plain": [
+          "Asleep for 10h 0m, more than the usual 10h 40m.",
+          "3 wake-ups were counted overnight."
+        ],
+        "durationShown": [
+          "Sleep ran longer than the usual 10h 40m.",
+          "3 wake-ups were counted overnight."
+        ]
+      },
+      "usual_less": {
+        "plain": [
+          "Asleep for 10h 0m, less than the usual 10h 40m.",
+          "3 wake-ups were counted overnight."
+        ],
+        "durationShown": [
+          "Sleep ran shorter than the usual 10h 40m.",
+          "3 wake-ups were counted overnight."
+        ]
+      },
+      "usual_about_the_same": {
+        "plain": [
+          "Asleep for 10h 0m, about the usual 10h 40m.",
+          "3 wake-ups were counted overnight."
+        ],
+        "durationShown": [
+          "Time asleep was about the usual 10h 40m.",
+          "3 wake-ups were counted overnight."
+        ]
+      },
+      "total_and_wakes": {
+        "plain": [
+          "A total of 10h 0m asleep.",
+          "One wake-up was counted overnight.",
+          "No wake-ups were counted overnight."
+        ],
+        "durationShown": [
+          "One wake-up was counted overnight.",
+          "No wake-ups were counted overnight."
+        ]
+      },
+      "stretch_alone": {
+        "plain": [
+          "Longest stretch without waking: 3h 10m."
+        ],
+        "durationShown": [
+          "Longest stretch without waking: 3h 10m."
+        ]
+      },
+      "settle_alone": {
+        "plain": [
+          "12m passed between being put down and falling asleep."
+        ],
+        "durationShown": [
+          "12m passed between being put down and falling asleep."
+        ]
+      }
+    }
+  },
+  "child-b|2026-07-02": {
+    "headlines": {
+      "settled": "Steady through most of the night.",
+      "typical": "A mostly even night overall.",
+      "mixed": "Some measures steady, some not.",
+      "unsettled": "Lots of waking or stirring overnight.",
+      "neutral_last_night": "A look at what was measured.",
+      "neutral_so_far": "Sleep so far tonight, as measured.",
+      "a_class_from_next_year": "A look at what was measured."
+    },
+    "celsius": {
+      "headline": "A mostly even night overall.",
+      "observations": [
+        "A total of 7h 35m asleep.",
+        "Asleep for 10h 0m, more than the usual 10h 40m.",
+        "Asleep for 10h 0m, less than the usual 10h 40m.",
+        "Asleep for 10h 0m, about the usual 10h 40m.",
+        "No wake-ups were counted overnight.",
+        "One wake-up was counted overnight.",
+        "2 wake-ups were counted overnight.",
+        "3 wake-ups were counted overnight.",
+        "25 wake-ups were counted overnight.",
+        "The count of wake-ups was 4, above the usual 3.",
+        "The count of wake-ups was 4, below the usual 3.",
+        "The count of wake-ups was 4, in line with the usual 3.",
+        "The longest unbroken stretch was 3h 10m.",
+        "The longest run of sleep lasted 3h 10m, a bigger part of the night than usual.",
+        "The longest run of sleep lasted 3h 10m, a smaller part of the night than usual.",
+        "The longest run of sleep lasted 3h 10m, about the usual part of the night.",
+        "12m passed between being put down and falling asleep.",
+        "3 wake-ups fell in the window from 02:00 to 03:37.",
+        "2 of the 4 wake-ups had movement outside the bed nearby.",
+        "The room stayed between 19°C and 21°C.",
+        "The room measured about 20°C overnight.",
+        "Only about 69% of the sleep window was watched.",
+        "Watched for about 69% of the window, with 25m of sleep time unobserved.",
+        "There are not yet enough recent nights to say what is usual.",
+        "No sleep was detected for this night.",
+        "The times for this night were entered by hand.",
+        "Asleep from 21:10 to 07:00.",
+        "This night was marked as having no one in the bed.",
+        "A total of 4h 35m asleep so far.",
+        "So far, no wake-ups have been counted.",
+        "There has been one wake-up so far.",
+        "2 wake-ups have been counted so far.",
+        "3 wake-ups have been counted so far.",
+        "25 wake-ups have been counted so far.",
+        "The longest run of sleep so far has lasted 2h 10m."
+      ]
+    },
+    "fahrenheit": {
+      "headline": "A mostly even night overall.",
+      "observations": [
+        "The room stayed between 67°F and 71°F.",
+        "The room stayed between 67°F and 69°F."
+      ]
+    },
+    "blurb": {
+      "stretch_settle": {
+        "plain": [
+          "The longest stretch was 3h 10m, and settling took 12m."
+        ],
+        "durationShown": [
+          "The longest stretch was 3h 10m, and settling took 12m."
+        ]
+      },
+      "stretch_settle_more": {
+        "plain": [
+          "The longest stretch was 3h 10m, a larger share than usual; settling took 12m."
+        ],
+        "durationShown": [
+          "The longest stretch was 3h 10m, a larger share than usual; settling took 12m."
+        ]
+      },
+      "stretch_settle_less": {
+        "plain": [
+          "The longest stretch was 3h 10m, a smaller share than usual; settling took 12m."
+        ],
+        "durationShown": [
+          "The longest stretch was 3h 10m, a smaller share than usual; settling took 12m."
+        ]
+      },
+      "stretch_settle_about_the_same": {
+        "plain": [
+          "A 3h 10m stretch was about the usual share of the night; settling took 12m."
+        ],
+        "durationShown": [
+          "A 3h 10m stretch was about the usual share of the night; settling took 12m."
+        ]
+      },
+      "usual_more": {
+        "plain": [
+          "Asleep for 10h 0m, more than the usual 10h 40m.",
+          "3 wake-ups were counted overnight."
+        ],
+        "durationShown": [
+          "Sleep ran longer than the usual 10h 40m.",
+          "3 wake-ups were counted overnight."
+        ]
+      },
+      "usual_less": {
+        "plain": [
+          "Asleep for 10h 0m, less than the usual 10h 40m.",
+          "3 wake-ups were counted overnight."
+        ],
+        "durationShown": [
+          "Sleep ran shorter than the usual 10h 40m.",
+          "3 wake-ups were counted overnight."
+        ]
+      },
+      "usual_about_the_same": {
+        "plain": [
+          "Asleep for 10h 0m, about the usual 10h 40m.",
+          "3 wake-ups were counted overnight."
+        ],
+        "durationShown": [
+          "Time asleep was about the usual 10h 40m.",
+          "3 wake-ups were counted overnight."
+        ]
+      },
+      "total_and_wakes": {
+        "plain": [
+          "A total of 10h 0m asleep.",
+          "One wake-up was counted overnight.",
+          "No wake-ups were counted overnight."
+        ],
+        "durationShown": [
+          "One wake-up was counted overnight.",
+          "No wake-ups were counted overnight."
+        ]
+      },
+      "stretch_alone": {
+        "plain": [
+          "The longest unbroken stretch was 3h 10m."
+        ],
+        "durationShown": [
+          "The longest unbroken stretch was 3h 10m."
+        ]
+      },
+      "settle_alone": {
+        "plain": [
+          "12m passed between being put down and falling asleep."
+        ],
+        "durationShown": [
+          "12m passed between being put down and falling asleep."
+        ]
+      }
+    }
+  },
+  "child-c|2027-01-15": {
+    "headlines": {
+      "settled": "A settled night overall.",
+      "typical": "A mostly even night overall.",
+      "mixed": "Some measures steady, some not.",
+      "unsettled": "Lots of waking or stirring overnight.",
+      "neutral_last_night": "What was measured overnight.",
+      "neutral_so_far": "Measured so far; the night goes on.",
+      "a_class_from_next_year": "What was measured overnight."
+    },
+    "celsius": {
+      "headline": "A mostly even night overall.",
+      "observations": [
+        "A total of 7h 35m asleep.",
+        "10h 0m asleep, longer than the usual 10h 40m.",
+        "10h 0m asleep, shorter than the usual 10h 40m.",
+        "10h 0m asleep, close to the usual 10h 40m.",
+        "No wake-ups were counted overnight.",
+        "One wake-up was counted overnight.",
+        "The night had 2 wake-ups.",
+        "The night had 3 wake-ups.",
+        "The night had 25 wake-ups.",
+        "The count of wake-ups was 4, above the usual 3.",
+        "The count of wake-ups was 4, below the usual 3.",
+        "The count of wake-ups was 4, in line with the usual 3.",
+        "Longest stretch without waking: 3h 10m.",
+        "Longest stretch without waking: 3h 10m, a larger share of the night than usual.",
+        "Longest stretch without waking: 3h 10m, a smaller share of the night than usual.",
+        "Longest stretch without waking: 3h 10m, about the usual share of the night.",
+        "Falling asleep took 12m after being put down.",
+        "3 of the wake-ups came between 02:00 and 03:37.",
+        "Around 2 of the 4 wake-ups, movement outside the bed was seen.",
+        "The room stayed between 19°C and 21°C.",
+        "The room measured about 20°C overnight.",
+        "Only about 69% of the sleep window was watched.",
+        "Watched for about 69% of the window, with 25m of sleep time unobserved.",
+        "Not enough recent nights yet to know what is usual.",
+        "No clear sleep was measured overnight.",
+        "The times for this night were entered by hand.",
+        "Sleep ran from 21:10 to 07:00.",
+        "No one was in the bed, as noted for this night.",
+        "Asleep for 4h 35m so far.",
+        "So far, no wake-ups have been counted.",
+        "There has been one wake-up so far.",
+        "So far there have been 2 wake-ups.",
+        "So far there have been 3 wake-ups.",
+        "So far there have been 25 wake-ups.",
+        "Longest stretch without waking so far: 2h 10m."
+      ]
+    },
+    "fahrenheit": {
+      "headline": "A mostly even night overall.",
+      "observations": [
+        "The room stayed between 67°F and 71°F.",
+        "The room stayed between 67°F and 69°F."
+      ]
+    },
+    "blurb": {
+      "stretch_settle": {
+        "plain": [
+          "The longest stretch was 3h 10m, and settling took 12m."
+        ],
+        "durationShown": [
+          "The longest stretch was 3h 10m, and settling took 12m."
+        ]
+      },
+      "stretch_settle_more": {
+        "plain": [
+          "The longest stretch was 3h 10m, a larger share than usual; settling took 12m."
+        ],
+        "durationShown": [
+          "The longest stretch was 3h 10m, a larger share than usual; settling took 12m."
+        ]
+      },
+      "stretch_settle_less": {
+        "plain": [
+          "The longest stretch was 3h 10m, a smaller share than usual; settling took 12m."
+        ],
+        "durationShown": [
+          "The longest stretch was 3h 10m, a smaller share than usual; settling took 12m."
+        ]
+      },
+      "stretch_settle_about_the_same": {
+        "plain": [
+          "A 3h 10m stretch was about the usual share of the night; settling took 12m."
+        ],
+        "durationShown": [
+          "A 3h 10m stretch was about the usual share of the night; settling took 12m."
+        ]
+      },
+      "usual_more": {
+        "plain": [
+          "10h 0m asleep, longer than the usual 10h 40m.",
+          "The night had 3 wake-ups."
+        ],
+        "durationShown": [
+          "Sleep ran longer than the usual 10h 40m.",
+          "The night had 3 wake-ups."
+        ]
+      },
+      "usual_less": {
+        "plain": [
+          "10h 0m asleep, shorter than the usual 10h 40m.",
+          "The night had 3 wake-ups."
+        ],
+        "durationShown": [
+          "Sleep ran shorter than the usual 10h 40m.",
+          "The night had 3 wake-ups."
+        ]
+      },
+      "usual_about_the_same": {
+        "plain": [
+          "10h 0m asleep, close to the usual 10h 40m.",
+          "The night had 3 wake-ups."
+        ],
+        "durationShown": [
+          "Time asleep was about the usual 10h 40m.",
+          "The night had 3 wake-ups."
+        ]
+      },
+      "total_and_wakes": {
+        "plain": [
+          "A total of 10h 0m asleep.",
+          "One wake-up was counted overnight.",
+          "No wake-ups were counted overnight."
+        ],
+        "durationShown": [
+          "One wake-up was counted overnight.",
+          "No wake-ups were counted overnight."
+        ]
+      },
+      "stretch_alone": {
+        "plain": [
+          "Longest stretch without waking: 3h 10m."
+        ],
+        "durationShown": [
+          "Longest stretch without waking: 3h 10m."
+        ]
+      },
+      "settle_alone": {
+        "plain": [
+          "Falling asleep took 12m after being put down."
+        ],
+        "durationShown": [
+          "Falling asleep took 12m after being put down."
+        ]
+      }
+    }
+  }
+}

@@ -58,9 +58,10 @@ const { generateSync } = await import('otplib');
 const DAY = 24 * 60 * 60 * 1000;
 const ADMIN_PW = 'admin-password-1';
 const CHOSEN = 'chosen-password-1';
+// The machine token stays exactly as it was (no code, #1282 phase 4e); the sentences carry their catalogue code.
 const INVALID = { error: 'invite_invalid' };
-const SLOWED = { error: 'Too many attempts - please wait a few minutes and try again.' };
-const WRONG_LOGIN = { error: 'Incorrect username or password' };
+const SLOWED = { error: 'Too many attempts - please wait a few minutes and try again.', code: 'RATE_LIMITED', key: 'auth.too_many_attempts' };
+const WRONG_LOGIN = { error: 'Incorrect username or password', code: 'auth.wrong_credentials' };
 
 let server;
 before(async () => { server = await mountRouterTrustingProxy('/api/auth', authRouter); });
@@ -724,7 +725,7 @@ describe('a password that is not valid text never reaches bcrypt', () => {
   const NOT_TEXT = ['\uD800abcdefgh', 'abcd\uDC00efgh', 'abcdefgh\uD800', 'abcdefgh\uDE00\uD83D'];
   // A well-formed pair (an emoji) is ordinary text and must keep working.
   const FINE = 'abcdefg😀';
-  const REFUSED = { error: 'That password contains characters that cannot be used' };
+  const REFUSED = { error: 'That password contains characters that cannot be used', code: 'auth.password_unusable' };
 
   test('★ /login answers exactly like a wrong password, counts it, and queues no bcrypt job', async () => {
     makeUser(db, { id: 'u-text', username: 'texttest', role: 'caregiver', password: 'text-password-1' });

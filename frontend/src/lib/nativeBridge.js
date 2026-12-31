@@ -68,7 +68,8 @@ function base64FromBlob(blob) {
 // devices. Same reason as saveTextFile: the Android WebView can't do a browser-style <a download>.
 // Returns true if the native app handled it, false in a browser so the caller can fall back to a
 // normal blob/anchor download (which does work outside the WebView).
-// `shareTitle` is the share sheet's heading on the fallback path; the default is the clip player's wording, so that caller is unchanged.
+// `shareTitle` is the share sheet's heading on the fallback path; the default is the English clip wording, for a caller that has no
+// translator. The clip player and the report pass their own, in the app's language (translations phase 8a, #1282).
 export async function saveBlobToDownloads(filename, blob, mimeType = 'application/octet-stream', shareTitle = 'Save or share clip') {
   if (!isNativeApp()) return false;
   const data = await base64FromBlob(blob);
@@ -107,7 +108,9 @@ export async function saveBlobToDownloads(filename, blob, mimeType = 'applicatio
 // Share plugins. Returns true if the native app handled it (so the caller does NOT also attempt a
 // web download that can't work here), false in a browser / when the plugins aren't present so the
 // caller can fall back to a normal blob download.
-export async function saveTextFile(filename, text) {
+// `dialogTitle` is the share sheet's heading; the default is the English wording, and a caller that knows the app's language passes its own
+// (translations phase 8a, #1282). saveTextDownload.js does not, so the CSV share title there stays English.
+export async function saveTextFile(filename, text, dialogTitle = 'Save or share diagnostics') {
   const Filesystem = window.Capacitor?.Plugins?.Filesystem;
   const Share = window.Capacitor?.Plugins?.Share;
   if (!isNativeApp() || !Filesystem || !Share) return false;
@@ -116,7 +119,7 @@ export async function saveTextFile(filename, text) {
     await Filesystem.writeFile({ path: filename, data: text, directory: 'CACHE', encoding: 'utf8' });
     const { uri } = await Filesystem.getUri({ path: filename, directory: 'CACHE' });
     try {
-      await Share.share({ title: filename, files: [uri], dialogTitle: 'Save or share diagnostics' });
+      await Share.share({ title: filename, files: [uri], dialogTitle });
     } catch (shareErr) {
       // User dismissed the share sheet (or a benign share error) — the file was still written and
       // offered, so treat it as handled rather than falling back to a download that can't work.
@@ -861,6 +864,22 @@ export async function setAutoPictureInPicture(enabled) {
   }
 }
 
+// The notification's title when several cameras are listened to. It is the ONE native notification text the WEB sends (the rest of the
+// notification and every permission prompt is worded by the native app, in the PHONE's language: phases 8b and 8c of #1282), so it
+// follows the APP's language. nativeBridge is not a component and cannot call useT(), so the language provider hands the word over with
+// setMultipleCamerasLabel (I18nContext.jsx) and takes it back on unmount.
+export const DEFAULT_MULTIPLE_CAMERAS_LABEL = 'Multiple Cameras';
+let multipleCamerasLabel = DEFAULT_MULTIPLE_CAMERAS_LABEL;
+
+// Never throws (the provider calls it from an effect and must not be able to blank the app), and ignores anything that is not a
+// non-empty string: a label that went missing must not become an empty notification title. When the label CHANGES while two or more
+// cameras are playing, the running notification is updated now rather than at the next camera change.
+export function setMultipleCamerasLabel(text) {
+  if (typeof text !== 'string' || text === '' || text === multipleCamerasLabel) return;
+  multipleCamerasLabel = text;
+  if (activeCameras.size >= 2) syncService();
+}
+
 async function syncService() {
   const p = plugin();
   if (!p) return;
@@ -871,7 +890,7 @@ async function syncService() {
       return;
     }
     const names = [...activeCameras.values()];
-    const label = names.length === 1 ? names[0] : 'Multiple Cameras';
+    const label = names.length === 1 ? names[0] : multipleCamerasLabel;
     // Calling start while the service is already running just updates the
     // notification text - it does not restart anything.
     await p.start({ label });

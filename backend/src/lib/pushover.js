@@ -1,5 +1,7 @@
 import db from '../db.js';
 import { logger } from './logger.js';
+import { errorText } from './errorCatalogue.js';
+import { detailOf } from './apiError.js';
 import { postWithTimeout, parseJson } from './httpNotify.js';
 
 // Pushover notifications (https://pushover.net) — a self-hosted-friendly alternative to Firebase/FCM.
@@ -43,8 +45,11 @@ export function pushoverEnabled() {
 // { ok: true } or { ok: false, error }. When a single target device is given (no comma), it's
 // validated too so a typo'd device name is caught here rather than silently dropping every alert; a
 // comma-separated list is left unvalidated (users/validate only checks one device at a time).
+// A refusal of ours names its catalogue entry (+ params) beside the English `error` (translations phase 4d); the service's own words carry none.
+const refuse = (key, params) => ({ ok: false, error: errorText(key, params), key, params });
+
 export async function validatePushover(appToken, userKey, device = '') {
-  if (!appToken || !userKey) return { ok: false, error: 'Both an application token and a user/group key are required.' };
+  if (!appToken || !userKey) return refuse('pushover.both_required');
   try {
     const params = { token: appToken, user: userKey };
     const dev = String(device || '').trim();
@@ -53,10 +58,11 @@ export async function validatePushover(appToken, userKey, device = '') {
     const res = await postWithTimeout(`${API}/users/validate.json`, { method: 'POST', body }, { label: 'pushover' });
     const data = parseJson(res.text);
     if (data.status === 1) return { ok: true };
-    const msg = Array.isArray(data.errors) && data.errors.length ? data.errors.join('; ') : 'Pushover rejected the token or user/group key.';
-    return { ok: false, error: msg };
+    // Pushover's own words (`errors`) are shown as they arrived; only our fallback has a catalogue entry.
+    if (Array.isArray(data.errors) && data.errors.length) return { ok: false, error: data.errors.join('; ') };
+    return refuse('pushover.token_rejected');
   } catch (e) {
-    return { ok: false, error: `Couldn't reach Pushover to validate: ${e.message}` };
+    return refuse('pushover.unreachable', { detail: detailOf(e) });
   }
 }
 

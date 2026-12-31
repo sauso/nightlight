@@ -1,4 +1,5 @@
 import { Component, Suspense, lazy } from 'react';
+import { useT } from './I18nContext.jsx';
 
 // #386: route-level code splitting. A screen wrapped by lazyPage() is fetched the first time its route is
 // visited instead of being part of the entry chunk.
@@ -54,17 +55,22 @@ class ChunkBoundary extends Component {
     if (!(error instanceof ChunkLoadError)) throw error;
     // Inline, inside the route's slot: NavBar and the live monitor stay on screen and usable, which a
     // blank page or the full-screen crash page would take away. role="alert" so it is announced.
-    return (
-      <main className="app-main">
-        <div className="empty-state" role="alert">
-          <p>Couldn’t load this screen. Check your connection, then reload the page.</p>
-          <button type="button" className="btn btn-secondary" onClick={() => window.location.reload()}>
-            Reload
-          </button>
-        </div>
-      </main>
-    );
+    return <ChunkFallback />;
   }
+}
+
+function ChunkFallback() {
+  const t = useT();
+  return (
+    <main className="app-main">
+      <div className="empty-state" role="alert">
+        <p>{t('lazyPage.loadFailed')}</p>
+        <button type="button" className="btn btn-secondary" onClick={() => window.location.reload()}>
+          {t('lazyPage.reload')}
+        </button>
+      </div>
+    </main>
+  );
 }
 
 export function lazyPage(factory) {
@@ -72,9 +78,10 @@ export function lazyPage(factory) {
     throw isChunkFetchFailure(e) ? new ChunkLoadError(e) : e;
   }));
   return function LazyPage(props) {
+    const t = useT();
     return (
       <ChunkBoundary>
-        <Suspense fallback={<main className="app-main"><div className="empty-state" role="status">Loading…</div></main>}>
+        <Suspense fallback={<main className="app-main"><div className="empty-state" role="status">{t('lazyPage.loading')}</div></main>}>
           <Inner {...props} />
         </Suspense>
       </ChunkBoundary>

@@ -1,4 +1,5 @@
 import { normalizeRequestPath } from '../lib/httpPath.js';
+import { sendError } from '../lib/apiError.js';
 
 // /live proxies straight through to the media server, which has no authorization model of its
 // own beyond requireAuth above this. A prior version of this proxy forwarded every method and
@@ -15,7 +16,8 @@ import { normalizeRequestPath } from '../lib/httpPath.js';
 // whepOnlyGuard, ...) strips it for every middleware in that chain, same reason requireAuth never
 // needed to know about the prefix) — so a real request looks like /<mediamtxPath>/whep, not
 // /live/<mediamtxPath>/whep.
-const REJECTED_MESSAGE = 'Unsupported request for this endpoint.';
+// The catalogue entry for the refusal (#1282 phase 4e); its English is the text this guard always sent.
+const REJECTED = 'http.unsupported_request';
 
 // This app's own guaranteed charset for the camera-path segment (see toPathName() in
 // lib/mediamtx.js: cam_<uuid-chars>, optionally -sub) — deliberately NOT a generic "anything but a
@@ -35,5 +37,5 @@ export function whepOnlyGuard(req, res, next) {
   if (method === 'POST' && WHEP_START.test(path)) return next();
   if (method === 'DELETE' && WHEP_SESSION.test(path)) return next();
 
-  return res.status(403).json({ error: REJECTED_MESSAGE });
+  return sendError(res, 403, REJECTED);
 }

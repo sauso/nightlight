@@ -5,6 +5,9 @@ import { getIceServersWithin } from '../lib/iceServers.js';
 import StreamUnavailableNotice from './StreamUnavailableNotice.jsx';
 import { useVideoFrameProgress } from '../lib/useVideoFrameProgress.js';
 import { useNowPlayingSession, NOW_PLAYING_ARTWORK } from '../lib/useNowPlaying.js';
+import { useT } from '../lib/I18nContext.jsx';
+import { tk } from '../lib/i18n.js';
+import { messageText, fromServer } from '../lib/i18nParts.jsx';
 
 // Re-exported for backwards compatibility with any importer that reached for it here; the
 // definition now lives with the shared media-session hook, since both players use it.
@@ -57,6 +60,7 @@ export default function WhepPlayer({
   frameTestId,
   onFrames,
 }) {
+  const t = useT(); // first hook (#1282, phase 2b-1)
   const videoRef = useRef(null);
   // Audio lives on its own <audio> element, separate from <video> - Chrome treats
   // background video very restrictively (it can throttle/pause it freely), but treats
@@ -68,6 +72,9 @@ export default function WhepPlayer({
   const pcRef = useRef(null);
   const everConnectedRef = useRef(false);
   const [state, setState] = useState('idle'); // idle | connecting | live | error
+  // The overlay's failure line, KEPT in state, so it is a message ({ key, params } for our own words, { text } for what a failed
+  // request or the browser said) and is turned into a sentence where it is drawn: a language that finishes loading while the
+  // overlay is up still reaches it (lib/i18nParts.jsx, messageText). '' = none, and the overlay then says "No signal".
   const [errorMsg, setErrorMsg] = useState('');
   const [needsGesture, setNeedsGesture] = useState(false);
   const [reconnectKey, setReconnectKey] = useState(0);
@@ -173,7 +180,7 @@ export default function WhepPlayer({
           firstConnectTimeoutId = setTimeout(() => {
             if (!cancelled && pc?.connectionState !== 'connected') {
               setState('error');
-              setErrorMsg('Connection timed out');
+              setErrorMsg({ key: tk('player.timedOut') });
               onFirstConnectFailed?.();
             }
           }, 2000);
@@ -233,7 +240,7 @@ export default function WhepPlayer({
             clearTimeout(disconnectedGraceTimeoutId);
             disconnectedGraceTimeoutId = null;
             setState('error');
-            setErrorMsg('Connection lost');
+            setErrorMsg({ key: tk('player.lost') });
             if (!everConnectedRef.current) onFirstConnectFailed?.();
           }
           if (pc.connectionState === 'disconnected' && !disconnectedGraceTimeoutId) {
@@ -247,7 +254,7 @@ export default function WhepPlayer({
               // blip, and will simply retry as WebRTC rather than abandoning it.
               if (pc.connectionState === 'disconnected') {
                 setState('error');
-                setErrorMsg('Connection lost');
+                setErrorMsg({ key: tk('player.lost') });
                 if (!everConnectedRef.current) onFirstConnectFailed?.();
               }
             }, 4000);
@@ -265,7 +272,9 @@ export default function WhepPlayer({
           },
           body: offer.sdp,
         });
-        if (!res.ok) throw new Error(`Camera stream unavailable (${res.status})`);
+        // `streamStatus` lets the catch below word this as our own phrase (with the HTTP status as {status}) instead of showing
+        // the Error's English message; the message itself stays for anything that logs it.
+        if (!res.ok) throw Object.assign(new Error(`Camera stream unavailable (${res.status})`), { streamStatus: res.status });
         // WHY the Location header is not used as it comes (#562). The cleanup below sends `DELETE <this
         // address>` with the person's full session token in `Authorization`. The header has passed through
         // everything between the browser and MediaMTX (the backend's keepUnderPrefix hook, its proxy
@@ -300,7 +309,11 @@ export default function WhepPlayer({
       } catch (err) {
         if (!cancelled) {
           setState('error');
-          setErrorMsg(err.message || 'Could not connect to camera');
+          setErrorMsg(
+            err.streamStatus != null
+              ? { key: tk('player.streamUnavailable'), params: { status: err.streamStatus } }
+              : fromServer(err.message) || { key: tk('player.couldNotConnect') },
+          );
           if (!everConnectedRef.current) onFirstConnectFailed?.();
         }
       }
@@ -348,9 +361,10 @@ export default function WhepPlayer({
             <StreamUnavailableNotice onRetry={() => setReconnectKey((k) => k + 1)} />
           ) : (
             <>
-              {state === 'connecting' && <span>Connecting…</span>}
-              {state === 'error' && <span>{errorMsg || 'No signal'}</span>}
-              {state === 'idle' && <span>Tap to view</span>}
+              {state === 'connecting' && <span>{t('player.connecting')}</span>}
+              {/* Every path into 'error' sets a message today; "No signal" is what the line said when there was none, kept so it still does. */}
+              {state === 'error' && <span>{messageText(t, errorMsg) || t('player.noSignal')}</span>}
+              {state === 'idle' && <span>{t('player.tapToView')}</span>}
             </>
           )}
         </div>

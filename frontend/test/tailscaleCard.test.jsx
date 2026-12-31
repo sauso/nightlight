@@ -170,6 +170,9 @@ test('a connected probe proves Tailscale only on the tailnet origin', async () =
 test('rename restores HTTPS Serve after changing the hostname', async () => {
   const view = card(ready);
   fireEvent.click(await screen.findByText('Advanced'));
+  // Let the card's effects run first: the one that copies the device's name into the box can still be pending when
+  // the box is found, and then overwrites what is typed, leaving Save disabled (#1304).
+  await act(async () => {});
   fireEvent.change(screen.getByRole('textbox', { name: 'Rename this device' }), { target: { value: 'second-device' } });
   await view.user.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2));

@@ -4,12 +4,13 @@ import { useLater } from '../lib/useLater.js';
 import AppHeader from '../components/AppHeader.jsx';
 import SwitchRow from '../components/SwitchRow.jsx';
 import SecretField from '../components/SecretField.jsx';
-import { hasUnsavedEdits, UNSAVED_TEST_HINT } from '../lib/unsavedEdits.js';
+import { hasUnsavedEdits } from '../lib/unsavedEdits.js';
 import UnsavedNotice from '../components/UnsavedNotice.jsx';
 import { loadDraft } from '../lib/formDraft.js';
 import { useDraftKey, useFormDraft } from '../lib/useFormDraft.js';
-
-const BACK = { to: '/settings/integrations/notifications', label: 'Notifications' };
+import { useT } from '../lib/I18nContext.jsx';
+import { tk } from '../lib/i18n.js';
+import { bold, boldParts, messageText } from '../lib/i18nParts.jsx';
 
 const INITIAL = { enabled: false, configured: false, server_url: 'https://ntfy.sh', topic: '', token_set: false, token_masked: '', username: '', password_set: false };
 
@@ -20,6 +21,9 @@ const INITIAL = { enabled: false, configured: false, server_url: 'https://ntfy.s
 const DRAFT_FIELDS = ['enabled', 'server_url', 'username'];
 
 export default function SettingsPushNtfy() {
+  const t = useT();
+  // Built here, not at module level: the label is words (#1282).
+  const BACK = { to: '/settings/integrations/notifications', label: t('push.backNotifications') };
   const draftKey = useDraftKey('push:ntfy');
   // Read once on mount: edits typed before a background reload, or before a visit to another screen.
   const [restoredDraft] = useState(() => loadDraft(draftKey, DRAFT_FIELDS));
@@ -75,7 +79,8 @@ export default function SettingsPushNtfy() {
 
   async function sendTest() {
     setBusy(true); setTestMsg(null); setError('');
-    try { await api.post('/ntfy/test'); setTestMsg({ ok: true, text: 'Test sent — check your ntfy subscription.' }); }
+    // Our own success line is a KEY resolved where it is drawn (a late language reaches it); a failure is the server's text as it came.
+    try { await api.post('/ntfy/test'); setTestMsg({ ok: true, key: tk('pushNtfy.testSent') }); }
     catch (err) { setTestMsg({ ok: false, text: err.message }); } finally { setBusy(false); }
   }
 
@@ -84,64 +89,62 @@ export default function SettingsPushNtfy() {
       <AppHeader title="ntfy" back={BACK} />
       <main className="app-main">
         {error && <div className="error-banner">{error}</div>}
-        {saved && <div className="saved-banner">Saved ✓</div>}
+        {saved && <div className="saved-banner">{t('push.saved')}</div>}
         {dirty && configLoaded && (
           <UnsavedNotice restored={restored} onDiscard={discardChanges}
-            note="The topic, access token and password are not kept if this page reloads; enter them again." />
+            note={t('pushNtfy.draftNotice')} />
         )}
         <div className="page-intro">
-              Sends alerts to an <strong>ntfy</strong> topic (ntfy.sh or your own server). Subscribe to the topic
-              in the ntfy app or a browser; snapshots are attached inline. On a public server, pick a long,
-              hard-to-guess topic name — anyone who knows it can read your alerts.
+          {boldParts(t('pushNtfy.intro', { ntfy: bold('ntfy') }))}
         </div>
         <form onSubmit={save}>
           <div className="card">
-            <h2 className="card-heading">Connection</h2>
-            <SwitchRow label="Enable ntfy notifications" checked={!!form.enabled} disabled={busy || !loaded}
+            <h2 className="card-heading">{t('push.connection')}</h2>
+            <SwitchRow label={t('pushNtfy.enable')} checked={!!form.enabled} disabled={busy || !loaded}
               onChange={(e) => setForm({ ...form, enabled: e.target.checked })} />
             <div className="field">
-              <label htmlFor="ntfy-server">Server URL</label>
+              <label htmlFor="ntfy-server">{t('push.serverUrl')}</label>
               <input id="ntfy-server" value={form.server_url || ''} onChange={(e) => setForm({ ...form, server_url: e.target.value })}
                 placeholder="https://ntfy.sh" autoCapitalize="none" autoCorrect="off" spellCheck={false} disabled={busy || !loaded} />
             </div>
             <div className="field">
-              <label htmlFor="ntfy-topic">Topic</label>
+              <label htmlFor="ntfy-topic">{t('pushNtfy.topic')}</label>
               <input id="ntfy-topic" value={form.topic || ''} onChange={(e) => setForm({ ...form, topic: e.target.value })}
                 placeholder="nightlight-alerts-x8k2" autoCapitalize="none" autoCorrect="off" spellCheck={false} disabled={busy || !loaded} />
             </div>
             <div className="field">
               <SecretField
                 id="ntfy-token"
-                label="Access token (optional)"
+                label={t('pushNtfy.accessToken')}
                 value={token}
                 onChange={(e) => setToken(e.target.value)}
                 isSet={form.token_set}
                 masked={form.token_masked}
                 placeholder="tk_…"
                 disabled={busy || !loaded}
-                hint="For a protected topic — or use username/password below instead."
+                hint={t('pushNtfy.tokenHint')}
               />
             </div>
             <div className="onvif-box__row">
               <div className="field">
-                <label htmlFor="ntfy-user">Username (optional)</label>
+                <label htmlFor="ntfy-user">{t('pushNtfy.username')}</label>
                 <input id="ntfy-user" value={form.username || ''} onChange={(e) => setForm({ ...form, username: e.target.value })} autoComplete="off" autoCapitalize="none" disabled={busy || !loaded} />
               </div>
               <div className="field" style={{ marginBottom: 0 }}>
-                <label htmlFor="ntfy-pass">Password (optional)</label>
+                <label htmlFor="ntfy-pass">{t('pushNtfy.password')}</label>
                 <input id="ntfy-pass" type="password" value={password} onChange={(e) => setPassword(e.target.value)}
-                  placeholder={form.password_set ? '•••••• (unchanged)' : ''} autoComplete="off" />
+                  placeholder={form.password_set ? t('pushNtfy.passwordUnchanged') : ''} autoComplete="off" />
               </div>
             </div>
           </div>
           <div className="form-actions">
-            <button className="btn btn-primary" type="submit" disabled={busy || !loaded}>{busy ? 'Working…' : 'Save changes'}</button>
+            <button className="btn btn-primary" type="submit" disabled={busy || !loaded}>{busy ? t('push.working') : t('push.saveChanges')}</button>
             <button className="btn btn-secondary" type="button" disabled={busy || !form.configured || dirty}
-              aria-describedby={dirty ? 'ntfy-test-hint' : undefined} onClick={sendTest}>Send test with saved settings</button>
+              aria-describedby={dirty ? 'ntfy-test-hint' : undefined} onClick={sendTest}>{t('push.sendTest')}</button>
           </div>
-          {dirty && <div id="ntfy-test-hint" className="camera-tile__sub" style={{ marginTop: 8 }}>{UNSAVED_TEST_HINT}</div>}
+          {dirty && <div id="ntfy-test-hint" className="camera-tile__sub" style={{ marginTop: 8 }}>{t('push.unsavedTestHint')}</div>}
           {testMsg && (
-            <div className="camera-tile__sub" style={{ marginTop: 8, color: testMsg.ok ? 'var(--live)' : 'var(--offline)' }}>{testMsg.text}</div>
+            <div className="camera-tile__sub" style={{ marginTop: 8, color: testMsg.ok ? 'var(--live)' : 'var(--offline)' }}>{messageText(t, testMsg)}</div>
           )}
         </form>
       </main>

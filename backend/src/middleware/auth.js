@@ -4,6 +4,7 @@ import path from 'path';
 import crypto from 'crypto';
 import db from '../db.js';
 import { logger } from '../lib/logger.js';
+import { sendError } from '../lib/apiError.js';
 import { dataDirFrom, ensurePrivateDir, JWT_SECRET_FILE, present, privateDirOf, resolveSecretFile } from '../lib/dataPaths.js';
 
 const DATA_DIR = dataDirFrom();
@@ -324,8 +325,9 @@ export function tvAllowed(req) {
 
 // 403, not 401: the web app (and so the Android and TV app) treats ANY 401 as "signed out" (frontend lib/api.js), and a
 // TV that asks for something it may not have is still signed in. The code is what a screen keys on; the text is shown.
+// The code is its own catalogue entry (one text), so the answer stays `{ error, code }` exactly as before (#1282 phase 4e).
 function refuseTv(res) {
-  return res.status(403).json({ error: 'This TV sign-in can only show the live cameras.', code: TV_SESSION_RESTRICTED });
+  return sendError(res, 403, TV_SESSION_RESTRICTED);
 }
 
 // Is this request a TV session's? For the routes that answer a TV with a smaller shape (GET /api/cameras,
@@ -359,25 +361,32 @@ export function verifyToken(token, { purpose } = {}) {
   }
 }
 
+// The answers below (#1282 phase 4e): `auth.not_authenticated` when no token came at all, and ONE entry,
+// `auth.session_invalid`, for every token that came and does not authenticate (bad signature, expired, a media token on the
+// API, a session that is gone, past its lifetime, disabled or pending), the same entry routes/auth.js signInEnded sends.
+// One text was one answer, so one code: a code must not say which check failed.
+// ⚠️ A MISTYPED KEY HERE IS INVISIBLE TO A REQUEST. sendError throws for an unknown key, and inside the `try` below that
+// throw lands in the `catch`, which answers the identical 401 body. Only the static key scan in error-catalogue.test.js
+// (every key string in this file exists in the catalogue) can catch it; keep the keys literal so it can.
 export function requireAuth(req, res, next) {
   const header = req.headers.authorization || '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : null;
-  if (!token) return res.status(401).json({ error: 'Not authenticated' });
+  if (!token) return sendError(res, 401, 'auth.not_authenticated');
   try {
     const payload = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
     // A media-scoped token (see routes/auth.js /media-token) is a video/image-only capability meant
     // to ride in URL query params — it must NEVER authenticate a full API request, even though it
     // names a live session. This is what confines a leaked media URL to media, not account access.
-    if (payload.purpose === 'media') return res.status(401).json({ error: 'Invalid or expired session' });
+    if (payload.purpose === 'media') return sendError(res, 401, 'auth.session_invalid');
     const sess = liveSession(payload.sid);
-    if (!sess) return res.status(401).json({ error: 'Invalid or expired session' });
+    if (!sess) return sendError(res, 401, 'auth.session_invalid');
     // ⚠️ The database's role overrides the token's (issue #261) — see liveSession. So does its kind (#1237).
     req.user = { ...payload, role: sess.role, kind: sess.kind };
     // #1237: after the session is found, so a dead TV token is the usual 401 and only a live one is told "not here".
     if (sess.kind === 'tv' && !tvAllowed(req)) return refuseTv(res);
     next();
   } catch {
-    return res.status(401).json({ error: 'Invalid or expired session' });
+    return sendError(res, 401, 'auth.session_invalid');
   }
 }
 
@@ -392,14 +401,15 @@ export function requireAuthQueryOrHeader(req, res, next) {
   const header = req.headers.authorization || '';
   const headerToken = header.startsWith('Bearer ') ? header.slice(7) : null;
   const token = headerToken || req.query.token;
-  if (!token) return res.status(401).json({ error: 'Not authenticated' });
+  // The same two entries as requireAuth, and its warning: a mistyped key inside the `try` is answered as the 401.
+  if (!token) return sendError(res, 401, 'auth.not_authenticated');
   try {
     const payload = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
     if (!headerToken && payload.purpose !== 'media') {
-      return res.status(401).json({ error: 'Invalid or expired session' });
+      return sendError(res, 401, 'auth.session_invalid');
     }
     const sess = liveSession(payload.sid);
-    if (!sess) return res.status(401).json({ error: 'Invalid or expired session' });
+    if (!sess) return sendError(res, 401, 'auth.session_invalid');
     // ⚠️ The database's role overrides the token's (issue #261) — see liveSession. So does its kind (#1237).
     req.user = { ...payload, role: sess.role, kind: sess.kind };
     // #1237: the same allowlist as requireAuth. This is what confines a TV's MEDIA token (?token=) to HLS: the
@@ -407,7 +417,7 @@ export function requireAuthQueryOrHeader(req, res, next) {
     if (sess.kind === 'tv' && !tvAllowed(req)) return refuseTv(res);
     next();
   } catch {
-    return res.status(401).json({ error: 'Invalid or expired session' });
+    return sendError(res, 401, 'auth.session_invalid');
   }
 }
 
@@ -441,7 +451,7 @@ export function isAdminRequest(req) {
 
 export function requireAdmin(req, res, next) {
   if (req.user?.role !== 'admin') {
-    return res.status(403).json({ error: 'Admin access required' });
+    return sendError(res, 403, 'auth.admin_required');
   }
   next();
 }

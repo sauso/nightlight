@@ -1,0 +1,47 @@
+{
+  "alert.camera.length_hours": "{hours} h",
+  "alert.camera.length_hours_minutes": "{hours} h {minutes} min",
+  "alert.camera.length_minutes": "{minutes} min",
+  "alert.camera.offline_body": {
+    "one": "No video from \"{camera}\" for {count}+ minute.",
+    "other": "No video from \"{camera}\" for {count}+ minutes."
+  },
+  "alert.camera.offline_title": "{camera} — offline",
+  "alert.camera.online_body": "\"{camera}\" is back online.",
+  "alert.camera.online_body_minutes": {
+    "one": "\"{camera}\" is back online after about {count} minute offline.",
+    "other": "\"{camera}\" is back online after about {count} minutes offline."
+  },
+  "alert.camera.online_title": "{camera} — back online",
+  "alert.camera.silence_body": "Alerts from \"{camera}\" have been silenced on and off for {length}. Camera history shows who set each silence.",
+  "alert.camera.silence_title": "Alerts silenced on {camera}",
+  "alert.common.link_title": "Open in Nightlight",
+  "alert.detect.motion_body": "Motion detected",
+  "alert.detect.motion_suffix": "motion",
+  "alert.detect.sound_body": "Sound detected",
+  "alert.detect.sound_suffix": "sound",
+  "alert.detect.title": "{camera} — {suffix}",
+  "alert.detect.unknown_body": "Alert",
+  "alert.detect.unknown_suffix": "alert",
+  "alert.sleep.caveat": "{line}. The night may have ended earlier than this.",
+  "alert.sleep.hidden_name": "A child",
+  "alert.sleep.hidden_name_title": "a child",
+  "alert.sleep.hours_minutes": "{hours}h{minutes}",
+  "alert.sleep.line_empty": "{name}: no one in the bed",
+  "alert.sleep.line_no_data": "{name}: no sleep data",
+  "alert.sleep.line_ok": {
+    "one": "{name}: asleep {duration}, {count} wake, up {time}",
+    "other": "{name}: asleep {duration}, {count} wakes, up {time}"
+  },
+  "alert.sleep.line_ok_no_wake_time": {
+    "one": "{name}: asleep {duration}, {count} wake",
+    "other": "{name}: asleep {duration}, {count} wakes"
+  },
+  "alert.sleep.title_multiple": "Sleep reports ready",
+  "alert.sleep.title_single": "Sleep report — {name}",
+  "alert.sleep.updated_title_multiple": "Sleep reports updated",
+  "alert.sleep.updated_title_single": "Sleep report updated — {name}",
+  "alert.test.gotify": "Test notification — Gotify is working.",
+  "alert.test.ntfy": "Test notification - ntfy is working.",
+  "alert.test.pushover": "Test notification — Pushover is working. 🌙"
+}

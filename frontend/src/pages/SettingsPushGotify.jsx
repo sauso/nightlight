@@ -4,12 +4,13 @@ import { useLater } from '../lib/useLater.js';
 import AppHeader from '../components/AppHeader.jsx';
 import SwitchRow from '../components/SwitchRow.jsx';
 import SecretField from '../components/SecretField.jsx';
-import { hasUnsavedEdits, UNSAVED_TEST_HINT } from '../lib/unsavedEdits.js';
+import { hasUnsavedEdits } from '../lib/unsavedEdits.js';
 import UnsavedNotice from '../components/UnsavedNotice.jsx';
 import { loadDraft } from '../lib/formDraft.js';
 import { useDraftKey, useFormDraft } from '../lib/useFormDraft.js';
-
-const BACK = { to: '/settings/integrations/notifications', label: 'Notifications' };
+import { useT } from '../lib/I18nContext.jsx';
+import { tk } from '../lib/i18n.js';
+import { bold, boldParts, messageText } from '../lib/i18nParts.jsx';
 
 const INITIAL = { enabled: false, configured: false, server_url: '', app_token_set: false, app_token_masked: '', priority: 5 };
 
@@ -18,6 +19,9 @@ const INITIAL = { enabled: false, configured: false, server_url: '', app_token_s
 const DRAFT_FIELDS = ['enabled', 'server_url', 'priority'];
 
 export default function SettingsPushGotify() {
+  const t = useT();
+  // Built here, not at module level: the label is words (#1282).
+  const BACK = { to: '/settings/integrations/notifications', label: t('push.backNotifications') };
   const draftKey = useDraftKey('push:gotify');
   // Read once on mount: edits typed before a background reload, or before a visit to another screen.
   const [restoredDraft] = useState(() => loadDraft(draftKey, DRAFT_FIELDS));
@@ -70,7 +74,9 @@ export default function SettingsPushGotify() {
 
   async function sendTest() {
     setBusy(true); setTestMsg(null); setError('');
-    try { await api.post('/gotify/test'); setTestMsg({ ok: true, text: 'Test sent — check Gotify.' }); }
+    // Our own success line is kept as a KEY (resolved where it is drawn, so a language that arrives late still reaches it);
+    // a failure is the server's text, shown as it came (phase 4 translates those).
+    try { await api.post('/gotify/test'); setTestMsg({ ok: true, key: tk('pushGotify.testSent') }); }
     catch (err) { setTestMsg({ ok: false, text: err.message }); } finally { setBusy(false); }
   }
 
@@ -79,23 +85,21 @@ export default function SettingsPushGotify() {
       <AppHeader title="Gotify" back={BACK} />
       <main className="app-main">
         {error && <div className="error-banner">{error}</div>}
-        {saved && <div className="saved-banner">Saved ✓</div>}
+        {saved && <div className="saved-banner">{t('push.saved')}</div>}
         {dirty && configLoaded && (
           <UnsavedNotice restored={restored} onDiscard={discardChanges}
-            note="The application token is not kept if this page reloads; enter it again." />
+            note={t('pushGotify.draftNotice')} />
         )}
         <div className="page-intro">
-              Sends alerts to your self-hosted <strong>Gotify</strong> server. In Gotify, create an
-              <strong> application</strong> and copy its token below. Text only (Gotify doesn't show images);
-              tapping an alert opens the camera.
+          {boldParts(t('pushGotify.intro', { gotify: bold('Gotify'), application: bold(t('pushGotify.introApplication')) }))}
         </div>
         <form onSubmit={save}>
           <div className="card">
-            <h2 className="card-heading">Connection</h2>
-            <SwitchRow label="Enable Gotify notifications" checked={!!form.enabled} disabled={busy || !loaded}
+            <h2 className="card-heading">{t('push.connection')}</h2>
+            <SwitchRow label={t('pushGotify.enable')} checked={!!form.enabled} disabled={busy || !loaded}
               onChange={(e) => setForm({ ...form, enabled: e.target.checked })} />
             <div className="field">
-              <label htmlFor="gotify-server">Server URL</label>
+              <label htmlFor="gotify-server">{t('push.serverUrl')}</label>
               {/* ⚠️ `disabled={busy || !loaded}` like every other control here, and it is not
                   cosmetic: the load handler replaces the WHOLE form object, so anything typed into a
                   field left editable during the fetch is thrown away the instant the response lands —
@@ -109,7 +113,7 @@ export default function SettingsPushGotify() {
             <div className="field">
               <SecretField
                 id="gotify-token"
-                label="Application token"
+                label={t('pushGotify.appToken')}
                 value={appToken}
                 onChange={(e) => setAppToken(e.target.value)}
                 isSet={form.app_token_set}
@@ -119,20 +123,20 @@ export default function SettingsPushGotify() {
               />
             </div>
             <div className="field" style={{ marginBottom: 0 }}>
-              <label htmlFor="gotify-priority">Priority (0–10)</label>
+              <label htmlFor="gotify-priority">{t('pushGotify.priority')}</label>
               <input id="gotify-priority" type="number" min="0" max="10" value={form.priority ?? 5} onChange={(e) => setForm({ ...form, priority: e.target.value })}
                 disabled={busy || !loaded} />
-              <div className="camera-tile__sub">Higher shows more prominently and can bypass quiet settings in the Gotify app.</div>
+              <div className="camera-tile__sub">{t('pushGotify.priorityHelp')}</div>
             </div>
           </div>
           <div className="form-actions">
-            <button className="btn btn-primary" type="submit" disabled={busy || !loaded}>{busy ? 'Working…' : 'Save changes'}</button>
+            <button className="btn btn-primary" type="submit" disabled={busy || !loaded}>{busy ? t('push.working') : t('push.saveChanges')}</button>
             <button className="btn btn-secondary" type="button" disabled={busy || !form.configured || dirty}
-              aria-describedby={dirty ? 'gotify-test-hint' : undefined} onClick={sendTest}>Send test with saved settings</button>
+              aria-describedby={dirty ? 'gotify-test-hint' : undefined} onClick={sendTest}>{t('push.sendTest')}</button>
           </div>
-          {dirty && <div id="gotify-test-hint" className="camera-tile__sub" style={{ marginTop: 8 }}>{UNSAVED_TEST_HINT}</div>}
+          {dirty && <div id="gotify-test-hint" className="camera-tile__sub" style={{ marginTop: 8 }}>{t('push.unsavedTestHint')}</div>}
           {testMsg && (
-            <div className="camera-tile__sub" style={{ marginTop: 8, color: testMsg.ok ? 'var(--live)' : 'var(--offline)' }}>{testMsg.text}</div>
+            <div className="camera-tile__sub" style={{ marginTop: 8, color: testMsg.ok ? 'var(--live)' : 'var(--offline)' }}>{messageText(t, testMsg)}</div>
           )}
         </form>
       </main>

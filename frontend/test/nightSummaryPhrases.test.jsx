@@ -21,34 +21,31 @@ import SleepScoreCard from '../src/components/SleepScoreCard.jsx';
 import SleepSummaryCard from '../src/components/SleepSummaryCard.jsx';
 import { api } from '../src/lib/api.js';
 import {
-  HEADLINE_PHRASES, OBSERVATION_PHRASES, BLURB_PHRASES, PARAM_FORMATTERS, PHRASE_SELECTORS, variantIndex, nightSummaryText, nightBlurbText, headlineText,
+  SHAPE, PARAM_FORMATTERS, PHRASE_SELECTORS, variantIndex, nightSummaryText, nightBlurbText, headlineText,
 } from '../src/lib/nightSummaryPhrases.js';
+import { ENGLISH, createTranslator } from '../src/lib/i18n.js';
+import { flatVariants } from './helpers/summaryWords.js';
+import { isBanned } from './helpers/voiceMatch.js';
+import VOICE_EN from './voice/en.json';
 import { HEADLINE_KEYS, OBSERVATION_PARAMS, DIRECTIONS } from '../../backend/src/lib/nightSummaryKeys.js';
 
 afterEach(() => vi.restoreAllMocks());
 
-// Every (kind, key, group, variant) of the library, flat.
-const ALL = [];
-for (const [key, entry] of Object.entries(HEADLINE_PHRASES)) {
-  for (const [group, variants] of Object.entries(entry.groups)) variants.forEach((text, i) => ALL.push({ kind: 'headline', key, group, i, text }));
-}
-for (const [key, entry] of Object.entries(OBSERVATION_PHRASES)) {
-  for (const [group, variants] of Object.entries(entry.groups)) variants.forEach((text, i) => ALL.push({ kind: 'observation', key, group, i, text }));
-}
-for (const [key, variants] of Object.entries(BLURB_PHRASES)) {
-  variants.forEach((text, i) => ALL.push({ kind: 'blurb', key, group: 'all', i, text }));
-}
+// Every (kind, key, group, variant) of the library's ENGLISH words, flat. The words live in en.json since translations phase 6 and
+// are reached through the library's shape table (test/helpers/summaryWords.js); a plural group's variants are listed per plural
+// category ("count.one", "count.other"), so each category is held to the same 2-to-4 rule as any other group.
+const ALL = flatVariants(ENGLISH).map((e) => ({ kind: e.kind, key: e.key, group: e.category ? `${e.group}.${e.category}` : e.group, i: e.i, text: e.text }));
+const english = (kind, key, group = 'all') => ENGLISH[kind === 'headline' ? `summary.headline.${key}` : `summary.${key}.${group}`];
 const label = (p) => `${p.kind} ${p.key}/${p.group}[${p.i}]: "${p.text}"`;
 
-// Words the summary must never use. Whole words, any case. "should" and "because" are advice and cause; "ideal", "safe",
-// "healthy", "badly" and "poor" are verdicts; "parent", "mum" and "dad" name a person the camera cannot tell from anyone
-// else; "REM", "deep sleep" and "light sleep" are sleep stages the app does not measure; "crib" and "cot" are not the
-// app's word for the bed.
-const BANNED = ['ideal', 'safe', 'healthy', 'badly', 'poor', 'because', 'parent', 'mum', 'dad', 'deep sleep', 'REM', 'light sleep', 'should', 'crib', 'cot',
-  // Pronouns: the project never guesses one for a child, and "them"/"their" would also read as about a person (owner
-  // rule; found by review of PR #1063 in the one variant that said "3 of them").
-  'he', 'she', 'they', 'them', 'their', 'his', 'her', 'him', 'hers'];
-const bannedRe = (word) => new RegExp(`(^|[^\\p{L}])${word.replace(/ /g, '\\s+')}($|[^\\p{L}])`, 'iu');
+// Words the summary must never use, in English: the list moved UNCHANGED to test/voice/en.json in phase 6, beside the other
+// languages' lists, and the shared voice rules for every language are in nightSummaryVoice.test.jsx. Whole words, any case.
+// "should" and "because" are advice and cause; "ideal", "safe", "healthy", "badly" and "poor" are verdicts; "parent", "mum" and
+// "dad" name a person the camera cannot tell from anyone else; "REM", "deep sleep" and "light sleep" are sleep stages the app
+// does not measure; "crib" and "cot" are not the app's word for the bed. The pronouns: the project never guesses one for a
+// child, and "them"/"their" would also read as about a person (owner rule; found by review of PR #1063 in the one variant
+// that said "3 of them"). The English-only rules below (the "night timeline" ban, the "so far" rules) stay in this file.
+const BANNED = VOICE_EN.banned;
 
 describe('the guardrails, over every variant of every key', () => {
   test('precondition: the library is not empty, and every key has 2 to 4 variants in every group', () => {
@@ -60,11 +57,11 @@ describe('the guardrails, over every variant of every key', () => {
 
   test('no banned term, no exclamation mark, no "night timeline", no emoji, under 120 characters', () => {
     // Precondition: the matcher can fail (it is not vacuous).
-    expect(bannedRe('should').test('You should rest')).toBe(true);
-    expect(bannedRe('cot').test('A scotch')).toBe(false);
-    expect(bannedRe('REM').test('the rem phase')).toBe(true);
+    expect(isBanned('You should rest', 'should')).toBe(true);
+    expect(isBanned('A scotch', 'cot')).toBe(false);
+    expect(isBanned('the rem phase', 'REM')).toBe(true);
     for (const p of ALL) {
-      for (const word of BANNED) expect([label(p), word, bannedRe(word).test(p.text)]).toEqual([label(p), word, false]);
+      for (const word of BANNED) expect([label(p), word, isBanned(p.text, word)]).toEqual([label(p), word, false]);
       expect([label(p), p.text.includes('!')]).toEqual([label(p), false]);
       expect([label(p), /night\s+timeline/i.test(p.text)]).toEqual([label(p), false]);
       expect([label(p), /\p{Extended_Pictographic}/u.test(p.text)]).toEqual([label(p), false]);
@@ -92,8 +89,8 @@ describe('the guardrails, over every variant of every key', () => {
   });
 
   test('the library and the server\'s table list exactly the same keys (a key added on one side only fails here)', () => {
-    expect(Object.keys(HEADLINE_PHRASES).sort()).toEqual([...HEADLINE_KEYS].sort());
-    expect(Object.keys(OBSERVATION_PHRASES).sort()).toEqual(Object.keys(OBSERVATION_PARAMS).sort());
+    expect(Object.keys(SHAPE.headline).sort()).toEqual([...HEADLINE_KEYS].sort());
+    expect(Object.keys(SHAPE.observation).sort()).toEqual(Object.keys(OBSERVATION_PARAMS).sort());
   });
 
   test('every param the server can send (but direction, which picks a group) has a formatter, and no formatter is for a param nobody sends', () => {
@@ -102,15 +99,15 @@ describe('the guardrails, over every variant of every key', () => {
   });
 
   test('a key with a direction param has the three direction groups, and every group of a selector is one it can pick', () => {
-    const possible = { direction: DIRECTIONS, count: ['zero', 'one', 'other'], temperature: ['range', 'single'], unwatched: ['with_unwatched', 'without_unwatched'] };
+    const possible = { direction: DIRECTIONS, count: ['none', 'count'], temperature: ['range', 'single'], unwatched: ['with_unwatched', 'without_unwatched'] };
     expect(Object.keys(PHRASE_SELECTORS).sort()).toEqual(Object.keys(possible).sort());
-    for (const [key, entry] of Object.entries(OBSERVATION_PHRASES)) {
+    for (const [key, entry] of Object.entries(SHAPE.observation)) {
       const hasDirection = OBSERVATION_PARAMS[key].includes('direction');
       expect([key, entry.by === 'direction']).toEqual([key, hasDirection]);
-      const groups = Object.keys(entry.groups).sort();
+      const groups = [...entry.groups].sort();
       expect([key, groups]).toEqual([key, entry.by ? [...possible[entry.by]].sort() : ['all']]);
     }
-    for (const entry of Object.values(HEADLINE_PHRASES)) expect(Object.keys(entry.groups)).toEqual(['all']);
+    for (const entry of Object.values(SHAPE.headline)) expect(entry.groups).toEqual(['all']);
   });
 });
 
@@ -126,7 +123,7 @@ describe('choosing a variant', () => {
   test('changing the seed can change the pick, and so can the key (so two lines on one night do not all take the same slot)', () => {
     const bySeed = new Set(Array.from({ length: 40 }, (_, d) => variantIndex(`child-a|2026-03-${String(d + 1).padStart(2, '0')}`, 'total_sleep', 4)));
     expect(bySeed.size).toBe(4);
-    const byKey = new Set(Object.keys(OBSERVATION_PHRASES).map((k) => variantIndex('child-a|2026-03-10', k, 3)));
+    const byKey = new Set(Object.keys(SHAPE.observation).map((k) => variantIndex('child-a|2026-03-10', k, 3)));
     expect(byKey.size).toBeGreaterThan(1);
   });
 
@@ -147,7 +144,7 @@ describe('choosing a variant', () => {
 
   test('a different night can read differently: across forty seeds the headline takes every one of its variants', () => {
     const texts = new Set(Array.from({ length: 40 }, (_, d) => headlineText({ headline: { key: 'typical' }, seed: `child-a|${d}` })));
-    expect(texts.size).toBe(HEADLINE_PHRASES.typical.groups.all.length);
+    expect(texts.size).toBe(english('headline', 'typical').length);
   });
 });
 
@@ -239,12 +236,12 @@ describe('what the library does with what the server sends', () => {
         { key: 'toString', params: {} }, // an inherited name is not a key
       ],
     }, {});
-    expect(HEADLINE_PHRASES.neutral_last_night.groups.all).toContain(t.headline);
+    expect(english('headline', 'neutral_last_night')).toContain(t.headline);
     expect(t.observations).toHaveLength(1);
     expect(t.observations[0]).toMatch(/8h 0m/);
     // Not summaries at all: nothing to show, and no throw. An object with no usable headline still gets the neutral line.
     for (const bad of [null, undefined, 'x', 3]) expect(nightSummaryText(bad, {})).toBe(null);
-    expect(HEADLINE_PHRASES.neutral_last_night.groups.all).toContain(nightSummaryText({ headline: null }, {}).headline);
+    expect(english('headline', 'neutral_last_night')).toContain(nightSummaryText({ headline: null }, {}).headline);
     expect(nightSummaryText({}, {}).observations).toEqual([]);
   });
 
@@ -274,6 +271,73 @@ describe('what the library does with what the server sends', () => {
   });
 });
 
+// Phase 6: the `count` selector and the plural pick. A stub French word file with ONE variant per category, so the sentence
+// itself says which group and category the library chose.
+describe('the wake-up count: its own group for none, the language\'s plural rule for the rest', () => {
+  const WORDS = {
+    'summary.wake_ups.none': ['NONE'],
+    'summary.wake_ups.count': { one: ['ONE {count}'], many: ['MANY {count}'], other: ['OTHER {count}'] },
+  };
+  const t = createTranslator(WORDS, { language: 'fr' });
+  const line = (count, opts = { t }) => nightSummaryText(
+    { headline: { key: 'typical' }, seed: 's', observations: [{ key: 'wake_ups', params: { count } }] }, opts).observations[0];
+
+  test('0 is the `none` sentence, never a plural form (the selector, not the language\'s rule, decides)', () => {
+    expect(PHRASE_SELECTORS.count({ count: 0 })).toBe('none');
+    expect(PHRASE_SELECTORS.count({ count: -0 })).toBe('none');
+    expect(PHRASE_SELECTORS.count({ count: 1 })).toBe('count');
+    expect(PHRASE_SELECTORS.count({ count: 7 })).toBe('count');
+    expect(line(0)).toBe('NONE');
+    // French reads 0 as `one` (0 and 1 are both singular there): the `none` group must win over that.
+    expect(new Intl.PluralRules('fr').select(0)).toBe('one');
+  });
+
+  test('1, 2 and a million pick the language\'s category: French one, other and many', () => {
+    expect(line(1)).toBe('ONE 1');
+    expect(line(2)).toBe('OTHER 2');
+    expect(line(25)).toBe('OTHER 25');
+    expect(line(1000000)).toBe('MANY 1000000');
+  });
+
+  test('a count that is not a whole number >= 1 still picks the `other` sentence in every language (the real number is still printed)', () => {
+    // French reads 1.5 as `one` and English reads -1 as `one`: without the stand-in count these would be the SINGULAR sentence.
+    expect(new Intl.PluralRules('fr').select(1.5)).toBe('one');
+    expect(new Intl.PluralRules('en').select(-1)).toBe('one');
+    expect(line(1.5)).toBe('OTHER 2');
+    expect(line(-1)).toBe('OTHER -1');
+    expect(line(0.5)).toBe('OTHER 1');
+    // English, with no translator: what the app printed before the move, for the same inputs.
+    expect(line(-1, {})).toMatch(/-1 wake-ups/);
+    expect(line(-1, {})).not.toMatch(/one wake-up/i);
+    expect(line(1.5, {})).toMatch(/2 wake-ups/);
+    // A count the formatter cannot read drops the line (unchanged), and so does a missing one.
+    expect(line(NaN)).toBeUndefined();
+    expect(line('3')).toBeUndefined();
+    expect(nightSummaryText({ headline: { key: 'typical' }, seed: 's', observations: [{ key: 'wake_ups', params: {} }] }, { t }).observations).toEqual([]);
+  });
+
+  test('a language with a rule of its own is asked for ITS category (a Polish-style stub: one, few, many, other)', () => {
+    const pl = createTranslator({
+      'summary.wake_ups.none': ['NONE'],
+      'summary.wake_ups.count': { one: ['ONE {count}'], few: ['FEW {count}'], many: ['MANY {count}'], other: ['OTHER {count}'] },
+    }, { language: 'pl' });
+    expect([1, 2, 5, 22, 25].map((n) => line(n, { t: pl }))).toEqual(['ONE 1', 'FEW 2', 'MANY 5', 'FEW 22', 'MANY 25']);
+  });
+
+  test('a language that lacks the key shows the English sentence for it (per key), never the key\'s name', () => {
+    const none = createTranslator({}, { language: 'fr' });
+    expect(line(3, { t: none })).toMatch(/\b3 wake-ups\b/);
+    expect(line(0, { t: none })).toMatch(/\bno wake-ups\b/i);
+    const sentenceOnly = nightSummaryText({ headline: { key: 'typical' }, seed: 's', observations: [{ key: 'wake_ups', params: { count: 3 } }] }, { t: none });
+    expect(JSON.stringify(sentenceOnly)).not.toContain('summary.');
+  });
+
+  test('a translator without a variants list (anything but the app\'s own) is ignored: English, no throw', () => {
+    expect(line(3, { t: (k) => k })).toMatch(/\b3 wake-ups\b/);
+    expect(line(3, { t: 'x' })).toMatch(/\b3 wake-ups\b/);
+  });
+});
+
 // The three "so far" keys a night still in progress carries (phase 4). The guardrails above already run over their
 // variants; these add what is specific to them: every variant says "so far", none compares with a usual or says the
 // night is over ("overnight"), and a count of 0 and 1 read right.
@@ -284,7 +348,7 @@ describe('the "so far" keys of a night in progress', () => {
     for (const key of SO_FAR) {
       expect(Object.hasOwn(OBSERVATION_PARAMS, key)).toBe(true);
       expect(OBSERVATION_PARAMS[key]).not.toContain('direction');
-      expect(Object.hasOwn(OBSERVATION_PHRASES, key)).toBe(true);
+      expect(Object.hasOwn(SHAPE.observation, key)).toBe(true);
     }
     expect(OBSERVATION_PARAMS.total_sleep_so_far).toEqual(['minutes']);
     expect(OBSERVATION_PARAMS.wake_ups_so_far).toEqual(['count']);
@@ -312,7 +376,7 @@ describe('the "so far" keys of a night in progress', () => {
   });
 
   test('every zero-count variant says the wake-ups are COUNTED (a wake-up in progress is not counted yet, so "no wake-ups" alone could contradict "awake since")', () => {
-    const zero = OBSERVATION_PHRASES.wake_ups_so_far.groups.zero;
+    const zero = english('observation', 'wake_ups_so_far', 'none');
     expect(zero.length).toBeGreaterThanOrEqual(2); // precondition: there are variants to check
     for (const text of zero) expect([text, /\bcounted\b/i.test(text)]).toEqual([text, true]);
     // And what a reader is actually shown, for many seeds.
@@ -418,8 +482,8 @@ describe('the blurb beside a heading that already shows the time asleep (duratio
   });
 
   test('no pronoun for the child in any sentence the blurb can make (guardrail twin of the library list)', () => {
-    for (const [key, variants] of Object.entries(BLURB_PHRASES)) {
-      for (const text of variants) expect([key, /\b(he|she|they|them|their|his|her|him|hers)\b/i.test(text)]).toEqual([key, false]);
+    for (const key of Object.keys(SHAPE.blurb)) {
+      for (const text of ENGLISH[`summary.blurb.${key}`]) expect([key, /\b(he|she|they|them|their|his|her|him|hers)\b/i.test(text)]).toEqual([key, false]);
     }
   });
 });

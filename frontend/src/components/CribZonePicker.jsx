@@ -2,6 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api.js';
 import Modal from './Modal.jsx';
 import ModalActions from './ModalActions.jsx';
+import { useT } from '../lib/I18nContext.jsx';
+import { createTranslator, ENGLISH, tk } from '../lib/i18n.js';
+import { messageText } from '../lib/i18nParts.jsx';
+
+// Words (#1282, phase 2b-2): `cribZone.*`. The picker's own words go through t(); what stays English: the example JSON in the paste
+// box's placeholder (data, not words), and Modal's own chrome (phase 2g). Nothing about the drawing, the grid, the pointer
+// handling or what is saved changed.
 
 // NAMING: the component and its CSS classes are still `Crib*`/`.crib__*`, and the column is still
 // `detect_zone`, but all user-facing wording is "bed" — the rename deliberately stopped short of
@@ -97,33 +104,38 @@ export const MAX_ZONE_TEXT = 100000;
 // is a floating-point hair over 1 (x + w = 1.0000000000000002) from being refused for a rounding error.
 const EDGE_EPS = 1e-6;
 
-const refuse = (reason) => ({ ok: false, reason });
+// A refusal is a KEY (+ params) for the picker, which keeps it in state and words it where it is drawn, so a language that arrives
+// after the paste was refused still reaches it. `reason` stays the English sentence, from the same en.json phrase (one source of
+// truth), for anything that reads it as text: the existing tests, and this function's own contract.
+const english = createTranslator(ENGLISH);
+const refuse = (key, params) => ({ ok: false, key, params, reason: english(key, params) });
 
-// Pasted text -> { ok: true, rects } (already snapped to the grid) or { ok: false, reason } in plain words.
+// Pasted text -> { ok: true, rects } (already snapped to the grid) or { ok: false, key, params, reason } in plain words.
 // Accepts the stored shape: a list of {x,y,w,h}, or one bare object (the legacy single-rect shape the
 // backend still reads, and rectsToCells still accepts). Extra keys are ignored, and are gone after the snap.
 export function parseZoneText(text) {
-  if (typeof text !== 'string' || text.length > MAX_ZONE_TEXT) return refuse('That text is too long to be a bed area.');
+  if (typeof text !== 'string' || text.length > MAX_ZONE_TEXT) return refuse(tk('cribZone.refuse.tooLong'));
   let parsed;
-  try { parsed = JSON.parse(text); } catch { return refuse('That does not look like a bed area. Paste the text exactly as Copy gave it.'); }
-  if (parsed === null || typeof parsed !== 'object') return refuse('That does not look like a bed area. Paste the text exactly as Copy gave it.');
+  try { parsed = JSON.parse(text); } catch { return refuse(tk('cribZone.refuse.notBedArea')); }
+  if (parsed === null || typeof parsed !== 'object') return refuse(tk('cribZone.refuse.notBedArea'));
 
   const list = Array.isArray(parsed) ? parsed : [parsed];
   // An empty list is "no zone", which the backend reads as the whole frame. Say so rather than apply it: the
   // Whole frame button is the deliberate way to get there, and it asks first.
-  if (list.length === 0) return refuse('An empty list would mean the whole frame. Use the Whole frame button instead.');
+  if (list.length === 0) return refuse(tk('cribZone.refuse.empty'));
   // One rect per cell is the most the picker can ever write, so more than that is not from here and would
   // only make the backend and the detector chew on a long list.
-  if (list.length > N) return refuse(`That has more than ${N} shapes, which is more than the grid can hold.`);
+  // `max`, not `count`: a `count` makes t() read the phrase as plural forms, and this is a fixed number (the grid's size).
+  if (list.length > N) return refuse(tk('cribZone.refuse.tooMany'), { max: N });
 
   for (const r of list) {
     // `1e999` parses to Infinity, which is typeof 'number'; isFinite is what catches it.
     if (!r || typeof r !== 'object' || !['x', 'y', 'w', 'h'].every((k) => typeof r[k] === 'number' && Number.isFinite(r[k]))) {
-      return refuse('Every shape needs numbers for x, y, w and h.');
+      return refuse(tk('cribZone.refuse.needNumbers'));
     }
-    if (r.w <= 0 || r.h <= 0) return refuse('Every shape needs a width and height above 0.');
+    if (r.w <= 0 || r.h <= 0) return refuse(tk('cribZone.refuse.needSize'));
     if ([r.x, r.y, r.w, r.h].some((v) => v < 0 || v > 1) || r.x + r.w > 1 + EDGE_EPS || r.y + r.h > 1 + EDGE_EPS) {
-      return refuse('Every shape must sit inside the frame, with numbers between 0 and 1.');
+      return refuse(tk('cribZone.refuse.outside'));
     }
   }
 
@@ -131,7 +143,7 @@ export function parseZoneText(text) {
   // never reach the backend's silent drop of any rect with w or h <= 0.02 (serializeZone): a grid rect is
   // at least one cell, 1/32 wide and 1/18 tall, both over that line.
   const rects = cellsToRects(rectsToCells(list));
-  if (rects.length === 0) return refuse('That area covers no squares of the grid.');
+  if (rects.length === 0) return refuse(tk('cribZone.refuse.noSquares'));
   return { ok: true, rects };
 }
 
@@ -140,11 +152,12 @@ export function parseZoneText(text) {
 // danger button is the other one. Same pattern as the caregiver Remove dialog. Escape and the overlay click
 // close it from Modal and mean Cancel.
 function ReplaceZoneConfirm({ title, message, confirmLabel, onCancel, onConfirm }) {
+  const t = useT();
   return (
     <Modal title={title} placement="top" onClose={onCancel}>
       <p style={{ marginTop: 0 }}>{message}</p>
       <ModalActions>
-        <button className="btn btn-secondary" type="button" data-autofocus onClick={onCancel}>Cancel</button>
+        <button className="btn btn-secondary" type="button" data-autofocus onClick={onCancel}>{t('cribZone.cancel')}</button>
         <button className="btn btn-danger" type="button" onClick={onConfirm}>{confirmLabel}</button>
       </ModalActions>
     </Modal>
@@ -152,6 +165,7 @@ function ReplaceZoneConfirm({ title, message, confirmLabel, onCancel, onConfirm 
 }
 
 export default function CribZonePicker({ cameraId, zone, onChange }) {
+  const t = useT(); // first hook
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
   const cellsRef = useRef(rectsToCells(zone));
@@ -164,6 +178,8 @@ export default function CribZonePicker({ cameraId, zone, onChange }) {
   const [confirm, setConfirm] = useState(null);
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteText, setPasteText] = useState('');
+  // Both are messages ({ key, params }), never finished sentences, and drawn with messageText: a language that finishes loading
+  // after the refusal or the "Copied." still reaches them.
   const [pasteError, setPasteError] = useState(''); // the Apply button's own failure, shown inside the modal
   const [copyNote, setCopyNote] = useState('');
   // True from a successful paste until the next stroke, so the hint asks for the one check nothing else does.
@@ -346,7 +362,7 @@ export default function CribZonePicker({ cameraId, zone, onChange }) {
 
   function applyPaste() {
     const res = parseZoneText(pasteText);
-    if (!res.ok) { setPasteError(res.reason); return; }
+    if (!res.ok) { setPasteError({ key: res.key, params: res.params }); return; }
     setPasteError('');
     // Replacing a painted zone asks first, like Whole frame. With nothing painted there is nothing to lose.
     if (count > 0) setConfirm({ kind: 'paste', rects: res.rects });
@@ -371,7 +387,7 @@ export default function CribZonePicker({ cameraId, zone, onChange }) {
     try {
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(zoneText);
-        setCopyNote('Copied.');
+        setCopyNote({ key: tk('cribZone.copied') });
         return;
       }
     } catch { /* denied or unavailable: fall through to the next way */ }
@@ -379,9 +395,9 @@ export default function CribZonePicker({ cameraId, zone, onChange }) {
       const box = copyBoxRef.current;
       box.focus();
       box.select();
-      if (document.execCommand('copy')) { setCopyNote('Copied.'); return; }
+      if (document.execCommand('copy')) { setCopyNote({ key: tk('cribZone.copied') }); return; }
     } catch { /* no execCommand either */ }
-    setCopyNote('Select the text and copy it yourself.');
+    setCopyNote({ key: tk('cribZone.copyYourself') });
   }
 
   function refresh() {
@@ -399,33 +415,34 @@ export default function CribZonePicker({ cameraId, zone, onChange }) {
         onPointerUp={onUp}
         onPointerCancel={onUp}
       >
-        <img className="crib__img" src={src} alt="Camera view" draggable="false"
+        <img className="crib__img" src={src} alt={t('cribZone.cameraView')} draggable="false"
           onLoad={() => { setImgState('ok'); draw(); }} onError={() => setImgState('error')} />
         <canvas ref={canvasRef} className="crib__canvas" hidden={imgState !== 'ok'} />
-        {imgState === 'loading' && <div className="crib__msg">Grabbing a frame…</div>}
+        {imgState === 'loading' && <div className="crib__msg">{t('cribZone.grabbing')}</div>}
         {imgState === 'error' && (
           <div className="crib__msg">
-            Couldn’t grab a frame. <button type="button" className="linkbtn" onClick={refresh}>Try again</button>
+            {t('cribZone.grabFailed')} <button type="button" className="linkbtn" onClick={refresh}>{t('cribZone.tryAgain')}</button>
           </div>
         )}
       </div>
       <div className="crib__row">
         <span className="camera-tile__sub">
+          {/* Whole sentences, the "pasted" variant a sentence of its own (not a prefix glued on): a language words each. */}
           {count
-            ? `${pasted ? 'Pasted zone applied. Check it covers the bed. ' : ''}Covering ${Math.round((count / N) * 100)}% of the view. Drag over painted squares to rub them out.`
-            : 'Drag across the squares covering the bed to paint the bed area. Drag back over them to rub out.'}
+            ? t(pasted ? tk('cribZone.hintPasted') : tk('cribZone.hintPainted'), { percent: Math.round((count / N) * 100) })
+            : t('cribZone.hintEmpty')}
         </span>
         <div className="crib__btns">
-          <button type="button" className="btn btn-secondary btn-sm" onClick={refresh}>Refresh frame</button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={openPaste}>Copy / paste zone</button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={clearAll} disabled={!count}>Whole frame</button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={refresh}>{t('cribZone.refreshFrame')}</button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={openPaste}>{t('cribZone.copyPasteZone')}</button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={clearAll} disabled={!count}>{t('cribZone.wholeFrame')}</button>
         </div>
       </div>
 
       {pasteOpen && (
-        <Modal title="Copy or paste the bed area" placement="top" error={pasteError} onClose={() => setPasteOpen(false)}>
+        <Modal title={t('cribZone.modalTitle')} placement="top" error={messageText(t, pasteError)} onClose={() => setPasteOpen(false)}>
           <div className="field">
-            <label htmlFor="zone-copy">This camera’s bed area</label>
+            <label htmlFor="zone-copy">{t('cribZone.thisBedArea')}</label>
             <textarea
               id="zone-copy"
               ref={copyBoxRef}
@@ -433,18 +450,18 @@ export default function CribZonePicker({ cameraId, zone, onChange }) {
               rows={4}
               readOnly
               spellCheck={false}
-              value={zoneText || '(whole frame, nothing painted)'}
+              value={zoneText || t('cribZone.nothingPainted')}
               // Selecting the lot on focus makes a manual copy one keystroke, which is the way out where the
               // clipboard is blocked.
               onFocus={(e) => e.target.select()}
             />
             <div className="crib__btns" style={{ marginTop: 8, alignItems: 'center' }}>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={copyZone} disabled={!count}>Copy</button>
-              {copyNote && <span className="camera-tile__sub" role="status">{copyNote}</span>}
+              <button type="button" className="btn btn-secondary btn-sm" onClick={copyZone} disabled={!count}>{t('cribZone.copy')}</button>
+              {copyNote && <span className="camera-tile__sub" role="status">{messageText(t, copyNote)}</span>}
             </div>
           </div>
           <div className="field">
-            <label htmlFor="zone-paste">Paste a bed area</label>
+            <label htmlFor="zone-paste">{t('cribZone.pasteLabel')}</label>
             <textarea
               id="zone-paste"
               className="crib__text"
@@ -456,23 +473,20 @@ export default function CribZonePicker({ cameraId, zone, onChange }) {
               onChange={(e) => { setPasteError(''); setPasteText(e.target.value); }}
             />
             <div className="camera-tile__sub" style={{ marginTop: 6 }}>
-              A bed area is a share of the picture, not a position on the bed. Pasted onto a camera with a different
-              view, it lands in the same place of a different picture, so check it over the live frame afterwards.
+              {t('cribZone.pasteNote')}
             </div>
           </div>
           <ModalActions>
-            <button className="btn btn-primary" type="button" onClick={applyPaste} disabled={!pasteText.trim()}>Apply</button>
+            <button className="btn btn-primary" type="button" onClick={applyPaste} disabled={!pasteText.trim()}>{t('cribZone.apply')}</button>
           </ModalActions>
         </Modal>
       )}
 
       {confirm && (
         <ReplaceZoneConfirm
-          title={confirm.kind === 'clear' ? 'Use the whole frame?' : 'Replace the bed area?'}
-          message={confirm.kind === 'clear'
-            ? 'The painted area will be cleared and the camera will watch the whole frame. This is saved straight away.'
-            : 'This replaces the painted area with the pasted one and saves straight away.'}
-          confirmLabel={confirm.kind === 'clear' ? 'Use whole frame' : 'Replace'}
+          title={confirm.kind === 'clear' ? t('cribZone.confirmClear.title') : t('cribZone.confirmPaste.title')}
+          message={confirm.kind === 'clear' ? t('cribZone.confirmClear.message') : t('cribZone.confirmPaste.message')}
+          confirmLabel={confirm.kind === 'clear' ? t('cribZone.confirmClear.action') : t('cribZone.confirmPaste.action')}
           onCancel={() => setConfirm(null)}
           onConfirm={() => (confirm.kind === 'clear' ? confirmClear() : commitPaste(confirm.rects))}
         />

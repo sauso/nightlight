@@ -8,6 +8,7 @@ import SetupStepShell from './SetupStepShell.jsx';
 import AvatarEditor from './AvatarEditor.jsx';
 import ChangeServerLink from './ChangeServerLink.jsx';
 import Logo from './Logo.jsx';
+import { useT } from '../lib/I18nContext.jsx';
 
 // What a brand-new installation shows before anyone has signed in (owner, 2026-11-06): first the welcome screen with the steps
 // of the setup guide, THEN the form that creates the first admin, in the same card and look as the guide's caregiver form.
@@ -17,8 +18,20 @@ import Logo from './Logo.jsx';
 // photo picked here is saved with PUT /auth/me right after the new admin is signed in. The photo is optional, so if that
 // second request fails the new admin is signed in and continues anyway; they can add it under Account (said on the screen).
 const BLANK = { first_name: '', last_name: '', username: '', password: '', photo: null };
+// The server's own minimum (routes/auth.js). It was a literal 8 in three places; one name now, and the number is passed to the
+// words as `count` so a language that says it differently for one or for many has the form to do it (a minimum of 1 reads
+// "1 character", not "1 characters").
+const MIN_PASSWORD = 8;
+// Our own "too short" message is held in `error` as this marker, not as a finished sentence, and turned into words where it is
+// shown (`shownError` below): a language that finishes loading after the message was set still reaches it. Text that came from
+// the server or the client is a plain string and is shown as it is.
+const TOO_SHORT = { short: true };
 
+// Words (#1282, translations phase 1b): every phrase goes through t(), in the language chosen for a signed-OUT visitor. The
+// server's own error text (err.message) and the client's (imageResize.js) stay English until phase 4 gives errors codes. The
+// name on the avatar (`fullName || 'You'`) only feeds aria-hidden initials, so it is left as it was.
 export default function FirstRun() {
+  const t = useT(); // first hook
   const { login, refresh } = useAuth();
   const navigate = useNavigate();
   const [stage, setStage] = useState('welcome'); // 'welcome' | 'account'
@@ -29,6 +42,7 @@ export default function FirstRun() {
   // vanished on the light page. Same navy strip as the guide, for as long as either screen is up.
   useSetupChrome();
 
+  const shownError = error?.short ? t('firstRun.passwordTooShort', { count: MIN_PASSWORD }) : error;
   const fullName = [form.first_name, form.last_name].map((part) => part.trim()).filter(Boolean).join(' ');
   const set = (field) => (event) => setForm((current) => ({ ...current, [field]: event.target.value }));
 
@@ -50,7 +64,7 @@ export default function FirstRun() {
     if (busy) return;
     // The field's `minLength` stops a short password in a browser, but the check is repeated here so it never depends on the
     // browser's form validation; the server's message is the same words (routes/auth.js).
-    if (form.password.length < 8) { setError('Password must be at least 8 characters'); return; }
+    if (form.password.length < MIN_PASSWORD) { setError(TOO_SHORT); return; }
     setBusy(true);
     setError('');
     try {
@@ -79,10 +93,10 @@ export default function FirstRun() {
 
   if (stage === 'welcome') {
     return (
-      <SetupStepShell step="welcome" primary={{ label: 'Get started', onClick: () => setStage('account') }}>
+      <SetupStepShell step="welcome" primary={{ label: t('firstRun.getStarted'), onClick: () => setStage('account') }}>
         <Logo size={72} className="setup-welcome-icon" />
-        <ul className="setup-checklist"><li>Add your child</li><li>Connect your camera</li><li>Test your monitor</li><li>Invite caregivers (optional)</li><li>Watch from anywhere (optional)</li></ul>
-        <p>First, you'll create your account. You can save your progress and finish later.</p>
+        <ul className="setup-checklist"><li>{t('firstRun.checklist.child')}</li><li>{t('firstRun.checklist.camera')}</li><li>{t('firstRun.checklist.monitor')}</li><li>{t('firstRun.checklist.caregivers')}</li><li>{t('firstRun.checklist.remote')}</li></ul>
+        <p>{t('firstRun.intro')}</p>
         <ChangeServerLink />
       </SetupStepShell>
     );
@@ -91,36 +105,36 @@ export default function FirstRun() {
   return (
     <SetupStepShell
       step="account"
-      error={error}
+      error={shownError}
       busy={busy}
       onBack={() => { setError(''); setStage('welcome'); }}
-      primary={{ label: busy ? 'Please wait…' : 'Create admin account', form: 'first-run-form' }}
+      primary={{ label: busy ? t('firstRun.pleaseWait') : t('firstRun.createAdmin'), form: 'first-run-form' }}
     >
       <form id="first-run-form" className="setup-caregivers" onSubmit={submit}>
         <div className="setup-caregivers__photo">
           <AvatarEditor name={fullName || 'You'} src={form.photo} size={64} onChange={pickPhoto} />
-          {form.photo && <button type="button" className="icon-btn" onClick={() => setForm((current) => ({ ...current, photo: null }))}>Remove</button>}
+          {form.photo && <button type="button" className="icon-btn" onClick={() => setForm((current) => ({ ...current, photo: null }))}>{t('firstRun.remove')}</button>}
         </div>
         <div className="onvif-box__row">
           <div className="field">
-            <label htmlFor="fr-first">First name</label>
+            <label htmlFor="fr-first">{t('firstRun.firstName')}</label>
             <input id="fr-first" value={form.first_name} onChange={set('first_name')} autoComplete="given-name" required disabled={busy} />
           </div>
           <div className="field">
-            <label htmlFor="fr-last">Last name</label>
+            <label htmlFor="fr-last">{t('firstRun.lastName')}</label>
             <input id="fr-last" value={form.last_name} onChange={set('last_name')} autoComplete="family-name" required disabled={busy} />
           </div>
         </div>
         <div className="field">
-          <label htmlFor="fr-username">Username</label>
+          <label htmlFor="fr-username">{t('firstRun.username')}</label>
           <input id="fr-username" value={form.username} onChange={set('username')} autoComplete="username" autoCapitalize="none" required disabled={busy} />
         </div>
         <div className="field">
-          <label htmlFor="fr-password">Password</label>
-          <input id="fr-password" type="password" minLength={8} value={form.password} onChange={set('password')} autoComplete="new-password" required disabled={busy} />
-          <div className="camera-tile__sub">At least 8 characters.</div>
+          <label htmlFor="fr-password">{t('firstRun.password')}</label>
+          <input id="fr-password" type="password" minLength={MIN_PASSWORD} value={form.password} onChange={set('password')} autoComplete="new-password" required disabled={busy} />
+          <div className="camera-tile__sub">{t('firstRun.passwordHelp', { count: MIN_PASSWORD })}</div>
         </div>
-        <p className="camera-tile__sub">A photo is optional. You can add or change it later under Account.</p>
+        <p className="camera-tile__sub">{t('firstRun.photoHelp')}</p>
       </form>
     </SetupStepShell>
   );

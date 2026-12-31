@@ -78,6 +78,10 @@ const picks = (childId) => ({
 function assertRefused(res, beforeOrders, children) {
   assert.equal(res.status, 409, `expected a refusal, got ${res.status} ${JSON.stringify(res.body)}`);
   assert.equal(res.body.reason, REASON);
+  // #1282 phase 4b: the sentence is translated by its code, and the names it holds travel as a param (once, for both places they appear).
+  assert.equal(res.body.code, 'camera.reorder_changes_sleep_camera');
+  assert.equal(typeof res.body.params.names, 'string');
+  assert.ok(res.body.params.names.length > 0 && res.body.error.includes(res.body.params.names), 'the English sentence names the same children');
   assert.deepEqual(res.body.children, children);
   assert.deepEqual(sortOrders(), beforeOrders, 'a refused reorder wrote some of its order');
 }
@@ -261,7 +265,7 @@ describe('an admin, and the input rules (#675)', () => {
       for (const body of [{ order: 'cam-1' }, { order: [1] }, {}]) {
         const res = await call(`${server.url}/api/cameras/reorder`, { method: 'PUT', token, body });
         assert.equal(res.status, 400, JSON.stringify(body));
-        assert.deepEqual(res.body, { error: 'order must be an array of camera ids' });
+        assert.deepEqual(res.body, { error: 'order must be an array of camera ids', code: 'camera.order_not_array' });
       }
     }
     assert.equal((await reorder(['cam-1'], null)).status, 401);

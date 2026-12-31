@@ -1,0 +1,18 @@
+[
+  {
+    "code": "en",
+    "name": "English",
+    "status": "complete",
+    "dir": "ltr",
+    "pdf": true,
+    "maintainer": "project"
+  },
+  {
+    "code": "fr",
+    "name": "Français",
+    "status": "partial",
+    "dir": "ltr",
+    "pdf": true,
+    "maintainer": "vomfive"
+  }
+]

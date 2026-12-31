@@ -35,6 +35,7 @@ Treat those live figures as provisional: a night in progress is judged only on w
 happened so far, so a bedtime can be revised later in the evening and the morning wake isn't
 looked for at all until the night is complete. The settled numbers are the ones on the card the
 following day.
+
 - **"Last night" is always the last night that has finished.** The saved summary for a night is
   written by the nightly update, which runs every 30 minutes, so for up to half an hour after the
   window closes (and for as long as that update is refused or skipped, for example for a night you
@@ -43,6 +44,28 @@ following day.
   saved summary exists they show that, so the card keeps agreeing with the morning notification.
   Reading the card never saves anything. If the night was not watched enough to score it reads "no
   data" rather than falling back to an older night.
+
+**Asleep waits for the bed to move, while a night is in progress.** A quiet empty room looks the same as a sleeping
+child, so the card reads **Not asleep yet** until the bed has moved in at least 3 separate minutes since the room went quiet. That is usually within a quarter of an hour, but a very still child can be shown as asleep late,
+sometimes by an hour or more (measured in one house). The finished night is not held back this way. A minute in which
+the whole picture changed at once, such as a light being switched, does not count as the bed moving, here or when
+Nightlight decides whether a put-down was real. Known limits: a real movement in that same minute is not counted either, and the live
+card can still be wrong if the bed zone sees movement while nobody is in it (a pet, a fan, a parent making the bed).
+
+**A long put-down after an empty hour starts the night.** Someone can visit the room, be recorded as putting your child
+to bed, and leave the bed empty. So if the bed has hardly moved for an hour (no more than 2 minutes with any movement,
+with the camera watching), and then moves in at least 10 of 15 minutes with a put-down recorded, nothing before that
+counts as sleep. This applies to bursts starting up to 2 hours after the sleep window opens. On the evening itself the
+earlier time can show until about 10 minutes into the put-down. Known limits: a child who lies completely still for an
+hour and is then resettled at length is given the later time, and a short, quiet put-down does not count. The numbers
+come from one house; correct a wrong night in the morning review.
+
+**A late visit does not set the wake time.** If someone comes in after the sleep window has closed, switches a light
+on and is recorded as "got out of bed", but the bed had last moved in a burst an hour or more earlier (no more than two
+hours before the window closed) and lay quiet since with no crying detected, the wake is where that movement ended. Inside the window a long
+quiet bed is read as a child sleeping still, and nothing changes. Known limits: with no light (broad daylight) the late
+time stands, and a child who sleeps completely still past the window and is lifted then is given the earlier time. The
+numbers come from one house; correct a wrong night in the morning review.
 
 ### In bed, then asleep
 
@@ -144,9 +167,10 @@ fixed fraction, not a setting, 0.5): an hour after bedtime the test can pass for
 the room reads as active from the moment the child settled, with no movement in the bed, the asleep
 stretch is empty and there is nothing for the test to find, and the live "Tonight" card used to say
 "No one in the bed" for a child who was in it. Until then the night reads as it otherwise would (awake
-from when the child settled, in that case). The cost: a bed that really is empty shows as awake or
-asleep on the live card for the first half of the window, then as empty; the night is
-decided in full when its window closes, and the nightly job, its report and the frame sweep only ever see closed nights. (The live wake watcher does read an open night's onset, to start watching for wakes; for a still child that onset is now there in the first half of the window, as it already was for every other night.)
+from when the child settled, in that case). Until then a bed that really is empty reads as not asleep yet, or as asleep once
+something has moved in it (see "Asleep waits for the bed to move" above); the night is decided in full when its window
+closes, and the nightly job, its report and the frame sweep only ever see closed nights. The live wake watcher still
+starts watching for wakes from the time the card is holding back.
 A closed night is judged exactly as before. The 0.5 is a judgment, checked against one house's
 stored nights: on 60 nights on each of two databases (two children) the child first stirred a median of
 about 104 minutes after the window opened and at the latest 190 and 257 minutes after it, so half the
@@ -1040,14 +1064,28 @@ while the report loads or if loading failed, and a child with no saved night has
 - **Paper size** follows your browser's language and region: US Letter for the United States, Canada, Mexico and
   the Philippines, A4 everywhere else. Other countries that use Letter get A4, which prints fine on Letter
   paper.
+- **Language.** The file is in the language the app is showing: its headings, sentences and the weekday and month
+  names. A French app makes a French PDF. The 12 or 24 hour clock stays your browser's own, as on screen, and the
+  paper size does not follow the language. A language whose letters the PDF's font cannot print gets an English PDF
+  instead, English all the way through (the month names too, even on a browser set to another language), and the
+  page says so under the button, beside the "Saved" message the phone app shows. That is a difference from the
+  rest of the app, which follows your language wherever it can: it is the font, not the setting. Which languages
+  are in which group is listed in [translating.md](translating.md#how-the-report-and-the-pdf-are-translated). The
+  French is a machine draft that no native reader has checked.
 - **Where it goes.** In a desktop or phone browser it is a normal download, so it lands where your browser puts
   downloads (or asks). In the Android app it is saved to the phone's Downloads folder, with the share sheet
   as the fallback. In the iOS app it opens the share sheet: choose **Save to Files**. An app older than this
   feature says to update it, because it cannot save files at all.
 - **Only Western European letters print.** The PDF uses the built-in Helvetica font, so a child's name (or a
   date, if your language writes numbers in other digits) in Thai, Arabic, Chinese, Japanese, Korean, Cyrillic,
-  Greek, an emoji and the like prints as `?`. The page on screen is not affected. Adding a full font would make
-  the file and the download much larger, so this is a known limit.
+  Greek, an emoji and the like prints as `?`, in every language: a name is printed as you typed it. The page on
+  screen is not affected. Adding a full font would make the file and the download much larger, so this is a
+  known limit, and it is also why a language that needs such letters gets an English PDF (see Language above).
+- **Longer languages still fit.** A sentence is wrapped to the page, a long heading is wrapped in its column, and
+  the footer sentence ("Generated ... Nightlight is not a safety device.") moves to its own line above the
+  rule when it would run into the page number: it is never cut. A "continued" line shortens the child's name
+  first when it is too long. This is tested with made-up languages up to four times as long as English, not with a
+  real German or Finnish PDF, so a language with very long words may still need a look.
 - **Not yet checked everywhere.** The file is tested by reading it back, not in every PDF viewer, and it has not
   yet been tried in the Android and iOS apps' own viewers.
 
@@ -1369,7 +1407,12 @@ app measured the night between your times.
 - Everything the score's known limits say about wake-ups applies here too: a parent's visit or a sound
   from another room can be counted as a wake-up.
 - The wording and the cut-offs have not been tuned beyond one house. Expect them to change.
-- The summary is in English only.
+- The weekly and monthly report, and its PDF, follow the app's language too (see [Download as PDF](#download-as-pdf)). The
+  report's French is a machine draft as well, and describes what was measured and never advises.
+- The summary's sentences follow the app's language (the headline, the lines under the score and the joined blurb on the sleep
+  page). The only language other than English is a French machine draft that no native reader has checked, so expect stiff
+  phrases. A language that lacks a sentence shows it in English. `°C`, `°F` and the percentage keep one shape in every
+  language (French would write `20 °C` and `50 %`). How a language is added: [translating.md](translating.md#how-the-night-summary-is-translated).
 
 ### For developers: the summary in the API
 

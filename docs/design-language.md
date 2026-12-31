@@ -802,7 +802,11 @@ figures and notes that apply to this score. The page's estimate line remains at 
 
 The words are descriptive only: what was measured and how it compares with this child's own recent nights, never a cause, advice,
 praise or blame, never a sleep stage, no emoji and no exclamation mark. The headline's class follows the score's parts, so a
-headline cannot contradict the score. See the voice rules at the top of `lib/nightSummaryPhrases.js`.
+headline cannot contradict the score. See the voice rules at the top of `lib/nightSummaryPhrases.js`. **The same rules apply in every
+language** (since translations phase 6 the sentences live in the word files as `summary.*`): no pronoun for the child, no advice, cause
+or verdict, no sleep stage, a headline under 40 characters, and a per-language list of banned words (`test/voice/<code>.json`) that a
+native reader signs. A language's longer sentence must still wrap rather than end in an ellipsis on the child's card. See
+[translating.md](translating.md#how-the-night-summary-is-translated).
 
 ### States without a score ring (`NightPendingRing.jsx`) and the review rows
 UI refresh PR H. Every state keeps the same words it had; what is new is the shape beside them.

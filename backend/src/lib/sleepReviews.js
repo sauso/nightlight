@@ -10,6 +10,7 @@ import {
 import { findQuickReversals, findAllLingeringBedMotion, LINGERING_WINDOW_MS } from './bedTransitionRules.js';
 import { correctedSpanFigures } from './correctedSpan.js';
 import { logger } from './logger.js';
+import { errorText } from './errorCatalogue.js';
 
 // What actually happened last night, as told by the person who was there.
 //
@@ -761,13 +762,16 @@ export function applyVerdicts(childId, nightDate, verdicts, reasons, shown = und
   const reasonEntries = Object.entries(reasons || {});
   if (entries.length === 0 && reasonEntries.length === 0) return { applied: 0, reasons_applied: 0 };
   const byId = new Map(transitionsFor(childId, nightDate, shown).map((t) => [String(t.id), t]));
+  // A refusal carries its catalogue key and params next to the English `error` (#1282 phase 4c), so the route can answer
+  // with a `code` and a French screen can say it in French. `error` stays the English sentence for any caller that only reads it.
+  const refuse = (key, id) => ({ error: errorText(key, { id: String(id) }), key, params: { id: String(id) } });
   for (const [id, verdict] of entries) {
-    if (!byId.has(String(id))) return { error: `Transition ${id} is not part of this night` };
-    if (verdict != null && !VERDICTS.includes(verdict)) return { error: `Not a valid verdict for transition ${id}` };
+    if (!byId.has(String(id))) return refuse('sleep.transition_not_in_night', id);
+    if (verdict != null && !VERDICTS.includes(verdict)) return refuse('sleep.verdict_invalid', id);
   }
   for (const [id, reason] of reasonEntries) {
-    if (!byId.has(String(id))) return { error: `Transition ${id} is not part of this night` };
-    if (reason != null && !WRONG_REASONS.includes(reason)) return { error: `Not a valid reason for transition ${id}` };
+    if (!byId.has(String(id))) return refuse('sleep.transition_not_in_night', id);
+    if (reason != null && !WRONG_REASONS.includes(reason)) return refuse('sleep.reason_invalid', id);
   }
   const given = verdicts || {};
   let applied = 0;

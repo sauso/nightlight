@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import QrCode from './QrCode.jsx';
 import { copyText } from '../lib/copyText.js';
 import { useHomeTime } from '../lib/useHomeTime.js';
+import { useT } from '../lib/I18nContext.jsx';
 
 // "Valid until <date and time>": a few words, in the home time zone like every other time in the app (lib/homeTime.js), with the
 // short zone name added only when this device is somewhere else.
@@ -29,6 +30,7 @@ function parseUtcText(text) {
 //
 // `onRevoke` (optional) adds a "Revoke invite" button. No confirmation: it is undone by making another invite.
 export default function InvitePanel({ token, expiresAt, firstName, onRevoke, onDone }) {
+  const t = useT();
   const { dateTime } = useHomeTime();
   const [copied, setCopied] = useState(null); // null | 'copied' | 'manual' (see lib/copyText.js)
   const [revoking, setRevoking] = useState(false);
@@ -41,8 +43,12 @@ export default function InvitePanel({ token, expiresAt, firstName, onRevoke, onD
 
   const link = `${window.location.origin}${window.location.pathname}#/invite/${token}`;
   const expiry = parseUtcText(expiresAt);
+  // The date and time keep their current formatting (home time zone via useHomeTime): date and time wording is phase 3, and the
+  // formatted value goes into the sentence as a {when} placeholder.
   const expiryText = expiry ? dateTime(expiry, EXPIRY_FORMAT) : '';
-  const who = firstName?.trim() || 'the person you are inviting';
+  // Two whole sentences (a name, or "the person you are inviting"), not one sentence with a swapped-in phrase: a language may
+  // need a different shape around a name than around a description.
+  const who = firstName?.trim();
 
   async function revoke() {
     setRevoking(true);
@@ -54,24 +60,24 @@ export default function InvitePanel({ token, expiresAt, firstName, onRevoke, onD
   }
 
   return (
-    <section className="card invite-panel" aria-label="Caregiver invite">
-      <h2 className="card-heading" ref={headingRef} tabIndex={-1} style={{ outline: 'none' }}>{firstName?.trim() ? `Invite for ${firstName.trim()}` : 'Invite ready'}</h2>
-      <QrCode value={link} label="Scan to open your invite" />
+    <section className="card invite-panel" aria-label={t('invitePanel.label')}>
+      <h2 className="card-heading" ref={headingRef} tabIndex={-1} style={{ outline: 'none' }}>{who ? t('invitePanel.headingNamed', { name: who }) : t('invitePanel.headingReady')}</h2>
+      <QrCode value={link} label={t('invitePanel.scan')} />
       <p className="invite-panel__link">{link}</p>
       <div className="tailscale-actions">
-        <button type="button" className="btn btn-secondary" onClick={async () => setCopied(await copyText(link))}>Copy link</button>
+        <button type="button" className="btn btn-secondary" onClick={async () => setCopied(await copyText(link))}>{t('invitePanel.copyLink')}</button>
       </div>
       {/* Always in the page (empty until there is something to say): a live region is announced when its text CHANGES, and one that
           appears together with its text is often missed. */}
       <p role="status" aria-live="polite" className="invite-panel__status">
-        {copied === 'copied' ? 'Copied' : copied === 'manual' ? 'Couldn’t copy. Select the link above and copy it by hand.' : ''}
+        {copied === 'copied' ? t('invitePanel.copied') : copied === 'manual' ? t('invitePanel.copyFailed') : ''}
       </p>
-      {expiryText && <p><strong>Valid until {expiryText}</strong></p>}
-      <p>This link uses the address you are using now ({window.location.host}). It only works where that address works, so on your home network if it is a home address.</p>
-      <p>Anyone with this link can set the password: send it only to {who}. It works once and expires in 7 days.</p>
+      {expiryText && <p><strong>{t('invitePanel.validUntil', { when: expiryText })}</strong></p>}
+      <p>{t('invitePanel.address', { host: window.location.host })}</p>
+      <p>{who ? t('invitePanel.sendOnlyTo', { name: who }) : t('invitePanel.sendOnlyToPerson')}</p>
       <div className="form-actions">
-        {onDone && <button type="button" className="btn btn-primary" onClick={onDone}>Done</button>}
-        {onRevoke && <button type="button" className="btn btn-secondary" onClick={revoke} disabled={revoking}>Revoke invite</button>}
+        {onDone && <button type="button" className="btn btn-primary" onClick={onDone}>{t('invitePanel.done')}</button>}
+        {onRevoke && <button type="button" className="btn btn-secondary" onClick={revoke} disabled={revoking}>{t('invitePanel.revoke')}</button>}
       </div>
     </section>
   );

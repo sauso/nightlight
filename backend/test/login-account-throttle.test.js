@@ -76,7 +76,7 @@ describe('POST /login: a guesser who changes address on every request is held to
     resetPasswordThrottles('u-c', 'carol');
     const wrapped = await login('carol', ['correct-horse-1']);
     assert.equal(wrapped.status, 401);
-    assert.deepEqual(wrapped.body, { error: WRONG });
+    assert.deepEqual(wrapped.body, { error: WRONG, code: 'auth.wrong_credentials' });
     assert.equal(wrapped.body.token, undefined);
     assert.equal(db.prepare('SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?').get('u-c').n, 0);
     const baseline = await login('alice', 'wrong');
@@ -95,7 +95,7 @@ describe('POST /login: a guesser who changes address on every request is held to
     resetPasswordThrottles('u-c', 'carol');
     const number = await login('carol', 12345678);
     assert.equal(number.status, 401);
-    assert.deepEqual(number.body, { error: WRONG });
+    assert.deepEqual(number.body, { error: WRONG, code: 'auth.wrong_credentials' });
     assert.equal(number.body.token, undefined);
     assert.equal(db.prepare('SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?').get('u-c').n, 0);
     for (let i = 0; i < FREE_FAILURES - 1; i += 1) assert.equal((await login('carol', 'wrong')).status, 401);
@@ -110,7 +110,7 @@ describe('POST /login: a guesser who changes address on every request is held to
     for (const password of [{}, null, true, undefined]) {
       const res = await login('alice', password);
       assert.equal(res.status, 401);
-      assert.deepEqual(res.body, { error: WRONG });
+      assert.deepEqual(res.body, { error: WRONG, code: 'auth.wrong_credentials' });
       assert.equal(res.body.token, undefined);
     }
   });
@@ -131,7 +131,7 @@ describe('POST /login: a guesser who changes address on every request is held to
       body: JSON.stringify({ username: 'alice', password: 'wrong-password' }),
     });
     assert.equal(res.status, 429);
-    assert.deepEqual(await res.json(), { error: SLOWED });
+    assert.deepEqual(await res.json(), { error: SLOWED, code: 'RATE_LIMITED', key: 'auth.too_many_attempts' });
     const wait = Number(res.headers.get('retry-after'));
     assert.ok(Number.isInteger(wait) && wait >= 1 && wait <= BASE_DELAY_MS / 1000, `Retry-After was ${wait}`);
   });

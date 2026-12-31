@@ -1,8 +1,9 @@
 import { logger } from './logger.js';
-import { sendToAll, pushEnabled, getPublicBaseUrl } from './push.js';
+import { sendToEach, pushEnabled, getPublicBaseUrl } from './push.js';
 import { pushoverEnabled, sendPushover } from './pushover.js';
 import { ntfyEnabled, sendNtfy } from './ntfy.js';
 import { gotifyEnabled, sendGotify } from './gotify.js';
+import { alertTranslator, householdTranslator } from './alertText.js';
 
 // Push notifications for a camera going offline (no frames for longer than the configured threshold)
 // and coming back. Same multi-provider fan-out as detectionAlert.js, minus the snapshot (an offline
@@ -31,13 +32,19 @@ function deepLink(cameraId) {
 // caregiver and the person who set the silence included. That is stated in docs/camera-controls.md and on the
 // settings card, not hidden. The offline/online callers pass none of the three and are unchanged: every
 // device, no tag.
-function fanOut(title, body, cameraId, type, { tag, adminsOnly = false, excludeUserId = null } = {}) {
+//
+// `compose` (#1282 phase 5) is `(t) => ({ title, body })`. The app's own push words it per device, in each person's
+// language (lib/push.js); Pushover, ntfy and Gotify, one shared destination each, get it once in the household
+// language. The narrowing above decides WHO; the language only decides the words.
+function fanOut(compose, cameraId, type, { tag, adminsOnly = false, excludeUserId = null } = {}) {
   const link = deepLink(cameraId);
   if (pushEnabled()) {
-    sendToAll(title, body, { cameraId, type }, null, { tag, adminsOnly, excludeUserId }).catch(() => {});
+    sendToEach(compose, { cameraId, type }, null, { tag, adminsOnly, excludeUserId }).catch(() => {});
   }
+  const ht = householdTranslator();
+  const { title, body } = compose(ht);
   if (pushoverEnabled()) {
-    sendPushover({ title, message: body, url: link, urlTitle: 'Open in Nightlight' })
+    sendPushover({ title, message: body, url: link, urlTitle: ht('alert.common.link_title') })
       .catch((e) => logger.error(`[pushover] ${type} alert failed for "${title}": ${e.message}`));
   }
   if (ntfyEnabled()) {
@@ -50,13 +57,18 @@ function fanOut(title, body, cameraId, type, { tag, adminsOnly = false, excludeU
   }
 }
 
+// The English translator: the default for formatSilenceLength, and what the server's own log lines are built with
+// (they are for whoever runs the server and stay English, plan review L7).
+const english = alertTranslator('en');
+
 // "45 min", "1 h", "2 h 5 min". A length of time, never a clock time: the notice goes to phones that may be
-// in another timezone from the house, and a duration means the same thing everywhere.
-export function formatSilenceLength(minutes) {
+// in another timezone from the house, and a duration means the same thing everywhere. `t` words it in a language
+// (the unit abbreviations are phrases, so a language may write them its own way); English by default.
+export function formatSilenceLength(minutes, t = english) {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
-  if (h === 0) return `${m} min`;
-  return m === 0 ? `${h} h` : `${h} h ${m} min`;
+  if (h === 0) return t('alert.camera.length_minutes', { minutes: m });
+  return m === 0 ? t('alert.camera.length_hours', { hours: h }) : t('alert.camera.length_hours_minutes', { hours: h, minutes: m });
 }
 
 // `minutes` is the silence's length, counted as lib/silences.js counts it: from the first silence's start to the
@@ -68,12 +80,22 @@ export function formatSilenceLength(minutes) {
 // default) and Gotify are third-party or shared services, and this repo keeps login names out of anything that can
 // leave the house (the same reason the snooze route and this log line carry none). Who set a silence is on the
 // camera's tile while it lasts and in Camera history (admin-only), which is where the notice points.
+// The phrases get only the camera's name and the length (#1282 phase 5), so no language can name the account: a
+// translation may use only the placeholders English uses (backend/test/alert-text.test.js), and English has none for it.
 export function notifyLongSilence(camera, minutes, actorUserId) {
+  const compose = (t) => {
+    // `t`, not English: the length's units are phrases. No test can tell the two apart today, because French writes
+    // them exactly as English does ("2 h 5 min"), so a mutant passing English here survives as an equivalent one
+    // (review round 1); it becomes observable once a language words the units differently.
+    const length = formatSilenceLength(minutes, t);
+    return {
+      title: t('alert.camera.silence_title', { camera: camera.name }),
+      body: t('alert.camera.silence_body', { camera: camera.name, length }),
+    };
+  };
   const length = formatSilenceLength(minutes);
-  const title = `Alerts silenced on ${camera.name}`;
-  const body = `Alerts from "${camera.name}" have been silenced on and off for ${length}. Camera history shows who set each silence.`;
   logger.warn(`[silence-alert] "${camera.name}": alerts silenced on and off for ${length}; notifying the admins`);
-  fanOut(title, body, camera.id, 'silence', {
+  fanOut(compose, camera.id, 'silence', {
     // One tag per camera: on the app's own push a later notice for the same camera replaces the earlier one.
     // `silence_` + a camera id (a UUID) is 44 bytes, inside APNs' 64-byte collapse-id limit (lib/push.js).
     tag: `silence_${camera.id}`,
@@ -82,19 +104,25 @@ export function notifyLongSilence(camera, minutes, actorUserId) {
   });
 }
 
+// The minutes are passed as `count`, which picks the plural form ("1+ minute", "2+ minutes"; French also has a `many`
+// form). The log line is the English text, as before.
 export function notifyCameraOffline(camera, minutes) {
-  const title = `${camera.name} — offline`;
-  const body = `No video from "${camera.name}" for ${minutes}+ minute${minutes === 1 ? '' : 's'}.`;
-  logger.warn(`[offline-alert] ${body}`);
-  fanOut(title, body, camera.id, 'offline');
+  const compose = (t) => ({
+    title: t('alert.camera.offline_title', { camera: camera.name }),
+    body: t('alert.camera.offline_body', { camera: camera.name, count: minutes }),
+  });
+  logger.warn(`[offline-alert] ${compose(english).body}`);
+  fanOut(compose, camera.id, 'offline');
 }
 
 export function notifyCameraRecovered(camera, offlineSinceTs) {
   const mins = offlineSinceTs ? Math.max(1, Math.round((Date.now() - offlineSinceTs) / 60000)) : null;
-  const title = `${camera.name} — back online`;
-  const body = mins
-    ? `"${camera.name}" is back online after about ${mins} minute${mins === 1 ? '' : 's'} offline.`
-    : `"${camera.name}" is back online.`;
-  logger.info(`[offline-alert] ${body}`);
-  fanOut(title, body, camera.id, 'online');
+  const compose = (t) => ({
+    title: t('alert.camera.online_title', { camera: camera.name }),
+    body: mins
+      ? t('alert.camera.online_body_minutes', { camera: camera.name, count: mins })
+      : t('alert.camera.online_body', { camera: camera.name }),
+  });
+  logger.info(`[offline-alert] ${compose(english).body}`);
+  fanOut(compose, camera.id, 'online');
 }

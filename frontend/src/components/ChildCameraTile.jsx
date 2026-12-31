@@ -1,5 +1,6 @@
 import { Settings, Video } from 'lucide-react';
 import { cameraState } from '../lib/cameraStatus.js';
+import { useT } from '../lib/I18nContext.jsx';
 
 // A child's camera on their page (UI refresh PR D, the approved design): a dark tile with a status chip and a "Watch live" button.
 // It is NOT a live picture. The page opens often and a stream per child per visit is the wrong cost; the live picture is one
@@ -27,10 +28,17 @@ import { cameraState } from '../lib/cameraStatus.js';
 // stored camera has both). The old badges appeared only when a feature was ON; an OFF feature is now said in words, as the owner
 // asked. Two cases say nothing: a camera object carrying neither field (an unknown state is not "off"), and a DISABLED camera
 // (nothing runs on it, so "Motion on" would be false; the chip already says "Disabled").
-function detectionLine(cam) {
+//
+// Words (#1282, phase 2c): the line is built from the Cameras page's own four phrases ("Motion on", "Sound off", ...: same words,
+// same meaning) joined by ONE phrase of ours, so a language can word each half and order the two. It was one English template with
+// "on" and "off" cut in, which no language could reorder.
+function detectionLine(cam, t) {
   if (cam.disabled) return null;
   if (cam.detect_motion_enabled === undefined && cam.detect_sound_enabled === undefined) return null;
-  return `Motion ${cam.detect_motion_enabled ? 'on' : 'off'} · Sound ${cam.detect_sound_enabled ? 'on' : 'off'}`;
+  return t('childTile.detection', {
+    motion: cam.detect_motion_enabled ? t('cameras.motionOn') : t('cameras.motionOff'),
+    sound: cam.detect_sound_enabled ? t('cameras.soundOn') : t('cameras.soundOff'),
+  });
 }
 
 // `onSettings` is passed only for an admin: camera settings are admin-only (the route is behind AdminProtected), and the old
@@ -38,17 +46,22 @@ function detectionLine(cam) {
 // tile does not take the admin's way into a camera's settings away; a caregiver sees no control that can only end in a redirect.
 export default function ChildCameraTile({ cam, onWatch, onSettings }) {
   // #1077, Codex plan review 2026-11-17: use the Cameras tab's status so an unknown check never claims Offline.
-  const { word, dot } = cameraState(cam);
-  const status = word === 'Disabled' ? 'disabled' : dot === 'live' ? 'online' : dot;
-  const detection = detectionLine(cam);
+  const t = useT();
+  const { word, dot } = cameraState(cam, t);
+  // The state is decided from the camera, never from the WORD: `word` is now in the person's language, so comparing it with
+  // 'Disabled' or 'Online' would stop matching the day a language is added. cameraState answers dot 'neutral' only for a disabled
+  // camera and dot 'live' only for an online one, so these two lines give the same classes as the word comparisons they replace.
+  const status = dot === 'neutral' ? 'disabled' : dot === 'live' ? 'online' : dot;
+  const detection = detectionLine(cam, t);
   return (
     <div className={`child-cam child-cam--${status}`}>
       <div className="child-cam__info">
         <span className="child-cam__chip">
           <span className="child-cam__dot" aria-hidden="true" />
           <span className="child-cam__name">{cam.name}</span>
-          {status === 'online' && <span className="child-cam__sr"> (online)</span>}
-          {word !== 'Online' && <span className="child-cam__state">· {word}</span>}
+          {/* The leading space is part of the visible-hidden text as it always was; the phrase itself carries none. */}
+          {status === 'online' && <span className="child-cam__sr">{' '}{t('childTile.srOnline')}</span>}
+          {status !== 'online' && <span className="child-cam__state">{t('childTile.state', { state: word })}</span>}
         </span>
         {detection && <span className="child-cam__detect">{detection}</span>}
       </div>
@@ -56,11 +69,12 @@ export default function ChildCameraTile({ cam, onWatch, onSettings }) {
           open a page that does not show this camera. The chip already says "Disabled". */}
       {status !== 'disabled' && (
         <button type="button" className="child-cam__watch" onClick={onWatch}>
-          <Video size={16} aria-hidden="true" /> Watch live
+          <Video size={16} aria-hidden="true" /> {t('childTile.watchLive')}
         </button>
       )}
       {onSettings && (
-        <button type="button" className="child-cam__settings" onClick={onSettings} aria-label={`Camera settings for ${cam.name}`}>
+        // `?? ''`: the translator leaves a literal {name} when the value is missing (a camera always has a name; this is the guard).
+        <button type="button" className="child-cam__settings" onClick={onSettings} aria-label={t('childTile.cameraSettingsFor', { name: cam.name ?? '' })}>
           <Settings size={18} aria-hidden="true" />
         </button>
       )}

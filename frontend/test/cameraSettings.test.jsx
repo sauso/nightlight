@@ -368,6 +368,20 @@ describe('★ an unreachable camera can still be saved', () => {
     expect(document.querySelector('.error-banner')).toBeNull();
   });
 
+  test('★ a real server answer (code + params.detail) shows the prefix ONCE: the form wraps the detail, not the whole sentence (#1282 phase 4b)', async () => {
+    // The server's message already begins "Couldn't reach the camera stream: ", and the form adds that sentence itself; before the answer carried
+    // `params.detail` the two were stacked. An older server (no params, the test above) still shows its whole message.
+    const err = new Error("Couldn't reach the camera stream: connection refused");
+    err.status = 422;
+    err.data = { needsConfirm: true, error: err.message, code: 'camera.stream_unreachable', params: { detail: 'connection refused' } };
+    putSpy = vi.spyOn(api, 'put').mockRejectedValue(err);
+    const { user } = mount();
+    await user.click(await screen.findByRole('button', { name: 'Save changes' }));
+
+    expect(await screen.findByText("Couldn't reach the camera stream: connection refused")).toBeTruthy();
+    expect(screen.queryByText(/stream: Couldn't reach the camera stream/)).toBeNull();
+  });
+
   test('★★ Save anyway re-sends the SAME payload with force, not a fresh one', async () => {
     // The retry has to carry everything the first attempt did. A force-retry that rebuilt a thinner
     // payload would be a save that quietly did less than the one the user was told had failed.

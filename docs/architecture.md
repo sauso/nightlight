@@ -294,7 +294,7 @@ surrogate, which a JSON body can carry as `\ud800`) never reaches the worker: bc
 fails slowly on one. `lib/passwordHash.js` answers a compare `false` (so `/login` and the confirmation routes
 answer and count it as a wrong password) and rejects a hash with a 400 `UnusablePasswordError`; the routes
 that set a password (`/setup`, `POST`/`PUT /users`, `/me/password`, `/invite/redeem`) check first and answer
-`400 { "error": "That password contains characters that cannot be used" }` before any other work. An emoji is
+`400 { "error": "That password contains characters that cannot be used", "code": "auth.password_unusable" }` before any other work. An emoji is
 a well-formed pair and is accepted as before. The TOTP replay check (`users.mfa_last_step`, nullable) is
 a single `UPDATE ... WHERE mfa_last_step IS NULL OR mfa_last_step < ?` whose row count is the verdict. The
 per-user MFA limiter sits beside the per-source ones in `routes/auth.js` and is keyed on a *verified* MFA
@@ -519,7 +519,7 @@ snapshot, clip, timelapse and recording routes sit behind `requireAuthQueryOrHea
 **Smaller answers.** For a TV, `GET /api/cameras` returns only `id`, `name`, `mediamtx_path`, `disabled` and `status`
 (`ready`, plus `unknown: true` when MediaMTX did not answer in time), built field by field: the caregiver shape also
 carries the camera's LAN address, bed zone, assigned child, MQTT readings and who muted it. `GET /api/about` returns
-only `stunServers`. `GET /api/settings` returns the caregiver's seven public fields.
+only `stunServers`. `GET /api/settings` returns the caregiver's public fields (eight since #1282 added `language`).
 
 **Revoking.** `DELETE /api/auth/sessions/:id` also deletes, in the same transaction, the sessions of the same account
 whose `paired_by_session` is that id (and their push registrations). A plain `POST /logout` does not: signing a phone
@@ -798,7 +798,9 @@ more than `correction_span_tolerance_minutes` drops the wake-up and longest-stre
 `summary_facts`, which older nights lack. `lib/nightSummaryKeys.js` (no imports) is the one table of headline keys and
 each observation's params; the phrase library `frontend/src/lib/nightSummaryPhrases.js` is tested against it, so a key
 added on one side only fails a test. The library picks a variant with `hash(seed + key)`, skips unknown keys and
-formats times with `lib/homeTime.js`; it is in the browser so retuned wording needs no server release.
+formats times with `lib/homeTime.js`; it is in the browser so retuned wording needs no server release. The words themselves are
+the `summary.*` phrases in the word files (lists of variants; the library keeps only the shape and the formatting), so a language
+is a file, not code: see "How the night summary is translated" in [translating.md](translating.md).
 `components/SleepScoreCard.jsx` is the sleep page's night card (ring, duration, a blurb from `nightBlurbText`, the
 "Why this score?" sheet and the review row; a card without a blurb when there is no `summary`),
 and `SleepSummaryCard.jsx` shows the headline on one line.
@@ -1203,6 +1205,53 @@ after 6 hours, and is removed by a successful save, an explicit discard, removin
 (an expired sign-in keeps it, so signing back in resumes). "Unsaved" is always derived (form versus last
 saved), never a flag set by `onChange`. Forms with an explicit Save show `components/UnsavedNotice.jsx`.
 The forms not yet covered are listed in `docs/design-language.md` (§6, Forms with a Save button).
+
+## Languages (#1282, groundwork only)
+
+`backend/src/lib/languages.js`, `frontend/src/lib/i18n.js` and `frontend/src/lib/I18nContext.jsx`: phases 0 to 1b of the
+translation work (`planning/translations-scope.md`). **Nothing on screen changes yet**: only English is listed, so the two
+pickers stay hidden and every screen shows English. What exists is the list of languages, the rule that reads a language
+value, two settings and the API fields that carry them, a provider that picks the language and loads its words, and
+`t()` on the navigation bar, the Settings menu and the screens before sign-in (sign-in, first-run, the invite page, "can't
+reach the server"). The guide for translators is [translating.md](translating.md).
+
+**The registry.** `backend/src/locales/languages.json` and `frontend/src/locales/languages.json`, one entry per language:
+`code`, `name` (in its own language), `status` (`complete` or `partial`), `dir` (`ltr` or `rtl`), `pdf` (boolean) and
+`maintainer`. Two copies because the image ships only `backend/src` and the built frontend, so neither side can read the
+other's. `backend/test/language-registry.test.js` fails unless they are deeply equal, every code is canonical and unique,
+English is listed and `complete`, and every listed language has `frontend/src/locales/<code>.json`. Phase 0 lists English
+only; French arrives with its word file.
+
+**The rule** (`knownLanguage`, the same in both files; `frontend/test/i18n.test.js` runs both copies on one table of
+inputs): a string only, trimmed, at most 64 characters, canonicalised with `Intl.getCanonicalLocales` (a malformed tag is
+unknown, never an error), then an exact registry match, then one subtag fewer at a time, so `fr-CA` finds `fr` and a
+listed `fr-CA` would win. It runs on every write (anything else is refused) and on every read (anything else falls
+through to the next step), so a column or a device can never make the app use a code it has no words for.
+
+| | A person's language (`users.language`) | The household language (`settings.language`) |
+|---|---|---|
+| Column | `TEXT`, nullable, no default | `TEXT NOT NULL DEFAULT 'en'` |
+| Default | `null`: not chosen, so the person follows the household | `en` |
+| Values | a registry code, or `null` | a registry code (it cannot be cleared) |
+| Written by | the person, `PUT /api/auth/me` `{ language }`: absent keeps it, `null` or `''` clears it, a code is stored as the registry's own spelling (`en-GB` stores `en`); anything else, a non-string included, is `400 { "error": "That language is not available", "code": "settings.language_unavailable" }` and nothing in the request is saved. No route sets another person's language | an admin, `PUT /api/settings` `{ language }`: absent keeps it, a code is stored as the registry's spelling; anything else (`null` and `''` too) is the same `400` and nothing is saved |
+| Read by | every user object (`/me`, `/login`, `/login/mfa`, the invite redeem, the Users list, a TV's `/me`) as `language`; `null` when unset **or not in the registry** | `GET /api/settings`, to anyone, signed in or not (it is in `PUBLIC_FIELDS`, for the signed-out screens), and the diagnostics bundle, as `language`; `en` when the stored value is not in the registry |
+
+The order the screens use (`resolveLanguage` in `lib/i18n.js`, read by the provider in `lib/I18nContext.jsx`): signed in, the person's language, then the
+household's, then English; signed out, this device's last choice (`localStorage` key `nightlight_language`, checked on
+every read), then the browser's languages in order, then the household's, then English. A language is never inferred from
+a timezone or a country. The server's `resolveLanguage` (person, household, English) is for the per-recipient alert text of
+a later phase; nothing calls it yet.
+
+**The word files.** `frontend/src/locales/<code>.json`, flat keys. English (`en.json`) is bundled;
+every other file is a lazy chunk from `import.meta.glob`, a map fixed at build time, and `loadMessages` looks a code up in
+it only after the registry has accepted it, so no path is ever built from input. A missing phrase, an empty one or a
+missing plural category falls back to English, and a key in no file shows as the key itself.
+
+**Upgrade and downgrade.** Additive: existing accounts get `NULL` (not chosen) and the household reads `en`, which is what
+every install already shows. An older build ignores both columns and an older client ignores both fields. Demo mode
+blocks `PUT /api/auth/me` (an unlisted mutation), and the demo reseed sets the household language back to `en`. Tests:
+`language-registry.test.js`, `language-setting.test.js` (the routes, hostile stored values, the migration) and
+`frontend/test/i18n.test.js`.
 
 ## CSP is enforced — keep it that way
 

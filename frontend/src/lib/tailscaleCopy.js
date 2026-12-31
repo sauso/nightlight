@@ -1,11 +1,19 @@
+import { createTranslator, tk, ENGLISH } from './i18n.js';
+
+// #1282 phase 2a. blockerCopy and videoTestMessage's words moved into locales/en.json; this file holds KEYS (tk), and
+// TailscaleCard looks them up with its own t() where they are drawn. Only TailscaleCard reads either, so nothing else changes.
+// errorMessage below is NOT moved: useTailscale.js keeps its result in state as a finished sentence and the hook's existing
+// tests assert that sentence, so it stays English until the hook stores a code instead (a later change; listed in docs/translating.md).
 export const blockerCopy = {
-  host_network: "Nightlight can't use Tailscale while it shares your server's network. Give the container its own address (bridge, ipvlan or macvlan), then come back.",
-  no_admin: "Create your admin account first. Tailscale can't be turned on until one exists.",
-  not_installed: "This version of Nightlight doesn't include Tailscale. Update to the latest version to use it.",
+  host_network: tk('tailscale.blocker.host_network'),
+  no_admin: tk('tailscale.blocker.no_admin'),
+  not_installed: tk('tailscale.blocker.not_installed'),
 };
 
-export function blockerMessage(code) {
-  return blockerCopy[code] || "Tailscale can't be turned on right now.";
+// The KEY of the sentence for a blocker code (an unknown code gets the generic one), for t(). Own properties only: a code is
+// server data, and 'constructor' must not find a prototype function.
+export function blockerKey(code) {
+  return Object.hasOwn(blockerCopy, code) ? blockerCopy[code] : tk('tailscale.blocker.default');
 }
 
 export function errorMessage(code, action) {
@@ -18,11 +26,14 @@ export function errorMessage(code, action) {
   return "Couldn't save that. Try again.";
 }
 
-export function videoTestMessage(result, onTailnetOrigin) {
+// `t` is the screen's translator. Without one the sentences are English: the unit test calls this with two arguments, and a
+// screen with no provider reads English the same way.
+const english = createTranslator(ENGLISH);
+export function videoTestMessage(result, onTailnetOrigin, t = english) {
   if (!result) return null;
   if (result.outcome === 'connected') return onTailnetOrigin
-    ? 'Low latency video works through Tailscale.'
-    : "This page isn't open through Tailscale, so this doesn't prove it works away from home. Open your secure address from your phone over Tailscale to check.";
-  if (result.outcome === 'unsupported') return "This browser can't make a Low latency connection.";
-  return "Couldn't connect. Tailscale is on, so check that this device is connected to Tailscale. Standard (HLS) video still works.";
+    ? t('tailscale.video.connected')
+    : t('tailscale.video.notViaTailscale');
+  if (result.outcome === 'unsupported') return t('tailscale.video.unsupported');
+  return t('tailscale.video.failed');
 }

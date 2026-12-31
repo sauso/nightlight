@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { isNativeApp } from '../lib/nativeBridge.js';
 import { useDemoStatus } from '../lib/demoStatus.js';
+import { useT } from '../lib/I18nContext.jsx';
+import { bold, boldParts } from '../lib/i18nParts.jsx';
 
 const DISMISS_KEY = 'nightlight_install_dismissed';
 
@@ -16,6 +18,7 @@ function isIOS() {
 }
 
 export default function InstallPrompt() {
+  const t = useT(); // first hook: the early returns below must not change which hooks run
   const demo = useDemoStatus();
   const [deferredEvent, setDeferredEvent] = useState(null);
   const [showIOSInstructions, setShowIOSInstructions] = useState(false);
@@ -73,15 +76,17 @@ export default function InstallPrompt() {
     <div className="install-banner">
       {deferredEvent ? (
         <>
-          <span>Install this app on your device for quick access, full-screen.</span>
-          <button className="install-banner__btn" onClick={handleInstallClick}>Install</button>
+          <span>{t('install.prompt')}</span>
+          <button className="install-banner__btn" onClick={handleInstallClick}>{t('install.install')}</button>
         </>
       ) : (
+        // The two bold names are values inside ONE sentence (boldParts): "Share" and "Add to Home Screen" are iOS's own labels, so
+        // each language writes them as its Safari does.
         <span>
-          Add to your Home Screen: tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>.
+          {boldParts(t('install.ios', { share: bold(t('install.iosShare')), add: bold(t('install.iosAdd')) }))}
         </span>
       )}
-      <button className="install-banner__close" onClick={dismiss} aria-label="Dismiss">✕</button>
+      <button className="install-banner__close" onClick={dismiss} aria-label={t('install.dismiss')}>✕</button>
     </div>
   );
 }

@@ -51,12 +51,41 @@ import AppHeader from './AppHeader.jsx';
 import SortableCameraTile from './SortableCameraTile.jsx';
 import LoadFailed from './LoadFailed.jsx';
 import { loadState } from '../lib/loadState.js';
+import { useT } from '../lib/I18nContext.jsx';
+
+// The drag announcements and instructions dnd-kit reads out (#381), as words (#1282, phase 2b-1; keys `live.drag*`). Pulled out
+// of the component so a test can call it with a camera id that is not on screen, which a real drag never produces.
+//
+// The grid hides disabled cameras, while the saved order includes them. Positions are spoken in the VISIBLE grid (#381), so a
+// camera beside the second tile is called second even if hidden cameras sit before it in the full order sent by handleDragEnd.
+// `t` is the translator of the render that built these, so they speak the language now showing. `?? ''`: an id that is not on
+// screen has no name, and t() leaves a placeholder whose value is missing as the literal `{name}`, which a screen reader would
+// read out (the template literal this replaced said "undefined"; neither is a real case, but a spoken `{name}` is the worse one).
+export function dragAnnouncements(t, visibleCameras) {
+  const cameraName = (id) => visibleCameras.find((cam) => cam.id === id)?.name ?? '';
+  const visiblePosition = (id) => visibleCameras.findIndex((cam) => cam.id === id) + 1;
+  const total = visibleCameras.length;
+  return {
+    announcements: {
+      onDragStart: ({ active }) => t('live.dragStart', { name: cameraName(active.id), position: visiblePosition(active.id), total }),
+      onDragOver: ({ active, over }) => over
+        ? t('live.dragMoved', { name: cameraName(active.id), position: visiblePosition(over.id), total })
+        : undefined,
+      onDragEnd: ({ active, over }) => over
+        ? t('live.dragMoved', { name: cameraName(active.id), position: visiblePosition(over.id), total })
+        : t('live.dragStopped', { name: cameraName(active.id) }),
+      onDragCancel: ({ active }) => t('live.dragCancelled', { name: cameraName(active.id) }),
+    },
+    screenReaderInstructions: { draggable: t('live.dragInstructions') },
+  };
+}
 
 // This component is mounted once for the entire logged-in session (see App.jsx) so that
 // switching to Settings/Children/Cameras/Account never tears down the WebRTC connections
 // or interrupts audio. When you're not on the Nursery tab it's pushed off-screen with CSS
 // (not display:none — that can pause media in some browsers) rather than unmounted.
 export default function LiveMonitor() {
+  const t = useT(); // first hook (#1282, phase 2b-1; keys `live.*`)
   const location = useLocation();
   const isActive = location.pathname === '/';
   const { kids, cameras, error, loaded, refresh } = useCameras();
@@ -123,24 +152,8 @@ export default function LiveMonitor() {
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
 
-  // The grid hides disabled cameras, while the saved order includes them. Speak positions in the
-  // visible grid (#381), so a camera beside the second tile is called second even if hidden cameras
-  // sit before it in the full order sent by handleDragEnd.
-  const cameraName = (id) => visibleCameras.find((cam) => cam.id === id)?.name;
-  const visiblePosition = (id) => visibleCameras.findIndex((cam) => cam.id === id) + 1;
-  const announcements = {
-    onDragStart: ({ active }) => `Picked up ${cameraName(active.id)}. Position ${visiblePosition(active.id)} of ${visibleCameras.length}.`,
-    onDragOver: ({ active, over }) => over
-      ? `Moved ${cameraName(active.id)} to position ${visiblePosition(over.id)} of ${visibleCameras.length}`
-      : undefined,
-    onDragEnd: ({ active, over }) => over
-      ? `Moved ${cameraName(active.id)} to position ${visiblePosition(over.id)} of ${visibleCameras.length}`
-      : `Stopped moving ${cameraName(active.id)}.`,
-    onDragCancel: ({ active }) => `Cancelled moving ${cameraName(active.id)}.`,
-  };
-  const screenReaderInstructions = {
-    draggable: 'To reorder a camera, press Space or Enter to pick it up. Use the arrow keys to move it, then press Space or Enter to place it. Press Escape to cancel.',
-  };
+  // What a screen reader is told while a tile is dragged (the words are in dragAnnouncements, above the component).
+  const { announcements, screenReaderInstructions } = dragAnnouncements(t, visibleCameras);
 
   function childNameFor(cam) {
     return kids.find((k) => k.id === cam.child_id)?.name;
@@ -317,7 +330,7 @@ export default function LiveMonitor() {
           }}
         />
         <span className="ptr-indicator__label">
-          {refreshing ? 'Reconnecting…' : armed ? 'Release to reconnect' : 'Pull to reconnect'}
+          {refreshing ? t('live.reconnecting') : armed ? t('live.releaseToReconnect') : t('live.pullToReconnect')}
         </span>
       </div>
 
@@ -333,20 +346,18 @@ export default function LiveMonitor() {
         {reorderRefusal && (
           <div className="error-banner" role="alert" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
             <span>{reorderRefusal}</span>
-            <button type="button" className="btn btn-sm btn-secondary" onClick={() => setReorderRefusal('')}>Dismiss</button>
+            <button type="button" className="btn btn-sm btn-secondary" onClick={() => setReorderRefusal('')}>{t('live.dismiss')}</button>
           </div>
         )}
 
-        {listState === 'loading' && <div className="empty-state">Loading…</div>}
+        {listState === 'loading' && <div className="empty-state">{t('live.loading')}</div>}
 
         {listState === 'empty' && (
           <div className="empty-state">
             {/* Adding a camera is admin-only (the server refuses a caregiver's POST /cameras, and the
                 Cameras tab shows them no Add button), so telling a caregiver to "add one" sends them to
                 a screen that cannot do it (#380). They are told who can. The admin's copy is unchanged. */}
-            {isAdmin
-              ? 'No cameras yet. Add one from the Cameras tab to start watching.'
-              : 'No cameras yet. Ask an administrator to add or enable a camera.'}
+            {isAdmin ? t('live.emptyAdmin') : t('live.emptyCaregiver')}
           </div>
         )}
 

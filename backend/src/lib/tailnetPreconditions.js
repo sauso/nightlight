@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { errorText } from './errorCatalogue.js';
 import { detectHostNetwork } from './hostNetwork.js';
 
 export const TAILSCALED_BINARY = '/usr/local/bin/tailscaled';
@@ -11,17 +12,17 @@ export function firstAdminExists(db) {
 
 export function tailnetEnableBlocker(db, { hostNetwork = detectHostNetwork(), binaryPath = TAILSCALED_BINARY } = {}) {
   if (!firstAdminExists(db)) return {
-    code: 'no_admin', message: 'Create the first admin account on your home network before turning on Tailscale.',
+    code: 'no_admin', message: errorText('tailscale.no_admin'),
   };
   // Opus plan review of #967: unknown namespace evidence must refuse as well as a
   // positively detected shared namespace; a missing binary must never be an allow default.
   if (hostNetwork.host || (hostNetwork.unknown && hostNetwork.unknown !== 'not_linux')) return {
-    code: 'host_network', message: 'Tailscale cannot be used with host networking or an unverified network. Give Nightlight its own address first.',
+    code: 'host_network', message: errorText('tailscale.host_network'),
   };
   try {
     if (!fs.statSync(binaryPath).isFile()) throw Error('not a file');
     fs.accessSync(binaryPath, fs.constants.X_OK);
   }
-  catch { return { code: 'not_installed', message: 'The Tailscale tunnel daemon is not installed.' }; }
+  catch { return { code: 'not_installed', message: errorText('tailscale.not_installed') }; }
   return null;
 }

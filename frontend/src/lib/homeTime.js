@@ -8,9 +8,14 @@
 // Pure functions that take the zone explicitly (testable without React); components get the zone and
 // the pre-bound formatters from the `useHomeTime()` hook in ./useHomeTime.js.
 //
-// Locale and clock format are deliberately NOT chosen here: every formatter passes `[]` (the viewer's own
-// locale) and leaves hour12 unset, exactly as the sleep screens always have, so 12/24-hour follows the
-// device and nothing is assumed about whoever runs this (CLAUDE.md "Building for someone else's house").
+// The clock format is deliberately NOT chosen here: hour12 is left unset, exactly as the sleep screens always have, so
+// 12/24-hour follows the device and nothing is assumed about whoever runs this (CLAUDE.md "Building for someone else's house").
+// The LOCALE is the app's language since translations phase 3 (#1282): a formatter takes a `display` (lib/displayLocale.js)
+// and, for English or no display at all, passes `[]` (the viewer's own locale) exactly as before, so English prints what it
+// always printed. Another language prints its own weekday and month names and date order, and keeps the browser's clock form.
+import { dateFormatter, ENGLISH_DISPLAY } from './displayLocale.js';
+
+export { ENGLISH_DISPLAY };
 
 // What the backend defaults `settings.timezone` to (see SettingsContext DEFAULTS). A missing or
 // unrecognised zone falls back to it rather than to the device zone: falling back to the device would
@@ -68,9 +73,9 @@ export function zonesDiffer(home, device = deviceZone()) {
 
 // `d` rendered in `zone` with the given Intl options; `withZone` appends the short zone name in the
 // position the viewer's locale puts it. '' for an invalid date (Intl would throw on one).
-export function formatInZone(d, zone, opts, withZone = false) {
+export function formatInZone(d, zone, opts, withZone = false, display = ENGLISH_DISPLAY) {
   if (!(d instanceof Date) || Number.isNaN(d.getTime())) return '';
-  return new Intl.DateTimeFormat([], {
+  return dateFormatter(display, {
     ...opts,
     timeZone: resolveZone(zone),
     ...(withZone ? { timeZoneName: 'short' } : null),
@@ -95,10 +100,10 @@ export const todayKey = (zone, now = new Date()) => dayKey(now, zone);
 // A 'YYYY-MM-DD' key as a label. A calendar date has no zone, so it is built at noon UTC and printed in
 // UTC: no device or home zone can move it to a neighbouring day or land it in a daylight-saving gap
 // (a local midnight that does not exist). An unparseable key is returned as given.
-export function formatDayKey(key, opts = DAY) {
+export function formatDayKey(key, opts = DAY, display = ENGLISH_DISPLAY) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(key));
   if (!m) return String(key);
   const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12));
   if (Number.isNaN(d.getTime())) return String(key);
-  return new Intl.DateTimeFormat([], { ...opts, timeZone: 'UTC' }).format(d);
+  return dateFormatter(display, { ...opts, timeZone: 'UTC' }).format(d);
 }

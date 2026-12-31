@@ -1,4 +1,5 @@
 import { Check } from 'lucide-react';
+import { useT } from '../lib/I18nContext.jsx';
 
 // The receipt that says a night's correction landed: your times, read back, with a way in to change
 // them.
@@ -30,24 +31,30 @@ import { Check } from 'lucide-react';
 // `embedded`: the receipt sits INSIDE the child page's night card (MorningReviewCard.jsx) rather than being a card of its
 // own, so it takes that card's flat dark styling (`.night__review`) and not `.card review-card`. Same words either way;
 // that is the whole point of keeping one component.
+//
+// Translations (#1282, phase 2d-1): the words are in locales/en.json (reviewReceipt.*). What they read back is up to three clauses
+// ("in bed 7:20 pm", "asleep ...", "up at ...") joined with ", " inside one sentence: each clause is a phrase of its own with the time
+// as its placeholder, and the sentence takes them as {parts}. The ", " that joins them is a list separator (phase 3 decides how a list
+// is joined in each language). A translator cannot reorder the clauses, only word them and the sentence around them.
 export default function ReviewReceipt({ onsetAt, wakeAt, inBedAt, nobodyInBed, fmtTime, onOpen, embedded = false }) {
+  const t = useT();
   const said = [
-    inBedAt && `in bed ${fmtTime(inBedAt)}`,
-    onsetAt && `asleep ${fmtTime(onsetAt)}`,
-    wakeAt && `up at ${fmtTime(wakeAt)}`,
+    inBedAt && t('reviewReceipt.part.inBed', { time: fmtTime(inBedAt) }),
+    onsetAt && t('reviewReceipt.part.asleep', { time: fmtTime(onsetAt) }),
+    wakeAt && t('reviewReceipt.part.upAt', { time: fmtTime(wakeAt) }),
   ].filter(Boolean);
   return (
     <div className={embedded ? 'night__review night__review--done' : 'card review-card review-card--done'}>
       <button type="button" className="review-card__body" onClick={onOpen}>
         <span className="review-card__icon review-card__icon--done"><Check size={20} /></span>
         <span className="review-card__text">
-          <span className="card-title">Thanks — that’s recorded</span>
+          <span className="card-title">{t('reviewReceipt.title')}</span>
           <span className="camera-tile__sub">
             {nobodyInBed
-              ? 'You said no one was in the bed. Tap to change it.'
+              ? t('reviewReceipt.nobodyInBed')
               : said.length
-                ? `You said ${said.join(', ')}. Tap to change it.`
-                : 'Your answer is saved. Tap to change it.'}
+                ? t('reviewReceipt.said', { parts: said.join(', ') })
+                : t('reviewReceipt.saved')}
           </span>
         </span>
         <span className="review-card__go" aria-hidden="true">›</span>

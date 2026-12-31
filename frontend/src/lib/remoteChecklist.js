@@ -1,14 +1,20 @@
-const DNS_ERRORS = { not_found: 'name not found', timeout: 'lookup timed out', failed: 'lookup failed' };
+import { createTranslator, ENGLISH, tk } from './i18n.js';
 
-export function hostSentence(entry) {
-  if (entry.error) return `${entry.host}: ${DNS_ERRORS[entry.error] || 'lookup failed'}.`;
-  if (!entry.addresses.length) return `No addresses returned for ${entry.host}.`;
+const english = createTranslator(ENGLISH);
+const DNS_ERRORS = { not_found: tk('remoteAccess.dns.notFound'), timeout: tk('remoteAccess.dns.timeout'), failed: tk('remoteAccess.dns.failed') };
+
+export function hostSentence(entry, t = english) {
+  if (entry.error) {
+    const reason = t(Object.hasOwn(DNS_ERRORS, entry.error) ? DNS_ERRORS[entry.error] : DNS_ERRORS.failed);
+    return t('remoteAccess.host.error', { host: entry.host ?? '', reason });
+  }
+  if (!entry.addresses.length) return t('remoteAccess.host.noAddresses', { host: entry.host ?? '' });
   return entry.kind === 'ip'
-    ? `${entry.host} is an IP address, advertised as ${entry.addresses.join(', ')}.`
-    : `${entry.host} resolves to ${entry.addresses.join(', ')}.`;
+    ? t('remoteAccess.host.ip', { host: entry.host ?? '', addresses: entry.addresses.join(', ') })
+    : t('remoteAccess.host.resolves', { host: entry.host ?? '', addresses: entry.addresses.join(', ') });
 }
 
-export function buildChecklist({ setup, network, via, result, protocol, canTest = true }) {
+export function buildChecklist({ setup, network, via, result, protocol, canTest = true }, t = english) {
   if (!setup) return [];
   const hosts = setup.public_hosts || [];
   // The server looks up at most 10 hosts but `public_host_count` is how many are configured (an older server omits it).
@@ -27,42 +33,42 @@ export function buildChecklist({ setup, network, via, result, protocol, canTest 
     {
       id: 'https',
       status: protocol === 'https:' ? 'ok' : protocol === 'http:' && network === 'remote' ? 'check' : 'unchecked',
-      text: protocol === 'https:' ? 'You opened this page over HTTPS.'
-        : protocol === 'http:' && network === 'remote' ? "You're outside your home on plain http. Use HTTPS."
-          : 'This page is on plain http, which is fine at home. Open Nightlight from your own domain to check HTTPS.',
+      text: protocol === 'https:' ? t('remoteAccess.check.https')
+        : protocol === 'http:' && network === 'remote' ? t('remoteAccess.check.httpRemote')
+          : t('remoteAccess.check.httpHome'),
     },
     {
       id: 'public_host',
       status: !setup.public_host_set || error ? 'check' : resolved ? 'ok' : 'unchecked',
-      text: !setup.public_host_set ? "PUBLIC_HOST isn't set. Low latency video from outside needs it; Compatibility video doesn't."
-        : error ? hostSentence(error)
-          : resolved ? `${hosts.map((entry) => entry.host).join(', ')} ${hosts.length === 1 ? 'resolves' : 'resolve'}.`
-            : capped ? `Only the first ${hosts.length} of your ${total} video hostnames are looked up here.`
-              : 'The video hostname could not be checked. Check PUBLIC_HOST and its DNS answers.',
+      text: !setup.public_host_set ? t('remoteAccess.check.noPublicHost')
+        : error ? hostSentence(error, t)
+          : resolved ? (hosts.length === 1 ? t('remoteAccess.check.hostResolves', { hosts: hosts.map((entry) => entry.host).join(', ') }) : t('remoteAccess.check.hostsResolve', { hosts: hosts.map((entry) => entry.host).join(', ') }))
+            : capped ? t('remoteAccess.check.hostsCapped', { count: hosts.length, total })
+              : t('remoteAccess.check.hostUnchecked'),
     },
     {
       id: 'cloudflare',
       status: !setup.public_host_set ? 'unchecked' : cloudflare ? 'check' : cloudflareKnown ? 'ok' : 'unchecked',
-      text: !setup.public_host_set ? 'Set PUBLIC_HOST first.'
-        : cloudflare ? `${cloudflare.host} resolves to a Cloudflare proxy address. Its proxy carries web traffic, never UDP video: make that DNS record DNS-only (grey cloud).`
-          : cloudflareKnown ? 'None of your video hostnames resolve to a Cloudflare proxy address. A cached or split-horizon DNS answer can mislead this check.'
-            : 'The Cloudflare proxy check needs DNS answers and a server that reports this result.',
+      text: !setup.public_host_set ? t('remoteAccess.check.setPublicHost')
+        : cloudflare ? t('remoteAccess.check.cloudflareProxy', { host: cloudflare.host ?? '' })
+          : cloudflareKnown ? t('remoteAccess.check.cloudflareClear')
+            : t('remoteAccess.check.cloudflareUnknown'),
     },
     {
       id: 'udp',
       // "Outside your home" is Nightlight's reading of this device's address, which depends on TRUST_PROXY: a forged
       // forwarded address under a loose setting can read as remote (verified by Codex on #1025), so the OK says so.
       status: !remoteResult ? 'unchecked' : udpUnknown ? 'unchecked' : udp ? 'ok' : 'check',
-      text: !remoteResult ? `${canTest ? '' : 'Start a camera, then '}${canTest ? 'Run' : 'run'} the test below from mobile data (outside your home).`
-        : udpUnknown ? "The test connected, but Nightlight couldn't tell whether it used UDP. Run it again."
-          : udp ? 'The test connected over UDP from an address Nightlight counts as outside your home, which is what a working forward looks like.'
-            : "The test didn't connect over UDP from outside. The UDP forward is one possible cause; a camera, DNS or STUN problem are others.",
+      text: !remoteResult ? (canTest ? t('remoteAccess.check.runTest') : t('remoteAccess.check.startThenTest'))
+        : udpUnknown ? t('remoteAccess.check.udpUnknown')
+          : udp ? t('remoteAccess.check.udpWorks')
+            : t('remoteAccess.check.udpFailed'),
     },
     {
       id: 'proxy',
       status: via === 'proxy' ? 'check' : 'unchecked',
-      text: via === 'proxy' ? "A forwarded address arrived that TRUST_PROXY doesn't trust. A stray header from a direct client looks the same."
-        : 'No untrusted forwarded address was seen on this visit.',
+      text: via === 'proxy' ? t('remoteAccess.check.untrustedProxy')
+        : t('remoteAccess.check.noUntrustedProxy'),
     },
   ];
 }

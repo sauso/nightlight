@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useDemoStatus } from '../lib/demoStatus.js';
+import { useT } from '../lib/I18nContext.jsx';
 
 const NIGHTLIGHT_URL = 'https://github.com/sauso/nightlight';
 
@@ -10,6 +11,7 @@ function minutesUntil(endsAt, now) {
 }
 
 export default function DemoBanner() {
+  const t = useT();
   const demo = useDemoStatus();
   const [now, setNow] = useState(() => Date.now());
 
@@ -26,20 +28,20 @@ export default function DemoBanner() {
   const ended = minutes === 0;
 
   return (
-    <aside className="demo-banner" aria-label="Demo status">
+    <aside className="demo-banner" aria-label={t('demoBanner.status')}>
       {ended ? (
         <>
-          <span>{demo.lobbyUrl ? 'Demo ended —' : 'Demo ended'}</span>
-          {demo.lobbyUrl && <a href={demo.lobbyUrl}>start again</a>}
+          <span>{demo.lobbyUrl ? t('demoBanner.endedWithRestart') : t('demoBanner.ended')}</span>
+          {demo.lobbyUrl && <a href={demo.lobbyUrl}>{t('demoBanner.startAgain')}</a>}
         </>
       ) : (
         <>
-          <span>Read-only demo — sample data, changes are disabled</span>
-          {minutes !== null && <span>· ends in {minutes} min</span>}
+          <span>{t('demoBanner.readOnly')}</span>
+          {minutes !== null && <span>{t('demoBanner.endsIn', { count: minutes })}</span>}
         </>
       )}
       <span>·</span>
-      <a href={NIGHTLIGHT_URL} target="_blank" rel="noreferrer">Get Nightlight</a>
+      <a href={NIGHTLIGHT_URL} target="_blank" rel="noreferrer">{t('demoBanner.getNightlight')}</a>
     </aside>
   );
 }

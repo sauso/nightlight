@@ -1,3 +1,7 @@
+import { createTranslator, ENGLISH } from './i18n.js';
+
+const english = createTranslator(ENGLISH);
+
 // A local calendar date ('YYYY-MM-DD') n days later (or earlier). Pure date arithmetic in UTC, so no timezone or DST can
 // move it: the dates on the sleep screens are already the app timezone's calendar dates, as strings.
 export function addDays(dateStr, n) {
@@ -26,15 +30,19 @@ export function nightDetailPath(childId, date, view = 'auto') {
 // The parts of one scoring context, as the page and the Recompute dialog name them: the camera (by its LIVE name
 // from the server; the context itself holds only the id), the window as saved, and the timezone. A context with
 // no camera means none was turned on; a named one with no name is a camera that has since been deleted.
-export function settingsParts(ctx, cameraName) {
+//
+// The two phrases for a context without a usable camera take the translator as an OPTIONAL last argument and answer English without
+// one (#1282, phase 2d-2); the window ("19:30–07:00") and the timezone are data and formatting, left as they were (phase 3).
+export function settingsParts(ctx, cameraName, t = english) {
   let camera = cameraName;
-  if (ctx.camera_id == null) camera = 'no camera';
-  else if (!cameraName) camera = 'a camera that no longer exists';
+  if (ctx.camera_id == null) camera = t('nightView.noCamera');
+  else if (!cameraName) camera = t('nightView.cameraGone');
   return { camera, window: `${ctx.window.start}–${ctx.window.end}`, tz: ctx.tz };
 }
 
-// "Bed cam, 19:30–07:00, Australia/Melbourne": one context as a single phrase.
-export function describeSettings(ctx, cameraName) {
-  const p = settingsParts(ctx, cameraName);
-  return `${p.camera}, ${p.window}, ${p.tz}`;
+// "Bed cam, 19:30–07:00, Australia/Melbourne": one context as a single phrase. The three parts are joined by a phrase of their
+// own, so a language that lists them differently can say so.
+export function describeSettings(ctx, cameraName, t = english) {
+  const p = settingsParts(ctx, cameraName, t);
+  return t('nightView.describe', { camera: p.camera ?? '', window: p.window, tz: p.tz ?? '' });
 }

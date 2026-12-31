@@ -207,6 +207,14 @@ describe('the current night can arm its analysis camera', () => {
     assert.equal(shouldHold({ id: CAM }), false);
   });
 
+  test('#1341: an onset the card is withholding arms the watcher like any other', () => {
+    _setLiveNightProviderForTest(() => live(null, { status: 'no_sleep', unconfirmed_onset_at: '2026-11-20 20:00:00' }));
+    moving();
+    assert.equal(stateOf().asleep, false);
+    moving();
+    assert.equal(stateOf().asleep, true);
+  });
+
   test('one-minute onset is rejected; a withdrawn onset cannot undo an armed latch', () => {
     db.prepare('UPDATE children SET hold_alerts_until_asleep = 1 WHERE id = ?').run(CHILD);
     let onset = true;

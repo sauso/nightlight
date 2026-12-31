@@ -5,6 +5,9 @@ import { useDemoStatus } from '../lib/demoStatus.js';
 import { holdReload } from '../lib/reloadGuard.js';
 import AvatarEditor from './AvatarEditor.jsx';
 import InvitePanel from './InvitePanel.jsx';
+import { useT } from '../lib/I18nContext.jsx';
+import { tk } from '../lib/i18n.js';
+import { messageText, fromServer } from '../lib/i18nParts.jsx';
 
 // Adds caregiver accounts from inside the setup guide (owner, 2026-11-05: "Add a caregiver account" used to jump to Settings,
 // which broke the guide's feel). It is the same admin-only request Settings -> Users makes for a new account
@@ -20,13 +23,19 @@ import InvitePanel from './InvitePanel.jsx';
 //    state only while the panel shows; there is no "Revoke" here (Settings -> Users has it), because the guide is for adding people;
 //  * edit or delete: the list below is only "what you added just now"; Settings -> Users manages the rest.
 const BLANK = { first_name: '', last_name: '', username: '', password: '', photo: null };
+// The shortest password the server accepts (routes/auth.js). One number for the field's minLength, the check below and the words
+// that name it ("At least {count} characters"), so they cannot drift apart. The 'Caregiver' fallback passed to AvatarEditor
+// only feeds the avatar's initial letter (aria-hidden), so it is not a phrase and stays as it was.
+const MIN_PASSWORD = 8;
 
 export default function SetupCaregivers({ onAdded }) {
+  const t = useT();
   const demo = useDemoStatus();
   const readOnly = demo !== null;
   const [form, setForm] = useState(BLANK);
   const [added, setAdded] = useState([]);
   const [busy, setBusy] = useState(false);
+  // A message, not a sentence: { key, params } for our own words, { text } for the server's (see lib/i18nParts.jsx).
   const [error, setError] = useState('');
   // #1094: 'password' (type one) or 'invite' (send a link). The default keeps the guide exactly as it was for anyone who does not look.
   const [mode, setMode] = useState('password');
@@ -60,7 +69,7 @@ export default function SetupCaregivers({ onAdded }) {
       const photo = await fileToAvatarDataUrl(file);
       setForm((current) => ({ ...current, photo }));
     } catch (err) {
-      setError(err.message);
+      setError(fromServer(err.message));
     }
   }
 
@@ -69,7 +78,7 @@ export default function SetupCaregivers({ onAdded }) {
     if (busy || readOnly) return;
     // The field's `minLength` stops a short password in a browser, but the check is repeated here so it never depends on the
     // browser's form validation; the server's message is the same words (routes/auth.js).
-    if (!inviteMode && form.password.length < 8) { setError('Password must be at least 8 characters'); return; }
+    if (!inviteMode && form.password.length < MIN_PASSWORD) { setError({ key: tk('setupCaregivers.passwordShort'), params: { count: MIN_PASSWORD } }); return; }
     setBusy(true);
     setError('');
     try {
@@ -89,7 +98,7 @@ export default function SetupCaregivers({ onAdded }) {
       if (inviteMode) setPanel({ token: created.invite.token, expiresAt: created.invite.expires_at, firstName: body.first_name });
       onAdded?.(next.length);
     } catch (err) {
-      setError(err.message);
+      setError(fromServer(err.message));
     } finally {
       setBusy(false);
     }
@@ -97,9 +106,9 @@ export default function SetupCaregivers({ onAdded }) {
 
   return (
     <>
-      <p>Caregivers can view the children and live cameras in this installation. You can add more, or change them, later in Settings → Users.</p>
+      <p>{t('setupCaregivers.intro')}</p>
       {added.length > 0 && (
-        <ul className="setup-caregivers__added" aria-label="Caregivers you added">
+        <ul className="setup-caregivers__added" aria-label={t('setupCaregivers.added')}>
           {added.map((person) => <li key={person.id}>{person.name} <span aria-hidden="true">✓</span></li>)}
         </ul>
       )}
@@ -107,48 +116,48 @@ export default function SetupCaregivers({ onAdded }) {
         <InvitePanel token={panel.token} expiresAt={panel.expiresAt} firstName={panel.firstName} onDone={() => setPanel(null)} />
       )}
       {!panel && <form className="setup-caregivers" onSubmit={submit}>
-        {error && <div className="error-banner" role="alert">{error}</div>}
+        {error && <div className="error-banner" role="alert">{messageText(t, error)}</div>}
         <div className="setup-caregivers__photo">
           <AvatarEditor name={fullName || 'Caregiver'} src={form.photo} size={64} onChange={pickPhoto} />
-          {form.photo && <button type="button" className="icon-btn" onClick={() => setForm((current) => ({ ...current, photo: null }))}>Remove</button>}
+          {form.photo && <button type="button" className="icon-btn" onClick={() => setForm((current) => ({ ...current, photo: null }))}>{t('setupCaregivers.remove')}</button>}
         </div>
         <div className="onvif-box__row">
           <div className="field">
-            <label htmlFor="sc-first">First name</label>
+            <label htmlFor="sc-first">{t('setupCaregivers.firstName')}</label>
             <input id="sc-first" ref={firstField} value={form.first_name} onChange={set('first_name')} autoComplete="off" disabled={busy || readOnly} />
           </div>
           <div className="field">
-            <label htmlFor="sc-last">Last name</label>
+            <label htmlFor="sc-last">{t('setupCaregivers.lastName')}</label>
             <input id="sc-last" value={form.last_name} onChange={set('last_name')} autoComplete="off" disabled={busy || readOnly} />
           </div>
         </div>
         <div className="field">
-          <label htmlFor="sc-username">Username</label>
+          <label htmlFor="sc-username">{t('setupCaregivers.username')}</label>
           <input id="sc-username" value={form.username} onChange={set('username')} autoComplete="off" autoCapitalize="none" required disabled={busy || readOnly} />
         </div>
         <div className="field">
-          <div className="seg-track" role="group" aria-label="How they get a password">
+          <div className="seg-track" role="group" aria-label={t('setupCaregivers.howPassword')}>
             <button type="button" aria-pressed={!inviteMode} className={`seg-track__btn${!inviteMode ? ' seg-track__btn--active' : ''}`}
-              onClick={() => setMode('password')} disabled={busy || readOnly}>Set a password</button>
+              onClick={() => setMode('password')} disabled={busy || readOnly}>{t('setupCaregivers.setPassword')}</button>
             <button type="button" aria-pressed={inviteMode} className={`seg-track__btn${inviteMode ? ' seg-track__btn--active' : ''}`}
               // The typed password is dropped: a hidden field must not keep a secret the person can no longer see.
-              onClick={() => { setMode('invite'); setForm((current) => ({ ...current, password: '' })); }} disabled={busy || readOnly}>Send an invite</button>
+              onClick={() => { setMode('invite'); setForm((current) => ({ ...current, password: '' })); }} disabled={busy || readOnly}>{t('setupCaregivers.sendInvite')}</button>
           </div>
-          {inviteMode && <div className="camera-tile__sub" style={{ marginTop: 6 }}>You get a link and a QR code to give them. They open it and choose their own password.</div>}
+          {inviteMode && <div className="camera-tile__sub" style={{ marginTop: 6 }}>{t('setupCaregivers.inviteHint')}</div>}
         </div>
         {!inviteMode && (
           <div className="field">
-            <label htmlFor="sc-password">Password</label>
-            <input id="sc-password" type="password" minLength={8} value={form.password} onChange={set('password')} autoComplete="new-password" required disabled={busy || readOnly} />
-            <div className="camera-tile__sub">At least 8 characters.</div>
+            <label htmlFor="sc-password">{t('setupCaregivers.password')}</label>
+            <input id="sc-password" type="password" minLength={MIN_PASSWORD} value={form.password} onChange={set('password')} autoComplete="new-password" required disabled={busy || readOnly} />
+            <div className="camera-tile__sub">{t('setupCaregivers.passwordHelp', { count: MIN_PASSWORD })}</div>
           </div>
         )}
         <button className="btn btn-secondary" type="submit" disabled={busy || readOnly}>
           {inviteMode
-            ? (busy ? 'Creating…' : 'Create and show invite')
-            : (busy ? 'Adding…' : added.length ? 'Add another caregiver' : 'Add caregiver')}
+            ? (busy ? t('setupCaregivers.creating') : t('setupCaregivers.createInvite'))
+            : (busy ? t('setupCaregivers.adding') : added.length ? t('setupCaregivers.addAnother') : t('setupCaregivers.add'))}
         </button>
-        {readOnly && <p>This demo is read-only, so changes are disabled.</p>}
+        {readOnly && <p>{t('setupCaregivers.demoReadOnly')}</p>}
       </form>}
     </>
   );

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useT } from '../lib/I18nContext.jsx';
 
 // In-app banner for push alerts that arrive while the app is in the foreground. Android does not
 // show a system-tray notification for an FCM message while the app is open — it delivers it to the
@@ -7,7 +8,10 @@ import { useEffect, useRef, useState } from 'react';
 // the banner jumps to the nursery (where the alerting camera's tile lives); it auto-dismisses.
 const AUTO_DISMISS_MS = 6000;
 
+// #1282 phase 2a: the only word of this banner's own is the close button's name. The alert's title and body are the push payload as
+// the server sent it (push text is phase 5), shown as it arrived.
 export default function PushBanner() {
+  const t = useT(); // first hook: the `if (!alert) return null` below must not change which hooks run
   const [alert, setAlert] = useState(null); // { title, body, cameraId }
   const timerRef = useRef(null);
 
@@ -49,7 +53,7 @@ export default function PushBanner() {
         <div className="push-banner__title">{alert.title}</div>
         <div className="push-banner__text">{alert.body}</div>
       </div>
-      <button className="push-banner__close" aria-label="Dismiss" onClick={dismiss}>
+      <button className="push-banner__close" aria-label={t('push.banner.dismiss')} onClick={dismiss}>
         ×
       </button>
     </div>

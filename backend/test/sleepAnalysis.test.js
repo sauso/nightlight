@@ -163,7 +163,8 @@ describe('far pre-window put-downs need watched evidence', () => {
     db.prepare('DELETE FROM activity_samples WHERE camera_id = ?').run(CAM);
     db.prepare('DELETE FROM bed_transitions WHERE camera_id = ?').run(CAM);
     farPutDown(51);
-    assert.equal(hhmm(computeNight(CHILD, DATE).onset_at), '19:20');
+    const later = computeNight(CHILD, DATE);
+    assert.equal(hhmm(later.onset_at ?? later.unconfirmed_onset_at), '19:20');
   });
 
   test('ceil(watched / 30): 60/61, 90/91 and 117 each require the next counted minute', () => {
@@ -226,13 +227,14 @@ describe('far pre-window put-downs need watched evidence', () => {
     for (const clock of [at(19, 22), at(20, 0)]) {
       t.mock.timers.setTime(clock.getTime());
       const night = computeNight(CHILD, DATE);
-      outcomes.push([night.status, hhmm(night.onset_at)]);
+      // #1341: live, with no bed movement since it, the onset is withheld from the card and carried separately.
+      outcomes.push([night.status, hhmm(night.onset_at ?? night.unconfirmed_onset_at ?? null)]);
     }
     // The later clock is 60 of this window's 720 minutes in. It read `empty` (no onset) until an open night stopped being called
     // empty before half of its window had gone (EMPTY_IN_PROGRESS_MIN_FRAC, sleep-empty-in-progress.test.js): it is now the `ok`
     // night it becomes, with the first quiet run INSIDE the window as its onset. What this test pins is unchanged: the 17:19
     // put-down never anchors the onset, at either clock.
-    assert.deepEqual(outcomes, [['no_sleep', null], ['ok', '19:20']]);
+    assert.deepEqual(outcomes, [['no_sleep', null], ['no_sleep', '19:20']]);
   });
 
   test('guard: a cut after sufficient stirs keeps a real far-early onset', () => {
@@ -337,12 +339,13 @@ describe('far pre-window put-downs need watched evidence', () => {
     });
     putDown(at(18, 20)); // 40-minute gap; fewer than three occupied readings
     t.mock.timers.enable({ apis: ['Date'], now: at(19, 22).getTime() });
-    assert.equal(hhmm(computeNight(CHILD, DATE).onset_at), '18:20');
+    // #1341: the choice of onset is what is pinned; with the bed still, the card itself withholds it.
+    assert.equal(hhmm(computeNight(CHILD, DATE).unconfirmed_onset_at), '18:20');
     t.mock.timers.setTime(at(21, 10).getTime());
     // 130 of the window's 720 minutes: it read `empty` (no onset) here until an open night stopped being called empty before half
     // of its window had gone (EMPTY_IN_PROGRESS_MIN_FRAC). It is now the `ok` night it becomes, with the first quiet run INSIDE
     // the window as its onset. What this test pins is unchanged: the 18:20 pre-window anchor of the 19:22 clock is gone.
-    assert.equal(hhmm(computeNight(CHILD, DATE).onset_at), '19:20');
+    assert.equal(hhmm(computeNight(CHILD, DATE).unconfirmed_onset_at), '19:20');
   });
 
   test('guard: a pre-window onset is preserved when a daylight-saving change follows the window', () => {
@@ -2428,9 +2431,10 @@ test('a wake can begin inside the window used to declare onset', () => {
 test('the existing occupancy fail-open can later withdraw a bridged live onset', (t) => {
   layBridgeNight([[8, 9]], { still: STILL_EMPTY });
   t.mock.timers.enable({ apis: ['Date'], now: at(20, 25).getTime() });
-  assert.equal(hhmm(computeNight(CHILD, DATE).onset_at), '20:09');
+  const live = () => { const n = computeNight(CHILD, DATE); return hhmm(n.onset_at ?? n.unconfirmed_onset_at); };
+  assert.equal(live(), '20:09');
   t.mock.timers.setTime(at(23, 0).getTime()); // the 150-minute witness horizon is now complete
-  assert.notEqual(hhmm(computeNight(CHILD, DATE).onset_at), '20:09');
+  assert.notEqual(live(), '20:09');
 });
 
 test('a cry-labelled stir is never bridged', () => {

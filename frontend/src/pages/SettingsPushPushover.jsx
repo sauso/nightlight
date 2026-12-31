@@ -4,12 +4,13 @@ import { useLater } from '../lib/useLater.js';
 import AppHeader from '../components/AppHeader.jsx';
 import SwitchRow from '../components/SwitchRow.jsx';
 import SecretField from '../components/SecretField.jsx';
-import { hasUnsavedEdits, UNSAVED_TEST_HINT } from '../lib/unsavedEdits.js';
+import { hasUnsavedEdits } from '../lib/unsavedEdits.js';
 import UnsavedNotice from '../components/UnsavedNotice.jsx';
 import { loadDraft } from '../lib/formDraft.js';
 import { useDraftKey, useFormDraft } from '../lib/useFormDraft.js';
-
-const BACK = { to: '/settings/integrations/notifications', label: 'Notifications' };
+import { useT } from '../lib/I18nContext.jsx';
+import { tk } from '../lib/i18n.js';
+import { bold, boldParts, markedParts, messageText } from '../lib/i18nParts.jsx';
 
 const INITIAL = { enabled: false, configured: false, app_token_set: false, app_token_masked: '', user_key_set: false, user_key_masked: '', device: '' };
 
@@ -18,6 +19,9 @@ const INITIAL = { enabled: false, configured: false, app_token_set: false, app_t
 const DRAFT_FIELDS = ['enabled', 'device'];
 
 export default function SettingsPushPushover() {
+  const t = useT();
+  // Built here, not at module level: the label is words (#1282).
+  const BACK = { to: '/settings/integrations/notifications', label: t('push.backNotifications') };
   const draftKey = useDraftKey('push:pushover');
   // Read once on mount: edits typed before a background reload, or before a visit to another screen.
   const [restoredDraft] = useState(() => loadDraft(draftKey, DRAFT_FIELDS));
@@ -75,7 +79,8 @@ export default function SettingsPushPushover() {
 
   async function sendTest() {
     setBusy(true); setTestMsg(null); setError('');
-    try { await api.post('/pushover/test'); setTestMsg({ ok: true, text: 'Test sent — check your device.' }); }
+    // Our own success line is a KEY resolved where it is drawn (a late language reaches it); a failure is the server's text as it came.
+    try { await api.post('/pushover/test'); setTestMsg({ ok: true, key: tk('pushPushover.testSent') }); }
     catch (err) { setTestMsg({ ok: false, text: err.message }); } finally { setBusy(false); }
   }
 
@@ -84,25 +89,23 @@ export default function SettingsPushPushover() {
       <AppHeader title="Pushover" back={BACK} />
       <main className="app-main">
         {error && <div className="error-banner">{error}</div>}
-        {saved && <div className="saved-banner">Saved ✓</div>}
+        {saved && <div className="saved-banner">{t('push.saved')}</div>}
         {dirty && configLoaded && (
           <UnsavedNotice restored={restored} onDiscard={discardChanges}
-            note="The API token and user key are not kept if this page reloads; enter them again." />
+            note={t('pushPushover.draftNotice')} />
         )}
         <div className="page-intro">
-              Install the <strong>Pushover</strong> app (iOS/Android), create a Pushover application to get an
-              <strong> API token</strong>, and paste it below with your <strong>user or group key</strong> (a group
-              key alerts multiple caregivers). Motion/sound alerts include a snapshot.
+          {boldParts(t('pushPushover.intro', { pushover: bold('Pushover'), apiToken: bold(t('pushPushover.introApiToken')), userKey: bold(t('pushPushover.introUserKey')) }))}
         </div>
         <form onSubmit={save}>
           <div className="card">
-            <h2 className="card-heading">Connection</h2>
-            <SwitchRow label="Enable Pushover notifications" checked={!!po.enabled} disabled={busy || !loaded}
+            <h2 className="card-heading">{t('push.connection')}</h2>
+            <SwitchRow label={t('pushPushover.enable')} checked={!!po.enabled} disabled={busy || !loaded}
               onChange={(e) => setPo({ ...po, enabled: e.target.checked })} />
             <div className="field">
               <SecretField
                 id="po-token"
-                label="Application API token"
+                label={t('pushPushover.appToken')}
                 value={appToken}
                 onChange={(e) => setAppToken(e.target.value)}
                 isSet={po.app_token_set}
@@ -113,7 +116,7 @@ export default function SettingsPushPushover() {
             </div>
             <SecretField
               id="po-user"
-              label="User or group key"
+              label={t('pushPushover.userKey')}
               value={userKey}
               onChange={(e) => setUserKey(e.target.value)}
               isSet={po.user_key_set}
@@ -122,31 +125,30 @@ export default function SettingsPushPushover() {
               disabled={busy || !loaded}
             />
             <div className="field" style={{ marginTop: 14, marginBottom: 0 }}>
-              <label htmlFor="po-device">Device <span style={{ fontWeight: 400, color: 'var(--text-secondary)' }}>(optional)</span></label>
+              <label htmlFor="po-device">{markedParts(t('pushPushover.device', { optional: bold(t('pushPushover.deviceOptional')) }), (value, key) => <span key={key} style={{ fontWeight: 400, color: 'var(--text-secondary)' }}>{value}</span>)}</label>
               <input
                 id="po-device"
                 value={po.device || ''}
                 onChange={(e) => setPo({ ...po, device: e.target.value })}
-                placeholder="Leave blank to alert all your devices"
+                placeholder={t('pushPushover.devicePlaceholder')}
                 autoCapitalize="none"
                 autoCorrect="off"
                 spellCheck={false}
                 disabled={busy || !loaded}
               />
               <div className="camera-tile__sub" style={{ marginTop: 6 }}>
-                Send alerts only to a specific Pushover device (its name as shown in the Pushover app). Leave
-                blank to send to all of your devices. Separate multiple device names with commas.
+                {t('pushPushover.deviceHelp')}
               </div>
             </div>
           </div>
           <div className="form-actions">
-            <button className="btn btn-primary" type="submit" disabled={busy || !loaded}>{busy ? 'Working…' : 'Save changes'}</button>
+            <button className="btn btn-primary" type="submit" disabled={busy || !loaded}>{busy ? t('push.working') : t('push.saveChanges')}</button>
             <button className="btn btn-secondary" type="button" disabled={busy || !po.configured || dirty}
-              aria-describedby={dirty ? 'po-test-hint' : undefined} onClick={sendTest}>Send test with saved settings</button>
+              aria-describedby={dirty ? 'po-test-hint' : undefined} onClick={sendTest}>{t('push.sendTest')}</button>
           </div>
-          {dirty && <div id="po-test-hint" className="camera-tile__sub" style={{ marginTop: 8 }}>{UNSAVED_TEST_HINT}</div>}
+          {dirty && <div id="po-test-hint" className="camera-tile__sub" style={{ marginTop: 8 }}>{t('push.unsavedTestHint')}</div>}
           {testMsg && (
-            <div className="camera-tile__sub" style={{ marginTop: 8, color: testMsg.ok ? 'var(--live)' : 'var(--offline)' }}>{testMsg.text}</div>
+            <div className="camera-tile__sub" style={{ marginTop: 8, color: testMsg.ok ? 'var(--live)' : 'var(--offline)' }}>{messageText(t, testMsg)}</div>
           )}
         </form>
       </main>

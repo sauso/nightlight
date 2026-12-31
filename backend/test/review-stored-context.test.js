@@ -228,6 +228,8 @@ test('the saved camera is listed, accepted and counted while it is this child\'s
     const verdict = await put({ verdicts: { [camEvening]: 'wrong' }, settings_key: key });
     assert.equal(verdict.status, 400, `${label}: verdict`);
     assert.match(verdict.body.error, /is not part of this night/);
+    assert.equal(verdict.body.code, 'sleep.transition_not_in_night', `${label}: the code`);
+    assert.deepEqual(verdict.body.params, { id: String(camEvening) }, `${label}: the id travels as a param`);
     assert.equal(reviewRow(), undefined, `${label}: nothing stored`);
     assert.equal(verdictOf(camEvening), null, `${label}: no verdict written`);
   }

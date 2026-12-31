@@ -193,7 +193,7 @@ test('request-edited address wins over a competing address', async () => {
 test('delete during an address-edit ONVIF probe returns 404 without starting a leg', async () => {
   const { finish } = await duringProbe({}, () => db.prepare('DELETE FROM cameras WHERE id = ?').run(CAM), { editAddress: true });
   assert.equal(finish.status, 404, JSON.stringify(finish.body));
-  assert.deepEqual(finish.body, { error: 'Camera not found' });
+  assert.deepEqual(finish.body, { error: 'Camera not found', code: 'camera.not_found' });
   assert.equal(row(), undefined);
   assert.equal(starts.length, 0);
 });
@@ -203,7 +203,7 @@ test('delete of a disabled camera during ONVIF probe returns the early 404', asy
     setup: () => db.prepare('UPDATE cameras SET disabled = 1 WHERE id = ?').run(CAM),
   });
   assert.equal(finish.status, 404, JSON.stringify(finish.body));
-  assert.deepEqual(finish.body, { error: 'Camera not found' });
+  assert.deepEqual(finish.body, { error: 'Camera not found', code: 'camera.not_found' });
   assert.equal(row(), undefined);
 });
 
@@ -221,7 +221,7 @@ test('delete while transcoder start is awaited returns 404', async () => {
     release();
     const finish = await pending;
     assert.equal(finish.status, 404, JSON.stringify(finish.body));
-    assert.deepEqual(finish.body, { error: 'Camera not found' });
+    assert.deepEqual(finish.body, { error: 'Camera not found', code: 'camera.not_found' });
     assert.equal(row(), undefined);
     assert.equal(starts.length, 1);
   } finally { release(); }
@@ -241,7 +241,7 @@ test('delete while a rejecting transcoder start is awaited returns 404', async (
     release();
     const finish = await pending;
     assert.equal(finish.status, 404, JSON.stringify(finish.body));
-    assert.deepEqual(finish.body, { error: 'Camera not found' });
+    assert.deepEqual(finish.body, { error: 'Camera not found', code: 'camera.not_found' });
   } finally { release(); }
 });
 
@@ -284,7 +284,7 @@ test('#793 a camera enabled while the probe waits gets the saved sub-stream appl
 test('unknown camera is 404 and a plain rename saves', async () => {
   const missing = await call(`${server.url}/api/cameras/missing-787`, { method: 'PUT', token, body: { name: 'No' } });
   assert.equal(missing.status, 404);
-  assert.deepEqual(missing.body, { error: 'Camera not found' });
+  assert.deepEqual(missing.body, { error: 'Camera not found', code: 'camera.not_found' });
   const renamed = await put({ name: 'After' });
   assert.equal(renamed.status, 200, JSON.stringify(renamed.body));
   assert.equal(row().name, 'After');

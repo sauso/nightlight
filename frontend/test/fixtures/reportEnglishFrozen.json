@@ -1,0 +1,6198 @@
+{
+ "models": {
+  "week | en-GB": {
+   "title": "Sam - Weekly sleep report - 2 – 8 Nov 2026",
+   "page": {
+    "paper": "a4",
+    "width": 595.28,
+    "height": 841.89
+   },
+   "pages": [
+    {
+     "text": [
+      "44 41 15b Nightlight",
+      "44 58 10 Weekly sleep report",
+      "44 100 20b Sam",
+      "44 120 14b 2 – 8 Nov 2026",
+      "44 172 12b A typical night",
+      "44 189 8.5 Figure",
+      "194 189 8.5 Typical",
+      "354 189 8.5 Change",
+      "44 211 10 Sleep score",
+      "194 211 10b 81 Good",
+      "354 211 10 up 8 points",
+      "44 233 10 Time asleep",
+      "194 233 10b 10h 5m",
+      "354 233 10 steady",
+      "44 255 10 Wake-ups",
+      "194 255 10b 2 a night",
+      "354 255 10 down 0.5 wake-ups",
+      "44 277 10 Longest stretch",
+      "194 277 10b 5h 0m",
+      "354 277 10 up 20 minutes",
+      "44 299 10 Settling time",
+      "194 299 10 Not measured on enough of these nights",
+      "44 321 10 Fell asleep",
+      "194 321 10b 19:30",
+      "194 332.48 8.5 half of nights within about 20 minutes",
+      "354 321 10 15 minutes later",
+      "44 353.98 10 Got up",
+      "194 353.98 10b 6:30",
+      "194 365.45 8.5 half of nights within about 10 minutes",
+      "354 353.98 10 20 minutes earlier",
+      "44 384.45 8.5 Changes are against 26 Oct – 1 Nov 2026.",
+      "44 410.43 10 Highest score",
+      "194 410.43 10b 90",
+      "354 410.43 10 Sat 7 Nov",
+      "44 432.43 10 Lowest score",
+      "194 432.43 10b 71",
+      "354 432.43 10 Thu 5 Nov",
+      "44 463.43 12b Night by night",
+      "44 479.93 8.5 Bar length is the sleep score, and each night says its band in words. An empty dashed mark is a night that did not",
+      "44 491.4 8.5 count.",
+      "44 512.38 9 Mon 2 Nov",
+      "328 512.38 9 82, Good, asleep 10h 5m, 1 wake-up",
+      "44 529.53 9 Tue 3 Nov",
+      "328 529.53 9 88, Great, asleep 10h 0m, 2 wake-ups",
+      "44 546.68 9 Wed 4 Nov",
+      "328 546.68 9 Not enough of this night was watched",
+      "44 563.83 9 Thu 5 Nov",
+      "328 563.83 9 71, Good, asleep 10h 0m, 2 wake-ups",
+      "44 580.98 9 Fri 6 Nov",
+      "328 580.98 9 No one was in the bed",
+      "44 598.13 9 Sat 7 Nov",
+      "328 598.13 9 90, Great, asleep 10h 0m, 2 wake-ups",
+      "44 615.27 9 Sun 8 Nov",
+      "328 615.27 9 76, Good, asleep 10h 0m, 2 wake-ups",
+      "44 630.92 8.5 Not counted: 1 night not watched enough, 1 night with no one in the bed.",
+      "44 794.89 8b Nightlight",
+      "96.8 794.89 8 Generated 29 Nov 2026. Nightlight is not a safety device.",
+      "507.28 794.89 8 Page 1 of 2"
+     ],
+     "others": {
+      "rect": 7,
+      "line": 12
+     }
+    },
+    {
+     "text": [
+      "44 52 8.5 Sam, 2 – 8 Nov 2026 (continued)",
+      "44 86 12b Fell asleep and got up",
+      "44 102.5 8.5 Each dot is one night. The dashed line is the typical time, and the shaded band is about where half the nights fell.",
+      "44 113.97 8.5 Later times are higher up.",
+      "44 132.95 10b Fell asleep",
+      "44 145.45 8.5 Typical time 19:30, half of nights within about 20 minutes. 5 nights shown.",
+      "72 251.95 8 19:00",
+      "72 203.95 8 20:00",
+      "72 155.95 8 21:00",
+      "125.13 258.95 7 Mon",
+      "128.63 267.95 7 2",
+      "189.88 258.95 7 Tue",
+      "193.38 267.95 7 3",
+      "254.64 258.95 7 Wed",
+      "258.14 267.95 7 4",
+      "319.39 258.95 7 Thu",
+      "322.89 267.95 7 5",
+      "384.14 258.95 7 Fri",
+      "387.64 267.95 7 6",
+      "448.9 258.95 7 Sat",
+      "452.4 267.95 7 7",
+      "513.65 258.95 7 Sun",
+      "517.15 267.95 7 8",
+      "44 288.95 10b Got up",
+      "44 301.45 8.5 Typical time 6:30, half of nights within about 10 minutes. 5 nights shown.",
+      "76 407.95 8 6:00",
+      "76 359.95 8 7:00",
+      "76 311.95 8 8:00",
+      "125.13 414.95 7 Mon",
+      "128.63 423.95 7 2",
+      "189.88 414.95 7 Tue",
+      "193.38 423.95 7 3",
+      "254.64 414.95 7 Wed",
+      "258.14 423.95 7 4",
+      "319.39 414.95 7 Thu",
+      "322.89 423.95 7 5",
+      "384.14 414.95 7 Fri",
+      "387.64 423.95 7 6",
+      "448.9 414.95 7 Sat",
+      "452.4 423.95 7 7",
+      "513.65 414.95 7 Sun",
+      "517.15 423.95 7 8",
+      "44 447.45 8.5 Estimated from movement & sound over each night window — a sleep-pattern guide, not a medical measurement.",
+      "44 794.89 8b Nightlight",
+      "96.8 794.89 8 Generated 29 Nov 2026. Nightlight is not a safety device.",
+      "507.28 794.89 8 Page 2 of 2"
+     ],
+     "others": {
+      "line": 9,
+      "rect": 2,
+      "circle": 10
+     }
+    }
+   ]
+  },
+  "month | en-GB": {
+   "title": "Sam - Monthly sleep report - October 2026",
+   "page": {
+    "paper": "a4",
+    "width": 595.28,
+    "height": 841.89
+   },
+   "pages": [
+    {
+     "text": [
+      "44 41 15b Nightlight",
+      "44 58 10 Monthly sleep report",
+      "44 100 20b Sam",
+      "44 120 14b October 2026",
+      "44 172 12b A typical night",
+      "44 189 8.5 Figure",
+      "194 189 8.5 Typical",
+      "354 189 8.5 Change",
+      "44 211 10 Sleep score",
+      "194 211 10b 81 Good",
+      "354 211 10 up 8 points",
+      "44 233 10 Time asleep",
+      "194 233 10b 10h 5m",
+      "354 233 10 steady",
+      "44 255 10 Wake-ups",
+      "194 255 10b 2 a night",
+      "354 255 10 down 0.5 wake-ups",
+      "44 277 10 Longest stretch",
+      "194 277 10b 5h 0m",
+      "354 277 10 up 20 minutes",
+      "44 299 10 Settling time",
+      "194 299 10 Not measured on enough of these nights",
+      "44 321 10 Fell asleep",
+      "194 321 10b 19:30",
+      "194 332.48 8.5 half of nights within about 20 minutes",
+      "354 321 10 15 minutes later",
+      "44 353.98 10 Got up",
+      "194 353.98 10b 6:30",
+      "194 365.45 8.5 half of nights within about 10 minutes",
+      "354 353.98 10 20 minutes earlier",
+      "44 384.45 8.5 Changes are against September 2026.",
+      "44 410.43 10 Highest score",
+      "194 410.43 10b 90",
+      "354 410.43 10 Sat 7 Nov",
+      "44 432.43 10 Lowest score",
+      "194 432.43 10b 71",
+      "354 432.43 10 Thu 5 Nov",
+      "44 463.43 12b Night by night",
+      "44 479.93 8.5 Bar length is the sleep score, and each night says its band in words. An empty dashed mark is a night that did not",
+      "44 491.4 8.5 count.",
+      "44 512.38 9 Thu 1 Oct",
+      "328 512.38 9 60, Fair, asleep 9h 0m, 0 wake-ups",
+      "44 529.53 9 Fri 2 Oct",
+      "328 529.53 9 67, Fair, asleep 9h 11m, 1 wake-up",
+      "44 546.68 9 Sat 3 Oct",
+      "328 546.68 9 74, Good, asleep 9h 22m, 2 wake-ups",
+      "44 563.83 9 Sun 4 Oct",
+      "328 563.83 9 81, Good, asleep 9h 33m, 3 wake-ups",
+      "44 580.98 9 Mon 5 Oct",
+      "328 580.98 9 88, Great, asleep 9h 44m, 0 wake-ups",
+      "44 598.13 9 Tue 6 Oct",
+      "328 598.13 9 No data",
+      "44 615.27 9 Wed 7 Oct",
+      "328 615.27 9 67, Fair, asleep 10h 6m, 2 wake-ups",
+      "44 632.42 9 Thu 8 Oct",
+      "328 632.42 9 74, Good, asleep 10h 17m, 3 wake-ups",
+      "44 649.57 9 Fri 9 Oct",
+      "328 649.57 9 81, Good, asleep 10h 28m, 0 wake-ups",
+      "44 666.72 9 Sat 10 Oct",
+      "328 666.72 9 88, Great, asleep 9h 9m, 1 wake-up",
+      "44 683.87 9 Sun 11 Oct",
+      "328 683.87 9 60, Fair, asleep 9h 20m, 2 wake-ups",
+      "44 701.02 9 Mon 12 Oct",
+      "328 701.02 9 No one was in the bed",
+      "44 718.17 9 Tue 13 Oct",
+      "328 718.17 9 74, Good, asleep 9h 42m, 0 wake-ups",
+      "44 735.32 9 Wed 14 Oct",
+      "328 735.32 9 81, Good, asleep 9h 53m, 1 wake-up",
+      "44 752.47 9 Thu 15 Oct",
+      "328 752.47 9 88, Great, asleep 10h 4m, 2 wake-ups",
+      "44 794.89 8b Nightlight",
+      "96.8 794.89 8 Generated 29 Nov 2026. Nightlight is not a safety device.",
+      "507.28 794.89 8 Page 1 of 2"
+     ],
+     "others": {
+      "rect": 15,
+      "line": 12
+     }
+    },
+    {
+     "text": [
+      "44 52 8.5 Sam, October 2026 (continued)",
+      "44 80 9 Fri 16 Oct",
+      "328 80 9 60, Fair, asleep 10h 15m, 3 wake-ups",
+      "44 97.15 9 Sat 17 Oct",
+      "328 97.15 9 67, Fair, asleep 10h 26m, 0 wake-ups",
+      "44 114.3 9 Sun 18 Oct",
+      "328 114.3 9 No data",
+      "44 131.45 9 Mon 19 Oct",
+      "328 131.45 9 81, Good, asleep 9h 18m, 2 wake-ups",
+      "44 148.6 9 Tue 20 Oct",
+      "328 148.6 9 88, Great, asleep 9h 29m, 3 wake-ups",
+      "44 165.75 9 Wed 21 Oct",
+      "328 165.75 9 60, Fair, asleep 9h 40m, 0 wake-ups",
+      "44 182.9 9 Thu 22 Oct",
+      "328 182.9 9 67, Fair, asleep 9h 51m, 1 wake-up",
+      "44 200.05 9 Fri 23 Oct",
+      "328 200.05 9 74, Good, asleep 10h 2m, 2 wake-ups",
+      "44 217.2 9 Sat 24 Oct",
+      "328 217.2 9 No one was in the bed",
+      "44 234.35 9 Sun 25 Oct",
+      "328 234.35 9 88, Great, asleep 10h 24m, 0 wake-ups",
+      "44 251.5 9 Mon 26 Oct",
+      "328 251.5 9 60, Fair, asleep 9h 5m, 1 wake-up",
+      "44 268.65 9 Tue 27 Oct",
+      "328 268.65 9 67, Fair, asleep 9h 16m, 2 wake-ups",
+      "44 285.8 9 Wed 28 Oct",
+      "328 285.8 9 74, Good, asleep 9h 27m, 3 wake-ups",
+      "44 302.95 9 Thu 29 Oct",
+      "328 302.95 9 81, Good, asleep 9h 38m, 0 wake-ups",
+      "44 320.1 9 Fri 30 Oct",
+      "328 320.1 9 No data",
+      "44 337.25 9 Sat 31 Oct",
+      "328 337.25 9 60, Fair, asleep 10h 0m, 2 wake-ups",
+      "44 352.9 8.5 Not counted: 3 nights with no data, 2 nights with no one in the bed.",
+      "44 377.87 12b Fell asleep and got up",
+      "44 394.37 8.5 Each dot is one night. The dashed line is the typical time, and the shaded band is about where half the nights fell.",
+      "44 405.85 8.5 Later times are higher up.",
+      "44 424.82 10b Fell asleep",
+      "44 437.32 8.5 Typical time 19:30, half of nights within about 20 minutes. 26 nights shown.",
+      "72 543.83 8 18:00",
+      "72 511.82 8 19:00",
+      "72 479.82 8 20:00",
+      "72 447.82 8 21:00",
+      "103.56 550.83 7 1",
+      "176.67 550.83 7 6",
+      "248.03 550.83 7 11",
+      "321.14 550.83 7 16",
+      "394.25 550.83 7 21",
+      "467.36 550.83 7 26",
+      "540.47 550.83 7 31",
+      "44 570.83 10b Got up",
+      "44 583.33 8.5 Typical time 6:30, half of nights within about 10 minutes. 26 nights shown.",
+      "76 689.83 8 6:00",
+      "76 641.83 8 7:00",
+      "76 593.83 8 8:00",
+      "103.56 696.83 7 1",
+      "176.67 696.83 7 6",
+      "248.03 696.83 7 11",
+      "321.14 696.83 7 16",
+      "394.25 696.83 7 21",
+      "467.36 696.83 7 26",
+      "540.47 696.83 7 31",
+      "44 719.33 8.5 Estimated from movement & sound over each night window — a sleep-pattern guide, not a medical measurement.",
+      "44 794.89 8b Nightlight",
+      "96.8 794.89 8 Generated 29 Nov 2026. Nightlight is not a safety device.",
+      "507.28 794.89 8 Page 2 of 2"
+     ],
+     "others": {
+      "rect": 15,
+      "line": 13,
+      "circle": 52
+     }
+    }
+   ]
+  },
+  "noScoreChild | en-GB": {
+   "title": "Sam - Weekly sleep report - 2 – 8 Nov 2026",
+   "page": {
+    "paper": "a4",
+    "width": 595.28,
+    "height": 841.89
+   },
+   "pages": [
+    {
+     "text": [
+      "44 41 15b Nightlight",
+      "44 58 10 Weekly sleep report",
+      "44 100 20b Sam",
+      "44 120 14b 2 – 8 Nov 2026",
+      "44 172 12b A typical night",
+      "44 189 8.5 Figure",
+      "194 189 8.5 Typical",
+      "354 189 8.5 Change",
+      "44 211 10 Time asleep",
+      "194 211 10b 10h 5m",
+      "354 211 10 steady",
+      "44 233 10 Wake-ups",
+      "194 233 10b 2 a night",
+      "354 233 10 down 0.5 wake-ups",
+      "44 255 10 Longest stretch",
+      "194 255 10b 5h 0m",
+      "354 255 10 up 20 minutes",
+      "44 277 10 Settling time",
+      "194 277 10 Not measured on enough of these nights",
+      "44 299 10 Fell asleep",
+      "194 299 10b 19:30",
+      "194 310.48 8.5 half of nights within about 20 minutes",
+      "354 299 10 15 minutes later",
+      "44 331.98 10 Got up",
+      "194 331.98 10b 6:30",
+      "194 343.45 8.5 half of nights within about 10 minutes",
+      "354 331.98 10 20 minutes earlier",
+      "44 362.45 8.5 Changes are against 26 Oct – 1 Nov 2026.",
+      "44 388.43 10 Most sleep",
+      "194 388.43 10b 10h 5m",
+      "354 388.43 10 Mon 2 Nov",
+      "44 410.43 10 Least sleep",
+      "194 410.43 10b 9h 0m",
+      "354 410.43 10 Sun 8 Nov",
+      "44 441.43 12b Night by night",
+      "44 457.93 8.5 Bar length is the time asleep. An empty dashed mark is a night that did not count.",
+      "44 478.9 9 Mon 2 Nov",
+      "328 478.9 9 10h 5m, 1 wake-up",
+      "44 496.05 9 Tue 3 Nov",
+      "328 496.05 9 10h 0m, 2 wake-ups",
+      "44 513.2 9 Wed 4 Nov",
+      "328 513.2 9 Not enough of this night was watched",
+      "44 530.35 9 Thu 5 Nov",
+      "328 530.35 9 10h 0m, 2 wake-ups",
+      "44 547.5 9 Fri 6 Nov",
+      "328 547.5 9 No one was in the bed",
+      "44 564.65 9 Sat 7 Nov",
+      "328 564.65 9 10h 0m, 2 wake-ups",
+      "44 581.8 9 Sun 8 Nov",
+      "328 581.8 9 10h 0m, 2 wake-ups",
+      "44 597.45 8.5 Not counted: 1 night not watched enough, 1 night with no one in the bed.",
+      "44 794.89 8b Nightlight",
+      "96.8 794.89 8 Generated 29 Nov 2026. Nightlight is not a safety device.",
+      "507.28 794.89 8 Page 1 of 2"
+     ],
+     "others": {
+      "rect": 7,
+      "line": 11
+     }
+    },
+    {
+     "text": [
+      "44 52 8.5 Sam, 2 – 8 Nov 2026 (continued)",
+      "44 86 12b Fell asleep and got up",
+      "44 102.5 8.5 Each dot is one night. The dashed line is the typical time, and the shaded band is about where half the nights fell.",
+      "44 113.97 8.5 Later times are higher up.",
+      "44 132.95 10b Fell asleep",
+      "44 145.45 8.5 Typical time 19:30, half of nights within about 20 minutes. 5 nights shown.",
+      "72 251.95 8 19:00",
+      "72 203.95 8 20:00",
+      "72 155.95 8 21:00",
+      "125.13 258.95 7 Mon",
+      "128.63 267.95 7 2",
+      "189.88 258.95 7 Tue",
+      "193.38 267.95 7 3",
+      "254.64 258.95 7 Wed",
+      "258.14 267.95 7 4",
+      "319.39 258.95 7 Thu",
+      "322.89 267.95 7 5",
+      "384.14 258.95 7 Fri",
+      "387.64 267.95 7 6",
+      "448.9 258.95 7 Sat",
+      "452.4 267.95 7 7",
+      "513.65 258.95 7 Sun",
+      "517.15 267.95 7 8",
+      "44 288.95 10b Got up",
+      "44 301.45 8.5 Typical time 6:30, half of nights within about 10 minutes. 5 nights shown.",
+      "76 407.95 8 6:00",
+      "76 359.95 8 7:00",
+      "76 311.95 8 8:00",
+      "125.13 414.95 7 Mon",
+      "128.63 423.95 7 2",
+      "189.88 414.95 7 Tue",
+      "193.38 423.95 7 3",
+      "254.64 414.95 7 Wed",
+      "258.14 423.95 7 4",
+      "319.39 414.95 7 Thu",
+      "322.89 423.95 7 5",
+      "384.14 414.95 7 Fri",
+      "387.64 423.95 7 6",
+      "448.9 414.95 7 Sat",
+      "452.4 423.95 7 7",
+      "513.65 414.95 7 Sun",
+      "517.15 423.95 7 8",
+      "44 447.45 8.5 Estimated from movement & sound over each night window — a sleep-pattern guide, not a medical measurement.",
+      "44 794.89 8b Nightlight",
+      "96.8 794.89 8 Generated 29 Nov 2026. Nightlight is not a safety device.",
+      "507.28 794.89 8 Page 2 of 2"
+     ],
+     "others": {
+      "line": 9,
+      "rect": 2,
+      "circle": 10
+     }
+    }
+   ]
+  },
+  "insufficientNights | en-GB": {
+   "title": "Sam - Weekly sleep report - 2 – 8 Nov 2026",
+   "page": {
+    "paper": "a4",
+    "width": 595.28,
+    "height": 841.89
+   },
+   "pages": [
+    {
+     "text": [
+      "44 41 15b Nightlight",
+      "44 58 10 Weekly sleep report",
+      "44 100 20b Sam",
+      "44 120 14b 2 – 8 Nov 2026",
+      "44 172 12b Not enough nights yet",
+      "44 190 10 Only 1 night counted of 7 this week, which is too few to say what a typical night was. A night counts",
+      "44 203.5 10 once it is over and the camera watched most of it. The chart below shows each night and why any did",
+      "44 217 10 not count.",
+      "44 244.5 12b Night by night",
+      "44 261 8.5 Bar length is the sleep score, and each night says its band in words. An empty dashed mark is a night that did not",
+      "44 272.48 8.5 count.",
+      "44 293.45 9 Mon 2 Nov",
+      "328 293.45 9 82, Good, asleep 10h 0m, 2 wake-ups",
+      "44 310.6 9 Tue 3 Nov",
+      "328 310.6 9 No data",
+      "44 327.75 9 Wed 4 Nov",
+      "328 327.75 9 No data",
+      "44 344.9 9 Thu 5 Nov",
+      "328 344.9 9 No data",
+      "44 362.05 9 Fri 6 Nov",
+      "328 362.05 9 No data",
+      "44 379.2 9 Sat 7 Nov",
+      "328 379.2 9 No data",
+      "44 396.35 9 Sun 8 Nov",
+      "328 396.35 9 No data",
+      "44 412 8.5 Not counted: 6 nights with no data.",
+      "44 436.97 12b Fell asleep and got up",
+      "44 453.47 8.5 Each dot is one night. The dashed line is the typical time, and the shaded band is about where half the nights fell.",
+      "44 464.95 8.5 Later times are higher up.",
+      "44 483.92 10b Fell asleep",
+      "44 496.42 8.5 1 night shown. Too few nights for a typical time.",
+      "72 602.92 8 19:00",
+      "72 554.92 8 20:00",
+      "72 506.92 8 21:00",
+      "125.13 609.92 7 Mon",
+      "128.63 618.92 7 2",
+      "189.88 609.92 7 Tue",
+      "193.38 618.92 7 3",
+      "254.64 609.92 7 Wed",
+      "258.14 618.92 7 4",
+      "319.39 609.92 7 Thu",
+      "322.89 618.92 7 5",
+      "384.14 609.92 7 Fri",
+      "387.64 618.92 7 6",
+      "448.9 609.92 7 Sat",
+      "452.4 618.92 7 7",
+      "513.65 609.92 7 Sun",
+      "517.15 618.92 7 8",
+      "44 794.89 8b Nightlight",
+      "96.8 794.89 8 Generated 29 Nov 2026. Nightlight is not a safety device.",
+      "507.28 794.89 8 Page 1 of 2"
+     ],
+     "others": {
+      "rect": 3,
+      "line": 10,
+      "circle": 1
+     }
+    },
+    {
+     "text": [
+      "44 52 8.5 Sam, 2 – 8 Nov 2026 (continued)",
+      "44 78 10b Got up",
+      "44 90.5 8.5 1 night shown. Too few nights for a typical time.",
+      "76 197 8 6:00",
+      "76 149 8 7:00",
+      "76 101 8 8:00",
+      "125.13 204 7 Mon",
+      "128.63 213 7 2",
+      "189.88 204 7 Tue",
+      "193.38 213 7 3",
+      "254.64 204 7 Wed",
+      "258.14 213 7 4",
+      "319.39 204 7 Thu",
+      "322.89 213 7 5",
+      "384.14 204 7 Fri",
+      "387.64 213 7 6",
+      "448.9 204 7 Sat",
+      "452.4 213 7 7",
+      "513.65 204 7 Sun",
+      "517.15 213 7 8",
+      "44 236.5 8.5 Estimated from movement & sound over each night window — a sleep-pattern guide, not a medical measurement.",
+      "44 794.89 8b Nightlight",
+      "96.8 794.89 8 Generated 29 Nov 2026. Nightlight is not a safety device.",
+      "507.28 794.89 8 Page 2 of 2"
+     ],
+     "others": {
+      "line": 4,
+      "circle": 1
+     }
+    }
+   ]
+  },
+  "soFar | en-GB": {
+   "title": "Sam - Weekly sleep report - 2 – 8 Nov 2026",
+   "page": {
+    "paper": "a4",
+    "width": 595.28,
+    "height": 841.89
+   },
+   "pages": [
+    {
+     "text": [
+      "44 41 15b Nightlight",
+      "44 58 10 Weekly sleep report",
+      "44 100 20b Sam",
+      "44 120 14b 2 – 8 Nov 2026",
+      "52 168.5 9.5 So far: 3 of 3 nights. This week is still running, and its figures can change.",
+      "44 202.82 12b A typical night",
+      "44 219.82 8.5 Figure",
+      "194 219.82 8.5 Typical",
+      "354 219.82 8.5 Change",
+      "44 241.82 10 Sleep score",
+      "194 241.82 10b 81 Good",
+      "354 241.82 10 up 8 points",
+      "44 263.82 10 Time asleep",
+      "194 263.82 10b 10h 5m",
+      "354 263.82 10 steady",
+      "44 285.82 10 Wake-ups",
+      "194 285.82 10b 2 a night",
+      "354 285.82 10 down 0.5 wake-ups",
+      "44 307.82 10 Longest stretch",
+      "194 307.82 10b 5h 0m",
+      "354 307.82 10 up 20 minutes",
+      "44 329.82 10 Settling time",
+      "194 329.82 10 Not measured on enough of these nights",
+      "44 351.82 10 Fell asleep",
+      "194 351.82 10b 19:30",
+      "194 363.3 8.5 half of nights within about 20 minutes",
+      "354 351.82 10 15 minutes later",
+      "44 384.8 10 Got up",
+      "194 384.8 10b 6:30",
+      "194 396.28 8.5 half of nights within about 10 minutes",
+      "354 384.8 10 20 minutes earlier",
+      "44 415.28 8.5 Changes are against 26 Oct – 1 Nov 2026.",
+      "44 441.25 10 Highest score",
+      "194 441.25 10b 90",
+      "354 441.25 10 Sat 7 Nov",
+      "44 463.25 10 Lowest score",
+      "194 463.25 10b 71",
+      "354 463.25 10 Thu 5 Nov",
+      "44 494.25 12b Night by night",
+      "44 510.75 8.5 Bar length is the sleep score, and each night says its band in words. An empty dashed mark is a night that did not",
+      "44 522.23 8.5 count.",
+      "44 543.2 9 Mon 2 Nov",
+      "328 543.2 9 82, Good, asleep 10h 0m, 2 wake-ups",
+      "44 560.35 9 Tue 3 Nov",
+      "328 560.35 9 88, Great, asleep 10h 0m, 2 wake-ups",
+      "44 577.5 9 Wed 4 Nov",
+      "328 577.5 9 70, Good, asleep 10h 0m, 2 wake-ups",
+      "44 594.65 9 Thu 5 Nov",
+      "328 594.65 9 Not recorded yet",
+      "44 611.8 9 Fri 6 Nov",
+      "328 611.8 9 Not recorded yet",
+      "44 628.95 9 Sat 7 Nov",
+      "328 628.95 9 Not recorded yet",
+      "44 646.1 9 Sun 8 Nov",
+      "328 646.1 9 Not recorded yet",
+      "44 794.89 8b Nightlight",
+      "96.8 794.89 8 Generated 29 Nov 2026. Nightlight is not a safety device.",
+      "507.28 794.89 8 Page 1 of 2"
+     ],
+     "others": {
+      "rect": 6,
+      "line": 14
+     }
+    },
+    {
+     "text": [
+      "44 52 8.5 Sam, 2 – 8 Nov 2026 (continued)",
+      "44 86 12b Fell asleep and got up",
+      "44 102.5 8.5 Each dot is one night. The dashed line is the typical time, and the shaded band is about where half the nights fell.",
+      "44 113.97 8.5 Later times are higher up.",
+      "44 132.95 10b Fell asleep",
+      "44 145.45 8.5 Typical time 19:30, half of nights within about 20 minutes. 3 nights shown.",
+      "72 251.95 8 19:00",
+      "72 203.95 8 20:00",
+      "72 155.95 8 21:00",
+      "125.13 258.95 7 Mon",
+      "128.63 267.95 7 2",
+      "189.88 258.95 7 Tue",
+      "193.38 267.95 7 3",
+      "254.64 258.95 7 Wed",
+      "258.14 267.95 7 4",
+      "319.39 258.95 7 Thu",
+      "322.89 267.95 7 5",
+      "384.14 258.95 7 Fri",
+      "387.64 267.95 7 6",
+      "448.9 258.95 7 Sat",
+      "452.4 267.95 7 7",
+      "513.65 258.95 7 Sun",
+      "517.15 267.95 7 8",
+      "44 288.95 10b Got up",
+      "44 301.45 8.5 Typical time 6:30, half of nights within about 10 minutes. 3 nights shown.",
+      "76 407.95 8 6:00",
+      "76 359.95 8 7:00",
+      "76 311.95 8 8:00",
+      "125.13 414.95 7 Mon",
+      "128.63 423.95 7 2",
+      "189.88 414.95 7 Tue",
+      "193.38 423.95 7 3",
+      "254.64 414.95 7 Wed",
+      "258.14 423.95 7 4",
+      "319.39 414.95 7 Thu",
+      "322.89 423.95 7 5",
+      "384.14 414.95 7 Fri",
+      "387.64 423.95 7 6",
+      "448.9 414.95 7 Sat",
+      "452.4 423.95 7 7",
+      "513.65 414.95 7 Sun",
+      "517.15 423.95 7 8",
+      "44 447.45 8.5 Estimated from movement & sound over each night window — a sleep-pattern guide, not a medical measurement.",
+      "44 794.89 8b Nightlight",
+      "96.8 794.89 8 Generated 29 Nov 2026. Nightlight is not a safety device.",
+      "507.28 794.89 8 Page 2 of 2"
+     ],
+     "others": {
+      "line": 9,
+      "rect": 2,
+      "circle": 6
+     }
+    }
+   ]
+  },
+  "contextChanged | en-GB": {
+   "title": "Sam - Weekly sleep report - 2 – 8 Nov 2026",
+   "page": {
+    "paper": "a4",
+    "width": 595.28,
+    "height": 841.89
+   },
+   "pages": [
+    {
+     "text": [
+      "44 41 15b Nightlight",
+      "44 58 10 Weekly sleep report",
+      "44 100 20b Sam",
+      "44 120 14b 2 – 8 Nov 2026",
+      "52 168.5 9.5 The camera or sleep window changed within this and the previous week, so some comparisons may not be",
+      "52 181.32 9.5 like for like.",
+      "44 215.65 12b A typical night",
+      "44 232.65 8.5 Figure",
+      "194 232.65 8.5 Typical",
+      "354 232.65 8.5 Change",
+      "44 254.65 10 Sleep score",
+      "194 254.65 10b 81 Good",
+      "354 254.65 10 up 8 points",
+      "44 276.65 10 Time asleep",
+      "194 276.65 10b 10h 5m",
+      "354 276.65 10 steady",
+      "44 298.65 10 Wake-ups",
+      "194 298.65 10b 2 a night",
+      "354 298.65 10 down 0.5 wake-ups",
+      "44 320.65 10 Longest stretch",
+      "194 320.65 10b 5h 0m",
+      "354 320.65 10 up 20 minutes",
+      "44 342.65 10 Settling time",
+      "194 342.65 10 Not measured on enough of these nights",
+      "44 364.65 10 Fell asleep",
+      "194 364.65 10b 19:30",
+      "194 376.13 8.5 half of nights within about 20 minutes",
+      "354 364.65 10 15 minutes later",
+      "44 397.63 10 Got up",
+      "194 397.63 10b 6:30",
+      "194 409.1 8.5 half of nights within about 10 minutes",
+      "354 397.63 10 20 minutes earlier",
+      "44 428.1 8.5 Changes are against 26 Oct – 1 Nov 2026.",
+      "44 454.08 10 Highest score",
+      "194 454.08 10b 90",
+      "354 454.08 10 Sat 7 Nov",
+      "44 476.08 10 Lowest score",
+      "194 476.08 10b 71",
+      "354 476.08 10 Thu 5 Nov",
+      "44 507.08 12b Night by night",
+      "44 523.58 8.5 Bar length is the sleep score, and each night says its band in words. An empty dashed mark is a night that did not",
+      "44 535.05 8.5 count.",
+      "44 556.03 9 Mon 2 Nov",
+      "328 556.03 9 82, Good, asleep 10h 5m, 1 wake-up",
+      "44 573.18 9 Tue 3 Nov",
+      "328 573.18 9 88, Great, asleep 10h 0m, 2 wake-ups",
+      "44 590.33 9 Wed 4 Nov",
+      "328 590.33 9 Not enough of this night was watched",
+      "44 607.48 9 Thu 5 Nov",
+      "328 607.48 9 71, Good, asleep 10h 0m, 2 wake-ups",
+      "44 624.63 9 Fri 6 Nov",
+      "328 624.63 9 No one was in the bed",
+      "44 641.77 9 Sat 7 Nov",
+      "328 641.77 9 90, Great, asleep 10h 0m, 2 wake-ups",
+      "44 658.92 9 Sun 8 Nov",
+      "328 658.92 9 76, Good, asleep 10h 0m, 2 wake-ups",
+      "44 674.57 8.5 Not counted: 1 night not watched enough, 1 night with no one in the bed.",
+      "44 794.89 8b Nightlight",
+      "96.8 794.89 8 Generated 29 Nov 2026. Nightlight is not a safety device.",
+      "507.28 794.89 8 Page 1 of 2"
+     ],
+     "others": {
+      "rect": 8,
+      "line": 12
+     }
+    },
+    {
+     "text": [
+      "44 52 8.5 Sam, 2 – 8 Nov 2026 (continued)",
+      "44 86 12b Fell asleep and got up",
+      "44 102.5 8.5 Each dot is one night. The dashed line is the typical time, and the shaded band is about where half the nights fell.",
+      "44 113.97 8.5 Later times are higher up.",
+      "44 132.95 10b Fell asleep",
+      "44 145.45 8.5 Typical time 19:30, half of nights within about 20 minutes. 5 nights shown.",
+      "72 251.95 8 19:00",
+      "72 203.95 8 20:00",
+      "72 155.95 8 21:00",
+      "125.13 258.95 7 Mon",
+      "128.63 267.95 7 2",
+      "189.88 258.95 7 Tue",
+      "193.38 267.95 7 3",
+      "254.64 258.95 7 Wed",
+      "258.14 267.95 7 4",
+      "319.39 258.95 7 Thu",
+      "322.89 267.95 7 5",
+      "384.14 258.95 7 Fri",
+      "387.64 267.95 7 6",
+      "448.9 258.95 7 Sat",
+      "452.4 267.95 7 7",
+      "513.65 258.95 7 Sun",
+      "517.15 267.95 7 8",
+      "44 288.95 10b Got up",
+      "44 301.45 8.5 Typical time 6:30, half of nights within about 10 minutes. 5 nights shown.",
+      "76 407.95 8 6:00",
+      "76 359.95 8 7:00",
+      "76 311.95 8 8:00",
+      "125.13 414.95 7 Mon",
+      "128.63 423.95 7 2",
+      "189.88 414.95 7 Tue",
+      "193.38 423.95 7 3",
+      "254.64 414.95 7 Wed",
+      "258.14 423.95 7 4",
+      "319.39 414.95 7 Thu",
+      "322.89 423.95 7 5",
+      "384.14 414.95 7 Fri",
+      "387.64 423.95 7 6",
+      "448.9 414.95 7 Sat",
+      "452.4 423.95 7 7",
+      "513.65 414.95 7 Sun",
+      "517.15 423.95 7 8",
+      "44 447.45 8.5 Estimated from movement & sound over each night window — a sleep-pattern guide, not a medical measurement.",
+      "44 794.89 8b Nightlight",
+      "96.8 794.89 8 Generated 29 Nov 2026. Nightlight is not a safety device.",
+      "507.28 794.89 8 Page 2 of 2"
+     ],
+     "others": {
+      "line": 9,
+      "rect": 2,
+      "circle": 10
+     }
+    }
+   ]
+  },
+  "everyGap | en-GB": {
+   "title": "Sam - Monthly sleep report - October 2026",
+   "page": {
+    "paper": "a4",
+    "width": 595.28,
+    "height": 841.89
+   },
+   "pages": [
+    {
+     "text": [
+      "44 41 15b Nightlight",
+      "44 58 10 Monthly sleep report",
+      "44 100 20b Sam",
+      "44 120 14b October 2026",
+      "52 168.5 9.5 So far: 2 of 7 nights. This month is still running, and its figures can change.",
+      "44 202.82 12b A typical night",
+      "44 219.82 8.5 Figure",
+      "194 219.82 8.5 Typical",
+      "354 219.82 8.5 Change",
+      "44 241.82 10 Sleep score",
+      "194 241.82 10b 81 Good",
+      "354 241.82 10 up 8 points",
+      "44 263.82 10 Time asleep",
+      "194 263.82 10b 10h 5m",
+      "354 263.82 10 steady",
+      "44 285.82 10 Wake-ups",
+      "194 285.82 10b 2 a night",
+      "354 285.82 10 down 0.5 wake-ups",
+      "44 307.82 10 Longest stretch",
+      "194 307.82 10b 5h 0m",
+      "354 307.82 10 up 20 minutes",
+      "44 329.82 10 Settling time",
+      "194 329.82 10 Not enough nights yet",
+      "44 351.82 10 Fell asleep",
+      "194 351.82 10b 19:30",
+      "194 363.3 8.5 half of nights within about 20 minutes",
+      "354 351.82 10 15 minutes later",
+      "44 384.8 10 Got up",
+      "194 384.8 10b 6:30",
+      "194 396.28 8.5 half of nights within about 10 minutes",
+      "354 384.8 10 20 minutes earlier",
+      "44 415.28 8.5 Changes are against September 2026.",
+      "44 441.25 10 Highest score",
+      "194 441.25 10b 90",
+      "354 441.25 10 Sat 7 Nov",
+      "44 463.25 10 Lowest score",
+      "194 463.25 10b 71",
+      "354 463.25 10 Thu 5 Nov",
+      "44 494.25 12b Night by night",
+      "44 510.75 8.5 Bar length is the sleep score, and each night says its band in words. An empty dashed mark is a night that did not",
+      "44 522.23 8.5 count.",
+      "44 543.2 9 Thu 1 Oct",
+      "328 543.2 9 84, Good, asleep 10h 0m, 2 wake-ups",
+      "44 560.35 9 Fri 2 Oct",
+      "328 560.35 9 No data",
+      "44 577.5 9 Sat 3 Oct",
+      "328 577.5 9 Not enough of this night was watched",
+      "44 594.65 9 Sun 4 Oct",
+      "328 594.65 9 No one was in the bed",
+      "44 611.8 9 Mon 5 Oct",
+      "328 611.8 9 Tonight, still in progress",
+      "44 628.95 9 Tue 6 Oct",
+      "328 628.95 9 This night did not count",
+      "44 646.1 9 Wed 7 Oct",
+      "328 646.1 9 66, Fair, asleep 10h 0m, 2 wake-ups",
+      "44 663.25 9 Thu 8 Oct",
+      "328 663.25 9 Not recorded yet",
+      "44 680.4 9 Fri 9 Oct",
+      "328 680.4 9 Not enough of this night was watched",
+      "44 696.05 8.5 Not counted: 1 night with no data, 2 nights not watched enough, 1 night with no one in the bed, 1 night still in",
+      "44 707.52 8.5 progress, 1 night that did not count.",
+      "44 794.89 8b Nightlight",
+      "96.8 794.89 8 Generated 29 Nov 2026. Nightlight is not a safety device.",
+      "507.28 794.89 8 Page 1 of 2"
+     ],
+     "others": {
+      "rect": 5,
+      "line": 17
+     }
+    },
+    {
+     "text": [
+      "44 52 8.5 Sam, October 2026 (continued)",
+      "44 86 12b Fell asleep and got up",
+      "44 102.5 8.5 Each dot is one night. The dashed line is the typical time, and the shaded band is about where half the nights fell.",
+      "44 113.97 8.5 Later times are higher up.",
+      "44 132.95 10b Fell asleep",
+      "44 145.45 8.5 Typical time 19:30, half of nights within about 20 minutes. 2 nights shown.",
+      "72 251.95 8 19:00",
+      "72 203.95 8 20:00",
+      "72 155.95 8 21:00",
+      "121.43 258.95 7 1",
+      "373.25 258.95 7 6",
+      "44 278.95 10b Got up",
+      "44 291.45 8.5 Typical time 6:30, half of nights within about 10 minutes. 2 nights shown.",
+      "76 397.95 8 6:00",
+      "76 349.95 8 7:00",
+      "76 301.95 8 8:00",
+      "121.43 404.95 7 1",
+      "373.25 404.95 7 6",
+      "44 427.45 8.5 Estimated from movement & sound over each night window — a sleep-pattern guide, not a medical measurement.",
+      "44 794.89 8b Nightlight",
+      "96.8 794.89 8 Generated 29 Nov 2026. Nightlight is not a safety device.",
+      "507.28 794.89 8 Page 2 of 2"
+     ],
+     "others": {
+      "line": 9,
+      "rect": 2,
+      "circle": 4
+     }
+    }
+   ]
+  },
+  "halfWakeUps | en-GB": {
+   "title": "Sam - Weekly sleep report - 2 – 8 Nov 2026",
+   "page": {
+    "paper": "a4",
+    "width": 595.28,
+    "height": 841.89
+   },
+   "pages": [
+    {
+     "text": [
+      "44 41 15b Nightlight",
+      "44 58 10 Weekly sleep report",
+      "44 100 20b Sam",
+      "44 120 14b 2 – 8 Nov 2026",
+      "44 172 12b A typical night",
+      "44 189 8.5 Figure",
+      "194 189 8.5 Typical",
+      "354 189 8.5 Change",
+      "44 211 10 Sleep score",
+      "194 211 10b 81 Good",
+      "354 211 10 up 8 points",
+      "44 233 10 Time asleep",
+      "194 233 10b 10h 5m",
+      "354 233 10 steady",
+      "44 255 10 Wake-ups",
+      "194 255 10b 1.5 a night",
+      "354 255 10 up 1.5 wake-ups",
+      "44 277 10 Longest stretch",
+      "194 277 10b 5h 0m",
+      "354 277 10 up 20 minutes",
+      "44 299 10 Settling time",
+      "194 299 10 Not measured on enough of these nights",
+      "44 321 10 Fell asleep",
+      "194 321 10b 19:30",
+      "194 332.48 8.5 half of nights within about 20 minutes",
+      "354 321 10 15 minutes later",
+      "44 353.98 10 Got up",
+      "194 353.98 10b 6:30",
+      "194 365.45 8.5 half of nights within about 10 minutes",
+      "354 353.98 10 20 minutes earlier",
+      "44 384.45 8.5 Changes are against 26 Oct – 1 Nov 2026.",
+      "44 410.43 10 Highest score",
+      "194 410.43 10b 90",
+      "354 410.43 10 Sat 7 Nov",
+      "44 432.43 10 Lowest score",
+      "194 432.43 10b 71",
+      "354 432.43 10 Thu 5 Nov",
+      "44 463.43 12b Night by night",
+      "44 479.93 8.5 Bar length is the sleep score, and each night says its band in words. An empty dashed mark is a night that did not",
+      "44 491.4 8.5 count.",
+      "44 512.38 9 Mon 2 Nov",
+      "328 512.38 9 82, Good, asleep 10h 5m, 2.5 wake-ups",
+      "44 529.53 9 Tue 3 Nov",
+      "328 529.53 9 88, Great, asleep 10h 0m, 1.5 wake-ups",
+      "44 546.68 9 Wed 4 Nov",
+      "328 546.68 9 Not enough of this night was watched",
+      "44 563.83 9 Thu 5 Nov",
+      "328 563.83 9 71, Good, asleep 10h 0m, 1.5 wake-ups",
+      "44 580.98 9 Fri 6 Nov",
+      "328 580.98 9 No one was in the bed",
+      "44 598.13 9 Sat 7 Nov",
+      "328 598.13 9 90, Great, asleep 10h 0m, 1.5 wake-ups",
+      "44 615.27 9 Sun 8 Nov",
+      "328 615.27 9 76, Good, asleep 10h 0m, 2.5 wake-ups",
+      "44 630.92 8.5 Not counted: 1 night not watched enough, 1 night with no one in the bed.",
+      "44 794.89 8b Nightlight",
+      "96.8 794.89 8 Generated 29 Nov 2026. Nightlight is not a safety device.",
+      "507.28 794.89 8 Page 1 of 2"
+     ],
+     "others": {
+      "rect": 7,
+      "line": 12
+     }
+    },
+    {
+     "text": [
+      "44 52 8.5 Sam, 2 – 8 Nov 2026 (continued)",
+      "44 86 12b Fell asleep and got up",
+      "44 102.5 8.5 Each dot is one night. The dashed line is the typical time, and the shaded band is about where half the nights fell.",
+      "44 113.97 8.5 Later times are higher up.",
+      "44 132.95 10b Fell asleep",
+      "44 145.45 8.5 Typical time 19:30, half of nights within about 20 minutes. 5 nights shown.",
+      "72 251.95 8 19:00",
+      "72 203.95 8 20:00",
+      "72 155.95 8 21:00",
+      "125.13 258.95 7 Mon",
+      "128.63 267.95 7 2",
+      "189.88 258.95 7 Tue",
+      "193.38 267.95 7 3",
+      "254.64 258.95 7 Wed",
+      "258.14 267.95 7 4",
+      "319.39 258.95 7 Thu",
+      "322.89 267.95 7 5",
+      "384.14 258.95 7 Fri",
+      "387.64 267.95 7 6",
+      "448.9 258.95 7 Sat",
+      "452.4 267.95 7 7",
+      "513.65 258.95 7 Sun",
+      "517.15 267.95 7 8",
+      "44 288.95 10b Got up",
+      "44 301.45 8.5 Typical time 6:30, half of nights within about 10 minutes. 5 nights shown.",
+      "76 407.95 8 6:00",
+      "76 359.95 8 7:00",
+      "76 311.95 8 8:00",
+      "125.13 414.95 7 Mon",
+      "128.63 423.95 7 2",
+      "189.88 414.95 7 Tue",
+      "193.38 423.95 7 3",
+      "254.64 414.95 7 Wed",
+      "258.14 423.95 7 4",
+      "319.39 414.95 7 Thu",
+      "322.89 423.95 7 5",
+      "384.14 414.95 7 Fri",
+      "387.64 423.95 7 6",
+      "448.9 414.95 7 Sat",
+      "452.4 423.95 7 7",
+      "513.65 414.95 7 Sun",
+      "517.15 423.95 7 8",
+      "44 447.45 8.5 Estimated from movement & sound over each night window — a sleep-pattern guide, not a medical measurement.",
+      "44 794.89 8b Nightlight",
+      "96.8 794.89 8 Generated 29 Nov 2026. Nightlight is not a safety device.",
+      "507.28 794.89 8 Page 2 of 2"
+     ],
+     "others": {
+      "line": 9,
+      "rect": 2,
+      "circle": 10
+     }
+    }
+   ]
+  },
+  "oneNightPeriod | en-GB": {
+   "title": "Sam - Weekly sleep report - 2 – 8 Nov 2026",
+   "page": {
+    "paper": "a4",
+    "width": 595.28,
+    "height": 841.89
+   },
+   "pages": [
+    {
+     "text": [
+      "44 41 15b Nightlight",
+      "44 58 10 Weekly sleep report",
+      "44 100 20b Sam",
+      "44 120 14b 2 – 8 Nov 2026",
+      "52 168.5 9.5 So far: 1 of 1 night. This week is still running, and its figures can change.",
+      "44 202.82 12b A typical night",
+      "44 219.82 8.5 Figure",
+      "194 219.82 8.5 Typical",
+      "354 219.82 8.5 Change",
+      "44 241.82 10 Sleep score",
+      "194 241.82 10b 77 Good",
+      "354 241.82 10 not enough nights to compare",
+      "44 263.82 10 Time asleep",
+      "194 263.82 10b 10h 0m",
+      "354 263.82 10 not enough nights to compare",
+      "44 285.82 10 Wake-ups",
+      "194 285.82 10b 1 a night",
+      "354 285.82 10 not enough nights to compare",
+      "44 307.82 10 Longest stretch",
+      "194 307.82 10b 5h 0m",
+      "354 307.82 10 not enough nights to compare",
+      "44 329.82 10 Settling time",
+      "194 329.82 10 Not enough nights yet",
+      "44 351.82 10 Fell asleep",
+      "194 351.82 10b 19:30",
+      "194 363.3 8.5 half of nights at almost exactly the same time",
+      "354 351.82 10 not enough nights to compare",
+      "44 384.8 10 Got up",
+      "194 384.8 10b 6:30",
+      "354 384.8 10 not enough nights to compare",
+      "44 404.3 8.5 There is no earlier week with saved nights to compare with.",
+      "44 430.28 10 Highest score",
+      "194 430.28 10b 77",
+      "354 430.28 10 Mon 2 Nov",
+      "44 452.28 10 Lowest score",
+      "194 452.28 10b 77",
+      "354 452.28 10 Mon 2 Nov",
+      "44 483.28 12b Night by night",
+      "44 499.78 8.5 Bar length is the sleep score, and each night says its band in words. An empty dashed mark is a night that did not",
+      "44 511.25 8.5 count.",
+      "44 532.23 9 Mon 2 Nov",
+      "328 532.23 9 77, Good, asleep 10h 0m, 1 wake-up",
+      "44 555.38 12b Fell asleep and got up",
+      "44 571.88 8.5 Each dot is one night. The dashed line is the typical time, and the shaded band is about where half the nights fell.",
+      "44 583.35 8.5 Later times are higher up.",
+      "44 602.33 10b Fell asleep",
+      "44 614.83 8.5 Typical time 19:30, half of nights at almost exactly the same time. 1 night shown.",
+      "72 721.33 8 19:00",
+      "72 673.33 8 20:00",
+      "72 625.33 8 21:00",
+      "319.39 728.33 7 Mon",
+      "322.89 737.33 7 2",
+      "44 794.89 8b Nightlight",
+      "96.8 794.89 8 Generated 29 Nov 2026. Nightlight is not a safety device.",
+      "507.28 794.89 8 Page 1 of 2"
+     ],
+     "others": {
+      "rect": 4,
+      "line": 14,
+      "circle": 1
+     }
+    },
+    {
+     "text": [
+      "44 52 8.5 Sam, 2 – 8 Nov 2026 (continued)",
+      "44 78 10b Got up",
+      "44 90.5 8.5 Typical time 6:30. 1 night shown.",
+      "76 197 8 6:00",
+      "76 149 8 7:00",
+      "76 101 8 8:00",
+      "319.39 204 7 Mon",
+      "322.89 213 7 2",
+      "44 236.5 8.5 Estimated from movement & sound over each night window — a sleep-pattern guide, not a medical measurement.",
+      "44 794.89 8b Nightlight",
+      "96.8 794.89 8 Generated 29 Nov 2026. Nightlight is not a safety device.",
+      "507.28 794.89 8 Page 2 of 2"
+     ],
+     "others": {
+      "line": 5,
+      "circle": 1
+     }
+    }
+   ]
+  },
+  "stubs | en-GB": {
+   "title": "Sam - Weekly sleep report - 2 – 8 Nov 2026",
+   "page": {
+    "paper": "a4",
+    "width": 595.28,
+    "height": 841.89
+   },
+   "pages": [
+    {
+     "text": [
+      "44 41 15b Nightlight",
+      "44 58 10 Weekly sleep report",
+      "44 100 20b Sam",
+      "44 120 14b 2 – 8 Nov 2026",
+      "44 172 12b A typical night",
+      "44 189 8.5 Figure",
+      "194 189 8.5 Typical",
+      "354 189 8.5 Change",
+      "44 211 10 Sleep score",
+      "194 211 10b 81 Good",
+      "354 211 10 up 8 points",
+      "44 233 10 Time asleep",
+      "194 233 10b 10h 5m",
+      "354 233 10 steady",
+      "44 255 10 Wake-ups",
+      "194 255 10b 2 a night",
+      "354 255 10 down 0.5 wake-ups",
+      "44 277 10 Longest stretch",
+      "194 277 10b 5h 0m",
+      "354 277 10 up 20 minutes",
+      "44 299 10 Settling time",
+      "194 299 10 Not measured on enough of these nights",
+      "44 321 10 Fell asleep",
+      "194 321 10b 19:30",
+      "194 332.48 8.5 half of nights within about 20 minutes",
+      "354 321 10 15 minutes later",
+      "44 353.98 10 Got up",
+      "194 353.98 10b 6:30",
+      "194 365.45 8.5 half of nights within about 10 minutes",
+      "354 353.98 10 20 minutes earlier",
+      "44 384.45 8.5 Changes are against 26 Oct – 1 Nov 2026.",
+      "44 410.43 10 Highest score",
+      "194 410.43 10b 90",
+      "354 410.43 10 Sat 7 Nov",
+      "44 432.43 10 Lowest score",
+      "194 432.43 10b 71",
+      "354 432.43 10 Thu 5 Nov",
+      "44 463.43 12b Night by night",
+      "44 479.93 8.5 Bar length is the sleep score, and each night says its band in words. An empty dashed mark is a night that did not",
+      "44 491.4 8.5 count.",
+      "44 512.38 9 Mon 2 Nov",
+      "328 512.38 9 82, Good, asleep 10h 0m, 2 wake-ups",
+      "44 529.53 9 Tue 3 Nov",
+      "328 529.53 9 No score for this night, asleep 10h 0m, 2",
+      "328 541.68 9 wake-ups",
+      "44 558.83 9 Wed 4 Nov",
+      "328 558.83 9 55, Fair, asleep 10h 0m, 2 wake-ups",
+      "44 794.89 8b Nightlight",
+      "96.8 794.89 8 Generated 29 Nov 2026. Nightlight is not a safety device.",
+      "507.28 794.89 8 Page 1 of 2"
+     ],
+     "others": {
+      "rect": 5,
+      "line": 10
+     }
+    },
+    {
+     "text": [
+      "44 52 8.5 Sam, 2 – 8 Nov 2026 (continued)",
+      "44 86 12b Fell asleep and got up",
+      "44 102.5 8.5 Each dot is one night. The dashed line is the typical time, and the shaded band is about where half the nights fell.",
+      "44 113.97 8.5 Later times are higher up.",
+      "44 132.95 10b Fell asleep",
+      "44 145.45 8.5 Typical time 19:30, half of nights within about 20 minutes. 2 nights shown.",
+      "72 251.95 8 19:00",
+      "72 203.95 8 20:00",
+      "72 155.95 8 21:00",
+      "168.3 258.95 7 Mon",
+      "171.8 267.95 7 2",
+      "319.39 258.95 7 Tue",
+      "322.89 267.95 7 3",
+      "470.48 258.95 7 Wed",
+      "473.98 267.95 7 4",
+      "44 288.95 10b Got up",
+      "44 301.45 8.5 Typical time 6:30, half of nights within about 10 minutes. 2 nights shown.",
+      "76 407.95 8 6:00",
+      "76 359.95 8 7:00",
+      "76 311.95 8 8:00",
+      "168.3 414.95 7 Mon",
+      "171.8 423.95 7 2",
+      "319.39 414.95 7 Tue",
+      "322.89 423.95 7 3",
+      "470.48 414.95 7 Wed",
+      "473.98 423.95 7 4",
+      "44 447.45 8.5 Estimated from movement & sound over each night window — a sleep-pattern guide, not a medical measurement.",
+      "44 794.89 8b Nightlight",
+      "96.8 794.89 8 Generated 29 Nov 2026. Nightlight is not a safety device.",
+      "507.28 794.89 8 Page 2 of 2"
+     ],
+     "others": {
+      "line": 9,
+      "rect": 2,
+      "circle": 4
+     }
+    }
+   ]
+  },
+  "stubsNoScore | en-GB": {
+   "title": "Sam - Weekly sleep report - 2 – 8 Nov 2026",
+   "page": {
+    "paper": "a4",
+    "width": 595.28,
+    "height": 841.89
+   },
+   "pages": [
+    {
+     "text": [
+      "44 41 15b Nightlight",
+      "44 58 10 Weekly sleep report",
+      "44 100 20b Sam",
+      "44 120 14b 2 – 8 Nov 2026",
+      "44 172 12b A typical night",
+      "44 189 8.5 Figure",
+      "194 189 8.5 Typical",
+      "354 189 8.5 Change",
+      "44 211 10 Time asleep",
+      "194 211 10b 10h 5m",
+      "354 211 10 steady",
+      "44 233 10 Wake-ups",
+      "194 233 10b 2 a night",
+      "354 233 10 down 0.5 wake-ups",
+      "44 255 10 Longest stretch",
+      "194 255 10b 5h 0m",
+      "354 255 10 up 20 minutes",
+      "44 277 10 Settling time",
+      "194 277 10 Not measured on enough of these nights",
+      "44 299 10 Fell asleep",
+      "194 299 10b 19:30",
+      "194 310.48 8.5 half of nights within about 20 minutes",
+      "354 299 10 15 minutes later",
+      "44 331.98 10 Got up",
+      "194 331.98 10b 6:30",
+      "194 343.45 8.5 half of nights within about 10 minutes",
+      "354 331.98 10 20 minutes earlier",
+      "44 362.45 8.5 Changes are against 26 Oct – 1 Nov 2026.",
+      "44 388.43 10 Most sleep",
+      "194 388.43 10b 10h 5m",
+      "354 388.43 10 Mon 2 Nov",
+      "44 410.43 10 Least sleep",
+      "194 410.43 10b 9h 0m",
+      "354 410.43 10 Sun 8 Nov",
+      "44 441.43 12b Night by night",
+      "44 457.93 8.5 Bar length is the time asleep. An empty dashed mark is a night that did not count.",
+      "44 478.9 9 Mon 2 Nov",
+      "328 478.9 9 8h 20m",
+      "44 496.05 9 Tue 3 Nov",
+      "328 496.05 9 Time asleep is not known for this night",
+      "44 513.7 8.5 Estimated from movement & sound over each night window — a sleep-pattern guide, not a medical measurement.",
+      "44 794.89 8b Nightlight",
+      "96.8 794.89 8 Generated 29 Nov 2026. Nightlight is not a safety device.",
+      "507.28 794.89 8 Page 1 of 1"
+     ],
+     "others": {
+      "rect": 4,
+      "line": 9
+     }
+    }
+   ]
+  },
+  "longName | en-GB": {
+   "title": "Bartholomew-Maximilian Featherstonehaugh-Cholmondeley Bartholomew-Maximilian Featherstonehaugh-Cholmondeley Bartholomew-Maximilian Featherstonehaugh-Cholmondeley ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ - Weekly sleep report - 2 – 8 Nov 2026",
+   "page": {
+    "paper": "a4",
+    "width": 595.28,
+    "height": 841.89
+   },
+   "pages": [
+    {
+     "text": [
+      "44 41 15b Nightlight",
+      "44 58 10 Weekly sleep report",
+      "44 100 20b Bartholomew-Maximilian",
+      "44 126 20b Featherstonehaugh-Cholmondeley…",
+      "44 146 14b 2 – 8 Nov 2026",
+      "44 198 12b A typical night",
+      "44 215 8.5 Figure",
+      "194 215 8.5 Typical",
+      "354 215 8.5 Change",
+      "44 237 10 Sleep score",
+      "194 237 10b 81 Good",
+      "354 237 10 up 8 points",
+      "44 259 10 Time asleep",
+      "194 259 10b 10h 5m",
+      "354 259 10 steady",
+      "44 281 10 Wake-ups",
+      "194 281 10b 2 a night",
+      "354 281 10 down 0.5 wake-ups",
+      "44 303 10 Longest stretch",
+      "194 303 10b 5h 0m",
+      "354 303 10 up 20 minutes",
+      "44 325 10 Settling time",
+      "194 325 10 Not measured on enough of these nights",
+      "44 347 10 Fell asleep",
+      "194 347 10b 19:30",
+      "194 358.48 8.5 half of nights within about 20 minutes",
+      "354 347 10 15 minutes later",
+      "44 379.98 10 Got up",
+      "194 379.98 10b 6:30",
+      "194 391.45 8.5 half of nights within about 10 minutes",
+      "354 379.98 10 20 minutes earlier",
+      "44 410.45 8.5 Changes are against 26 Oct – 1 Nov 2026.",
+      "44 436.43 10 Highest score",
+      "194 436.43 10b 90",
+      "354 436.43 10 Sat 7 Nov",
+      "44 458.43 10 Lowest score",
+      "194 458.43 10b 71",
+      "354 458.43 10 Thu 5 Nov",
+      "44 489.43 12b Night by night",
+      "44 505.93 8.5 Bar length is the sleep score, and each night says its band in words. An empty dashed mark is a night that did not",
+      "44 517.4 8.5 count.",
+      "44 538.38 9 Mon 2 Nov",
+      "328 538.38 9 82, Good, asleep 10h 5m, 1 wake-up",
+      "44 555.53 9 Tue 3 Nov",
+      "328 555.53 9 88, Great, asleep 10h 0m, 2 wake-ups",
+      "44 572.68 9 Wed 4 Nov",
+      "328 572.68 9 Not enough of this night was watched",
+      "44 589.83 9 Thu 5 Nov",
+      "328 589.83 9 71, Good, asleep 10h 0m, 2 wake-ups",
+      "44 606.98 9 Fri 6 Nov",
+      "328 606.98 9 No one was in the bed",
+      "44 624.13 9 Sat 7 Nov",
+      "328 624.13 9 90, Great, asleep 10h 0m, 2 wake-ups",
+      "44 641.27 9 Sun 8 Nov",
+      "328 641.27 9 76, Good, asleep 10h 0m, 2 wake-ups",
+      "44 656.92 8.5 Not counted: 1 night not watched enough, 1 night with no one in the bed.",
+      "44 794.89 8b Nightlight",
+      "96.8 794.89 8 Generated 29 Nov 2026. Nightlight is not a safety device.",
+      "507.28 794.89 8 Page 1 of 2"
+     ],
+     "others": {
+      "rect": 7,
+      "line": 12
+     }
+    },
+    {
+     "text": [
+      "44 52 8.5 Bartholomew-Maximilian Featherstonehaug…, 2 – 8 Nov 2026 (continued)",
+      "44 86 12b Fell asleep and got up",
+      "44 102.5 8.5 Each dot is one night. The dashed line is the typical time, and the shaded band is about where half the nights fell.",
+      "44 113.97 8.5 Later times are higher up.",
+      "44 132.95 10b Fell asleep",
+      "44 145.45 8.5 Typical time 19:30, half of nights within about 20 minutes. 5 nights shown.",
+      "72 251.95 8 19:00",
+      "72 203.95 8 20:00",
+      "72 155.95 8 21:00",
+      "125.13 258.95 7 Mon",
+      "128.63 267.95 7 2",
+      "189.88 258.95 7 Tue",
+      "193.38 267.95 7 3",
+      "254.64 258.95 7 Wed",
+      "258.14 267.95 7 4",
+      "319.39 258.95 7 Thu",
+      "322.89 267.95 7 5",
+      "384.14 258.95 7 Fri",
+      "387.64 267.95 7 6",
+      "448.9 258.95 7 Sat",
+      "452.4 267.95 7 7",
+      "513.65 258.95 7 Sun",
+      "517.15 267.95 7 8",
+      "44 288.95 10b Got up",
+      "44 301.45 8.5 Typical time 6:30, half of nights within about 10 minutes. 5 nights shown.",
+      "76 407.95 8 6:00",
+      "76 359.95 8 7:00",
+      "76 311.95 8 8:00",
+      "125.13 414.95 7 Mon",
+      "128.63 423.95 7 2",
+      "189.88 414.95 7 Tue",
+      "193.38 423.95 7 3",
+      "254.64 414.95 7 Wed",
+      "258.14 423.95 7 4",
+      "319.39 414.95 7 Thu",
+      "322.89 423.95 7 5",
+      "384.14 414.95 7 Fri",
+      "387.64 423.95 7 6",
+      "448.9 414.95 7 Sat",
+      "452.4 423.95 7 7",
+      "513.65 414.95 7 Sun",
+      "517.15 423.95 7 8",
+      "44 447.45 8.5 Estimated from movement & sound over each night window — a sleep-pattern guide, not a medical measurement.",
+      "44 794.89 8b Nightlight",
+      "96.8 794.89 8 Generated 29 Nov 2026. Nightlight is not a safety device.",
+      "507.28 794.89 8 Page 2 of 2"
+     ],
+     "others": {
+      "line": 9,
+      "rect": 2,
+      "circle": 10
+     }
+    }
+   ]
+  },
+  "noName | en-GB": {
+   "title": "Weekly sleep report - 2 – 8 Nov 2026",
+   "page": {
+    "paper": "a4",
+    "width": 595.28,
+    "height": 841.89
+   },
+   "pages": [
+    {
+     "text": [
+      "44 41 15b Nightlight",
+      "44 58 10 Weekly sleep report",
+      "44 94 14b 2 – 8 Nov 2026",
+      "44 146 12b A typical night",
+      "44 163 8.5 Figure",
+      "194 163 8.5 Typical",
+      "354 163 8.5 Change",
+      "44 185 10 Sleep score",
+      "194 185 10b 81 Good",
+      "354 185 10 up 8 points",
+      "44 207 10 Time asleep",
+      "194 207 10b 10h 5m",
+      "354 207 10 steady",
+      "44 229 10 Wake-ups",
+      "194 229 10b 2 a night",
+      "354 229 10 down 0.5 wake-ups",
+      "44 251 10 Longest stretch",
+      "194 251 10b 5h 0m",
+      "354 251 10 up 20 minutes",
+      "44 273 10 Settling time",
+      "194 273 10 Not measured on enough of these nights",
+      "44 295 10 Fell asleep",
+      "194 295 10b 19:30",
+      "194 306.48 8.5 half of nights within about 20 minutes",
+      "354 295 10 15 minutes later",
+      "44 327.98 10 Got up",
+      "194 327.98 10b 6:30",
+      "194 339.45 8.5 half of nights within about 10 minutes",
+      "354 327.98 10 20 minutes earlier",
+      "44 358.45 8.5 Changes are against 26 Oct – 1 Nov 2026.",
+      "44 384.43 10 Highest score",
+      "194 384.43 10b 90",
+      "354 384.43 10 Sat 7 Nov",
+      "44 406.43 10 Lowest score",
+      "194 406.43 10b 71",
+      "354 406.43 10 Thu 5 Nov",
+      "44 437.43 12b Night by night",
+      "44 453.93 8.5 Bar length is the sleep score, and each night says its band in words. An empty dashed mark is a night that did not",
+      "44 465.4 8.5 count.",
+      "44 486.38 9 Mon 2 Nov",
+      "328 486.38 9 82, Good, asleep 10h 5m, 1 wake-up",
+      "44 503.53 9 Tue 3 Nov",
+      "328 503.53 9 88, Great, asleep 10h 0m, 2 wake-ups",
+      "44 520.68 9 Wed 4 Nov",
+      "328 520.68 9 Not enough of this night was watched",
+      "44 537.83 9 Thu 5 Nov",
+      "328 537.83 9 71, Good, asleep 10h 0m, 2 wake-ups",
+      "44 554.98 9 Fri 6 Nov",
+      "328 554.98 9 No one was in the bed",
+      "44 572.13 9 Sat 7 Nov",
+      "328 572.13 9 90, Great, asleep 10h 0m, 2 wake-ups",
+      "44 589.27 9 Sun 8 Nov",
+      "328 589.27 9 76, Good, asleep 10h 0m, 2 wake-ups",
+      "44 604.92 8.5 Not counted: 1 night not watched enough, 1 night with no one in the bed.",
+      "44 794.89 8b Nightlight",
+      "96.8 794.89 8 Generated 29 Nov 2026. Nightlight is not a safety device.",
+      "507.28 794.89 8 Page 1 of 2"
+     ],
+     "others": {
+      "rect": 7,
+      "line": 12
+     }
+    },
+    {
+     "text": [
+      "44 52 8.5 Sleep report, 2 – 8 Nov 2026 (continued)",
+      "44 86 12b Fell asleep and got up",
+      "44 102.5 8.5 Each dot is one night. The dashed line is the typical time, and the shaded band is about where half the nights fell.",
+      "44 113.97 8.5 Later times are higher up.",
+      "44 132.95 10b Fell asleep",
+      "44 145.45 8.5 Typical time 19:30, half of nights within about 20 minutes. 5 nights shown.",
+      "72 251.95 8 19:00",
+      "72 203.95 8 20:00",
+      "72 155.95 8 21:00",
+      "125.13 258.95 7 Mon",
+      "128.63 267.95 7 2",
+      "189.88 258.95 7 Tue",
+      "193.38 267.95 7 3",
+      "254.64 258.95 7 Wed",
+      "258.14 267.95 7 4",
+      "319.39 258.95 7 Thu",
+      "322.89 267.95 7 5",
+      "384.14 258.95 7 Fri",
+      "387.64 267.95 7 6",
+      "448.9 258.95 7 Sat",
+      "452.4 267.95 7 7",
+      "513.65 258.95 7 Sun",
+      "517.15 267.95 7 8",
+      "44 288.95 10b Got up",
+      "44 301.45 8.5 Typical time 6:30, half of nights within about 10 minutes. 5 nights shown.",
+      "76 407.95 8 6:00",
+      "76 359.95 8 7:00",
+      "76 311.95 8 8:00",
+      "125.13 414.95 7 Mon",
+      "128.63 423.95 7 2",
+      "189.88 414.95 7 Tue",
+      "193.38 423.95 7 3",
+      "254.64 414.95 7 Wed",
+      "258.14 423.95 7 4",
+      "319.39 414.95 7 Thu",
+      "322.89 423.95 7 5",
+      "384.14 414.95 7 Fri",
+      "387.64 423.95 7 6",
+      "448.9 414.95 7 Sat",
+      "452.4 423.95 7 7",
+      "513.65 414.95 7 Sun",
+      "517.15 423.95 7 8",
+      "44 447.45 8.5 Estimated from movement & sound over each night window — a sleep-pattern guide, not a medical measurement.",
+      "44 794.89 8b Nightlight",
+      "96.8 794.89 8 Generated 29 Nov 2026. Nightlight is not a safety device.",
+      "507.28 794.89 8 Page 2 of 2"
+     ],
+     "others": {
+      "line": 9,
+      "rect": 2,
+      "circle": 10
+     }
+    }
+   ]
+  },
+  "week with the logo | en-GB": {
+   "title": "Sam - Weekly sleep report - 2 – 8 Nov 2026",
+   "page": {
+    "paper": "a4",
+    "width": 595.28,
+    "height": 841.89
+   },
+   "pages": [
+    {
+     "text": [
+      "100 41 15b Nightlight",
+      "100 58 10 Weekly sleep report",
+      "44 100 20b Sam",
+      "44 120 14b 2 – 8 Nov 2026",
+      "44 172 12b A typical night",
+      "44 189 8.5 Figure",
+      "194 189 8.5 Typical",
+      "354 189 8.5 Change",
+      "44 211 10 Sleep score",
+      "194 211 10b 81 Good",
+      "354 211 10 up 8 points",
+      "44 233 10 Time asleep",
+      "194 233 10b 10h 5m",
+      "354 233 10 steady",
+      "44 255 10 Wake-ups",
+      "194 255 10b 2 a night",
+      "354 255 10 down 0.5 wake-ups",
+      "44 277 10 Longest stretch",
+      "194 277 10b 5h 0m",
+      "354 277 10 up 20 minutes",
+      "44 299 10 Settling time",
+      "194 299 10 Not measured on enough of these nights",
+      "44 321 10 Fell asleep",
+      "194 321 10b 19:30",
+      "194 332.48 8.5 half of nights within about 20 minutes",
+      "354 321 10 15 minutes later",
+      "44 353.98 10 Got up",
+      "194 353.98 10b 6:30",
+      "194 365.45 8.5 half of nights within about 10 minutes",
+      "354 353.98 10 20 minutes earlier",
+      "44 384.45 8.5 Changes are against 26 Oct – 1 Nov 2026.",
+      "44 410.43 10 Highest score",
+      "194 410.43 10b 90",
+      "354 410.43 10 Sat 7 Nov",
+      "44 432.43 10 Lowest score",
+      "194 432.43 10b 71",
+      "354 432.43 10 Thu 5 Nov",
+      "44 463.43 12b Night by night",
+      "44 479.93 8.5 Bar length is the sleep score, and each night says its band in words. An empty dashed mark is a night that did not",
+      "44 491.4 8.5 count.",
+      "44 512.38 9 Mon 2 Nov",
+      "328 512.38 9 82, Good, asleep 10h 5m, 1 wake-up",
+      "44 529.53 9 Tue 3 Nov",
+      "328 529.53 9 88, Great, asleep 10h 0m, 2 wake-ups",
+      "44 546.68 9 Wed 4 Nov",
+      "328 546.68 9 Not enough of this night was watched",
+      "44 563.83 9 Thu 5 Nov",
+      "328 563.83 9 71, Good, asleep 10h 0m, 2 wake-ups",
+      "44 580.98 9 Fri 6 Nov",
+      "328 580.98 9 No one was in the bed",
+      "44 598.13 9 Sat 7 Nov",
+      "328 598.13 9 90, Great, asleep 10h 0m, 2 wake-ups",
+      "44 615.27 9 Sun 8 Nov",
+      "328 615.27 9 76, Good, asleep 10h 0m, 2 wake-ups",
+      "44 630.92 8.5 Not counted: 1 night not watched enough, 1 night with no one in the bed.",
+      "61 794.89 8b Nightlight",
+      "113.8 794.89 8 Generated 29 Nov 2026. Nightlight is not a safety device.",
+      "507.28 794.89 8 Page 1 of 2"
+     ],
+     "others": {
+      "rect": 7,
+      "image": 2,
+      "line": 12
+     }
+    },
+    {
+     "text": [
+      "44 52 8.5 Sam, 2 – 8 Nov 2026 (continued)",
+      "44 86 12b Fell asleep and got up",
+      "44 102.5 8.5 Each dot is one night. The dashed line is the typical time, and the shaded band is about where half the nights fell.",
+      "44 113.97 8.5 Later times are higher up.",
+      "44 132.95 10b Fell asleep",
+      "44 145.45 8.5 Typical time 19:30, half of nights within about 20 minutes. 5 nights shown.",
+      "72 251.95 8 19:00",
+      "72 203.95 8 20:00",
+      "72 155.95 8 21:00",
+      "125.13 258.95 7 Mon",
+      "128.63 267.95 7 2",
+      "189.88 258.95 7 Tue",
+      "193.38 267.95 7 3",
+      "254.64 258.95 7 Wed",
+      "258.14 267.95 7 4",
+      "319.39 258.95 7 Thu",
+      "322.89 267.95 7 5",
+      "384.14 258.95 7 Fri",
+      "387.64 267.95 7 6",
+      "448.9 258.95 7 Sat",
+      "452.4 267.95 7 7",
+      "513.65 258.95 7 Sun",
+      "517.15 267.95 7 8",
+      "44 288.95 10b Got up",
+      "44 301.45 8.5 Typical time 6:30, half of nights within about 10 minutes. 5 nights shown.",
+      "76 407.95 8 6:00",
+      "76 359.95 8 7:00",
+      "76 311.95 8 8:00",
+      "125.13 414.95 7 Mon",
+      "128.63 423.95 7 2",
+      "189.88 414.95 7 Tue",
+      "193.38 423.95 7 3",
+      "254.64 414.95 7 Wed",
+      "258.14 423.95 7 4",
+      "319.39 414.95 7 Thu",
+      "322.89 423.95 7 5",
+      "384.14 414.95 7 Fri",
+      "387.64 423.95 7 6",
+      "448.9 414.95 7 Sat",
+      "452.4 423.95 7 7",
+      "513.65 414.95 7 Sun",
+      "517.15 423.95 7 8",
+      "44 447.45 8.5 Estimated from movement & sound over each night window — a sleep-pattern guide, not a medical measurement.",
+      "61 794.89 8b Nightlight",
+      "113.8 794.89 8 Generated 29 Nov 2026. Nightlight is not a safety device.",
+      "507.28 794.89 8 Page 2 of 2"
+     ],
+     "others": {
+      "line": 9,
+      "rect": 2,
+      "circle": 10,
+      "image": 1
+     }
+    }
+   ]
+  },
+  "week | en-US": {
+   "title": "Sam - Weekly sleep report - Nov 2 – 8, 2026",
+   "page": {
+    "paper": "letter",
+    "width": 612,
+    "height": 792
+   },
+   "pages": [
+    {
+     "text": [
+      "44 41 15b Nightlight",
+      "44 58 10 Weekly sleep report",
+      "44 100 20b Sam",
+      "44 120 14b Nov 2 – 8, 2026",
+      "44 172 12b A typical night",
+      "44 189 8.5 Figure",
+      "194 189 8.5 Typical",
+      "354 189 8.5 Change",
+      "44 211 10 Sleep score",
+      "194 211 10b 81 Good",
+      "354 211 10 up 8 points",
+      "44 233 10 Time asleep",
+      "194 233 10b 10h 5m",
+      "354 233 10 steady",
+      "44 255 10 Wake-ups",
+      "194 255 10b 2 a night",
+      "354 255 10 down 0.5 wake-ups",
+      "44 277 10 Longest stretch",
+      "194 277 10b 5h 0m",
+      "354 277 10 up 20 minutes",
+      "44 299 10 Settling time",
+      "194 299 10 Not measured on enough of these nights",
+      "44 321 10 Fell asleep",
+      "194 321 10b 7:30 PM",
+      "194 332.48 8.5 half of nights within about 20 minutes",
+      "354 321 10 15 minutes later",
+      "44 353.98 10 Got up",
+      "194 353.98 10b 6:30 AM",
+      "194 365.45 8.5 half of nights within about 10 minutes",
+      "354 353.98 10 20 minutes earlier",
+      "44 384.45 8.5 Changes are against Oct 26 – Nov 1, 2026.",
+      "44 410.43 10 Highest score",
+      "194 410.43 10b 90",
+      "354 410.43 10 Sat, Nov 7",
+      "44 432.43 10 Lowest score",
+      "194 432.43 10b 71",
+      "354 432.43 10 Thu, Nov 5",
+      "44 463.43 12b Night by night",
+      "44 479.93 8.5 Bar length is the sleep score, and each night says its band in words. An empty dashed mark is a night that did not count.",
+      "44 500.9 9 Mon, Nov 2",
+      "328 500.9 9 82, Good, asleep 10h 5m, 1 wake-up",
+      "44 518.05 9 Tue, Nov 3",
+      "328 518.05 9 88, Great, asleep 10h 0m, 2 wake-ups",
+      "44 535.2 9 Wed, Nov 4",
+      "328 535.2 9 Not enough of this night was watched",
+      "44 552.35 9 Thu, Nov 5",
+      "328 552.35 9 71, Good, asleep 10h 0m, 2 wake-ups",
+      "44 569.5 9 Fri, Nov 6",
+      "328 569.5 9 No one was in the bed",
+      "44 586.65 9 Sat, Nov 7",
+      "328 586.65 9 90, Great, asleep 10h 0m, 2 wake-ups",
+      "44 603.8 9 Sun, Nov 8",
+      "328 603.8 9 76, Good, asleep 10h 0m, 2 wake-ups",
+      "44 619.45 8.5 Not counted: 1 night not watched enough, 1 night with no one in the bed.",
+      "44 745 8b Nightlight",
+      "96.8 745 8 Generated Nov 29, 2026. Nightlight is not a safety device.",
+      "524 745 8 Page 1 of 2"
+     ],
+     "others": {
+      "rect": 7,
+      "line": 12
+     }
+    },
+    {
+     "text": [
+      "44 52 8.5 Sam, Nov 2 – 8, 2026 (continued)",
+      "44 86 12b Fell asleep and got up",
+      "44 102.5 8.5 Each dot is one night. The dashed line is the typical time, and the shaded band is about where half the nights fell. Later",
+      "44 113.97 8.5 times are higher up.",
+      "44 132.95 10b Fell asleep",
+      "44 145.45 8.5 Typical time 7:30 PM, half of nights within about 20 minutes. 5 nights shown.",
+      "64 251.95 8 7:00 PM",
+      "64 203.95 8 8:00 PM",
+      "64 155.95 8 9:00 PM",
+      "126.32 258.95 7 Mon",
+      "129.82 267.95 7 2",
+      "193.46 258.95 7 Tue",
+      "196.96 267.95 7 3",
+      "260.61 258.95 7 Wed",
+      "264.11 267.95 7 4",
+      "327.75 258.95 7 Thu",
+      "331.25 267.95 7 5",
+      "394.89 258.95 7 Fri",
+      "398.39 267.95 7 6",
+      "462.04 258.95 7 Sat",
+      "465.54 267.95 7 7",
+      "529.18 258.95 7 Sun",
+      "532.68 267.95 7 8",
+      "44 288.95 10b Got up",
+      "44 301.45 8.5 Typical time 6:30 AM, half of nights within about 10 minutes. 5 nights shown.",
+      "64 407.95 8 6:00 AM",
+      "64 359.95 8 7:00 AM",
+      "64 311.95 8 8:00 AM",
+      "126.32 414.95 7 Mon",
+      "129.82 423.95 7 2",
+      "193.46 414.95 7 Tue",
+      "196.96 423.95 7 3",
+      "260.61 414.95 7 Wed",
+      "264.11 423.95 7 4",
+      "327.75 414.95 7 Thu",
+      "331.25 423.95 7 5",
+      "394.89 414.95 7 Fri",
+      "398.39 423.95 7 6",
+      "462.04 414.95 7 Sat",
+      "465.54 423.95 7 7",
+      "529.18 414.95 7 Sun",
+      "532.68 423.95 7 8",
+      "44 447.45 8.5 Estimated from movement & sound over each night window — a sleep-pattern guide, not a medical measurement.",
+      "44 745 8b Nightlight",
+      "96.8 745 8 Generated Nov 29, 2026. Nightlight is not a safety device.",
+      "524 745 8 Page 2 of 2"
+     ],
+     "others": {
+      "line": 9,
+      "rect": 2,
+      "circle": 10
+     }
+    }
+   ]
+  },
+  "month | en-US": {
+   "title": "Sam - Monthly sleep report - October 2026",
+   "page": {
+    "paper": "letter",
+    "width": 612,
+    "height": 792
+   },
+   "pages": [
+    {
+     "text": [
+      "44 41 15b Nightlight",
+      "44 58 10 Monthly sleep report",
+      "44 100 20b Sam",
+      "44 120 14b October 2026",
+      "44 172 12b A typical night",
+      "44 189 8.5 Figure",
+      "194 189 8.5 Typical",
+      "354 189 8.5 Change",
+      "44 211 10 Sleep score",
+      "194 211 10b 81 Good",
+      "354 211 10 up 8 points",
+      "44 233 10 Time asleep",
+      "194 233 10b 10h 5m",
+      "354 233 10 steady",
+      "44 255 10 Wake-ups",
+      "194 255 10b 2 a night",
+      "354 255 10 down 0.5 wake-ups",
+      "44 277 10 Longest stretch",
+      "194 277 10b 5h 0m",
+      "354 277 10 up 20 minutes",
+      "44 299 10 Settling time",
+      "194 299 10 Not measured on enough of these nights",
+      "44 321 10 Fell asleep",
+      "194 321 10b 7:30 PM",
+      "194 332.48 8.5 half of nights within about 20 minutes",
+      "354 321 10 15 minutes later",
+      "44 353.98 10 Got up",
+      "194 353.98 10b 6:30 AM",
+      "194 365.45 8.5 half of nights within about 10 minutes",
+      "354 353.98 10 20 minutes earlier",
+      "44 384.45 8.5 Changes are against September 2026.",
+      "44 410.43 10 Highest score",
+      "194 410.43 10b 90",
+      "354 410.43 10 Sat, Nov 7",
+      "44 432.43 10 Lowest score",
+      "194 432.43 10b 71",
+      "354 432.43 10 Thu, Nov 5",
+      "44 463.43 12b Night by night",
+      "44 479.93 8.5 Bar length is the sleep score, and each night says its band in words. An empty dashed mark is a night that did not count.",
+      "44 500.9 9 Thu, Oct 1",
+      "328 500.9 9 60, Fair, asleep 9h 0m, 0 wake-ups",
+      "44 518.05 9 Fri, Oct 2",
+      "328 518.05 9 67, Fair, asleep 9h 11m, 1 wake-up",
+      "44 535.2 9 Sat, Oct 3",
+      "328 535.2 9 74, Good, asleep 9h 22m, 2 wake-ups",
+      "44 552.35 9 Sun, Oct 4",
+      "328 552.35 9 81, Good, asleep 9h 33m, 3 wake-ups",
+      "44 569.5 9 Mon, Oct 5",
+      "328 569.5 9 88, Great, asleep 9h 44m, 0 wake-ups",
+      "44 586.65 9 Tue, Oct 6",
+      "328 586.65 9 No data",
+      "44 603.8 9 Wed, Oct 7",
+      "328 603.8 9 67, Fair, asleep 10h 6m, 2 wake-ups",
+      "44 620.95 9 Thu, Oct 8",
+      "328 620.95 9 74, Good, asleep 10h 17m, 3 wake-ups",
+      "44 638.1 9 Fri, Oct 9",
+      "328 638.1 9 81, Good, asleep 10h 28m, 0 wake-ups",
+      "44 655.25 9 Sat, Oct 10",
+      "328 655.25 9 88, Great, asleep 9h 9m, 1 wake-up",
+      "44 672.4 9 Sun, Oct 11",
+      "328 672.4 9 60, Fair, asleep 9h 20m, 2 wake-ups",
+      "44 689.55 9 Mon, Oct 12",
+      "328 689.55 9 No one was in the bed",
+      "44 706.7 9 Tue, Oct 13",
+      "328 706.7 9 74, Good, asleep 9h 42m, 0 wake-ups",
+      "44 745 8b Nightlight",
+      "96.8 745 8 Generated Nov 29, 2026. Nightlight is not a safety device.",
+      "524 745 8 Page 1 of 3"
+     ],
+     "others": {
+      "rect": 13,
+      "line": 12
+     }
+    },
+    {
+     "text": [
+      "44 52 8.5 Sam, October 2026 (continued)",
+      "44 80 9 Wed, Oct 14",
+      "328 80 9 81, Good, asleep 9h 53m, 1 wake-up",
+      "44 97.15 9 Thu, Oct 15",
+      "328 97.15 9 88, Great, asleep 10h 4m, 2 wake-ups",
+      "44 114.3 9 Fri, Oct 16",
+      "328 114.3 9 60, Fair, asleep 10h 15m, 3 wake-ups",
+      "44 131.45 9 Sat, Oct 17",
+      "328 131.45 9 67, Fair, asleep 10h 26m, 0 wake-ups",
+      "44 148.6 9 Sun, Oct 18",
+      "328 148.6 9 No data",
+      "44 165.75 9 Mon, Oct 19",
+      "328 165.75 9 81, Good, asleep 9h 18m, 2 wake-ups",
+      "44 182.9 9 Tue, Oct 20",
+      "328 182.9 9 88, Great, asleep 9h 29m, 3 wake-ups",
+      "44 200.05 9 Wed, Oct 21",
+      "328 200.05 9 60, Fair, asleep 9h 40m, 0 wake-ups",
+      "44 217.2 9 Thu, Oct 22",
+      "328 217.2 9 67, Fair, asleep 9h 51m, 1 wake-up",
+      "44 234.35 9 Fri, Oct 23",
+      "328 234.35 9 74, Good, asleep 10h 2m, 2 wake-ups",
+      "44 251.5 9 Sat, Oct 24",
+      "328 251.5 9 No one was in the bed",
+      "44 268.65 9 Sun, Oct 25",
+      "328 268.65 9 88, Great, asleep 10h 24m, 0 wake-ups",
+      "44 285.8 9 Mon, Oct 26",
+      "328 285.8 9 60, Fair, asleep 9h 5m, 1 wake-up",
+      "44 302.95 9 Tue, Oct 27",
+      "328 302.95 9 67, Fair, asleep 9h 16m, 2 wake-ups",
+      "44 320.1 9 Wed, Oct 28",
+      "328 320.1 9 74, Good, asleep 9h 27m, 3 wake-ups",
+      "44 337.25 9 Thu, Oct 29",
+      "328 337.25 9 81, Good, asleep 9h 38m, 0 wake-ups",
+      "44 354.4 9 Fri, Oct 30",
+      "328 354.4 9 No data",
+      "44 371.55 9 Sat, Oct 31",
+      "328 371.55 9 60, Fair, asleep 10h 0m, 2 wake-ups",
+      "44 387.2 8.5 Not counted: 3 nights with no data, 2 nights with no one in the bed.",
+      "44 412.17 12b Fell asleep and got up",
+      "44 428.67 8.5 Each dot is one night. The dashed line is the typical time, and the shaded band is about where half the nights fell. Later",
+      "44 440.15 8.5 times are higher up.",
+      "44 459.12 10b Fell asleep",
+      "44 471.62 8.5 Typical time 7:30 PM, half of nights within about 20 minutes. 26 nights shown.",
+      "64 578.13 8 6:00 PM",
+      "64 546.13 8 7:00 PM",
+      "64 514.13 8 8:00 PM",
+      "64 482.12 8 9:00 PM",
+      "103.83 585.13 7 1",
+      "179.64 585.13 7 6",
+      "253.69 585.13 7 11",
+      "329.5 585.13 7 16",
+      "405.31 585.13 7 21",
+      "481.11 585.13 7 26",
+      "556.92 585.13 7 31",
+      "44 745 8b Nightlight",
+      "96.8 745 8 Generated Nov 29, 2026. Nightlight is not a safety device.",
+      "524 745 8 Page 2 of 3"
+     ],
+     "others": {
+      "rect": 16,
+      "line": 9,
+      "circle": 26
+     }
+    },
+    {
+     "text": [
+      "44 52 8.5 Sam, October 2026 (continued)",
+      "44 78 10b Got up",
+      "44 90.5 8.5 Typical time 6:30 AM, half of nights within about 10 minutes. 26 nights shown.",
+      "64 197 8 6:00 AM",
+      "64 149 8 7:00 AM",
+      "64 101 8 8:00 AM",
+      "103.83 204 7 1",
+      "179.64 204 7 6",
+      "253.69 204 7 11",
+      "329.5 204 7 16",
+      "405.31 204 7 21",
+      "481.11 204 7 26",
+      "556.92 204 7 31",
+      "44 226.5 8.5 Estimated from movement & sound over each night window — a sleep-pattern guide, not a medical measurement.",
+      "44 745 8b Nightlight",
+      "96.8 745 8 Generated Nov 29, 2026. Nightlight is not a safety device.",
+      "524 745 8 Page 3 of 3"
+     ],
+     "others": {
+      "line": 5,
+      "rect": 1,
+      "circle": 26
+     }
+    }
+   ]
+  },
+  "noScoreChild | en-US": {
+   "title": "Sam - Weekly sleep report - Nov 2 – 8, 2026",
+   "page": {
+    "paper": "letter",
+    "width": 612,
+    "height": 792
+   },
+   "pages": [
+    {
+     "text": [
+      "44 41 15b Nightlight",
+      "44 58 10 Weekly sleep report",
+      "44 100 20b Sam",
+      "44 120 14b Nov 2 – 8, 2026",
+      "44 172 12b A typical night",
+      "44 189 8.5 Figure",
+      "194 189 8.5 Typical",
+      "354 189 8.5 Change",
+      "44 211 10 Time asleep",
+      "194 211 10b 10h 5m",
+      "354 211 10 steady",
+      "44 233 10 Wake-ups",
+      "194 233 10b 2 a night",
+      "354 233 10 down 0.5 wake-ups",
+      "44 255 10 Longest stretch",
+      "194 255 10b 5h 0m",
+      "354 255 10 up 20 minutes",
+      "44 277 10 Settling time",
+      "194 277 10 Not measured on enough of these nights",
+      "44 299 10 Fell asleep",
+      "194 299 10b 7:30 PM",
+      "194 310.48 8.5 half of nights within about 20 minutes",
+      "354 299 10 15 minutes later",
+      "44 331.98 10 Got up",
+      "194 331.98 10b 6:30 AM",
+      "194 343.45 8.5 half of nights within about 10 minutes",
+      "354 331.98 10 20 minutes earlier",
+      "44 362.45 8.5 Changes are against Oct 26 – Nov 1, 2026.",
+      "44 388.43 10 Most sleep",
+      "194 388.43 10b 10h 5m",
+      "354 388.43 10 Mon, Nov 2",
+      "44 410.43 10 Least sleep",
+      "194 410.43 10b 9h 0m",
+      "354 410.43 10 Sun, Nov 8",
+      "44 441.43 12b Night by night",
+      "44 457.93 8.5 Bar length is the time asleep. An empty dashed mark is a night that did not count.",
+      "44 478.9 9 Mon, Nov 2",
+      "328 478.9 9 10h 5m, 1 wake-up",
+      "44 496.05 9 Tue, Nov 3",
+      "328 496.05 9 10h 0m, 2 wake-ups",
+      "44 513.2 9 Wed, Nov 4",
+      "328 513.2 9 Not enough of this night was watched",
+      "44 530.35 9 Thu, Nov 5",
+      "328 530.35 9 10h 0m, 2 wake-ups",
+      "44 547.5 9 Fri, Nov 6",
+      "328 547.5 9 No one was in the bed",
+      "44 564.65 9 Sat, Nov 7",
+      "328 564.65 9 10h 0m, 2 wake-ups",
+      "44 581.8 9 Sun, Nov 8",
+      "328 581.8 9 10h 0m, 2 wake-ups",
+      "44 597.45 8.5 Not counted: 1 night not watched enough, 1 night with no one in the bed.",
+      "44 745 8b Nightlight",
+      "96.8 745 8 Generated Nov 29, 2026. Nightlight is not a safety device.",
+      "524 745 8 Page 1 of 2"
+     ],
+     "others": {
+      "rect": 7,
+      "line": 11
+     }
+    },
+    {
+     "text": [
+      "44 52 8.5 Sam, Nov 2 – 8, 2026 (continued)",
+      "44 86 12b Fell asleep and got up",
+      "44 102.5 8.5 Each dot is one night. The dashed line is the typical time, and the shaded band is about where half the nights fell. Later",
+      "44 113.97 8.5 times are higher up.",
+      "44 132.95 10b Fell asleep",
+      "44 145.45 8.5 Typical time 7:30 PM, half of nights within about 20 minutes. 5 nights shown.",
+      "64 251.95 8 7:00 PM",
+      "64 203.95 8 8:00 PM",
+      "64 155.95 8 9:00 PM",
+      "126.32 258.95 7 Mon",
+      "129.82 267.95 7 2",
+      "193.46 258.95 7 Tue",
+      "196.96 267.95 7 3",
+      "260.61 258.95 7 Wed",
+      "264.11 267.95 7 4",
+      "327.75 258.95 7 Thu",
+      "331.25 267.95 7 5",
+      "394.89 258.95 7 Fri",
+      "398.39 267.95 7 6",
+      "462.04 258.95 7 Sat",
+      "465.54 267.95 7 7",
+      "529.18 258.95 7 Sun",
+      "532.68 267.95 7 8",
+      "44 288.95 10b Got up",
+      "44 301.45 8.5 Typical time 6:30 AM, half of nights within about 10 minutes. 5 nights shown.",
+      "64 407.95 8 6:00 AM",
+      "64 359.95 8 7:00 AM",
+      "64 311.95 8 8:00 AM",
+      "126.32 414.95 7 Mon",
+      "129.82 423.95 7 2",
+      "193.46 414.95 7 Tue",
+      "196.96 423.95 7 3",
+      "260.61 414.95 7 Wed",
+      "264.11 423.95 7 4",
+      "327.75 414.95 7 Thu",
+      "331.25 423.95 7 5",
+      "394.89 414.95 7 Fri",
+      "398.39 423.95 7 6",
+      "462.04 414.95 7 Sat",
+      "465.54 423.95 7 7",
+      "529.18 414.95 7 Sun",
+      "532.68 423.95 7 8",
+      "44 447.45 8.5 Estimated from movement & sound over each night window — a sleep-pattern guide, not a medical measurement.",
+      "44 745 8b Nightlight",
+      "96.8 745 8 Generated Nov 29, 2026. Nightlight is not a safety device.",
+      "524 745 8 Page 2 of 2"
+     ],
+     "others": {
+      "line": 9,
+      "rect": 2,
+      "circle": 10
+     }
+    }
+   ]
+  },
+  "insufficientNights | en-US": {
+   "title": "Sam - Weekly sleep report - Nov 2 – 8, 2026",
+   "page": {
+    "paper": "letter",
+    "width": 612,
+    "height": 792
+   },
+   "pages": [
+    {
+     "text": [
+      "44 41 15b Nightlight",
+      "44 58 10 Weekly sleep report",
+      "44 100 20b Sam",
+      "44 120 14b Nov 2 – 8, 2026",
+      "44 172 12b Not enough nights yet",
+      "44 190 10 Only 1 night counted of 7 this week, which is too few to say what a typical night was. A night counts",
+      "44 203.5 10 once it is over and the camera watched most of it. The chart below shows each night and why any did not",
+      "44 217 10 count.",
+      "44 244.5 12b Night by night",
+      "44 261 8.5 Bar length is the sleep score, and each night says its band in words. An empty dashed mark is a night that did not count.",
+      "44 281.98 9 Mon, Nov 2",
+      "328 281.98 9 82, Good, asleep 10h 0m, 2 wake-ups",
+      "44 299.13 9 Tue, Nov 3",
+      "328 299.13 9 No data",
+      "44 316.27 9 Wed, Nov 4",
+      "328 316.27 9 No data",
+      "44 333.42 9 Thu, Nov 5",
+      "328 333.42 9 No data",
+      "44 350.57 9 Fri, Nov 6",
+      "328 350.57 9 No data",
+      "44 367.72 9 Sat, Nov 7",
+      "328 367.72 9 No data",
+      "44 384.87 9 Sun, Nov 8",
+      "328 384.87 9 No data",
+      "44 400.52 8.5 Not counted: 6 nights with no data.",
+      "44 425.5 12b Fell asleep and got up",
+      "44 442 8.5 Each dot is one night. The dashed line is the typical time, and the shaded band is about where half the nights fell. Later",
+      "44 453.47 8.5 times are higher up.",
+      "44 472.45 10b Fell asleep",
+      "44 484.95 8.5 1 night shown. Too few nights for a typical time.",
+      "64 591.45 8 7:00 PM",
+      "64 543.45 8 8:00 PM",
+      "64 495.45 8 9:00 PM",
+      "126.32 598.45 7 Mon",
+      "129.82 607.45 7 2",
+      "193.46 598.45 7 Tue",
+      "196.96 607.45 7 3",
+      "260.61 598.45 7 Wed",
+      "264.11 607.45 7 4",
+      "327.75 598.45 7 Thu",
+      "331.25 607.45 7 5",
+      "394.89 598.45 7 Fri",
+      "398.39 607.45 7 6",
+      "462.04 598.45 7 Sat",
+      "465.54 607.45 7 7",
+      "529.18 598.45 7 Sun",
+      "532.68 607.45 7 8",
+      "44 745 8b Nightlight",
+      "96.8 745 8 Generated Nov 29, 2026. Nightlight is not a safety device.",
+      "524 745 8 Page 1 of 2"
+     ],
+     "others": {
+      "rect": 3,
+      "line": 10,
+      "circle": 1
+     }
+    },
+    {
+     "text": [
+      "44 52 8.5 Sam, Nov 2 – 8, 2026 (continued)",
+      "44 78 10b Got up",
+      "44 90.5 8.5 1 night shown. Too few nights for a typical time.",
+      "64 197 8 6:00 AM",
+      "64 149 8 7:00 AM",
+      "64 101 8 8:00 AM",
+      "126.32 204 7 Mon",
+      "129.82 213 7 2",
+      "193.46 204 7 Tue",
+      "196.96 213 7 3",
+      "260.61 204 7 Wed",
+      "264.11 213 7 4",
+      "327.75 204 7 Thu",
+      "331.25 213 7 5",
+      "394.89 204 7 Fri",
+      "398.39 213 7 6",
+      "462.04 204 7 Sat",
+      "465.54 213 7 7",
+      "529.18 204 7 Sun",
+      "532.68 213 7 8",
+      "44 236.5 8.5 Estimated from movement & sound over each night window — a sleep-pattern guide, not a medical measurement.",
+      "44 745 8b Nightlight",
+      "96.8 745 8 Generated Nov 29, 2026. Nightlight is not a safety device.",
+      "524 745 8 Page 2 of 2"
+     ],
+     "others": {
+      "line": 4,
+      "circle": 1
+     }
+    }
+   ]
+  },
+  "soFar | en-US": {
+   "title": "Sam - Weekly sleep report - Nov 2 – 8, 2026",
+   "page": {
+    "paper": "letter",
+    "width": 612,
+    "height": 792
+   },
+   "pages": [
+    {
+     "text": [
+      "44 41 15b Nightlight",
+      "44 58 10 Weekly sleep report",
+      "44 100 20b Sam",
+      "44 120 14b Nov 2 – 8, 2026",
+      "52 168.5 9.5 So far: 3 of 3 nights. This week is still running, and its figures can change.",
+      "44 202.82 12b A typical night",
+      "44 219.82 8.5 Figure",
+      "194 219.82 8.5 Typical",
+      "354 219.82 8.5 Change",
+      "44 241.82 10 Sleep score",
+      "194 241.82 10b 81 Good",
+      "354 241.82 10 up 8 points",
+      "44 263.82 10 Time asleep",
+      "194 263.82 10b 10h 5m",
+      "354 263.82 10 steady",
+      "44 285.82 10 Wake-ups",
+      "194 285.82 10b 2 a night",
+      "354 285.82 10 down 0.5 wake-ups",
+      "44 307.82 10 Longest stretch",
+      "194 307.82 10b 5h 0m",
+      "354 307.82 10 up 20 minutes",
+      "44 329.82 10 Settling time",
+      "194 329.82 10 Not measured on enough of these nights",
+      "44 351.82 10 Fell asleep",
+      "194 351.82 10b 7:30 PM",
+      "194 363.3 8.5 half of nights within about 20 minutes",
+      "354 351.82 10 15 minutes later",
+      "44 384.8 10 Got up",
+      "194 384.8 10b 6:30 AM",
+      "194 396.28 8.5 half of nights within about 10 minutes",
+      "354 384.8 10 20 minutes earlier",
+      "44 415.28 8.5 Changes are against Oct 26 – Nov 1, 2026.",
+      "44 441.25 10 Highest score",
+      "194 441.25 10b 90",
+      "354 441.25 10 Sat, Nov 7",
+      "44 463.25 10 Lowest score",
+      "194 463.25 10b 71",
+      "354 463.25 10 Thu, Nov 5",
+      "44 494.25 12b Night by night",
+      "44 510.75 8.5 Bar length is the sleep score, and each night says its band in words. An empty dashed mark is a night that did not count.",
+      "44 531.73 9 Mon, Nov 2",
+      "328 531.73 9 82, Good, asleep 10h 0m, 2 wake-ups",
+      "44 548.88 9 Tue, Nov 3",
+      "328 548.88 9 88, Great, asleep 10h 0m, 2 wake-ups",
+      "44 566.02 9 Wed, Nov 4",
+      "328 566.02 9 70, Good, asleep 10h 0m, 2 wake-ups",
+      "44 583.17 9 Thu, Nov 5",
+      "328 583.17 9 Not recorded yet",
+      "44 600.32 9 Fri, Nov 6",
+      "328 600.32 9 Not recorded yet",
+      "44 617.47 9 Sat, Nov 7",
+      "328 617.47 9 Not recorded yet",
+      "44 634.62 9 Sun, Nov 8",
+      "328 634.62 9 Not recorded yet",
+      "44 745 8b Nightlight",
+      "96.8 745 8 Generated Nov 29, 2026. Nightlight is not a safety device.",
+      "524 745 8 Page 1 of 2"
+     ],
+     "others": {
+      "rect": 6,
+      "line": 14
+     }
+    },
+    {
+     "text": [
+      "44 52 8.5 Sam, Nov 2 – 8, 2026 (continued)",
+      "44 86 12b Fell asleep and got up",
+      "44 102.5 8.5 Each dot is one night. The dashed line is the typical time, and the shaded band is about where half the nights fell. Later",
+      "44 113.97 8.5 times are higher up.",
+      "44 132.95 10b Fell asleep",
+      "44 145.45 8.5 Typical time 7:30 PM, half of nights within about 20 minutes. 3 nights shown.",
+      "64 251.95 8 7:00 PM",
+      "64 203.95 8 8:00 PM",
+      "64 155.95 8 9:00 PM",
+      "126.32 258.95 7 Mon",
+      "129.82 267.95 7 2",
+      "193.46 258.95 7 Tue",
+      "196.96 267.95 7 3",
+      "260.61 258.95 7 Wed",
+      "264.11 267.95 7 4",
+      "327.75 258.95 7 Thu",
+      "331.25 267.95 7 5",
+      "394.89 258.95 7 Fri",
+      "398.39 267.95 7 6",
+      "462.04 258.95 7 Sat",
+      "465.54 267.95 7 7",
+      "529.18 258.95 7 Sun",
+      "532.68 267.95 7 8",
+      "44 288.95 10b Got up",
+      "44 301.45 8.5 Typical time 6:30 AM, half of nights within about 10 minutes. 3 nights shown.",
+      "64 407.95 8 6:00 AM",
+      "64 359.95 8 7:00 AM",
+      "64 311.95 8 8:00 AM",
+      "126.32 414.95 7 Mon",
+      "129.82 423.95 7 2",
+      "193.46 414.95 7 Tue",
+      "196.96 423.95 7 3",
+      "260.61 414.95 7 Wed",
+      "264.11 423.95 7 4",
+      "327.75 414.95 7 Thu",
+      "331.25 423.95 7 5",
+      "394.89 414.95 7 Fri",
+      "398.39 423.95 7 6",
+      "462.04 414.95 7 Sat",
+      "465.54 423.95 7 7",
+      "529.18 414.95 7 Sun",
+      "532.68 423.95 7 8",
+      "44 447.45 8.5 Estimated from movement & sound over each night window — a sleep-pattern guide, not a medical measurement.",
+      "44 745 8b Nightlight",
+      "96.8 745 8 Generated Nov 29, 2026. Nightlight is not a safety device.",
+      "524 745 8 Page 2 of 2"
+     ],
+     "others": {
+      "line": 9,
+      "rect": 2,
+      "circle": 6
+     }
+    }
+   ]
+  },
+  "contextChanged | en-US": {
+   "title": "Sam - Weekly sleep report - Nov 2 – 8, 2026",
+   "page": {
+    "paper": "letter",
+    "width": 612,
+    "height": 792
+   },
+   "pages": [
+    {
+     "text": [
+      "44 41 15b Nightlight",
+      "44 58 10 Weekly sleep report",
+      "44 100 20b Sam",
+      "44 120 14b Nov 2 – 8, 2026",
+      "52 168.5 9.5 The camera or sleep window changed within this and the previous week, so some comparisons may not be like",
+      "52 181.32 9.5 for like.",
+      "44 215.65 12b A typical night",
+      "44 232.65 8.5 Figure",
+      "194 232.65 8.5 Typical",
+      "354 232.65 8.5 Change",
+      "44 254.65 10 Sleep score",
+      "194 254.65 10b 81 Good",
+      "354 254.65 10 up 8 points",
+      "44 276.65 10 Time asleep",
+      "194 276.65 10b 10h 5m",
+      "354 276.65 10 steady",
+      "44 298.65 10 Wake-ups",
+      "194 298.65 10b 2 a night",
+      "354 298.65 10 down 0.5 wake-ups",
+      "44 320.65 10 Longest stretch",
+      "194 320.65 10b 5h 0m",
+      "354 320.65 10 up 20 minutes",
+      "44 342.65 10 Settling time",
+      "194 342.65 10 Not measured on enough of these nights",
+      "44 364.65 10 Fell asleep",
+      "194 364.65 10b 7:30 PM",
+      "194 376.13 8.5 half of nights within about 20 minutes",
+      "354 364.65 10 15 minutes later",
+      "44 397.63 10 Got up",
+      "194 397.63 10b 6:30 AM",
+      "194 409.1 8.5 half of nights within about 10 minutes",
+      "354 397.63 10 20 minutes earlier",
+      "44 428.1 8.5 Changes are against Oct 26 – Nov 1, 2026.",
+      "44 454.08 10 Highest score",
+      "194 454.08 10b 90",
+      "354 454.08 10 Sat, Nov 7",
+      "44 476.08 10 Lowest score",
+      "194 476.08 10b 71",
+      "354 476.08 10 Thu, Nov 5",
+      "44 507.08 12b Night by night",
+      "44 523.58 8.5 Bar length is the sleep score, and each night says its band in words. An empty dashed mark is a night that did not count.",
+      "44 544.55 9 Mon, Nov 2",
+      "328 544.55 9 82, Good, asleep 10h 5m, 1 wake-up",
+      "44 561.7 9 Tue, Nov 3",
+      "328 561.7 9 88, Great, asleep 10h 0m, 2 wake-ups",
+      "44 578.85 9 Wed, Nov 4",
+      "328 578.85 9 Not enough of this night was watched",
+      "44 596 9 Thu, Nov 5",
+      "328 596 9 71, Good, asleep 10h 0m, 2 wake-ups",
+      "44 613.15 9 Fri, Nov 6",
+      "328 613.15 9 No one was in the bed",
+      "44 630.3 9 Sat, Nov 7",
+      "328 630.3 9 90, Great, asleep 10h 0m, 2 wake-ups",
+      "44 647.45 9 Sun, Nov 8",
+      "328 647.45 9 76, Good, asleep 10h 0m, 2 wake-ups",
+      "44 663.1 8.5 Not counted: 1 night not watched enough, 1 night with no one in the bed.",
+      "44 745 8b Nightlight",
+      "96.8 745 8 Generated Nov 29, 2026. Nightlight is not a safety device.",
+      "524 745 8 Page 1 of 2"
+     ],
+     "others": {
+      "rect": 8,
+      "line": 12
+     }
+    },
+    {
+     "text": [
+      "44 52 8.5 Sam, Nov 2 – 8, 2026 (continued)",
+      "44 86 12b Fell asleep and got up",
+      "44 102.5 8.5 Each dot is one night. The dashed line is the typical time, and the shaded band is about where half the nights fell. Later",
+      "44 113.97 8.5 times are higher up.",
+      "44 132.95 10b Fell asleep",
+      "44 145.45 8.5 Typical time 7:30 PM, half of nights within about 20 minutes. 5 nights shown.",
+      "64 251.95 8 7:00 PM",
+      "64 203.95 8 8:00 PM",
+      "64 155.95 8 9:00 PM",
+      "126.32 258.95 7 Mon",
+      "129.82 267.95 7 2",
+      "193.46 258.95 7 Tue",
+      "196.96 267.95 7 3",
+      "260.61 258.95 7 Wed",
+      "264.11 267.95 7 4",
+      "327.75 258.95 7 Thu",
+      "331.25 267.95 7 5",
+      "394.89 258.95 7 Fri",
+      "398.39 267.95 7 6",
+      "462.04 258.95 7 Sat",
+      "465.54 267.95 7 7",
+      "529.18 258.95 7 Sun",
+      "532.68 267.95 7 8",
+      "44 288.95 10b Got up",
+      "44 301.45 8.5 Typical time 6:30 AM, half of nights within about 10 minutes. 5 nights shown.",
+      "64 407.95 8 6:00 AM",
+      "64 359.95 8 7:00 AM",
+      "64 311.95 8 8:00 AM",
+      "126.32 414.95 7 Mon",
+      "129.82 423.95 7 2",
+      "193.46 414.95 7 Tue",
+      "196.96 423.95 7 3",
+      "260.61 414.95 7 Wed",
+      "264.11 423.95 7 4",
+      "327.75 414.95 7 Thu",
+      "331.25 423.95 7 5",
+      "394.89 414.95 7 Fri",
+      "398.39 423.95 7 6",
+      "462.04 414.95 7 Sat",
+      "465.54 423.95 7 7",
+      "529.18 414.95 7 Sun",
+      "532.68 423.95 7 8",
+      "44 447.45 8.5 Estimated from movement & sound over each night window — a sleep-pattern guide, not a medical measurement.",
+      "44 745 8b Nightlight",
+      "96.8 745 8 Generated Nov 29, 2026. Nightlight is not a safety device.",
+      "524 745 8 Page 2 of 2"
+     ],
+     "others": {
+      "line": 9,
+      "rect": 2,
+      "circle": 10
+     }
+    }
+   ]
+  },
+  "everyGap | en-US": {
+   "title": "Sam - Monthly sleep report - October 2026",
+   "page": {
+    "paper": "letter",
+    "width": 612,
+    "height": 792
+   },
+   "pages": [
+    {
+     "text": [
+      "44 41 15b Nightlight",
+      "44 58 10 Monthly sleep report",
+      "44 100 20b Sam",
+      "44 120 14b October 2026",
+      "52 168.5 9.5 So far: 2 of 7 nights. This month is still running, and its figures can change.",
+      "44 202.82 12b A typical night",
+      "44 219.82 8.5 Figure",
+      "194 219.82 8.5 Typical",
+      "354 219.82 8.5 Change",
+      "44 241.82 10 Sleep score",
+      "194 241.82 10b 81 Good",
+      "354 241.82 10 up 8 points",
+      "44 263.82 10 Time asleep",
+      "194 263.82 10b 10h 5m",
+      "354 263.82 10 steady",
+      "44 285.82 10 Wake-ups",
+      "194 285.82 10b 2 a night",
+      "354 285.82 10 down 0.5 wake-ups",
+      "44 307.82 10 Longest stretch",
+      "194 307.82 10b 5h 0m",
+      "354 307.82 10 up 20 minutes",
+      "44 329.82 10 Settling time",
+      "194 329.82 10 Not enough nights yet",
+      "44 351.82 10 Fell asleep",
+      "194 351.82 10b 7:30 PM",
+      "194 363.3 8.5 half of nights within about 20 minutes",
+      "354 351.82 10 15 minutes later",
+      "44 384.8 10 Got up",
+      "194 384.8 10b 6:30 AM",
+      "194 396.28 8.5 half of nights within about 10 minutes",
+      "354 384.8 10 20 minutes earlier",
+      "44 415.28 8.5 Changes are against September 2026.",
+      "44 441.25 10 Highest score",
+      "194 441.25 10b 90",
+      "354 441.25 10 Sat, Nov 7",
+      "44 463.25 10 Lowest score",
+      "194 463.25 10b 71",
+      "354 463.25 10 Thu, Nov 5",
+      "44 494.25 12b Night by night",
+      "44 510.75 8.5 Bar length is the sleep score, and each night says its band in words. An empty dashed mark is a night that did not count.",
+      "44 531.73 9 Thu, Oct 1",
+      "328 531.73 9 84, Good, asleep 10h 0m, 2 wake-ups",
+      "44 548.88 9 Fri, Oct 2",
+      "328 548.88 9 No data",
+      "44 566.02 9 Sat, Oct 3",
+      "328 566.02 9 Not enough of this night was watched",
+      "44 583.17 9 Sun, Oct 4",
+      "328 583.17 9 No one was in the bed",
+      "44 600.32 9 Mon, Oct 5",
+      "328 600.32 9 Tonight, still in progress",
+      "44 617.47 9 Tue, Oct 6",
+      "328 617.47 9 This night did not count",
+      "44 634.62 9 Wed, Oct 7",
+      "328 634.62 9 66, Fair, asleep 10h 0m, 2 wake-ups",
+      "44 651.77 9 Thu, Oct 8",
+      "328 651.77 9 Not recorded yet",
+      "44 668.92 9 Fri, Oct 9",
+      "328 668.92 9 Not enough of this night was watched",
+      "44 684.57 8.5 Not counted: 1 night with no data, 2 nights not watched enough, 1 night with no one in the bed, 1 night still in progress,",
+      "44 696.05 8.5 1 night that did not count.",
+      "44 745 8b Nightlight",
+      "96.8 745 8 Generated Nov 29, 2026. Nightlight is not a safety device.",
+      "524 745 8 Page 1 of 2"
+     ],
+     "others": {
+      "rect": 5,
+      "line": 17
+     }
+    },
+    {
+     "text": [
+      "44 52 8.5 Sam, October 2026 (continued)",
+      "44 86 12b Fell asleep and got up",
+      "44 102.5 8.5 Each dot is one night. The dashed line is the typical time, and the shaded band is about where half the nights fell. Later",
+      "44 113.97 8.5 times are higher up.",
+      "44 132.95 10b Fell asleep",
+      "44 145.45 8.5 Typical time 7:30 PM, half of nights within about 20 minutes. 2 nights shown.",
+      "64 251.95 8 7:00 PM",
+      "64 203.95 8 8:00 PM",
+      "64 155.95 8 9:00 PM",
+      "122.36 258.95 7 1",
+      "383.47 258.95 7 6",
+      "44 278.95 10b Got up",
+      "44 291.45 8.5 Typical time 6:30 AM, half of nights within about 10 minutes. 2 nights shown.",
+      "64 397.95 8 6:00 AM",
+      "64 349.95 8 7:00 AM",
+      "64 301.95 8 8:00 AM",
+      "122.36 404.95 7 1",
+      "383.47 404.95 7 6",
+      "44 427.45 8.5 Estimated from movement & sound over each night window — a sleep-pattern guide, not a medical measurement.",
+      "44 745 8b Nightlight",
+      "96.8 745 8 Generated Nov 29, 2026. Nightlight is not a safety device.",
+      "524 745 8 Page 2 of 2"
+     ],
+     "others": {
+      "line": 9,
+      "rect": 2,
+      "circle": 4
+     }
+    }
+   ]
+  },
+  "halfWakeUps | en-US": {
+   "title": "Sam - Weekly sleep report - Nov 2 – 8, 2026",
+   "page": {
+    "paper": "letter",
+    "width": 612,
+    "height": 792
+   },
+   "pages": [
+    {
+     "text": [
+      "44 41 15b Nightlight",
+      "44 58 10 Weekly sleep report",
+      "44 100 20b Sam",
+      "44 120 14b Nov 2 – 8, 2026",
+      "44 172 12b A typical night",
+      "44 189 8.5 Figure",
+      "194 189 8.5 Typical",
+      "354 189 8.5 Change",
+      "44 211 10 Sleep score",
+      "194 211 10b 81 Good",
+      "354 211 10 up 8 points",
+      "44 233 10 Time asleep",
+      "194 233 10b 10h 5m",
+      "354 233 10 steady",
+      "44 255 10 Wake-ups",
+      "194 255 10b 1.5 a night",
+      "354 255 10 up 1.5 wake-ups",
+      "44 277 10 Longest stretch",
+      "194 277 10b 5h 0m",
+      "354 277 10 up 20 minutes",
+      "44 299 10 Settling time",
+      "194 299 10 Not measured on enough of these nights",
+      "44 321 10 Fell asleep",
+      "194 321 10b 7:30 PM",
+      "194 332.48 8.5 half of nights within about 20 minutes",
+      "354 321 10 15 minutes later",
+      "44 353.98 10 Got up",
+      "194 353.98 10b 6:30 AM",
+      "194 365.45 8.5 half of nights within about 10 minutes",
+      "354 353.98 10 20 minutes earlier",
+      "44 384.45 8.5 Changes are against Oct 26 – Nov 1, 2026.",
+      "44 410.43 10 Highest score",
+      "194 410.43 10b 90",
+      "354 410.43 10 Sat, Nov 7",
+      "44 432.43 10 Lowest score",
+      "194 432.43 10b 71",
+      "354 432.43 10 Thu, Nov 5",
+      "44 463.43 12b Night by night",
+      "44 479.93 8.5 Bar length is the sleep score, and each night says its band in words. An empty dashed mark is a night that did not count.",
+      "44 500.9 9 Mon, Nov 2",
+      "328 500.9 9 82, Good, asleep 10h 5m, 2.5 wake-ups",
+      "44 518.05 9 Tue, Nov 3",
+      "328 518.05 9 88, Great, asleep 10h 0m, 1.5 wake-ups",
+      "44 535.2 9 Wed, Nov 4",
+      "328 535.2 9 Not enough of this night was watched",
+      "44 552.35 9 Thu, Nov 5",
+      "328 552.35 9 71, Good, asleep 10h 0m, 1.5 wake-ups",
+      "44 569.5 9 Fri, Nov 6",
+      "328 569.5 9 No one was in the bed",
+      "44 586.65 9 Sat, Nov 7",
+      "328 586.65 9 90, Great, asleep 10h 0m, 1.5 wake-ups",
+      "44 603.8 9 Sun, Nov 8",
+      "328 603.8 9 76, Good, asleep 10h 0m, 2.5 wake-ups",
+      "44 619.45 8.5 Not counted: 1 night not watched enough, 1 night with no one in the bed.",
+      "44 745 8b Nightlight",
+      "96.8 745 8 Generated Nov 29, 2026. Nightlight is not a safety device.",
+      "524 745 8 Page 1 of 2"
+     ],
+     "others": {
+      "rect": 7,
+      "line": 12
+     }
+    },
+    {
+     "text": [
+      "44 52 8.5 Sam, Nov 2 – 8, 2026 (continued)",
+      "44 86 12b Fell asleep and got up",
+      "44 102.5 8.5 Each dot is one night. The dashed line is the typical time, and the shaded band is about where half the nights fell. Later",
+      "44 113.97 8.5 times are higher up.",
+      "44 132.95 10b Fell asleep",
+      "44 145.45 8.5 Typical time 7:30 PM, half of nights within about 20 minutes. 5 nights shown.",
+      "64 251.95 8 7:00 PM",
+      "64 203.95 8 8:00 PM",
+      "64 155.95 8 9:00 PM",
+      "126.32 258.95 7 Mon",
+      "129.82 267.95 7 2",
+      "193.46 258.95 7 Tue",
+      "196.96 267.95 7 3",
+      "260.61 258.95 7 Wed",
+      "264.11 267.95 7 4",
+      "327.75 258.95 7 Thu",
+      "331.25 267.95 7 5",
+      "394.89 258.95 7 Fri",
+      "398.39 267.95 7 6",
+      "462.04 258.95 7 Sat",
+      "465.54 267.95 7 7",
+      "529.18 258.95 7 Sun",
+      "532.68 267.95 7 8",
+      "44 288.95 10b Got up",
+      "44 301.45 8.5 Typical time 6:30 AM, half of nights within about 10 minutes. 5 nights shown.",
+      "64 407.95 8 6:00 AM",
+      "64 359.95 8 7:00 AM",
+      "64 311.95 8 8:00 AM",
+      "126.32 414.95 7 Mon",
+      "129.82 423.95 7 2",
+      "193.46 414.95 7 Tue",
+      "196.96 423.95 7 3",
+      "260.61 414.95 7 Wed",
+      "264.11 423.95 7 4",
+      "327.75 414.95 7 Thu",
+      "331.25 423.95 7 5",
+      "394.89 414.95 7 Fri",
+      "398.39 423.95 7 6",
+      "462.04 414.95 7 Sat",
+      "465.54 423.95 7 7",
+      "529.18 414.95 7 Sun",
+      "532.68 423.95 7 8",
+      "44 447.45 8.5 Estimated from movement & sound over each night window — a sleep-pattern guide, not a medical measurement.",
+      "44 745 8b Nightlight",
+      "96.8 745 8 Generated Nov 29, 2026. Nightlight is not a safety device.",
+      "524 745 8 Page 2 of 2"
+     ],
+     "others": {
+      "line": 9,
+      "rect": 2,
+      "circle": 10
+     }
+    }
+   ]
+  },
+  "oneNightPeriod | en-US": {
+   "title": "Sam - Weekly sleep report - Nov 2 – 8, 2026",
+   "page": {
+    "paper": "letter",
+    "width": 612,
+    "height": 792
+   },
+   "pages": [
+    {
+     "text": [
+      "44 41 15b Nightlight",
+      "44 58 10 Weekly sleep report",
+      "44 100 20b Sam",
+      "44 120 14b Nov 2 – 8, 2026",
+      "52 168.5 9.5 So far: 1 of 1 night. This week is still running, and its figures can change.",
+      "44 202.82 12b A typical night",
+      "44 219.82 8.5 Figure",
+      "194 219.82 8.5 Typical",
+      "354 219.82 8.5 Change",
+      "44 241.82 10 Sleep score",
+      "194 241.82 10b 77 Good",
+      "354 241.82 10 not enough nights to compare",
+      "44 263.82 10 Time asleep",
+      "194 263.82 10b 10h 0m",
+      "354 263.82 10 not enough nights to compare",
+      "44 285.82 10 Wake-ups",
+      "194 285.82 10b 1 a night",
+      "354 285.82 10 not enough nights to compare",
+      "44 307.82 10 Longest stretch",
+      "194 307.82 10b 5h 0m",
+      "354 307.82 10 not enough nights to compare",
+      "44 329.82 10 Settling time",
+      "194 329.82 10 Not enough nights yet",
+      "44 351.82 10 Fell asleep",
+      "194 351.82 10b 7:30 PM",
+      "194 363.3 8.5 half of nights at almost exactly the same time",
+      "354 351.82 10 not enough nights to compare",
+      "44 384.8 10 Got up",
+      "194 384.8 10b 6:30 AM",
+      "354 384.8 10 not enough nights to compare",
+      "44 404.3 8.5 There is no earlier week with saved nights to compare with.",
+      "44 430.28 10 Highest score",
+      "194 430.28 10b 77",
+      "354 430.28 10 Mon, Nov 2",
+      "44 452.28 10 Lowest score",
+      "194 452.28 10b 77",
+      "354 452.28 10 Mon, Nov 2",
+      "44 483.28 12b Night by night",
+      "44 499.78 8.5 Bar length is the sleep score, and each night says its band in words. An empty dashed mark is a night that did not count.",
+      "44 520.75 9 Mon, Nov 2",
+      "328 520.75 9 77, Good, asleep 10h 0m, 1 wake-up",
+      "44 745 8b Nightlight",
+      "96.8 745 8 Generated Nov 29, 2026. Nightlight is not a safety device.",
+      "524 745 8 Page 1 of 2"
+     ],
+     "others": {
+      "rect": 4,
+      "line": 10
+     }
+    },
+    {
+     "text": [
+      "44 52 8.5 Sam, Nov 2 – 8, 2026 (continued)",
+      "44 86 12b Fell asleep and got up",
+      "44 102.5 8.5 Each dot is one night. The dashed line is the typical time, and the shaded band is about where half the nights fell. Later",
+      "44 113.97 8.5 times are higher up.",
+      "44 132.95 10b Fell asleep",
+      "44 145.45 8.5 Typical time 7:30 PM, half of nights at almost exactly the same time. 1 night shown.",
+      "64 251.95 8 7:00 PM",
+      "64 203.95 8 8:00 PM",
+      "64 155.95 8 9:00 PM",
+      "327.75 258.95 7 Mon",
+      "331.25 267.95 7 2",
+      "44 288.95 10b Got up",
+      "44 301.45 8.5 Typical time 6:30 AM. 1 night shown.",
+      "64 407.95 8 6:00 AM",
+      "64 359.95 8 7:00 AM",
+      "64 311.95 8 8:00 AM",
+      "327.75 414.95 7 Mon",
+      "331.25 423.95 7 2",
+      "44 447.45 8.5 Estimated from movement & sound over each night window — a sleep-pattern guide, not a medical measurement.",
+      "44 745 8b Nightlight",
+      "96.8 745 8 Generated Nov 29, 2026. Nightlight is not a safety device.",
+      "524 745 8 Page 2 of 2"
+     ],
+     "others": {
+      "line": 9,
+      "circle": 2
+     }
+    }
+   ]
+  },
+  "stubs | en-US": {
+   "title": "Sam - Weekly sleep report - Nov 2 – 8, 2026",
+   "page": {
+    "paper": "letter",
+    "width": 612,
+    "height": 792
+   },
+   "pages": [
+    {
+     "text": [
+      "44 41 15b Nightlight",
+      "44 58 10 Weekly sleep report",
+      "44 100 20b Sam",
+      "44 120 14b Nov 2 – 8, 2026",
+      "44 172 12b A typical night",
+      "44 189 8.5 Figure",
+      "194 189 8.5 Typical",
+      "354 189 8.5 Change",
+      "44 211 10 Sleep score",
+      "194 211 10b 81 Good",
+      "354 211 10 up 8 points",
+      "44 233 10 Time asleep",
+      "194 233 10b 10h 5m",
+      "354 233 10 steady",
+      "44 255 10 Wake-ups",
+      "194 255 10b 2 a night",
+      "354 255 10 down 0.5 wake-ups",
+      "44 277 10 Longest stretch",
+      "194 277 10b 5h 0m",
+      "354 277 10 up 20 minutes",
+      "44 299 10 Settling time",
+      "194 299 10 Not measured on enough of these nights",
+      "44 321 10 Fell asleep",
+      "194 321 10b 7:30 PM",
+      "194 332.48 8.5 half of nights within about 20 minutes",
+      "354 321 10 15 minutes later",
+      "44 353.98 10 Got up",
+      "194 353.98 10b 6:30 AM",
+      "194 365.45 8.5 half of nights within about 10 minutes",
+      "354 353.98 10 20 minutes earlier",
+      "44 384.45 8.5 Changes are against Oct 26 – Nov 1, 2026.",
+      "44 410.43 10 Highest score",
+      "194 410.43 10b 90",
+      "354 410.43 10 Sat, Nov 7",
+      "44 432.43 10 Lowest score",
+      "194 432.43 10b 71",
+      "354 432.43 10 Thu, Nov 5",
+      "44 463.43 12b Night by night",
+      "44 479.93 8.5 Bar length is the sleep score, and each night says its band in words. An empty dashed mark is a night that did not count.",
+      "44 500.9 9 Mon, Nov 2",
+      "328 500.9 9 82, Good, asleep 10h 0m, 2 wake-ups",
+      "44 518.05 9 Tue, Nov 3",
+      "328 518.05 9 No score for this night, asleep 10h 0m, 2 wake-ups",
+      "44 535.2 9 Wed, Nov 4",
+      "328 535.2 9 55, Fair, asleep 10h 0m, 2 wake-ups",
+      "44 745 8b Nightlight",
+      "96.8 745 8 Generated Nov 29, 2026. Nightlight is not a safety device.",
+      "524 745 8 Page 1 of 2"
+     ],
+     "others": {
+      "rect": 5,
+      "line": 10
+     }
+    },
+    {
+     "text": [
+      "44 52 8.5 Sam, Nov 2 – 8, 2026 (continued)",
+      "44 86 12b Fell asleep and got up",
+      "44 102.5 8.5 Each dot is one night. The dashed line is the typical time, and the shaded band is about where half the nights fell. Later",
+      "44 113.97 8.5 times are higher up.",
+      "44 132.95 10b Fell asleep",
+      "44 145.45 8.5 Typical time 7:30 PM, half of nights within about 20 minutes. 2 nights shown.",
+      "64 251.95 8 7:00 PM",
+      "64 203.95 8 8:00 PM",
+      "64 155.95 8 9:00 PM",
+      "171.08 258.95 7 Mon",
+      "174.58 267.95 7 2",
+      "327.75 258.95 7 Tue",
+      "331.25 267.95 7 3",
+      "484.42 258.95 7 Wed",
+      "487.92 267.95 7 4",
+      "44 288.95 10b Got up",
+      "44 301.45 8.5 Typical time 6:30 AM, half of nights within about 10 minutes. 2 nights shown.",
+      "64 407.95 8 6:00 AM",
+      "64 359.95 8 7:00 AM",
+      "64 311.95 8 8:00 AM",
+      "171.08 414.95 7 Mon",
+      "174.58 423.95 7 2",
+      "327.75 414.95 7 Tue",
+      "331.25 423.95 7 3",
+      "484.42 414.95 7 Wed",
+      "487.92 423.95 7 4",
+      "44 447.45 8.5 Estimated from movement & sound over each night window — a sleep-pattern guide, not a medical measurement.",
+      "44 745 8b Nightlight",
+      "96.8 745 8 Generated Nov 29, 2026. Nightlight is not a safety device.",
+      "524 745 8 Page 2 of 2"
+     ],
+     "others": {
+      "line": 9,
+      "rect": 2,
+      "circle": 4
+     }
+    }
+   ]
+  },
+  "stubsNoScore | en-US": {
+   "title": "Sam - Weekly sleep report - Nov 2 – 8, 2026",
+   "page": {
+    "paper": "letter",
+    "width": 612,
+    "height": 792
+   },
+   "pages": [
+    {
+     "text": [
+      "44 41 15b Nightlight",
+      "44 58 10 Weekly sleep report",
+      "44 100 20b Sam",
+      "44 120 14b Nov 2 – 8, 2026",
+      "44 172 12b A typical night",
+      "44 189 8.5 Figure",
+      "194 189 8.5 Typical",
+      "354 189 8.5 Change",
+      "44 211 10 Time asleep",
+      "194 211 10b 10h 5m",
+      "354 211 10 steady",
+      "44 233 10 Wake-ups",
+      "194 233 10b 2 a night",
+      "354 233 10 down 0.5 wake-ups",
+      "44 255 10 Longest stretch",
+      "194 255 10b 5h 0m",
+      "354 255 10 up 20 minutes",
+      "44 277 10 Settling time",
+      "194 277 10 Not measured on enough of these nights",
+      "44 299 10 Fell asleep",
+      "194 299 10b 7:30 PM",
+      "194 310.48 8.5 half of nights within about 20 minutes",
+      "354 299 10 15 minutes later",
+      "44 331.98 10 Got up",
+      "194 331.98 10b 6:30 AM",
+      "194 343.45 8.5 half of nights within about 10 minutes",
+      "354 331.98 10 20 minutes earlier",
+      "44 362.45 8.5 Changes are against Oct 26 – Nov 1, 2026.",
+      "44 388.43 10 Most sleep",
+      "194 388.43 10b 10h 5m",
+      "354 388.43 10 Mon, Nov 2",
+      "44 410.43 10 Least sleep",
+      "194 410.43 10b 9h 0m",
+      "354 410.43 10 Sun, Nov 8",
+      "44 441.43 12b Night by night",
+      "44 457.93 8.5 Bar length is the time asleep. An empty dashed mark is a night that did not count.",
+      "44 478.9 9 Mon, Nov 2",
+      "328 478.9 9 8h 20m",
+      "44 496.05 9 Tue, Nov 3",
+      "328 496.05 9 Time asleep is not known for this night",
+      "44 513.7 8.5 Estimated from movement & sound over each night window — a sleep-pattern guide, not a medical measurement.",
+      "44 745 8b Nightlight",
+      "96.8 745 8 Generated Nov 29, 2026. Nightlight is not a safety device.",
+      "524 745 8 Page 1 of 1"
+     ],
+     "others": {
+      "rect": 4,
+      "line": 9
+     }
+    }
+   ]
+  },
+  "longName | en-US": {
+   "title": "Bartholomew-Maximilian Featherstonehaugh-Cholmondeley Bartholomew-Maximilian Featherstonehaugh-Cholmondeley Bartholomew-Maximilian Featherstonehaugh-Cholmondeley ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ - Weekly sleep report - Nov 2 – 8, 2026",
+   "page": {
+    "paper": "letter",
+    "width": 612,
+    "height": 792
+   },
+   "pages": [
+    {
+     "text": [
+      "44 41 15b Nightlight",
+      "44 58 10 Weekly sleep report",
+      "44 100 20b Bartholomew-Maximilian",
+      "44 126 20b Featherstonehaugh-Cholmondeley…",
+      "44 146 14b Nov 2 – 8, 2026",
+      "44 198 12b A typical night",
+      "44 215 8.5 Figure",
+      "194 215 8.5 Typical",
+      "354 215 8.5 Change",
+      "44 237 10 Sleep score",
+      "194 237 10b 81 Good",
+      "354 237 10 up 8 points",
+      "44 259 10 Time asleep",
+      "194 259 10b 10h 5m",
+      "354 259 10 steady",
+      "44 281 10 Wake-ups",
+      "194 281 10b 2 a night",
+      "354 281 10 down 0.5 wake-ups",
+      "44 303 10 Longest stretch",
+      "194 303 10b 5h 0m",
+      "354 303 10 up 20 minutes",
+      "44 325 10 Settling time",
+      "194 325 10 Not measured on enough of these nights",
+      "44 347 10 Fell asleep",
+      "194 347 10b 7:30 PM",
+      "194 358.48 8.5 half of nights within about 20 minutes",
+      "354 347 10 15 minutes later",
+      "44 379.98 10 Got up",
+      "194 379.98 10b 6:30 AM",
+      "194 391.45 8.5 half of nights within about 10 minutes",
+      "354 379.98 10 20 minutes earlier",
+      "44 410.45 8.5 Changes are against Oct 26 – Nov 1, 2026.",
+      "44 436.43 10 Highest score",
+      "194 436.43 10b 90",
+      "354 436.43 10 Sat, Nov 7",
+      "44 458.43 10 Lowest score",
+      "194 458.43 10b 71",
+      "354 458.43 10 Thu, Nov 5",
+      "44 489.43 12b Night by night",
+      "44 505.93 8.5 Bar length is the sleep score, and each night says its band in words. An empty dashed mark is a night that did not count.",
+      "44 526.9 9 Mon, Nov 2",
+      "328 526.9 9 82, Good, asleep 10h 5m, 1 wake-up",
+      "44 544.05 9 Tue, Nov 3",
+      "328 544.05 9 88, Great, asleep 10h 0m, 2 wake-ups",
+      "44 561.2 9 Wed, Nov 4",
+      "328 561.2 9 Not enough of this night was watched",
+      "44 578.35 9 Thu, Nov 5",
+      "328 578.35 9 71, Good, asleep 10h 0m, 2 wake-ups",
+      "44 595.5 9 Fri, Nov 6",
+      "328 595.5 9 No one was in the bed",
+      "44 612.65 9 Sat, Nov 7",
+      "328 612.65 9 90, Great, asleep 10h 0m, 2 wake-ups",
+      "44 629.8 9 Sun, Nov 8",
+      "328 629.8 9 76, Good, asleep 10h 0m, 2 wake-ups",
+      "44 645.45 8.5 Not counted: 1 night not watched enough, 1 night with no one in the bed.",
+      "44 745 8b Nightlight",
+      "96.8 745 8 Generated Nov 29, 2026. Nightlight is not a safety device.",
+      "524 745 8 Page 1 of 2"
+     ],
+     "others": {
+      "rect": 7,
+      "line": 12
+     }
+    },
+    {
+     "text": [
+      "44 52 8.5 Bartholomew-Maximilian Featherstonehaug…, Nov 2 – 8, 2026 (continued)",
+      "44 86 12b Fell asleep and got up",
+      "44 102.5 8.5 Each dot is one night. The dashed line is the typical time, and the shaded band is about where half the nights fell. Later",
+      "44 113.97 8.5 times are higher up.",
+      "44 132.95 10b Fell asleep",
+      "44 145.45 8.5 Typical time 7:30 PM, half of nights within about 20 minutes. 5 nights shown.",
+      "64 251.95 8 7:00 PM",
+      "64 203.95 8 8:00 PM",
+      "64 155.95 8 9:00 PM",
+      "126.32 258.95 7 Mon",
+      "129.82 267.95 7 2",
+      "193.46 258.95 7 Tue",
+      "196.96 267.95 7 3",
+      "260.61 258.95 7 Wed",
+      "264.11 267.95 7 4",
+      "327.75 258.95 7 Thu",
+      "331.25 267.95 7 5",
+      "394.89 258.95 7 Fri",
+      "398.39 267.95 7 6",
+      "462.04 258.95 7 Sat",
+      "465.54 267.95 7 7",
+      "529.18 258.95 7 Sun",
+      "532.68 267.95 7 8",
+      "44 288.95 10b Got up",
+      "44 301.45 8.5 Typical time 6:30 AM, half of nights within about 10 minutes. 5 nights shown.",
+      "64 407.95 8 6:00 AM",
+      "64 359.95 8 7:00 AM",
+      "64 311.95 8 8:00 AM",
+      "126.32 414.95 7 Mon",
+      "129.82 423.95 7 2",
+      "193.46 414.95 7 Tue",
+      "196.96 423.95 7 3",
+      "260.61 414.95 7 Wed",
+      "264.11 423.95 7 4",
+      "327.75 414.95 7 Thu",
+      "331.25 423.95 7 5",
+      "394.89 414.95 7 Fri",
+      "398.39 423.95 7 6",
+      "462.04 414.95 7 Sat",
+      "465.54 423.95 7 7",
+      "529.18 414.95 7 Sun",
+      "532.68 423.95 7 8",
+      "44 447.45 8.5 Estimated from movement & sound over each night window — a sleep-pattern guide, not a medical measurement.",
+      "44 745 8b Nightlight",
+      "96.8 745 8 Generated Nov 29, 2026. Nightlight is not a safety device.",
+      "524 745 8 Page 2 of 2"
+     ],
+     "others": {
+      "line": 9,
+      "rect": 2,
+      "circle": 10
+     }
+    }
+   ]
+  },
+  "noName | en-US": {
+   "title": "Weekly sleep report - Nov 2 – 8, 2026",
+   "page": {
+    "paper": "letter",
+    "width": 612,
+    "height": 792
+   },
+   "pages": [
+    {
+     "text": [
+      "44 41 15b Nightlight",
+      "44 58 10 Weekly sleep report",
+      "44 94 14b Nov 2 – 8, 2026",
+      "44 146 12b A typical night",
+      "44 163 8.5 Figure",
+      "194 163 8.5 Typical",
+      "354 163 8.5 Change",
+      "44 185 10 Sleep score",
+      "194 185 10b 81 Good",
+      "354 185 10 up 8 points",
+      "44 207 10 Time asleep",
+      "194 207 10b 10h 5m",
+      "354 207 10 steady",
+      "44 229 10 Wake-ups",
+      "194 229 10b 2 a night",
+      "354 229 10 down 0.5 wake-ups",
+      "44 251 10 Longest stretch",
+      "194 251 10b 5h 0m",
+      "354 251 10 up 20 minutes",
+      "44 273 10 Settling time",
+      "194 273 10 Not measured on enough of these nights",
+      "44 295 10 Fell asleep",
+      "194 295 10b 7:30 PM",
+      "194 306.48 8.5 half of nights within about 20 minutes",
+      "354 295 10 15 minutes later",
+      "44 327.98 10 Got up",
+      "194 327.98 10b 6:30 AM",
+      "194 339.45 8.5 half of nights within about 10 minutes",
+      "354 327.98 10 20 minutes earlier",
+      "44 358.45 8.5 Changes are against Oct 26 – Nov 1, 2026.",
+      "44 384.43 10 Highest score",
+      "194 384.43 10b 90",
+      "354 384.43 10 Sat, Nov 7",
+      "44 406.43 10 Lowest score",
+      "194 406.43 10b 71",
+      "354 406.43 10 Thu, Nov 5",
+      "44 437.43 12b Night by night",
+      "44 453.93 8.5 Bar length is the sleep score, and each night says its band in words. An empty dashed mark is a night that did not count.",
+      "44 474.9 9 Mon, Nov 2",
+      "328 474.9 9 82, Good, asleep 10h 5m, 1 wake-up",
+      "44 492.05 9 Tue, Nov 3",
+      "328 492.05 9 88, Great, asleep 10h 0m, 2 wake-ups",
+      "44 509.2 9 Wed, Nov 4",
+      "328 509.2 9 Not enough of this night was watched",
+      "44 526.35 9 Thu, Nov 5",
+      "328 526.35 9 71, Good, asleep 10h 0m, 2 wake-ups",
+      "44 543.5 9 Fri, Nov 6",
+      "328 543.5 9 No one was in the bed",
+      "44 560.65 9 Sat, Nov 7",
+      "328 560.65 9 90, Great, asleep 10h 0m, 2 wake-ups",
+      "44 577.8 9 Sun, Nov 8",
+      "328 577.8 9 76, Good, asleep 10h 0m, 2 wake-ups",
+      "44 593.45 8.5 Not counted: 1 night not watched enough, 1 night with no one in the bed.",
+      "44 745 8b Nightlight",
+      "96.8 745 8 Generated Nov 29, 2026. Nightlight is not a safety device.",
+      "524 745 8 Page 1 of 2"
+     ],
+     "others": {
+      "rect": 7,
+      "line": 12
+     }
+    },
+    {
+     "text": [
+      "44 52 8.5 Sleep report, Nov 2 – 8, 2026 (continued)",
+      "44 86 12b Fell asleep and got up",
+      "44 102.5 8.5 Each dot is one night. The dashed line is the typical time, and the shaded band is about where half the nights fell. Later",
+      "44 113.97 8.5 times are higher up.",
+      "44 132.95 10b Fell asleep",
+      "44 145.45 8.5 Typical time 7:30 PM, half of nights within about 20 minutes. 5 nights shown.",
+      "64 251.95 8 7:00 PM",
+      "64 203.95 8 8:00 PM",
+      "64 155.95 8 9:00 PM",
+      "126.32 258.95 7 Mon",
+      "129.82 267.95 7 2",
+      "193.46 258.95 7 Tue",
+      "196.96 267.95 7 3",
+      "260.61 258.95 7 Wed",
+      "264.11 267.95 7 4",
+      "327.75 258.95 7 Thu",
+      "331.25 267.95 7 5",
+      "394.89 258.95 7 Fri",
+      "398.39 267.95 7 6",
+      "462.04 258.95 7 Sat",
+      "465.54 267.95 7 7",
+      "529.18 258.95 7 Sun",
+      "532.68 267.95 7 8",
+      "44 288.95 10b Got up",
+      "44 301.45 8.5 Typical time 6:30 AM, half of nights within about 10 minutes. 5 nights shown.",
+      "64 407.95 8 6:00 AM",
+      "64 359.95 8 7:00 AM",
+      "64 311.95 8 8:00 AM",
+      "126.32 414.95 7 Mon",
+      "129.82 423.95 7 2",
+      "193.46 414.95 7 Tue",
+      "196.96 423.95 7 3",
+      "260.61 414.95 7 Wed",
+      "264.11 423.95 7 4",
+      "327.75 414.95 7 Thu",
+      "331.25 423.95 7 5",
+      "394.89 414.95 7 Fri",
+      "398.39 423.95 7 6",
+      "462.04 414.95 7 Sat",
+      "465.54 423.95 7 7",
+      "529.18 414.95 7 Sun",
+      "532.68 423.95 7 8",
+      "44 447.45 8.5 Estimated from movement & sound over each night window — a sleep-pattern guide, not a medical measurement.",
+      "44 745 8b Nightlight",
+      "96.8 745 8 Generated Nov 29, 2026. Nightlight is not a safety device.",
+      "524 745 8 Page 2 of 2"
+     ],
+     "others": {
+      "line": 9,
+      "rect": 2,
+      "circle": 10
+     }
+    }
+   ]
+  },
+  "week with the logo | en-US": {
+   "title": "Sam - Weekly sleep report - Nov 2 – 8, 2026",
+   "page": {
+    "paper": "letter",
+    "width": 612,
+    "height": 792
+   },
+   "pages": [
+    {
+     "text": [
+      "100 41 15b Nightlight",
+      "100 58 10 Weekly sleep report",
+      "44 100 20b Sam",
+      "44 120 14b Nov 2 – 8, 2026",
+      "44 172 12b A typical night",
+      "44 189 8.5 Figure",
+      "194 189 8.5 Typical",
+      "354 189 8.5 Change",
+      "44 211 10 Sleep score",
+      "194 211 10b 81 Good",
+      "354 211 10 up 8 points",
+      "44 233 10 Time asleep",
+      "194 233 10b 10h 5m",
+      "354 233 10 steady",
+      "44 255 10 Wake-ups",
+      "194 255 10b 2 a night",
+      "354 255 10 down 0.5 wake-ups",
+      "44 277 10 Longest stretch",
+      "194 277 10b 5h 0m",
+      "354 277 10 up 20 minutes",
+      "44 299 10 Settling time",
+      "194 299 10 Not measured on enough of these nights",
+      "44 321 10 Fell asleep",
+      "194 321 10b 7:30 PM",
+      "194 332.48 8.5 half of nights within about 20 minutes",
+      "354 321 10 15 minutes later",
+      "44 353.98 10 Got up",
+      "194 353.98 10b 6:30 AM",
+      "194 365.45 8.5 half of nights within about 10 minutes",
+      "354 353.98 10 20 minutes earlier",
+      "44 384.45 8.5 Changes are against Oct 26 – Nov 1, 2026.",
+      "44 410.43 10 Highest score",
+      "194 410.43 10b 90",
+      "354 410.43 10 Sat, Nov 7",
+      "44 432.43 10 Lowest score",
+      "194 432.43 10b 71",
+      "354 432.43 10 Thu, Nov 5",
+      "44 463.43 12b Night by night",
+      "44 479.93 8.5 Bar length is the sleep score, and each night says its band in words. An empty dashed mark is a night that did not count.",
+      "44 500.9 9 Mon, Nov 2",
+      "328 500.9 9 82, Good, asleep 10h 5m, 1 wake-up",
+      "44 518.05 9 Tue, Nov 3",
+      "328 518.05 9 88, Great, asleep 10h 0m, 2 wake-ups",
+      "44 535.2 9 Wed, Nov 4",
+      "328 535.2 9 Not enough of this night was watched",
+      "44 552.35 9 Thu, Nov 5",
+      "328 552.35 9 71, Good, asleep 10h 0m, 2 wake-ups",
+      "44 569.5 9 Fri, Nov 6",
+      "328 569.5 9 No one was in the bed",
+      "44 586.65 9 Sat, Nov 7",
+      "328 586.65 9 90, Great, asleep 10h 0m, 2 wake-ups",
+      "44 603.8 9 Sun, Nov 8",
+      "328 603.8 9 76, Good, asleep 10h 0m, 2 wake-ups",
+      "44 619.45 8.5 Not counted: 1 night not watched enough, 1 night with no one in the bed.",
+      "61 745 8b Nightlight",
+      "113.8 745 8 Generated Nov 29, 2026. Nightlight is not a safety device.",
+      "524 745 8 Page 1 of 2"
+     ],
+     "others": {
+      "rect": 7,
+      "image": 2,
+      "line": 12
+     }
+    },
+    {
+     "text": [
+      "44 52 8.5 Sam, Nov 2 – 8, 2026 (continued)",
+      "44 86 12b Fell asleep and got up",
+      "44 102.5 8.5 Each dot is one night. The dashed line is the typical time, and the shaded band is about where half the nights fell. Later",
+      "44 113.97 8.5 times are higher up.",
+      "44 132.95 10b Fell asleep",
+      "44 145.45 8.5 Typical time 7:30 PM, half of nights within about 20 minutes. 5 nights shown.",
+      "64 251.95 8 7:00 PM",
+      "64 203.95 8 8:00 PM",
+      "64 155.95 8 9:00 PM",
+      "126.32 258.95 7 Mon",
+      "129.82 267.95 7 2",
+      "193.46 258.95 7 Tue",
+      "196.96 267.95 7 3",
+      "260.61 258.95 7 Wed",
+      "264.11 267.95 7 4",
+      "327.75 258.95 7 Thu",
+      "331.25 267.95 7 5",
+      "394.89 258.95 7 Fri",
+      "398.39 267.95 7 6",
+      "462.04 258.95 7 Sat",
+      "465.54 267.95 7 7",
+      "529.18 258.95 7 Sun",
+      "532.68 267.95 7 8",
+      "44 288.95 10b Got up",
+      "44 301.45 8.5 Typical time 6:30 AM, half of nights within about 10 minutes. 5 nights shown.",
+      "64 407.95 8 6:00 AM",
+      "64 359.95 8 7:00 AM",
+      "64 311.95 8 8:00 AM",
+      "126.32 414.95 7 Mon",
+      "129.82 423.95 7 2",
+      "193.46 414.95 7 Tue",
+      "196.96 423.95 7 3",
+      "260.61 414.95 7 Wed",
+      "264.11 423.95 7 4",
+      "327.75 414.95 7 Thu",
+      "331.25 423.95 7 5",
+      "394.89 414.95 7 Fri",
+      "398.39 423.95 7 6",
+      "462.04 414.95 7 Sat",
+      "465.54 423.95 7 7",
+      "529.18 414.95 7 Sun",
+      "532.68 423.95 7 8",
+      "44 447.45 8.5 Estimated from movement & sound over each night window — a sleep-pattern guide, not a medical measurement.",
+      "61 745 8b Nightlight",
+      "113.8 745 8 Generated Nov 29, 2026. Nightlight is not a safety device.",
+      "524 745 8 Page 2 of 2"
+     ],
+     "others": {
+      "line": 9,
+      "rect": 2,
+      "circle": 10,
+      "image": 1
+     }
+    }
+   ]
+  }
+ },
+ "helpers": {
+  "tiles": [
+   {
+    "key": "score",
+    "label": "Sleep score",
+    "unit": null,
+    "change": "points"
+   },
+   {
+    "key": "asleep_minutes",
+    "label": "Time asleep",
+    "unit": null,
+    "change": "minutes"
+   },
+   {
+    "key": "wake_count",
+    "label": "Wake-ups",
+    "unit": "a night",
+    "change": "count"
+   },
+   {
+    "key": "longest_stretch_minutes",
+    "label": "Longest stretch",
+    "unit": null,
+    "change": "minutes"
+   },
+   {
+    "key": "settle_minutes",
+    "label": "Settling time",
+    "unit": null,
+    "change": "minutes"
+   },
+   {
+    "key": "onset_clock",
+    "label": "Fell asleep",
+    "unit": null,
+    "change": "clock"
+   },
+   {
+    "key": "wake_clock",
+    "label": "Got up",
+    "unit": null,
+    "change": "clock"
+   }
+  ],
+  "typicalText": {
+   "score": [
+    [
+     "0",
+     "0"
+    ],
+    [
+     "1",
+     "1"
+    ],
+    [
+     "1.5",
+     "2"
+    ],
+    [
+     "2",
+     "2"
+    ],
+    [
+     "81.4",
+     "81"
+    ],
+    [
+     "59.6",
+     "60"
+    ],
+    [
+     "450",
+     "450"
+    ],
+    [
+     "605",
+     "605"
+    ],
+    [
+     "null",
+     null
+    ],
+    [
+     "undefined",
+     null
+    ],
+    [
+     "NaN",
+     null
+    ]
+   ],
+   "asleep_minutes": [
+    [
+     "0",
+     "0m"
+    ],
+    [
+     "1",
+     "1m"
+    ],
+    [
+     "1.5",
+     "2m"
+    ],
+    [
+     "2",
+     "2m"
+    ],
+    [
+     "81.4",
+     "1h 21m"
+    ],
+    [
+     "59.6",
+     "1h 0m"
+    ],
+    [
+     "450",
+     "7h 30m"
+    ],
+    [
+     "605",
+     "10h 5m"
+    ],
+    [
+     "null",
+     null
+    ],
+    [
+     "undefined",
+     null
+    ],
+    [
+     "NaN",
+     null
+    ]
+   ],
+   "wake_count": [
+    [
+     "0",
+     "0"
+    ],
+    [
+     "1",
+     "1"
+    ],
+    [
+     "1.5",
+     "1.5"
+    ],
+    [
+     "2",
+     "2"
+    ],
+    [
+     "81.4",
+     "81.4"
+    ],
+    [
+     "59.6",
+     "59.6"
+    ],
+    [
+     "450",
+     "450"
+    ],
+    [
+     "605",
+     "605"
+    ],
+    [
+     "null",
+     null
+    ],
+    [
+     "undefined",
+     null
+    ],
+    [
+     "NaN",
+     null
+    ]
+   ],
+   "longest_stretch_minutes": [
+    [
+     "0",
+     "0m"
+    ],
+    [
+     "1",
+     "1m"
+    ],
+    [
+     "1.5",
+     "2m"
+    ],
+    [
+     "2",
+     "2m"
+    ],
+    [
+     "81.4",
+     "1h 21m"
+    ],
+    [
+     "59.6",
+     "1h 0m"
+    ],
+    [
+     "450",
+     "7h 30m"
+    ],
+    [
+     "605",
+     "10h 5m"
+    ],
+    [
+     "null",
+     null
+    ],
+    [
+     "undefined",
+     null
+    ],
+    [
+     "NaN",
+     null
+    ]
+   ],
+   "settle_minutes": [
+    [
+     "0",
+     "0m"
+    ],
+    [
+     "1",
+     "1m"
+    ],
+    [
+     "1.5",
+     "2m"
+    ],
+    [
+     "2",
+     "2m"
+    ],
+    [
+     "81.4",
+     "1h 21m"
+    ],
+    [
+     "59.6",
+     "1h 0m"
+    ],
+    [
+     "450",
+     "7h 30m"
+    ],
+    [
+     "605",
+     "10h 5m"
+    ],
+    [
+     "null",
+     null
+    ],
+    [
+     "undefined",
+     null
+    ],
+    [
+     "NaN",
+     null
+    ]
+   ],
+   "onset_clock": [
+    [
+     "0",
+     "12:00"
+    ],
+    [
+     "1",
+     "12:01"
+    ],
+    [
+     "1.5",
+     "12:02"
+    ],
+    [
+     "2",
+     "12:02"
+    ],
+    [
+     "81.4",
+     "13:21"
+    ],
+    [
+     "59.6",
+     "13:00"
+    ],
+    [
+     "450",
+     "19:30"
+    ],
+    [
+     "605",
+     "22:05"
+    ],
+    [
+     "null",
+     null
+    ],
+    [
+     "undefined",
+     null
+    ],
+    [
+     "NaN",
+     null
+    ]
+   ],
+   "wake_clock": [
+    [
+     "0",
+     "12:00"
+    ],
+    [
+     "1",
+     "12:01"
+    ],
+    [
+     "1.5",
+     "12:02"
+    ],
+    [
+     "2",
+     "12:02"
+    ],
+    [
+     "81.4",
+     "13:21"
+    ],
+    [
+     "59.6",
+     "13:00"
+    ],
+    [
+     "450",
+     "19:30"
+    ],
+    [
+     "605",
+     "22:05"
+    ],
+    [
+     "null",
+     null
+    ],
+    [
+     "undefined",
+     null
+    ],
+    [
+     "NaN",
+     null
+    ]
+   ]
+  },
+  "spreadText": [
+   [
+    "undefined",
+    null
+   ],
+   [
+    "null",
+    null
+   ],
+   [
+    "-1",
+    null
+   ],
+   [
+    "0",
+    "half of nights at almost exactly the same time"
+   ],
+   [
+    "0.4",
+    "half of nights at almost exactly the same time"
+   ],
+   [
+    "0.99",
+    "half of nights at almost exactly the same time"
+   ],
+   [
+    "1",
+    "half of nights within about 1 minute"
+   ],
+   [
+    "1.4",
+    "half of nights within about 1 minute"
+   ],
+   [
+    "4.6",
+    "half of nights within about 5 minutes"
+   ],
+   [
+    "5",
+    "half of nights within about 5 minutes"
+   ],
+   [
+    "9.9",
+    "half of nights within about 10 minutes"
+   ],
+   [
+    "10",
+    "half of nights within about 10 minutes"
+   ],
+   [
+    "12",
+    "half of nights within about 10 minutes"
+   ],
+   [
+    "47",
+    "half of nights within about 45 minutes"
+   ],
+   [
+    "47.4",
+    "half of nights within about 45 minutes"
+   ],
+   [
+    "1000",
+    "half of nights within about 1000 minutes"
+   ]
+  ],
+  "changeText": {
+   "points up": [
+    [
+     0,
+     {
+      "trend": "steady",
+      "text": "steady"
+     }
+    ],
+    [
+     0.04,
+     {
+      "trend": "steady",
+      "text": "steady"
+     }
+    ],
+    [
+     0.4,
+     {
+      "trend": "steady",
+      "text": "steady"
+     }
+    ],
+    [
+     0.6,
+     {
+      "trend": "up",
+      "text": "up 1 point"
+     }
+    ],
+    [
+     1,
+     {
+      "trend": "up",
+      "text": "up 1 point"
+     }
+    ],
+    [
+     1.04,
+     {
+      "trend": "up",
+      "text": "up 1 point"
+     }
+    ],
+    [
+     1.5,
+     {
+      "trend": "up",
+      "text": "up 2 points"
+     }
+    ],
+    [
+     2,
+     {
+      "trend": "up",
+      "text": "up 2 points"
+     }
+    ],
+    [
+     7.6,
+     {
+      "trend": "up",
+      "text": "up 8 points"
+     }
+    ],
+    [
+     59,
+     {
+      "trend": "up",
+      "text": "up 59 points"
+     }
+    ],
+    [
+     60,
+     {
+      "trend": "up",
+      "text": "up 60 points"
+     }
+    ],
+    [
+     61,
+     {
+      "trend": "up",
+      "text": "up 61 points"
+     }
+    ],
+    [
+     125,
+     {
+      "trend": "up",
+      "text": "up 125 points"
+     }
+    ]
+   ],
+   "points down": [
+    [
+     0,
+     {
+      "trend": "steady",
+      "text": "steady"
+     }
+    ],
+    [
+     0.04,
+     {
+      "trend": "steady",
+      "text": "steady"
+     }
+    ],
+    [
+     0.4,
+     {
+      "trend": "steady",
+      "text": "steady"
+     }
+    ],
+    [
+     0.6,
+     {
+      "trend": "down",
+      "text": "down 1 point"
+     }
+    ],
+    [
+     1,
+     {
+      "trend": "down",
+      "text": "down 1 point"
+     }
+    ],
+    [
+     1.04,
+     {
+      "trend": "down",
+      "text": "down 1 point"
+     }
+    ],
+    [
+     1.5,
+     {
+      "trend": "down",
+      "text": "down 2 points"
+     }
+    ],
+    [
+     2,
+     {
+      "trend": "down",
+      "text": "down 2 points"
+     }
+    ],
+    [
+     7.6,
+     {
+      "trend": "down",
+      "text": "down 8 points"
+     }
+    ],
+    [
+     59,
+     {
+      "trend": "down",
+      "text": "down 59 points"
+     }
+    ],
+    [
+     60,
+     {
+      "trend": "down",
+      "text": "down 60 points"
+     }
+    ],
+    [
+     61,
+     {
+      "trend": "down",
+      "text": "down 61 points"
+     }
+    ],
+    [
+     125,
+     {
+      "trend": "down",
+      "text": "down 125 points"
+     }
+    ]
+   ],
+   "points steady": [
+    {
+     "trend": "steady",
+     "text": "steady"
+    }
+   ],
+   "points no comparison": [
+    {
+     "trend": "none",
+     "text": "not enough nights to compare"
+    },
+    {
+     "trend": "none",
+     "text": "not enough nights to compare"
+    },
+    {
+     "trend": "none",
+     "text": "not enough nights to compare"
+    },
+    {
+     "trend": "none",
+     "text": "not enough nights to compare"
+    },
+    {
+     "trend": "none",
+     "text": "not enough nights to compare"
+    }
+   ],
+   "count up": [
+    [
+     0,
+     {
+      "trend": "steady",
+      "text": "steady"
+     }
+    ],
+    [
+     0.04,
+     {
+      "trend": "steady",
+      "text": "steady"
+     }
+    ],
+    [
+     0.4,
+     {
+      "trend": "up",
+      "text": "up 0.4 wake-ups"
+     }
+    ],
+    [
+     0.6,
+     {
+      "trend": "up",
+      "text": "up 0.6 wake-ups"
+     }
+    ],
+    [
+     1,
+     {
+      "trend": "up",
+      "text": "up 1 wake-up"
+     }
+    ],
+    [
+     1.04,
+     {
+      "trend": "up",
+      "text": "up 1 wake-up"
+     }
+    ],
+    [
+     1.5,
+     {
+      "trend": "up",
+      "text": "up 1.5 wake-ups"
+     }
+    ],
+    [
+     2,
+     {
+      "trend": "up",
+      "text": "up 2 wake-ups"
+     }
+    ],
+    [
+     7.6,
+     {
+      "trend": "up",
+      "text": "up 7.6 wake-ups"
+     }
+    ],
+    [
+     59,
+     {
+      "trend": "up",
+      "text": "up 59 wake-ups"
+     }
+    ],
+    [
+     60,
+     {
+      "trend": "up",
+      "text": "up 60 wake-ups"
+     }
+    ],
+    [
+     61,
+     {
+      "trend": "up",
+      "text": "up 61 wake-ups"
+     }
+    ],
+    [
+     125,
+     {
+      "trend": "up",
+      "text": "up 125 wake-ups"
+     }
+    ]
+   ],
+   "count down": [
+    [
+     0,
+     {
+      "trend": "steady",
+      "text": "steady"
+     }
+    ],
+    [
+     0.04,
+     {
+      "trend": "steady",
+      "text": "steady"
+     }
+    ],
+    [
+     0.4,
+     {
+      "trend": "down",
+      "text": "down 0.4 wake-ups"
+     }
+    ],
+    [
+     0.6,
+     {
+      "trend": "down",
+      "text": "down 0.6 wake-ups"
+     }
+    ],
+    [
+     1,
+     {
+      "trend": "down",
+      "text": "down 1 wake-up"
+     }
+    ],
+    [
+     1.04,
+     {
+      "trend": "down",
+      "text": "down 1 wake-up"
+     }
+    ],
+    [
+     1.5,
+     {
+      "trend": "down",
+      "text": "down 1.5 wake-ups"
+     }
+    ],
+    [
+     2,
+     {
+      "trend": "down",
+      "text": "down 2 wake-ups"
+     }
+    ],
+    [
+     7.6,
+     {
+      "trend": "down",
+      "text": "down 7.6 wake-ups"
+     }
+    ],
+    [
+     59,
+     {
+      "trend": "down",
+      "text": "down 59 wake-ups"
+     }
+    ],
+    [
+     60,
+     {
+      "trend": "down",
+      "text": "down 60 wake-ups"
+     }
+    ],
+    [
+     61,
+     {
+      "trend": "down",
+      "text": "down 61 wake-ups"
+     }
+    ],
+    [
+     125,
+     {
+      "trend": "down",
+      "text": "down 125 wake-ups"
+     }
+    ]
+   ],
+   "count steady": [
+    {
+     "trend": "steady",
+     "text": "steady"
+    }
+   ],
+   "count no comparison": [
+    {
+     "trend": "none",
+     "text": "not enough nights to compare"
+    },
+    {
+     "trend": "none",
+     "text": "not enough nights to compare"
+    },
+    {
+     "trend": "none",
+     "text": "not enough nights to compare"
+    },
+    {
+     "trend": "none",
+     "text": "not enough nights to compare"
+    },
+    {
+     "trend": "none",
+     "text": "not enough nights to compare"
+    }
+   ],
+   "clock up": [
+    [
+     0,
+     {
+      "trend": "steady",
+      "text": "steady"
+     }
+    ],
+    [
+     0.04,
+     {
+      "trend": "steady",
+      "text": "steady"
+     }
+    ],
+    [
+     0.4,
+     {
+      "trend": "steady",
+      "text": "steady"
+     }
+    ],
+    [
+     0.6,
+     {
+      "trend": "up",
+      "text": "1 minute later"
+     }
+    ],
+    [
+     1,
+     {
+      "trend": "up",
+      "text": "1 minute later"
+     }
+    ],
+    [
+     1.04,
+     {
+      "trend": "up",
+      "text": "1 minute later"
+     }
+    ],
+    [
+     1.5,
+     {
+      "trend": "up",
+      "text": "2 minutes later"
+     }
+    ],
+    [
+     2,
+     {
+      "trend": "up",
+      "text": "2 minutes later"
+     }
+    ],
+    [
+     7.6,
+     {
+      "trend": "up",
+      "text": "8 minutes later"
+     }
+    ],
+    [
+     59,
+     {
+      "trend": "up",
+      "text": "59 minutes later"
+     }
+    ],
+    [
+     60,
+     {
+      "trend": "up",
+      "text": "1h 0m later"
+     }
+    ],
+    [
+     61,
+     {
+      "trend": "up",
+      "text": "1h 1m later"
+     }
+    ],
+    [
+     125,
+     {
+      "trend": "up",
+      "text": "2h 5m later"
+     }
+    ]
+   ],
+   "clock down": [
+    [
+     0,
+     {
+      "trend": "steady",
+      "text": "steady"
+     }
+    ],
+    [
+     0.04,
+     {
+      "trend": "steady",
+      "text": "steady"
+     }
+    ],
+    [
+     0.4,
+     {
+      "trend": "steady",
+      "text": "steady"
+     }
+    ],
+    [
+     0.6,
+     {
+      "trend": "down",
+      "text": "1 minute earlier"
+     }
+    ],
+    [
+     1,
+     {
+      "trend": "down",
+      "text": "1 minute earlier"
+     }
+    ],
+    [
+     1.04,
+     {
+      "trend": "down",
+      "text": "1 minute earlier"
+     }
+    ],
+    [
+     1.5,
+     {
+      "trend": "down",
+      "text": "2 minutes earlier"
+     }
+    ],
+    [
+     2,
+     {
+      "trend": "down",
+      "text": "2 minutes earlier"
+     }
+    ],
+    [
+     7.6,
+     {
+      "trend": "down",
+      "text": "8 minutes earlier"
+     }
+    ],
+    [
+     59,
+     {
+      "trend": "down",
+      "text": "59 minutes earlier"
+     }
+    ],
+    [
+     60,
+     {
+      "trend": "down",
+      "text": "1h 0m earlier"
+     }
+    ],
+    [
+     61,
+     {
+      "trend": "down",
+      "text": "1h 1m earlier"
+     }
+    ],
+    [
+     125,
+     {
+      "trend": "down",
+      "text": "2h 5m earlier"
+     }
+    ]
+   ],
+   "clock steady": [
+    {
+     "trend": "steady",
+     "text": "steady"
+    }
+   ],
+   "clock no comparison": [
+    {
+     "trend": "none",
+     "text": "not enough nights to compare"
+    },
+    {
+     "trend": "none",
+     "text": "not enough nights to compare"
+    },
+    {
+     "trend": "none",
+     "text": "not enough nights to compare"
+    },
+    {
+     "trend": "none",
+     "text": "not enough nights to compare"
+    },
+    {
+     "trend": "none",
+     "text": "not enough nights to compare"
+    }
+   ],
+   "minutes up": [
+    [
+     0,
+     {
+      "trend": "steady",
+      "text": "steady"
+     }
+    ],
+    [
+     0.04,
+     {
+      "trend": "steady",
+      "text": "steady"
+     }
+    ],
+    [
+     0.4,
+     {
+      "trend": "steady",
+      "text": "steady"
+     }
+    ],
+    [
+     0.6,
+     {
+      "trend": "up",
+      "text": "up 1 minute"
+     }
+    ],
+    [
+     1,
+     {
+      "trend": "up",
+      "text": "up 1 minute"
+     }
+    ],
+    [
+     1.04,
+     {
+      "trend": "up",
+      "text": "up 1 minute"
+     }
+    ],
+    [
+     1.5,
+     {
+      "trend": "up",
+      "text": "up 2 minutes"
+     }
+    ],
+    [
+     2,
+     {
+      "trend": "up",
+      "text": "up 2 minutes"
+     }
+    ],
+    [
+     7.6,
+     {
+      "trend": "up",
+      "text": "up 8 minutes"
+     }
+    ],
+    [
+     59,
+     {
+      "trend": "up",
+      "text": "up 59 minutes"
+     }
+    ],
+    [
+     60,
+     {
+      "trend": "up",
+      "text": "up 1h 0m"
+     }
+    ],
+    [
+     61,
+     {
+      "trend": "up",
+      "text": "up 1h 1m"
+     }
+    ],
+    [
+     125,
+     {
+      "trend": "up",
+      "text": "up 2h 5m"
+     }
+    ]
+   ],
+   "minutes down": [
+    [
+     0,
+     {
+      "trend": "steady",
+      "text": "steady"
+     }
+    ],
+    [
+     0.04,
+     {
+      "trend": "steady",
+      "text": "steady"
+     }
+    ],
+    [
+     0.4,
+     {
+      "trend": "steady",
+      "text": "steady"
+     }
+    ],
+    [
+     0.6,
+     {
+      "trend": "down",
+      "text": "down 1 minute"
+     }
+    ],
+    [
+     1,
+     {
+      "trend": "down",
+      "text": "down 1 minute"
+     }
+    ],
+    [
+     1.04,
+     {
+      "trend": "down",
+      "text": "down 1 minute"
+     }
+    ],
+    [
+     1.5,
+     {
+      "trend": "down",
+      "text": "down 2 minutes"
+     }
+    ],
+    [
+     2,
+     {
+      "trend": "down",
+      "text": "down 2 minutes"
+     }
+    ],
+    [
+     7.6,
+     {
+      "trend": "down",
+      "text": "down 8 minutes"
+     }
+    ],
+    [
+     59,
+     {
+      "trend": "down",
+      "text": "down 59 minutes"
+     }
+    ],
+    [
+     60,
+     {
+      "trend": "down",
+      "text": "down 1h 0m"
+     }
+    ],
+    [
+     61,
+     {
+      "trend": "down",
+      "text": "down 1h 1m"
+     }
+    ],
+    [
+     125,
+     {
+      "trend": "down",
+      "text": "down 2h 5m"
+     }
+    ]
+   ],
+   "minutes steady": [
+    {
+     "trend": "steady",
+     "text": "steady"
+    }
+   ],
+   "minutes no comparison": [
+    {
+     "trend": "none",
+     "text": "not enough nights to compare"
+    },
+    {
+     "trend": "none",
+     "text": "not enough nights to compare"
+    },
+    {
+     "trend": "none",
+     "text": "not enough nights to compare"
+    },
+    {
+     "trend": "none",
+     "text": "not enough nights to compare"
+    },
+    {
+     "trend": "none",
+     "text": "not enough nights to compare"
+    }
+   ]
+  },
+  "gapWords": [
+   [
+    "no_data",
+    "No data",
+    "Not recorded yet"
+   ],
+   [
+    "low_coverage",
+    "Not enough of this night was watched",
+    "Not enough of this night was watched"
+   ],
+   [
+    "empty_bed",
+    "No one was in the bed",
+    "No one was in the bed"
+   ],
+   [
+    "in_progress",
+    "Tonight, still in progress",
+    "Tonight, still in progress"
+   ],
+   [
+    "something_new",
+    "This night did not count",
+    "This night did not count"
+   ],
+   [
+    "undefined",
+    "This night did not count",
+    "This night did not count"
+   ]
+  ],
+  "chartModel": {
+   "everyGap": {
+    "mode": "score",
+    "slots": [
+     [
+      "2026-10-01",
+      "bar",
+      null,
+      "good",
+      84
+     ],
+     [
+      "2026-10-02",
+      "gap",
+      "No data",
+      null,
+      null
+     ],
+     [
+      "2026-10-03",
+      "gap",
+      "Not enough of this night was watched",
+      null,
+      null
+     ],
+     [
+      "2026-10-04",
+      "gap",
+      "No one was in the bed",
+      null,
+      null
+     ],
+     [
+      "2026-10-05",
+      "gap",
+      "Tonight, still in progress",
+      null,
+      null
+     ],
+     [
+      "2026-10-06",
+      "gap",
+      "This night did not count",
+      null,
+      null
+     ],
+     [
+      "2026-10-07",
+      "bar",
+      null,
+      "fair",
+      66
+     ],
+     [
+      "2026-10-08",
+      "gap",
+      "Not recorded yet",
+      null,
+      null
+     ],
+     [
+      "2026-10-09",
+      "gap",
+      "Not enough of this night was watched",
+      null,
+      null
+     ]
+    ]
+   },
+   "week": {
+    "mode": "score",
+    "slots": [
+     [
+      "2026-11-02",
+      "bar",
+      null,
+      "good",
+      82
+     ],
+     [
+      "2026-11-03",
+      "bar",
+      null,
+      "great",
+      88
+     ],
+     [
+      "2026-11-04",
+      "gap",
+      "Not enough of this night was watched",
+      null,
+      null
+     ],
+     [
+      "2026-11-05",
+      "bar",
+      null,
+      "good",
+      71
+     ],
+     [
+      "2026-11-06",
+      "gap",
+      "No one was in the bed",
+      null,
+      null
+     ],
+     [
+      "2026-11-07",
+      "bar",
+      null,
+      "great",
+      90
+     ],
+     [
+      "2026-11-08",
+      "bar",
+      null,
+      "good",
+      76
+     ]
+    ]
+   },
+   "month": {
+    "mode": "score",
+    "slots": [
+     [
+      "2026-10-01",
+      "bar",
+      null,
+      "fair",
+      60
+     ],
+     [
+      "2026-10-02",
+      "bar",
+      null,
+      "fair",
+      67
+     ],
+     [
+      "2026-10-03",
+      "bar",
+      null,
+      "good",
+      74
+     ],
+     [
+      "2026-10-04",
+      "bar",
+      null,
+      "good",
+      81
+     ],
+     [
+      "2026-10-05",
+      "bar",
+      null,
+      "great",
+      88
+     ],
+     [
+      "2026-10-06",
+      "gap",
+      "No data",
+      null,
+      null
+     ],
+     [
+      "2026-10-07",
+      "bar",
+      null,
+      "fair",
+      67
+     ],
+     [
+      "2026-10-08",
+      "bar",
+      null,
+      "good",
+      74
+     ],
+     [
+      "2026-10-09",
+      "bar",
+      null,
+      "good",
+      81
+     ],
+     [
+      "2026-10-10",
+      "bar",
+      null,
+      "great",
+      88
+     ],
+     [
+      "2026-10-11",
+      "bar",
+      null,
+      "fair",
+      60
+     ],
+     [
+      "2026-10-12",
+      "gap",
+      "No one was in the bed",
+      null,
+      null
+     ],
+     [
+      "2026-10-13",
+      "bar",
+      null,
+      "good",
+      74
+     ],
+     [
+      "2026-10-14",
+      "bar",
+      null,
+      "good",
+      81
+     ],
+     [
+      "2026-10-15",
+      "bar",
+      null,
+      "great",
+      88
+     ],
+     [
+      "2026-10-16",
+      "bar",
+      null,
+      "fair",
+      60
+     ],
+     [
+      "2026-10-17",
+      "bar",
+      null,
+      "fair",
+      67
+     ],
+     [
+      "2026-10-18",
+      "gap",
+      "No data",
+      null,
+      null
+     ],
+     [
+      "2026-10-19",
+      "bar",
+      null,
+      "good",
+      81
+     ],
+     [
+      "2026-10-20",
+      "bar",
+      null,
+      "great",
+      88
+     ],
+     [
+      "2026-10-21",
+      "bar",
+      null,
+      "fair",
+      60
+     ],
+     [
+      "2026-10-22",
+      "bar",
+      null,
+      "fair",
+      67
+     ],
+     [
+      "2026-10-23",
+      "bar",
+      null,
+      "good",
+      74
+     ],
+     [
+      "2026-10-24",
+      "gap",
+      "No one was in the bed",
+      null,
+      null
+     ],
+     [
+      "2026-10-25",
+      "bar",
+      null,
+      "great",
+      88
+     ],
+     [
+      "2026-10-26",
+      "bar",
+      null,
+      "fair",
+      60
+     ],
+     [
+      "2026-10-27",
+      "bar",
+      null,
+      "fair",
+      67
+     ],
+     [
+      "2026-10-28",
+      "bar",
+      null,
+      "good",
+      74
+     ],
+     [
+      "2026-10-29",
+      "bar",
+      null,
+      "good",
+      81
+     ],
+     [
+      "2026-10-30",
+      "gap",
+      "No data",
+      null,
+      null
+     ],
+     [
+      "2026-10-31",
+      "bar",
+      null,
+      "fair",
+      60
+     ]
+    ]
+   },
+   "soFar": {
+    "mode": "score",
+    "slots": [
+     [
+      "2026-11-02",
+      "bar",
+      null,
+      "good",
+      82
+     ],
+     [
+      "2026-11-03",
+      "bar",
+      null,
+      "great",
+      88
+     ],
+     [
+      "2026-11-04",
+      "bar",
+      null,
+      "good",
+      70
+     ],
+     [
+      "2026-11-05",
+      "gap",
+      "Not recorded yet",
+      null,
+      null
+     ],
+     [
+      "2026-11-06",
+      "gap",
+      "Not recorded yet",
+      null,
+      null
+     ],
+     [
+      "2026-11-07",
+      "gap",
+      "Not recorded yet",
+      null,
+      null
+     ],
+     [
+      "2026-11-08",
+      "gap",
+      "Not recorded yet",
+      null,
+      null
+     ]
+    ]
+   },
+   "stubs": {
+    "mode": "score",
+    "slots": [
+     [
+      "2026-11-02",
+      "bar",
+      null,
+      "good",
+      82
+     ],
+     [
+      "2026-11-03",
+      "stub",
+      "No score for this night",
+      null,
+      null
+     ],
+     [
+      "2026-11-04",
+      "bar",
+      null,
+      "fair",
+      55
+     ]
+    ]
+   },
+   "stubsNoScore": {
+    "mode": "asleep",
+    "slots": [
+     [
+      "2026-11-02",
+      "bar",
+      null,
+      null,
+      69.44
+     ],
+     [
+      "2026-11-03",
+      "stub",
+      "Time asleep is not known for this night",
+      null,
+      null
+     ]
+    ]
+   },
+   "noScore": {
+    "mode": "asleep",
+    "slots": [
+     [
+      "2026-11-02",
+      "bar",
+      null,
+      null,
+      84.03
+     ],
+     [
+      "2026-11-03",
+      "bar",
+      null,
+      null,
+      83.33
+     ],
+     [
+      "2026-11-04",
+      "gap",
+      "Not enough of this night was watched",
+      null,
+      null
+     ],
+     [
+      "2026-11-05",
+      "bar",
+      null,
+      null,
+      83.33
+     ],
+     [
+      "2026-11-06",
+      "gap",
+      "No one was in the bed",
+      null,
+      null
+     ],
+     [
+      "2026-11-07",
+      "bar",
+      null,
+      null,
+      83.33
+     ],
+     [
+      "2026-11-08",
+      "bar",
+      null,
+      null,
+      83.33
+     ]
+    ]
+   },
+   "no_data x1": {
+    "mode": "score",
+    "slots": [
+     [
+      "2026-11-02",
+      "bar",
+      null,
+      "good",
+      80
+     ],
+     [
+      "2026-11-03",
+      "gap",
+      "No data",
+      null,
+      null
+     ]
+    ]
+   },
+   "no_data x2": {
+    "mode": "score",
+    "slots": [
+     [
+      "2026-11-02",
+      "bar",
+      null,
+      "good",
+      80
+     ],
+     [
+      "2026-11-03",
+      "gap",
+      "No data",
+      null,
+      null
+     ],
+     [
+      "2026-11-04",
+      "gap",
+      "No data",
+      null,
+      null
+     ]
+    ]
+   },
+   "no_data x5": {
+    "mode": "score",
+    "slots": [
+     [
+      "2026-11-02",
+      "bar",
+      null,
+      "good",
+      80
+     ],
+     [
+      "2026-11-03",
+      "gap",
+      "No data",
+      null,
+      null
+     ],
+     [
+      "2026-11-04",
+      "gap",
+      "No data",
+      null,
+      null
+     ],
+     [
+      "2026-11-05",
+      "gap",
+      "No data",
+      null,
+      null
+     ],
+     [
+      "2026-11-06",
+      "gap",
+      "No data",
+      null,
+      null
+     ],
+     [
+      "2026-11-07",
+      "gap",
+      "No data",
+      null,
+      null
+     ]
+    ]
+   },
+   "low_coverage x1": {
+    "mode": "score",
+    "slots": [
+     [
+      "2026-11-02",
+      "bar",
+      null,
+      "good",
+      80
+     ],
+     [
+      "2026-11-03",
+      "gap",
+      "Not enough of this night was watched",
+      null,
+      null
+     ]
+    ]
+   },
+   "low_coverage x2": {
+    "mode": "score",
+    "slots": [
+     [
+      "2026-11-02",
+      "bar",
+      null,
+      "good",
+      80
+     ],
+     [
+      "2026-11-03",
+      "gap",
+      "Not enough of this night was watched",
+      null,
+      null
+     ],
+     [
+      "2026-11-04",
+      "gap",
+      "Not enough of this night was watched",
+      null,
+      null
+     ]
+    ]
+   },
+   "low_coverage x5": {
+    "mode": "score",
+    "slots": [
+     [
+      "2026-11-02",
+      "bar",
+      null,
+      "good",
+      80
+     ],
+     [
+      "2026-11-03",
+      "gap",
+      "Not enough of this night was watched",
+      null,
+      null
+     ],
+     [
+      "2026-11-04",
+      "gap",
+      "Not enough of this night was watched",
+      null,
+      null
+     ],
+     [
+      "2026-11-05",
+      "gap",
+      "Not enough of this night was watched",
+      null,
+      null
+     ],
+     [
+      "2026-11-06",
+      "gap",
+      "Not enough of this night was watched",
+      null,
+      null
+     ],
+     [
+      "2026-11-07",
+      "gap",
+      "Not enough of this night was watched",
+      null,
+      null
+     ]
+    ]
+   },
+   "empty_bed x1": {
+    "mode": "score",
+    "slots": [
+     [
+      "2026-11-02",
+      "bar",
+      null,
+      "good",
+      80
+     ],
+     [
+      "2026-11-03",
+      "gap",
+      "No one was in the bed",
+      null,
+      null
+     ]
+    ]
+   },
+   "empty_bed x2": {
+    "mode": "score",
+    "slots": [
+     [
+      "2026-11-02",
+      "bar",
+      null,
+      "good",
+      80
+     ],
+     [
+      "2026-11-03",
+      "gap",
+      "No one was in the bed",
+      null,
+      null
+     ],
+     [
+      "2026-11-04",
+      "gap",
+      "No one was in the bed",
+      null,
+      null
+     ]
+    ]
+   },
+   "empty_bed x5": {
+    "mode": "score",
+    "slots": [
+     [
+      "2026-11-02",
+      "bar",
+      null,
+      "good",
+      80
+     ],
+     [
+      "2026-11-03",
+      "gap",
+      "No one was in the bed",
+      null,
+      null
+     ],
+     [
+      "2026-11-04",
+      "gap",
+      "No one was in the bed",
+      null,
+      null
+     ],
+     [
+      "2026-11-05",
+      "gap",
+      "No one was in the bed",
+      null,
+      null
+     ],
+     [
+      "2026-11-06",
+      "gap",
+      "No one was in the bed",
+      null,
+      null
+     ],
+     [
+      "2026-11-07",
+      "gap",
+      "No one was in the bed",
+      null,
+      null
+     ]
+    ]
+   },
+   "in_progress x1": {
+    "mode": "score",
+    "slots": [
+     [
+      "2026-11-02",
+      "bar",
+      null,
+      "good",
+      80
+     ],
+     [
+      "2026-11-03",
+      "gap",
+      "Tonight, still in progress",
+      null,
+      null
+     ]
+    ]
+   },
+   "in_progress x2": {
+    "mode": "score",
+    "slots": [
+     [
+      "2026-11-02",
+      "bar",
+      null,
+      "good",
+      80
+     ],
+     [
+      "2026-11-03",
+      "gap",
+      "Tonight, still in progress",
+      null,
+      null
+     ],
+     [
+      "2026-11-04",
+      "gap",
+      "Tonight, still in progress",
+      null,
+      null
+     ]
+    ]
+   },
+   "in_progress x5": {
+    "mode": "score",
+    "slots": [
+     [
+      "2026-11-02",
+      "bar",
+      null,
+      "good",
+      80
+     ],
+     [
+      "2026-11-03",
+      "gap",
+      "Tonight, still in progress",
+      null,
+      null
+     ],
+     [
+      "2026-11-04",
+      "gap",
+      "Tonight, still in progress",
+      null,
+      null
+     ],
+     [
+      "2026-11-05",
+      "gap",
+      "Tonight, still in progress",
+      null,
+      null
+     ],
+     [
+      "2026-11-06",
+      "gap",
+      "Tonight, still in progress",
+      null,
+      null
+     ],
+     [
+      "2026-11-07",
+      "gap",
+      "Tonight, still in progress",
+      null,
+      null
+     ]
+    ]
+   },
+   "something_new x1": {
+    "mode": "score",
+    "slots": [
+     [
+      "2026-11-02",
+      "bar",
+      null,
+      "good",
+      80
+     ],
+     [
+      "2026-11-03",
+      "gap",
+      "This night did not count",
+      null,
+      null
+     ]
+    ]
+   },
+   "something_new x2": {
+    "mode": "score",
+    "slots": [
+     [
+      "2026-11-02",
+      "bar",
+      null,
+      "good",
+      80
+     ],
+     [
+      "2026-11-03",
+      "gap",
+      "This night did not count",
+      null,
+      null
+     ],
+     [
+      "2026-11-04",
+      "gap",
+      "This night did not count",
+      null,
+      null
+     ]
+    ]
+   },
+   "something_new x5": {
+    "mode": "score",
+    "slots": [
+     [
+      "2026-11-02",
+      "bar",
+      null,
+      "good",
+      80
+     ],
+     [
+      "2026-11-03",
+      "gap",
+      "This night did not count",
+      null,
+      null
+     ],
+     [
+      "2026-11-04",
+      "gap",
+      "This night did not count",
+      null,
+      null
+     ],
+     [
+      "2026-11-05",
+      "gap",
+      "This night did not count",
+      null,
+      null
+     ],
+     [
+      "2026-11-06",
+      "gap",
+      "This night did not count",
+      null,
+      null
+     ],
+     [
+      "2026-11-07",
+      "gap",
+      "This night did not count",
+      null,
+      null
+     ]
+    ]
+   },
+   "something_new x3": {
+    "mode": "score",
+    "slots": [
+     [
+      "2026-11-02",
+      "bar",
+      null,
+      "good",
+      80
+     ],
+     [
+      "2026-11-03",
+      "gap",
+      "This night did not count",
+      null,
+      null
+     ],
+     [
+      "2026-11-04",
+      "gap",
+      "This night did not count",
+      null,
+      null
+     ],
+     [
+      "2026-11-05",
+      "gap",
+      "This night did not count",
+      null,
+      null
+     ]
+    ]
+   }
+  },
+  "slotNames": {
+   "everyGap": [
+    "Thu 1, 1 Oct, score 84, Good, asleep 10h 0m, 2 wake-ups",
+    "Fri 2, 2 Oct, No data",
+    "Sat 3, 3 Oct, Not enough of this night was watched",
+    "Sun 4, 4 Oct, No one was in the bed",
+    "Mon 5, 5 Oct, Tonight, still in progress",
+    "Tue 6, 6 Oct, This night did not count",
+    "Wed 7, 7 Oct, score 66, Fair, asleep 10h 0m, 2 wake-ups",
+    "Thu 8, 8 Oct, Not recorded yet",
+    "Fri 9, 9 Oct, Not enough of this night was watched"
+   ],
+   "week": [
+    "Mon 2, 2 Nov, score 82, Good, asleep 10h 5m, 1 wake-up",
+    "Tue 3, 3 Nov, score 88, Great, asleep 10h 0m, 2 wake-ups",
+    "Wed 4, 4 Nov, Not enough of this night was watched",
+    "Thu 5, 5 Nov, score 71, Good, asleep 10h 0m, 2 wake-ups",
+    "Fri 6, 6 Nov, No one was in the bed",
+    "Sat 7, 7 Nov, score 90, Great, asleep 10h 0m, 2 wake-ups",
+    "Sun 8, 8 Nov, score 76, Good, asleep 10h 0m, 2 wake-ups"
+   ],
+   "month": [
+    "Thu 1, 1 Oct, score 60, Fair, asleep 9h 0m, 0 wake-ups",
+    "Fri 2, 2 Oct, score 67, Fair, asleep 9h 11m, 1 wake-up",
+    "Sat 3, 3 Oct, score 74, Good, asleep 9h 22m, 2 wake-ups",
+    "Sun 4, 4 Oct, score 81, Good, asleep 9h 33m, 3 wake-ups",
+    "Mon 5, 5 Oct, score 88, Great, asleep 9h 44m, 0 wake-ups",
+    "Tue 6, 6 Oct, No data",
+    "Wed 7, 7 Oct, score 67, Fair, asleep 10h 6m, 2 wake-ups",
+    "Thu 8, 8 Oct, score 74, Good, asleep 10h 17m, 3 wake-ups",
+    "Fri 9, 9 Oct, score 81, Good, asleep 10h 28m, 0 wake-ups",
+    "Sat 10, 10 Oct, score 88, Great, asleep 9h 9m, 1 wake-up",
+    "Sun 11, 11 Oct, score 60, Fair, asleep 9h 20m, 2 wake-ups",
+    "Mon 12, 12 Oct, No one was in the bed",
+    "Tue 13, 13 Oct, score 74, Good, asleep 9h 42m, 0 wake-ups",
+    "Wed 14, 14 Oct, score 81, Good, asleep 9h 53m, 1 wake-up",
+    "Thu 15, 15 Oct, score 88, Great, asleep 10h 4m, 2 wake-ups",
+    "Fri 16, 16 Oct, score 60, Fair, asleep 10h 15m, 3 wake-ups",
+    "Sat 17, 17 Oct, score 67, Fair, asleep 10h 26m, 0 wake-ups",
+    "Sun 18, 18 Oct, No data",
+    "Mon 19, 19 Oct, score 81, Good, asleep 9h 18m, 2 wake-ups",
+    "Tue 20, 20 Oct, score 88, Great, asleep 9h 29m, 3 wake-ups",
+    "Wed 21, 21 Oct, score 60, Fair, asleep 9h 40m, 0 wake-ups",
+    "Thu 22, 22 Oct, score 67, Fair, asleep 9h 51m, 1 wake-up",
+    "Fri 23, 23 Oct, score 74, Good, asleep 10h 2m, 2 wake-ups",
+    "Sat 24, 24 Oct, No one was in the bed",
+    "Sun 25, 25 Oct, score 88, Great, asleep 10h 24m, 0 wake-ups",
+    "Mon 26, 26 Oct, score 60, Fair, asleep 9h 5m, 1 wake-up",
+    "Tue 27, 27 Oct, score 67, Fair, asleep 9h 16m, 2 wake-ups",
+    "Wed 28, 28 Oct, score 74, Good, asleep 9h 27m, 3 wake-ups",
+    "Thu 29, 29 Oct, score 81, Good, asleep 9h 38m, 0 wake-ups",
+    "Fri 30, 30 Oct, No data",
+    "Sat 31, 31 Oct, score 60, Fair, asleep 10h 0m, 2 wake-ups"
+   ],
+   "soFar": [
+    "Mon 2, 2 Nov, score 82, Good, asleep 10h 0m, 2 wake-ups",
+    "Tue 3, 3 Nov, score 88, Great, asleep 10h 0m, 2 wake-ups",
+    "Wed 4, 4 Nov, score 70, Good, asleep 10h 0m, 2 wake-ups",
+    "Thu 5, 5 Nov, Not recorded yet",
+    "Fri 6, 6 Nov, Not recorded yet",
+    "Sat 7, 7 Nov, Not recorded yet",
+    "Sun 8, 8 Nov, Not recorded yet"
+   ],
+   "stubs": [
+    "Mon 2, 2 Nov, score 82, Good, asleep 10h 0m, 2 wake-ups",
+    "Tue 3, 3 Nov, No score for this night, asleep 10h 0m, 2 wake-ups",
+    "Wed 4, 4 Nov, score 55, Fair, asleep 10h 0m, 2 wake-ups"
+   ],
+   "stubsNoScore": [
+    "Mon 2, 2 Nov, asleep 8h 20m",
+    "Tue 3, 3 Nov, Time asleep is not known for this night"
+   ],
+   "noScore": [
+    "Mon 2, 2 Nov, asleep 10h 5m, 1 wake-up",
+    "Tue 3, 3 Nov, asleep 10h 0m, 2 wake-ups",
+    "Wed 4, 4 Nov, Not enough of this night was watched",
+    "Thu 5, 5 Nov, asleep 10h 0m, 2 wake-ups",
+    "Fri 6, 6 Nov, No one was in the bed",
+    "Sat 7, 7 Nov, asleep 10h 0m, 2 wake-ups",
+    "Sun 8, 8 Nov, asleep 10h 0m, 2 wake-ups"
+   ],
+   "no_data x1": [
+    "Mon 2, 2 Nov, score 80, Good, asleep 10h 0m, 2 wake-ups",
+    "Tue 3, 3 Nov, No data"
+   ],
+   "no_data x2": [
+    "Mon 2, 2 Nov, score 80, Good, asleep 10h 0m, 2 wake-ups",
+    "Tue 3, 3 Nov, No data",
+    "Wed 4, 4 Nov, No data"
+   ],
+   "no_data x5": [
+    "Mon 2, 2 Nov, score 80, Good, asleep 10h 0m, 2 wake-ups",
+    "Tue 3, 3 Nov, No data",
+    "Wed 4, 4 Nov, No data",
+    "Thu 5, 5 Nov, No data",
+    "Fri 6, 6 Nov, No data",
+    "Sat 7, 7 Nov, No data"
+   ],
+   "low_coverage x1": [
+    "Mon 2, 2 Nov, score 80, Good, asleep 10h 0m, 2 wake-ups",
+    "Tue 3, 3 Nov, Not enough of this night was watched"
+   ],
+   "low_coverage x2": [
+    "Mon 2, 2 Nov, score 80, Good, asleep 10h 0m, 2 wake-ups",
+    "Tue 3, 3 Nov, Not enough of this night was watched",
+    "Wed 4, 4 Nov, Not enough of this night was watched"
+   ],
+   "low_coverage x5": [
+    "Mon 2, 2 Nov, score 80, Good, asleep 10h 0m, 2 wake-ups",
+    "Tue 3, 3 Nov, Not enough of this night was watched",
+    "Wed 4, 4 Nov, Not enough of this night was watched",
+    "Thu 5, 5 Nov, Not enough of this night was watched",
+    "Fri 6, 6 Nov, Not enough of this night was watched",
+    "Sat 7, 7 Nov, Not enough of this night was watched"
+   ],
+   "empty_bed x1": [
+    "Mon 2, 2 Nov, score 80, Good, asleep 10h 0m, 2 wake-ups",
+    "Tue 3, 3 Nov, No one was in the bed"
+   ],
+   "empty_bed x2": [
+    "Mon 2, 2 Nov, score 80, Good, asleep 10h 0m, 2 wake-ups",
+    "Tue 3, 3 Nov, No one was in the bed",
+    "Wed 4, 4 Nov, No one was in the bed"
+   ],
+   "empty_bed x5": [
+    "Mon 2, 2 Nov, score 80, Good, asleep 10h 0m, 2 wake-ups",
+    "Tue 3, 3 Nov, No one was in the bed",
+    "Wed 4, 4 Nov, No one was in the bed",
+    "Thu 5, 5 Nov, No one was in the bed",
+    "Fri 6, 6 Nov, No one was in the bed",
+    "Sat 7, 7 Nov, No one was in the bed"
+   ],
+   "in_progress x1": [
+    "Mon 2, 2 Nov, score 80, Good, asleep 10h 0m, 2 wake-ups",
+    "Tue 3, 3 Nov, Tonight, still in progress"
+   ],
+   "in_progress x2": [
+    "Mon 2, 2 Nov, score 80, Good, asleep 10h 0m, 2 wake-ups",
+    "Tue 3, 3 Nov, Tonight, still in progress",
+    "Wed 4, 4 Nov, Tonight, still in progress"
+   ],
+   "in_progress x5": [
+    "Mon 2, 2 Nov, score 80, Good, asleep 10h 0m, 2 wake-ups",
+    "Tue 3, 3 Nov, Tonight, still in progress",
+    "Wed 4, 4 Nov, Tonight, still in progress",
+    "Thu 5, 5 Nov, Tonight, still in progress",
+    "Fri 6, 6 Nov, Tonight, still in progress",
+    "Sat 7, 7 Nov, Tonight, still in progress"
+   ],
+   "something_new x1": [
+    "Mon 2, 2 Nov, score 80, Good, asleep 10h 0m, 2 wake-ups",
+    "Tue 3, 3 Nov, This night did not count"
+   ],
+   "something_new x2": [
+    "Mon 2, 2 Nov, score 80, Good, asleep 10h 0m, 2 wake-ups",
+    "Tue 3, 3 Nov, This night did not count",
+    "Wed 4, 4 Nov, This night did not count"
+   ],
+   "something_new x5": [
+    "Mon 2, 2 Nov, score 80, Good, asleep 10h 0m, 2 wake-ups",
+    "Tue 3, 3 Nov, This night did not count",
+    "Wed 4, 4 Nov, This night did not count",
+    "Thu 5, 5 Nov, This night did not count",
+    "Fri 6, 6 Nov, This night did not count",
+    "Sat 7, 7 Nov, This night did not count"
+   ],
+   "something_new x3": [
+    "Mon 2, 2 Nov, score 80, Good, asleep 10h 0m, 2 wake-ups",
+    "Tue 3, 3 Nov, This night did not count",
+    "Wed 4, 4 Nov, This night did not count",
+    "Thu 5, 5 Nov, This night did not count"
+   ]
+  },
+  "gapSummary": {
+   "everyGap": "Not counted: 1 night with no data, 2 nights not watched enough, 1 night with no one in the bed, 1 night still in progress, 1 night that did not count.",
+   "week": "Not counted: 1 night not watched enough, 1 night with no one in the bed.",
+   "month": "Not counted: 3 nights with no data, 2 nights with no one in the bed.",
+   "soFar": null,
+   "stubs": null,
+   "stubsNoScore": null,
+   "noScore": "Not counted: 1 night not watched enough, 1 night with no one in the bed.",
+   "no_data x1": "Not counted: 1 night with no data.",
+   "no_data x2": "Not counted: 2 nights with no data.",
+   "no_data x5": "Not counted: 5 nights with no data.",
+   "low_coverage x1": "Not counted: 1 night not watched enough.",
+   "low_coverage x2": "Not counted: 2 nights not watched enough.",
+   "low_coverage x5": "Not counted: 5 nights not watched enough.",
+   "empty_bed x1": "Not counted: 1 night with no one in the bed.",
+   "empty_bed x2": "Not counted: 2 nights with no one in the bed.",
+   "empty_bed x5": "Not counted: 5 nights with no one in the bed.",
+   "in_progress x1": "Not counted: 1 night still in progress.",
+   "in_progress x2": "Not counted: 2 nights still in progress.",
+   "in_progress x5": "Not counted: 5 nights still in progress.",
+   "something_new x1": "Not counted: 1 night that did not count.",
+   "something_new x2": "Not counted: 2 nights that did not count.",
+   "something_new x5": "Not counted: 5 nights that did not count.",
+   "something_new x3": "Not counted: 3 nights that did not count."
+  },
+  "notReadyWords": [
+   [
+    "undefined of 5",
+    "Not enough nights yet"
+   ],
+   [
+    "{\"n\":1} of 5",
+    "Not measured on enough of these nights"
+   ],
+   [
+    "{\"n\":5} of 5",
+    "Not enough nights yet"
+   ],
+   [
+    "{\"n\":6} of 5",
+    "Not enough nights yet"
+   ],
+   [
+    "{\"n\":0} of 30",
+    "Not measured on enough of these nights"
+   ],
+   [
+    "{\"n\":2} of undefined",
+    "Not enough nights yet"
+   ],
+   [
+    "null of NaN",
+    "Not enough nights yet"
+   ],
+   [
+    "{\"ready\":false} of 7",
+    "Not enough nights yet"
+   ]
+  ],
+  "soFarText": {
+   "week": [
+    [
+     "0 of 0",
+     "So far: no nights have finished yet this week."
+    ],
+    [
+     "1 of 0",
+     "So far: no nights have finished yet this week."
+    ],
+    [
+     "3 of 0",
+     "So far: no nights have finished yet this week."
+    ],
+    [
+     "0 of 1",
+     "So far: 0 of 1 night. This week is still running, and its figures can change."
+    ],
+    [
+     "1 of 1",
+     "So far: 1 of 1 night. This week is still running, and its figures can change."
+    ],
+    [
+     "3 of 1",
+     "So far: 3 of 1 night. This week is still running, and its figures can change."
+    ],
+    [
+     "0 of 5",
+     "So far: 0 of 5 nights. This week is still running, and its figures can change."
+    ],
+    [
+     "1 of 5",
+     "So far: 1 of 5 nights. This week is still running, and its figures can change."
+    ],
+    [
+     "3 of 5",
+     "So far: 3 of 5 nights. This week is still running, and its figures can change."
+    ]
+   ],
+   "month": [
+    [
+     "0 of 0",
+     "So far: no nights have finished yet this month."
+    ],
+    [
+     "1 of 0",
+     "So far: no nights have finished yet this month."
+    ],
+    [
+     "3 of 0",
+     "So far: no nights have finished yet this month."
+    ],
+    [
+     "0 of 1",
+     "So far: 0 of 1 night. This month is still running, and its figures can change."
+    ],
+    [
+     "1 of 1",
+     "So far: 1 of 1 night. This month is still running, and its figures can change."
+    ],
+    [
+     "3 of 1",
+     "So far: 3 of 1 night. This month is still running, and its figures can change."
+    ],
+    [
+     "0 of 5",
+     "So far: 0 of 5 nights. This month is still running, and its figures can change."
+    ],
+    [
+     "1 of 5",
+     "So far: 1 of 5 nights. This month is still running, and its figures can change."
+    ],
+    [
+     "3 of 5",
+     "So far: 3 of 5 nights. This month is still running, and its figures can change."
+    ]
+   ],
+   "finished": [
+    null,
+    null
+   ]
+  },
+  "contextChangedText": [
+   [
+    "week",
+    "The camera or sleep window changed within this and the previous week, so some comparisons may not be like for like."
+   ],
+   [
+    "month",
+    "The camera or sleep window changed within this and the previous month, so some comparisons may not be like for like."
+   ],
+   [
+    "year",
+    "The camera or sleep window changed within this and the previous week, so some comparisons may not be like for like."
+   ],
+   [
+    "undefined",
+    "The camera or sleep window changed within this and the previous week, so some comparisons may not be like for like."
+   ]
+  ],
+  "insufficientText": {
+   "week": [
+    [
+     "0 of 0",
+     "No night counted this week, so there is no typical night to show. A night counts once it is over and the camera watched most of it. The chart below shows each night and why any did not count."
+    ],
+    [
+     "0 of 5",
+     "No night counted this week, so there is no typical night to show. A night counts once it is over and the camera watched most of it. The chart below shows each night and why any did not count."
+    ],
+    [
+     "1 of 0",
+     "Only 1 night counted this week, which is too few to say what a typical night was. A night counts once it is over and the camera watched most of it. The chart below shows each night and why any did not count."
+    ],
+    [
+     "1 of 5",
+     "Only 1 night counted of 5 this week, which is too few to say what a typical night was. A night counts once it is over and the camera watched most of it. The chart below shows each night and why any did not count."
+    ],
+    [
+     "3 of 0",
+     "Only 3 nights counted this week, which is too few to say what a typical night was. A night counts once it is over and the camera watched most of it. The chart below shows each night and why any did not count."
+    ],
+    [
+     "3 of 5",
+     "Only 3 nights counted of 5 this week, which is too few to say what a typical night was. A night counts once it is over and the camera watched most of it. The chart below shows each night and why any did not count."
+    ]
+   ],
+   "month": [
+    [
+     "0 of 0",
+     "No night counted this month, so there is no typical night to show. A night counts once it is over and the camera watched most of it. The chart below shows each night and why any did not count."
+    ],
+    [
+     "0 of 5",
+     "No night counted this month, so there is no typical night to show. A night counts once it is over and the camera watched most of it. The chart below shows each night and why any did not count."
+    ],
+    [
+     "1 of 0",
+     "Only 1 night counted this month, which is too few to say what a typical night was. A night counts once it is over and the camera watched most of it. The chart below shows each night and why any did not count."
+    ],
+    [
+     "1 of 5",
+     "Only 1 night counted of 5 this month, which is too few to say what a typical night was. A night counts once it is over and the camera watched most of it. The chart below shows each night and why any did not count."
+    ],
+    [
+     "3 of 0",
+     "Only 3 nights counted this month, which is too few to say what a typical night was. A night counts once it is over and the camera watched most of it. The chart below shows each night and why any did not count."
+    ],
+    [
+     "3 of 5",
+     "Only 3 nights counted of 5 this month, which is too few to say what a typical night was. A night counts once it is over and the camera watched most of it. The chart below shows each night and why any did not count."
+    ]
+   ]
+  },
+  "comparedWithText": [
+   "Changes are against 26 Oct – 1 Nov 2026.",
+   "Changes are against September 2026.",
+   "There is no earlier week with saved nights to compare with.",
+   "There is no earlier month with saved nights to compare with."
+  ],
+  "periodTitle": [
+   [
+    "week 2026-11-02 2026-11-08",
+    "2 – 8 Nov 2026"
+   ],
+   [
+    "week 2026-10-28 2026-11-03",
+    "28 Oct – 3 Nov 2026"
+   ],
+   [
+    "week 2026-12-28 2027-01-03",
+    "28 Dec 2026 – 3 Jan 2027"
+   ],
+   [
+    "month 2026-10-01 2026-10-31",
+    "October 2026"
+   ],
+   [
+    "month 2026-02-01 2026-02-28",
+    "February 2026"
+   ],
+   [
+    "week x y",
+    "x to y"
+   ],
+   [
+    "month x 2026-10-31",
+    "x to 2026-10-31"
+   ],
+   [
+    "week 2026-02-31 2026-03-01",
+    "2026-02-31 to 2026-03-01"
+   ]
+  ],
+  "driftHint": "Each dot is one night. The dashed line is the typical time, and the shaded band is about where half the nights fell. Later times are higher up.",
+  "estimateNote": "Estimated from movement & sound over each night window — a sleep-pattern guide, not a medical measurement.",
+  "extremeRows": [
+   [
+    "with a score",
+    [
+     [
+      "Highest score",
+      "90",
+      "2026-11-07"
+     ],
+     [
+      "Lowest score",
+      "71",
+      "2026-11-05"
+     ]
+    ]
+   ],
+   [
+    "without a score",
+    [
+     [
+      "Most sleep",
+      "10h 5m",
+      "2026-11-02"
+     ],
+     [
+      "Least sleep",
+      "9h 0m",
+      "2026-11-08"
+     ]
+    ]
+   ],
+   [
+    "one end",
+    [
+     [
+      "Highest score",
+      "90",
+      "2026-11-07"
+     ]
+    ]
+   ],
+   [
+    "mixed",
+    [
+     [
+      "Highest score",
+      "90",
+      "2026-11-07"
+     ],
+     [
+      "Lowest score",
+      "5h 0m",
+      "2026-11-05"
+     ]
+    ]
+   ],
+   [
+    "no usable figure",
+    []
+   ],
+   [
+    "none",
+    []
+   ]
+  ]
+ }
+}

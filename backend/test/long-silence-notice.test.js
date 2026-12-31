@@ -22,10 +22,18 @@ useTempDataDir();
 
 const sent = { push: [], pushover: [], ntfy: [], gotify: [] };
 const on = { push: true, pushover: true, ntfy: true, gotify: true };
+let english; // the English alert translator, loaded below
 mock.module('../src/lib/push.js', {
   exports: {
     pushEnabled: () => on.push,
     sendToAll: async (...args) => { sent.push.push(args); },
+    // #1282 phase 5: the app's push is handed a composer, `(t) => ({ title, body })`, and words it per device. This
+    // records what the composer writes in English, in the same [title, body, data, image, opts] shape the sendToAll
+    // calls were recorded in, so every assertion below reads exactly as before. Other languages: push-language.test.js.
+    sendToEach: async (compose, ...rest) => {
+      const { title, body } = compose(english);
+      sent.push.push([title, body, ...rest]);
+    },
     getPublicBaseUrl: () => 'https://nightlight.example',
   },
 });
@@ -44,6 +52,7 @@ const { default: camerasRouter } = await import('../src/routes/cameras.js');
 const { notifyLongSilence, notifyCameraOffline, notifyCameraRecovered, formatSilenceLength } =
   await import('../src/lib/cameraStatusAlert.js');
 const { logger } = await import('../src/lib/logger.js');
+english = (await import('../src/lib/alertText.js')).alertTranslator('en');
 
 const CAM = { id: '0b5f1c2e-7d4a-4e8b-9f1a-3c6d2e8b7a90', name: 'Nursery Cam' };
 const BODY_125 = 'Alerts from "Nursery Cam" have been silenced on and off for 2 h 5 min. Camera history shows who set each silence.';

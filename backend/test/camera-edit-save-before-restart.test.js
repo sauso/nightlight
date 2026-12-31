@@ -196,7 +196,7 @@ test('a failed transcoder start keeps the saved address and the existing 500 ans
   startError = new Error('simulated start failure');
   const res = await put({ rtsp_host: 'new.example', force: true });
   assert.equal(res.status, 500, JSON.stringify(res.body));
-  assert.deepEqual(res.body, { error: 'Something went wrong on the server. Check the Nightlight logs for details.' });
+  assert.deepEqual(res.body, { error: 'Something went wrong on the server. Check the Nightlight logs for details.', code: 'server.error' });
   assert.equal(starts.length, 1);
   assert.equal(row().rtsp_url, 'rtsp://user:pass@new.example:554/stream');
 });

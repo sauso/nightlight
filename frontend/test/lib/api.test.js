@@ -297,3 +297,31 @@ describe('api.url', () => {
     expect(api.url('/x')).toBe('/api/x?token=a%2Bb%2Fc%3Dd');
   });
 });
+
+// #1282 phase 4e: a sign-in refusal carries a catalogue code now. A wrong password is a 401 sent with NO token (the sign-in form
+// has none yet), so it takes the 401 path above AND must still read in the app language: the message is the French phrase under
+// a French translator and the server's English under English, and the body a caller branches on is untouched.
+describe('#1282 phase 4e: a sign-in refusal in the app language', () => {
+  test('★ a code-bearing 401 from /login reads in French under French, and as the server\'s English in English', async () => {
+    const FR = (await import('../../src/locales/fr.json')).default;
+    // The module instance api.js imported after resetModules (beforeEach), so the language set here is the one it reads.
+    const { setErrorLanguage } = await import('../../src/lib/errorText.js');
+    const wrong = { error: 'Incorrect username or password', code: 'auth.wrong_credentials' };
+    stubFetch([{ status: 401, body: wrong }]);
+    try {
+      setErrorLanguage('fr', FR);
+      const fr = await api.post('/auth/login', { username: 'someone', password: 'not-it' }).catch((e) => e);
+      expect(fr.status).toBe(401);
+      expect(FR['error.auth.wrong_credentials']).toBeTruthy();
+      expect(fr.message).toBe(FR['error.auth.wrong_credentials']);
+      expect(fr.message).not.toBe(wrong.error);
+      expect(fr.data).toEqual(wrong);
+      setErrorLanguage('en', FR);
+      const en = await api.post('/auth/login', { username: 'someone', password: 'not-it' }).catch((e) => e);
+      expect(en.status).toBe(401);
+      expect(en.message).toBe('Incorrect username or password');
+    } finally {
+      setErrorLanguage(null, null);
+    }
+  });
+});
