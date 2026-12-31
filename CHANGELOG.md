@@ -12,6 +12,9 @@ features, patch bumps for fixes. History before 0.1.0 exists only as git history
 ### Changed
 - **Hold alerts until asleep now counts its 45 minutes from when your child is put to bed.** Before, it counted from the first held alert, so a noise in an empty room around bedtime could use it up, and the put-down itself then alerted. If no put-down is seen, alerts come through by 2 hours 15 minutes after the sleep window starts.
 
+### Security
+- Updated the bundled `glob` package (through `rimraf` 6.1.7) to clear two Dependabot alerts. The app does not use the affected search options.
+
 ## [0.54.0] - 2026-12-31
 
 ### Added
