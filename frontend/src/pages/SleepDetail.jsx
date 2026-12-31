@@ -29,7 +29,7 @@ import { markerLeft, tickLabelAlign } from '../lib/timelineEdges.js';
 import SimulatedBadge from '../components/SimulatedBadge.jsx';
 import { useT } from '../lib/I18nContext.jsx';
 import { durationText, secondsText } from '../lib/timeWords.js';
-import { useDisplay } from '../lib/useHomeTime.js';
+import { useDisplay, useHomeTime } from '../lib/useHomeTime.js';
 import { formatDecimal, formatNumberText } from '../lib/numberWords.js';
 import { dateFormatter, ENGLISH_DISPLAY } from '../lib/displayLocale.js';
 import { createTranslator, ENGLISH, tk } from '../lib/i18n.js';
@@ -268,11 +268,9 @@ export default function SleepDetail() {
   // ('early' is neutral by construction, bandOf). Decorative; the score and its word are on the night card.
   const band = bandOf(scoreOf(night)) || 'none';
 
-  const fmtTime = (utc) => {
-    if (!utc) return '';
-    const d = new Date(String(utc).replace(' ', 'T') + 'Z');
-    return dateFormatter(display, { timeZone: tz, hour: 'numeric', minute: '2-digit' }).format(d);
-  };
+  // Home time, with the zone named on a device that is in another one (#1384), as on the alert list and the review screen.
+  const homeTime = useHomeTime();
+  const fmtTime = (utc) => (utc ? homeTime.time(new Date(String(utc).replace(' ', 'T') + 'Z')) : '');
   // "Mon, Nov 9": the date string alone, formatted at noon UTC in UTC so no zone can move the day (see SleepNightStrip).
   const fmtNightTitle = (dstr) => (dstr
     ? dateFormatter(display, { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(`${dstr}T12:00:00Z`))
@@ -580,6 +578,9 @@ function NightContentBody({ night, fmtTime, tz, tempUnit, childId, date, onAlert
   const transitionTypes = new Set((night.transitions || []).map((tx) => tx.type));
   const alerts = night.alerts || [];
   const wakeClips = night.wakeClips || [];
+  // #1379: a corrected night whose minutes have aged out is served from its saved row, which has totals and neither list. An
+  // ABSENT list is "not known"; drawing it as an empty one put "No wake-ups" under a count of 3. An empty list is a measured night.
+  const hasRecord = Array.isArray(night.segments) || Array.isArray(night.wakes);
   // #907. Absent on a server from before the field existed (and on a night with no camera): no buttons, no error.
   const frames = night.transition_frames || [];
   // Coverage is measured against elapsed time so far for a live night, not the full window.
@@ -624,7 +625,9 @@ function NightContentBody({ night, fmtTime, tz, tempUnit, childId, date, onAlert
 
       <div className="card">
         <div className="sleep-card-title">{t('sleepDetail.timeline.title')}</div>
-        <Timeline night={night} fmtTime={fmtTime} tz={tz} tempUnit={tempUnit} />
+        {hasRecord
+          ? <Timeline night={night} fmtTime={fmtTime} tz={tz} tempUnit={tempUnit} />
+          : <div className="camera-tile__sub">{t('sleepDetail.timeline.unavailable')}</div>}
         <div className="sleep-legend">
           {states.has('asleep') && <span><i className="sleep-legend__sw sleep-seg--asleep" aria-hidden="true" />{afterIcon(t('sleepDetail.legend.asleep'))}</span>}
           {states.has('stir') && <span><i className="sleep-legend__sw sleep-seg--stir" aria-hidden="true" />{afterIcon(t('sleepDetail.legend.stirring'))}</span>}
@@ -648,10 +651,10 @@ function NightContentBody({ night, fmtTime, tz, tempUnit, childId, date, onAlert
           night does. Keeping the list across nights would mean fetching it in this page instead of in the card. */}
       <TimelapseCard key={childId} childId={childId} nightDate={date} />
 
-      <NightEventTabs key={`${childId}|${date}`} wakes={wakes} wakeCount={night.wake_count} visits={visits} alerts={alerts}
+      {hasRecord && <NightEventTabs key={`${childId}|${date}`} wakes={wakes} wakeCount={night.wake_count} visits={visits} alerts={alerts}
         wakeClips={wakeClips} frames={frames} fmtTime={fmtTime} onPlay={setClipFor}
         onPlayWake={setWakeClip} onShowFrame={setFrameFor}
-        morningWakeAt={!night.in_progress && !wakeDoubted(night) ? night.wake_at : null} />
+        morningWakeAt={!night.in_progress && !wakeDoubted(night) ? night.wake_at : null} />}
 
       {clipFor && <ClipPlayerModal ev={clipFor} onClose={() => setClipFor(null)}
         onProtectedChange={(clipId, value) => {
@@ -975,8 +978,11 @@ function FaultyMicNote({ night }) {
 // (computed before the promotion) have no *_algo values and simply show nothing.
 function RefinedTimes({ night, fmtTime }) {
   const t = useT();
-  const onsetDiff = night.onset_at_algo && night.onset_at_algo !== night.onset_at;
-  const wakeDiff = night.wake_at_algo && night.wake_at_algo !== night.wake_at;
+  // #1380: a time the parent corrected is left out. It came from neither method, and the note under the strip says the times
+  // above come from bed entry/exit detection. `algo_*` is the detector's own headline time, which a correction replaced.
+  const parentSet = (shown, detector) => Boolean(night.corrected) && shown !== detector;
+  const onsetDiff = night.onset_at_algo && night.onset_at_algo !== night.onset_at && !parentSet(night.onset_at, night.algo_onset_at);
+  const wakeDiff = night.wake_at_algo && night.wake_at_algo !== night.wake_at && !parentSet(night.wake_at, night.algo_wake_at);
   if (!onsetDiff && !wakeDiff) return null;
   return (
     <div className="sleep-refined">
@@ -1015,6 +1021,7 @@ const VITALS_GAP_MS = 10 * 60000;
 function Timeline({ night, fmtTime, tz, tempUnit }) {
   const t = useT();
   const display = useDisplay();
+  const homeTime = useHomeTime();
   // The bar spans the night that was actually SLEPT, which can start before the configured window — see
   // display_start in sleepAnalysis. Falls back to the window for an older payload that has neither.
   const startMs = utcMs(night.display_start || night.window_start);
@@ -1083,7 +1090,7 @@ function Timeline({ night, fmtTime, tz, tempUnit }) {
     const c = best.c;
     return `${formatDecimal(toF ? (c * 9) / 5 + 32 : c, 1, display)}${tempUnitLabel}`;
   }
-  const fmtMs = (ms) => dateFormatter(display, { timeZone: tz, hour: 'numeric', minute: '2-digit' }).format(new Date(ms));
+  const fmtMs = (ms) => homeTime.time(new Date(ms));
 
   function updateHover(clientX) {
     const el = barRef.current;

@@ -2240,6 +2240,7 @@
   "sleepDetail.timeline.now": "Now, {time}",
   "sleepDetail.timeline.outOfBedAt": "Got out of bed · {time}",
   "sleepDetail.timeline.title": "Timeline",
+  "sleepDetail.timeline.unavailable": "There is no timeline or wake-up list for this night, only its times and totals.",
   "sleepDetail.timeline.visitMovementAt": "Movement outside the bed · {time}",
   "sleepDetail.timeline.visitOutAt": "Out of bed · {time}",
   "sleepDetail.title": "Sleep",
