@@ -90,6 +90,7 @@ const REPORT_FRESH_MS = 2 * 60 * 60 * 1000;
 //   #1356: an exit before the put-down that delayed the start is not a morning wake.
 //   #1358: a bed that moved in more than 3 minutes since its last burst was not lying quiet, so #670 leaves the wake.
 //   #1360: a window time the clocks skip in spring moves forward west of UTC too, so that night's window can change.
+//   #1364: a run of activity that begins after the wake is drawn "awake", not "wake". The bar only, no figure.
 export const SCORING_ALGO = '14';
 
 const MOTION_ACTIVE = 0.01; // in-bed per-frame changed-fraction above this = real movement (sleeping room ~0)
@@ -3831,8 +3832,14 @@ function computeNightPass(childId, nightDate, { includeTimeline = false, context
     // (unchanged): a data gap bridged into an already-established wake by real activity on both sides
     // is real evidence of being awake, not missing data (see markWakeRuns). Found by adversarial
     // review of this fix's first draft, which only fixed the mislabel inside the sleep span.
+    //
+    // #1364: activity that BEGINS after the wake (a parent stripping the bed half an hour later) is in `inWake` too, and
+    // was drawn as one more wake-up that no count or list has. It is time awake. The run the wake itself falls in, or
+    // starts, keeps the wake colour to its end: that is by design (docs/sleep-tracking.md, "its morning run").
+    let morningRunEnd = sleepEnd;
+    while (inWake[morningRunEnd]) morningRunEnd++;
     const label = (i) =>
-      inWake[i] ? 'wake' : state[i] === null ? 'gap' : i < onset ? 'settling' : i >= sleepEnd ? 'awake' : activeForWake[i] === true ? 'stir' : 'asleep';
+      inWake[i] ? (i < morningRunEnd ? 'wake' : 'awake') : state[i] === null ? 'gap' : i < onset ? 'settling' : i >= sleepEnd ? 'awake' : activeForWake[i] === true ? 'stir' : 'asleep';
     const segments = [];
     for (let i = displayStart; i < totalMin; ) {
       const l = label(i);

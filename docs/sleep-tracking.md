@@ -1614,7 +1614,8 @@ times, and the longest stretch is never longer than the asleep total. The child'
 for a night you have not corrected, so the two can differ a little.
 
 The wake-up list and sleep bar use your times when that measurement is available. Wake-coloured segments
-outside your corrected span are by design: the detector paints its morning run as a wake. Room visits, alerts, bed
+outside your corrected span are by design: the detector paints its morning run as a wake. On a night you have not
+corrected, activity that starts after your child is up is drawn as awake. Room visits, alerts, bed
 transitions and restlessness still describe what the detector saw. Alerts and automatic wake clips are fetched
 only up to the detector's morning end, so a later time you enter may have none beside it.
 

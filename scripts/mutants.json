@@ -28644,5 +28644,16 @@
       "sleep-scoring-review.test.js"
     ],
     "namePattern": "#1360"
+  },
+  {
+    "label": "#1364 activity after the wake is drawn as a wake-up",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "(i < morningRunEnd ? 'wake' : 'awake')",
+    "replace": "'wake'",
+    "expect": "killed",
+    "tests": [
+      "sleep-scoring-review.test.js"
+    ],
+    "namePattern": "#1364"
   }
 ]

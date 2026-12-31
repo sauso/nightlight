@@ -106,6 +106,25 @@ describe('a local time the clocks skip in spring (#1360)', () => {
   });
 });
 
+describe('activity after the child is up (#1364)', () => {
+  const evening = [...span(19, 30, 6, move), ...span(23, 0, 2, move)];
+  const markers = [['into_bed', at(19, 31)], ['out_of_bed', at(30, 0)]];
+  const states = (n, from) => n.segments.filter((s) => s.from_at >= sqlTime(from)).map((s) => [s.state, s.from_at.slice(11, 16)]);
+
+  test('a bed stripped half an hour later is time awake, not one more wake-up', (t) => {
+    const n = night(t, { events: [...evening, ...span(29, 58, 2, move), ...span(30, 30, 15, move)], transitions: markers, base: breathing });
+    assert.equal(n.wake_at, sqlTime(at(30, 0)));
+    assert.equal(n.wake_count, 0);
+    assert.deepEqual(states(n, at(30)), [['awake', '20:00']]);
+  });
+
+  test('the run the child got up in keeps the wake colour to its end', (t) => {
+    const n = night(t, { events: [...evening, ...span(29, 55, 10, move)], transitions: markers, base: breathing });
+    assert.equal(n.wake_at, sqlTime(at(30, 0)));
+    assert.deepEqual(states(n, at(29, 55)), [['wake', '19:55'], ['awake', '20:05']]);
+  });
+});
+
 describe('a bed made before the window opened (#1359)', () => {
   const made = { events: span(18, 0, 11, move), transitions: [['into_bed', at(18, 5)]] };
 
