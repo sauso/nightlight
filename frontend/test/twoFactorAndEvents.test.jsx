@@ -277,18 +277,22 @@ describe('TwoFactorSection', () => {
   test('closing the backup-codes panel cancels its copy reset', async () => {
     await openBackupCodesDialog();
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: vi.fn().mockResolvedValue() } });
-    vi.useFakeTimers();
+    // THIS timer, by its 2 s delay, not a count of every pending one: other timers in the page come and go, which made
+    // the count off by one or two in either direction on a slow run (#1235). Real timers: nothing here waits for it to fire.
+    const set = vi.spyOn(globalThis, 'setTimeout');
+    const cleared = vi.spyOn(globalThis, 'clearTimeout');
     try {
-      const pendingBeforeCopy = vi.getTimerCount();
       await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Copy codes' })); });
       expect(screen.getByRole('button', { name: 'Copied ✓' })).toBeInTheDocument();
-      expect(vi.getTimerCount()).toBe(pendingBeforeCopy + 1);
+      const resets = set.mock.calls.flatMap(([, ms], i) => (ms === 2000 ? [set.mock.results[i].value] : []));
+      expect(resets).toHaveLength(1);
+      expect(cleared).not.toHaveBeenCalledWith(resets[0]);
       await act(async () => { fireEvent.click(screen.getByRole('button', { name: "I've saved them" })); });
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
-      expect(vi.getTimerCount()).toBe(pendingBeforeCopy);
+      expect(cleared).toHaveBeenCalledWith(resets[0]);
     } finally {
-      vi.useRealTimers();
+      set.mockRestore();
+      cleared.mockRestore();
     }
   });
 

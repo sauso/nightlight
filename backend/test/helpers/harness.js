@@ -81,6 +81,17 @@ export function makeCamera(db, { id = 'cam-1', name = 'Test Cam', childId = null
 
 // --- HTTP -------------------------------------------------------------------------------------
 
+// No keep-alive timeout on a test server (#1256). A test body that computes synchronously for longer than Node's
+// 5 s default holds the event loop, the server then closes the idle connection, and fetch reuses that socket before it
+// has seen the close: `ECONNRESET`. Reproduced 8 times out of 8 with a 6.5 s block, 0 with the timeout off.
+// close() still ends idle connections, so a test file exits as before.
+function listen(app) {
+  return new Promise((resolve) => {
+    const server = app.listen(0, '127.0.0.1', () => resolve(server));
+    server.keepAliveTimeout = 0;
+  });
+}
+
 // Mount one router on a bare Express app and start it on an ephemeral port. Returns { url, close }.
 // Deliberately NOT the real index.js app: that one spawns MediaMTX and a transcoder per camera.
 // Same as mountRouter, but with `trust proxy` on so a test can claim its own source address via
@@ -94,7 +105,7 @@ export async function mountRouterTrustingProxy(mountPath, router) {
   app.use(express.json());
   app.use(mountPath, router);
   app.use((await import("../../src/middleware/errorHandler.js")).errorHandler);
-  const server = await new Promise((resolve) => { const sv = app.listen(0, "127.0.0.1", () => resolve(sv)); });
+  const server = await listen(app);
   const { port } = server.address();
   return { url: `http://127.0.0.1:${port}`, close: () => new Promise((r) => server.close(r)) };
 }
@@ -108,9 +119,7 @@ export async function mountRouter(mountPath, router, { middleware = [] } = {}) {
   // The app's REAL error handler (index.js mounts the same one last), so tests see what clients really see:
   // a rejected async handler is a JSON 4xx/5xx, not a hang (issue #544).
   app.use((await import("../../src/middleware/errorHandler.js")).errorHandler);
-  const server = await new Promise((resolve) => {
-    const s = app.listen(0, '127.0.0.1', () => resolve(s));
-  });
+  const server = await listen(app);
   const { port } = server.address();
   return {
     url: `http://127.0.0.1:${port}`,
