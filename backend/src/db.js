@@ -1323,6 +1323,12 @@ db.exec(`
     asleep_at INTEGER NOT NULL
   )
 `);
+// #1393: 0 = the watcher marked the child asleep before any put-down was seen, so the first one drops the latch.
+// Stored rather than worked out from asleep_at, so a server clock stepped backwards cannot reorder the two.
+// Rows written before this column count as 1: an upgrade must not wake a child who is already asleep.
+if (!db.prepare('PRAGMA table_info(wake_asleep_latch)').all().some((c) => c.name === 'had_putdown')) {
+  db.exec('ALTER TABLE wake_asleep_latch ADD COLUMN had_putdown INTEGER NOT NULL DEFAULT 1');
+}
 
 // Nightlight Camera sensors (lib/nightlightCamera.js, lib/cameraSensors.js). All additive; an older version ignores them.
 //  - cameras.sensor_source: NULL, or 'nightlight-api' when the owner chose to use the camera's own sensors.

@@ -59,7 +59,7 @@ test('#919 MQTT cooldown cannot start a hold, held motion keeps its stamp, relea
   publish();
   assert.equal(alerts.length, before);
   assert.equal(_mqttMotionStampForTests(id), now - 61_000, 'held message stamped cooldown');
-  _state().set(id, { asleep: true, window: childWindowKeyNow(childId) }); // #922: a pre-armed slot carries its window key
+  _state().set(id, { asleep: true, window: childWindowKeyNow(childId), childId }); // #922: a pre-armed slot carries its window key
   publish();
   assert.equal(alerts.length, before + 1);
   _state().delete(id);

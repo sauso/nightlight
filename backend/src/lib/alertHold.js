@@ -2,39 +2,28 @@ import db from '../db.js';
 import { logger } from './logger.js';
 import { childTracksSleep, childWindowKeyNow } from './sleepAnalysis.js';
 import { isChildAsleep } from './wakeWatcher.js';
+import { mainCameraId, nightPutDown, PUTDOWN_LATEST_MS } from './putDown.js';
 
 // #919: owner/design choice, not measured. The watcher can arm from two persistent live-onset
 // computes on the analysis camera or 15 observed quiet minutes; this cap still bounds the hold.
 export const HOLD_CAP_MS = 45 * 60 * 1000;
 
-// The countdown runs from the PUT-DOWN, not from the first held alert. 2026-12-31: a noise in an empty
-// room at bedtime - 4 min started the old clock, it ran out 45 min later, and the child was only put to
-// bed after that, so the put-down itself went to the parent's phone.
-// A put-down is an `into_bed` from one of the child's cameras between LOOKBACK before the window start and
-// PUTDOWN_LATEST after it. The latest one wins, so an early false `into_bed` is replaced by the real one.
-// With none seen, the countdown starts at the end of that range: a missed detection (or a camera with no
-// bed rules) still cannot hold alerts past window start + PUTDOWN_LATEST + HOLD_CAP (2 h 15).
-// LOOKBACK and PUTDOWN_LATEST were chosen on one house's two cameras, not measured for other rooms.
-export const PUTDOWN_LOOKBACK_MS = 60 * 60 * 1000;
-export const PUTDOWN_LATEST_MS = 90 * 60 * 1000;
+// The countdown runs from the PUT-DOWN (lib/putDown.js, main sleep camera), not from the first held alert.
+// 2026-12-31: a noise in an empty room at bedtime - 4 min started the old clock, it ran out 45 min later, and the
+// child was only put to bed after that, so the put-down itself went to the parent's phone.
+// With none seen, the countdown starts PUTDOWN_LATEST after the window starts: a missed detection (or a camera
+// with no bed zone) cannot hold alerts past window start + 2 h 15.
 // The watcher's gate opens this long before the window (sleepAnalysis.js WINDOW_MARGIN_MS); an earlier
 // put-down counts from the gate, because before it alerts are held whatever the countdown says.
 const GATE_LEAD_MS = 5 * 60 * 1000;
 
 const logged = new Map(); // child id -> { key, start, expired }, so each countdown is logged once
 
-const sqlUtc = (ms) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
-
-// `key` is the window start in ms (childWindowKeyNow). Read from the database every time rather than
-// remembered, so a container restart does not start a fresh countdown.
 function countdownStart(childId, key) {
-  const at = db.prepare(`SELECT MAX(t.created_at) AS at FROM bed_transitions t
-    JOIN cameras c ON c.id = t.camera_id
-    WHERE c.child_id = ? AND c.disabled = 0 AND t.type = 'into_bed'
-      AND COALESCE(t.verdict, '') <> 'wrong' AND t.created_at BETWEEN ? AND ?`)
-    .get(childId, sqlUtc(key - PUTDOWN_LOOKBACK_MS), sqlUtc(key + PUTDOWN_LATEST_MS))?.at;
-  if (!at) return { start: key + PUTDOWN_LATEST_MS, putDown: false };
-  return { start: Math.max(Date.parse(`${at.replace(' ', 'T')}Z`), key - GATE_LEAD_MS), putDown: true };
+  const camera = mainCameraId(childId);
+  const at = camera === null ? null : nightPutDown(camera, key);
+  if (at === null) return { start: key + PUTDOWN_LATEST_MS, putDown: false };
+  return { start: Math.max(at, key - GATE_LEAD_MS), putDown: true };
 }
 
 // A live alert calls this only after schedule and cooldown eligibility. Held alerts are dropped.
