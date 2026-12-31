@@ -67,7 +67,9 @@ export function shouldHold(camera, nowMs = Date.now()) {
       entry.expired = true;
       logger.info(`[alert-hold] expired child ${childId}`);
     }
-    return held;
+    // Once run out, stay run out for this put-down: a server clock stepped backwards must not start
+    // dropping alerts again (fails open, as the first-alert clock did). Lost on restart, which is harmless.
+    return !entry.expired;
   } catch {
     // #919: a failed hold check must never silence a live detector or leak household data in a log.
     logger.error('[alert-hold] check failed; alerts allowed');

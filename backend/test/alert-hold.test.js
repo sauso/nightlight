@@ -126,6 +126,13 @@ test('only the child’s own enabled cameras, into_bed, not marked wrong', () =>
   assert.equal(ask('ca', 46), false);
 });
 
+test('a countdown that ran out stays out if the clock steps back', () => {
+  flag('a', 1);
+  transition('ca', at(0));
+  assert.equal(ask('ca', 45), false);
+  assert.equal(ask('ca', 20), false);
+});
+
 test('a restart does not start a fresh countdown', () => {
   flag('a', 1);
   transition('ca', at(0));

@@ -23,7 +23,7 @@ mock.module('../src/lib/detectionAlert.js', {
 const { default: db } = await import('../src/db.js');
 const { startOnvifMotion, stopAllOnvifMotion, _setOnvifAlertStampForTests, _onvifAlertStampForTests } =
   await import('../src/lib/onvifMotion.js');
-const { shouldHold, HOLD_CAP_MS, _reset } = await import('../src/lib/alertHold.js');
+const { _reset, _state: holdState } = await import('../src/lib/alertHold.js');
 const { _state } = await import('../src/lib/wakeWatcher.js');
 const { childWindowKeyNow } = await import('../src/lib/sleepAnalysis.js');
 
@@ -49,7 +49,7 @@ test('#919 ONVIF cooldown cannot start a hold, held motion keeps its stamp, rele
   const pad = (n) => String(n).padStart(2, '0');
   const hm = (ms) => { const d = new Date(ms); return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`; };
   const now = Date.now();
-  makeChild(db, { id: childId, start: hm(now - 3 * 3600_000), end: hm(now + 3 * 3600_000) });
+  makeChild(db, { id: childId, start: hm(now - 10 * 60_000), end: hm(now + 3 * 3600_000) });
   db.prepare('UPDATE children SET hold_alerts_until_asleep = 1 WHERE id = ?').run(childId);
   const cam = camera(id);
   db.prepare('UPDATE cameras SET child_id = ? WHERE id = ?').run(childId, id);
@@ -61,13 +61,13 @@ test('#919 ONVIF cooldown cannot start a hold, held motion keeps its stamp, rele
   db.prepare('UPDATE cameras SET detect_schedule_enabled = 1, detect_start = ?, detect_end = ? WHERE id = ?')
     .run((minute + 120) % 1440, (minute + 121) % 1440, id);
   onMotion();
-  assert.equal(shouldHold({ id }, now + HOLD_CAP_MS + 5_000), true, 'out-of-schedule motion started the cap');
+  assert.equal(holdState().has(childId), false, 'out-of-schedule motion started the countdown');
   _reset();
   db.prepare('UPDATE cameras SET detect_schedule_enabled = 0 WHERE id = ?').run(id);
   _setOnvifAlertStampForTests(id, now);
   onMotion();
   assert.equal(alerts.length, before);
-  assert.equal(shouldHold({ id }, now + HOLD_CAP_MS + 5_000), true, 'cooling edge started the cap');
+  assert.equal(holdState().has(childId), false, 'cooling edge started the countdown');
   _reset();
   _setOnvifAlertStampForTests(id, now - 61_000);
   onMotion();

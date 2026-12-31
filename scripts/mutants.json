@@ -28449,5 +28449,14 @@
     "expect": "killed",
     "tests": ["alert-hold.test.js"],
     "namePattern": "up to 60 minutes early"
+  },
+  {
+    "label": "#919 hold countdown: a clock step back re-holds",
+    "file": "backend/src/lib/alertHold.js",
+    "find": "return !entry.expired;",
+    "replace": "return held;",
+    "expect": "killed",
+    "tests": ["alert-hold.test.js"],
+    "namePattern": "stays out if the clock steps back"
   }
 ]
