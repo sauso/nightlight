@@ -47,6 +47,13 @@ export const DEAD_BAND_MAX_MS = 300000;
 // the seed; the analyser reports nothing at all until it has them.
 export const SEED_WINDOWS = 25;
 
+// #1371: the shortest silence in the stream that counts as a hole, whatever the confirm time. The rule in
+// `push` was the confirm window alone, so a confirm time of 0 s made it 600 ms (1 s: one second), and audio
+// delivered in clumps further apart than that restarted the ~5 s seed for ever: no ambient, no alerts, no error.
+// 4 s is what the default confirm time already gave, and it stays under the detector's 5 s relaunch delay, so a
+// restart is always still seen as a hole. Chosen from those two numbers, not measured.
+export const STALE_MIN_MS = 4000;
+
 // Map 1..100 sensitivity to how many dB the trailing-average loudness must exceed the ambient baseline
 // by. Higher sensitivity => smaller margin => easier to trigger. ~18 dB (needs a clearly loud sound)
 // at 1, ~4 dB (quite sensitive) at 100, ~11 dB at the 50 default. This is compared against the AVERAGE
@@ -96,7 +103,8 @@ export function createSoundAnalyser({ margin, trailN, cooldownMs, readingMs = 20
   // window is meant to reach back, and both elapsed-time rules would be measuring silence we never
   // heard. Drop all of it — but KEEP `baseline`, which is the only thing worth carrying across a
   // restart and the reason the analyser is hoisted in the first place.
-  const staleMs = Math.max(trailN, 1) * readingMs;
+  // Never shorter than STALE_MIN_MS (#1371): at a very short confirm time a clump of late audio is not a hole.
+  const staleMs = Math.max(Math.max(trailN, 1) * readingMs, STALE_MIN_MS);
 
   let baseline = null;
   const seed = [];
@@ -151,6 +159,16 @@ export function createSoundAnalyser({ margin, trailN, cooldownMs, readingMs = 20
       // -Infinity, so this is unreachable from soundDetector.js. Kept because the analyser is a public module
       // and a NaN fed into the baseline would poison it permanently. Touches nothing, records nothing.
       return { baseline, over: null, confirmed: false, recordDb: null, wouldAlert: false, silent };
+    }
+
+    // #1370: the wall clock stepped BACK. The three stored times below would read as "in the future" and stall for
+    // as long as the step is deep: no alert, and an ambient that never moves. Shift them by the same amount, so what
+    // had elapsed still has (the same rule as bedTransitionTracker.js, #1369).
+    if (lastPush && now < lastPush) {
+      const step = now - lastPush;
+      if (loudSince) loudSince += step;
+      if (frozenSince) frozenSince += step;
+      if (lastAlert) lastAlert += step;
     }
 
     // A hole in the stream — see `staleMs`. Everything time- or position-dependent goes; the floor stays.

@@ -188,6 +188,28 @@ export function createBedTransitionTracker({
     // OPENING or the links (a real exit during an outage is the case worth keeping: see KNOWN-ISSUES.md).
     const gap = gapDetector.observe(now);
 
+    // #1369: the wall clock stepped BACK. Every stored time is now "in the future", so an elapsed time reads as
+    // negative: under every link window (two movements an hour apart became an exit) and under every two-minute
+    // pause (real exits went unrecorded for as long as the step was deep). Move the stored times by the same
+    // amount, so what had elapsed before this frame still has. The true time since the last frame is unknowable
+    // from a wall clock; it counts as zero, so an outage that hides the step is not counted either.
+    if (gap && gap.gapMs < 0) {
+      const moved = (t) => (t ? t + gap.gapMs : 0); // 0 means "never" and has to stay 0
+      cribLastActive = moved(cribLastActive);
+      oobPendingAt = moved(oobPendingAt);
+      oobQuietFrom = moved(oobQuietFrom);
+      oobLastLog = moved(oobLastLog);
+      oobLastNearMiss = moved(oobLastNearMiss);
+      outLastActive = moved(outLastActive);
+      ibPendingAt = moved(ibPendingAt);
+      ibQuietFrom = moved(ibQuietFrom);
+      ibLastLog = moved(ibLastLog);
+      ibLastNearMiss = moved(ibLastNearMiss);
+      coActiveSince = moved(coActiveSince);
+      coActiveLastLog = moved(coActiveLastLog);
+      outSamples = outSamples.map((s) => ({ ...s, t: s.t + gap.gapMs }));
+    }
+
     // Captured BEFORE cribLastActive updates below, for the unexplained-bed-activity diagnostic
     // further down — it needs to know whether the bed was quiet a moment ago (a fresh episode
     // starting) vs. already ongoing (the SAME episode's next frame), and reading cribLastActive after
