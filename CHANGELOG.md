@@ -16,6 +16,7 @@ features, patch bumps for fixes. History before 0.1.0 exists only as git history
 ### Fixed
 - A night when nobody slept in the bed no longer reads as a full night asleep because someone made the bed shortly before the sleep window opened (#1359).
 - Someone leaving the room before your child was put down is no longer taken for the morning wake, which showed a wake time before the bedtime and 0 minutes asleep (#1356).
+- A child who keeps turning over in the morning is no longer given an earlier wake time when someone comes in and lifts them after the sleep window has closed (#1358).
 - A camera moved to another child during the night no longer carries the first child's asleep state with it (#1366).
 - The live night state no longer reports "not asleep yet" for an empty bed or a child without sleep tracking (#1367).
 

@@ -28622,5 +28622,16 @@
       "sleep-scoring-review.test.js"
     ],
     "namePattern": "#1356"
+  },
+  {
+    "label": "#1358 a child who kept moving is a quiet bed",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "const LATE_EXIT_MAX_MOVES = 3;",
+    "replace": "const LATE_EXIT_MAX_MOVES = 4;",
+    "expect": "killed",
+    "tests": [
+      "sleep-scoring-review.test.js"
+    ],
+    "namePattern": "#1358"
   }
 ]

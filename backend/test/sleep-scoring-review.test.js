@@ -76,6 +76,19 @@ describe('an exit before the child was put down (#1356)', () => {
   });
 });
 
+describe('a late exit after a child who kept moving (#1358)', () => {
+  const morning = (t, stirs) => night(t, {
+    events: [...span(19, 30, 6, move), ...span(29, 55, 3, move), ...span(30, 15, stirs, move, 14),
+      ...span(31, 40, 1, light), ...span(31, 41, 2, move)],
+    transitions: [['into_bed', at(19, 31)], ['out_of_bed', at(31, 41)]], base: breathing,
+  }).wake_at;
+
+  test('4 separate movements since the last burst keep the late exit; 3 do not', (t) => {
+    assert.equal(morning(t, 4), sqlTime(at(31, 41)));
+    assert.equal(morning(t, 3), sqlTime(at(29, 58)));
+  });
+});
+
 describe('a bed made before the window opened (#1359)', () => {
   const made = { events: span(18, 0, 11, move), transitions: [['into_bed', at(18, 5)]] };
 

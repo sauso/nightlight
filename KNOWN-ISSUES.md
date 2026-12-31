@@ -700,7 +700,7 @@ night asleep.
 
 **A late visit taken for the morning exit (#670).** Moved back only when all hold: the logged exit is after the window
 end, a light came on with it, the bed's last burst of movement was 60 minutes or more before it and within 2 hours of
-the window end, and the bed was quiet between with no cry detected. A late wake inside the window is not covered. A still child lifted after
+the window end, and the bed was quiet between (at most 3 moving minutes, #1358) with no cry detected. A late wake inside the window is not covered. A still child lifted after
 the window with a light switched on is given the earlier time. Measured on two cameras in one house.
 
 **Nights already stored** change only when recomputed (the nightly job's own passes in the ~3 hours after

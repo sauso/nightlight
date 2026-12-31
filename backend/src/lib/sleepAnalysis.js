@@ -88,6 +88,7 @@ const REPORT_FRESH_MS = 2 * 60 * 60 * 1000;
 // '14': faults found by reading the code, shipped together, so one label covers them:
 //   #1359: a bed made before the window opened no longer keeps an empty night from reading `empty`.
 //   #1356: an exit before the put-down that delayed the start is not a morning wake.
+//   #1358: a bed that moved in more than 3 minutes since its last burst was not lying quiet, so #670 leaves the wake.
 export const SCORING_ALGO = '14';
 
 const MOTION_ACTIVE = 0.01; // in-bed per-frame changed-fraction above this = real movement (sleeping room ~0)
@@ -665,6 +666,11 @@ const LATE_EXIT_BURST_MOVES = 3;
 const LATE_EXIT_BURST_SPAN_MIN = 5;
 const LATE_EXIT_BURST_BEFORE_END_MIN = 120;
 const LATE_EXIT_LIGHT_MIN = 5;
+// #1358: how many moving minutes the "quiet" stretch may hold. The 90% test alone let 10 through in 100 minutes, so a
+// child turning over every quarter of an hour until 07:30 was reported up at 05:58. A few are still allowed: an adult's
+// arm, or the bed as someone comes in. 3 is a judgment, not a measurement (the beds of 2026-12-05 "lay flat"); a lower
+// number moves the wake back less often, which leaves the logged exit standing.
+const LATE_EXIT_MAX_MOVES = 3;
 // THE REAL PUT-DOWN AFTER A SILENT BED (issue #1343). On 2026-12-30 a visit to the room at 18:05 was logged as "into
 // bed". The child was put to bed about 20:07, and the card said asleep from 18:10: the empty bed had collected its
 // three "occupied" minutes by chance before then. No count of faint minutes separates that from a still sleeper, but the
@@ -3207,10 +3213,13 @@ function computeNightPass(childId, nightDate, { includeTimeline = false, context
         && transitionExitIdx - burstEnd >= LATE_EXIT_QUIET_MIN
         // A camera gap is not quiet, and neither is a restless child: watched AND quiet, nearly all the way.
         && still >= (light - burstEnd) * EMPTY_MIN_COVERAGE_FRAC
+        && moves.filter((i) => i >= burstEnd).length <= LATE_EXIT_MAX_MOVES // #1358
         // The movement-only reading must not have the child still awake from later than the burst.
         && (algoSleepEnd === totalMin || algoSleepEnd <= burstEnd)
         && !cryAt.slice(burstEnd, light).includes(true)) {
       const burstEndMs = analysisStartUtc.getTime() + burstEnd * 60000;
+      // No onset check is needed here (#1358 asked): onset is a quiet minute that starts a 15-minute run whose stirs
+      // last 2 minutes at most, so a burst of 3 in 5 ends 5 minutes or more after it: the whole reach of WAKE_SNAP_MS.
       let logged = null; // the exit nearest the end of the burst, if one was logged there
       for (const t of transitions) {
         if (t.type !== TRANSITION.OUT_OF_BED || Math.abs(txMs(t.created_at) - burstEndMs) > WAKE_SNAP_MS) continue;
