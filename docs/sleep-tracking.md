@@ -60,6 +60,10 @@ earlier time can show until about 10 minutes into the put-down. Known limits: a 
 hour and is then resettled at length is given the later time, and a short, quiet put-down does not count. The numbers
 come from one house; correct a wrong night in the morning review.
 
+A bed made before the sleep window opens can look the same. If nothing moves in the bed afterwards, the finished night
+reads **No one in the bed**. A bed made *after* the window opens can still read as a night asleep on a camera that
+barely registers movement in the bed.
+
 **A late visit does not set the wake time.** If someone comes in after the sleep window has closed, switches a light
 on and is recorded as "got out of bed", but the bed had last moved in a burst an hour or more earlier (no more than two
 hours before the window closed) and lay quiet since with no crying detected, the wake is where that movement ended. Inside the window a long

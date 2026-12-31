@@ -24924,8 +24924,8 @@
   {
     "label": "#904 the never-empty rule removed: a discounted still night becomes `empty` (and loses its frames)",
     "file": "backend/src/lib/sleepAnalysis.js",
-    "find": "    if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !tooEarlyForEmpty && !sleepFloor) {",
-    "replace": "    if (true && !sleepFloor) {",
+    "find": "    if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !tooEarlyForEmpty && !burstProvesChild) {",
+    "replace": "    if (true && !burstProvesChild) {",
     "expect": "killed",
     "tests": ["sleep-faulty-mic.test.js"],
     "namePattern": "a still child, a quiet zone"
@@ -24942,8 +24942,8 @@
   {
     "label": "#904 the never-empty rule counts the whole window instead of the measured span: an evening-only fault blocks `empty`",
     "file": "backend/src/lib/sleepAnalysis.js",
-    "find": "    if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !tooEarlyForEmpty && !sleepFloor) {",
-    "replace": "    if (discountedIn(preMin, totalMin) === 0 && !unwitnessedSound && !tooEarlyForEmpty && !sleepFloor) {",
+    "find": "    if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !tooEarlyForEmpty && !burstProvesChild) {",
+    "replace": "    if (discountedIn(preMin, totalMin) === 0 && !unwitnessedSound && !tooEarlyForEmpty && !burstProvesChild) {",
     "expect": "killed",
     "tests": ["sleep-faulty-mic.test.js"],
     "namePattern": "discounted minutes all lie before its onset"
@@ -27561,8 +27561,8 @@
   {
     "label": "sleep empty in progress: the early guard is dropped",
     "file": "backend/src/lib/sleepAnalysis.js",
-    "find": "if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !tooEarlyForEmpty && !sleepFloor) {",
-    "replace": "if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !sleepFloor) {",
+    "find": "if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !tooEarlyForEmpty && !burstProvesChild) {",
+    "replace": "if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !burstProvesChild) {",
     "expect": "killed",
     "tests": [
       "sleep-empty-in-progress.test.js"
@@ -28219,7 +28219,7 @@
   {
     "label": "#1343 a put-down burst can still end in \"empty\"",
     "file": "backend/src/lib/sleepAnalysis.js",
-    "find": "&& !tooEarlyForEmpty && !sleepFloor) {",
+    "find": "&& !tooEarlyForEmpty && !burstProvesChild) {",
     "replace": "&& !tooEarlyForEmpty) {",
     "expect": "killed",
     "tests": [
@@ -28600,5 +28600,16 @@
       "put-down-gate.test.js"
     ],
     "namePattern": "armed without the gate"
+  },
+  {
+    "label": "#1359 a bed made before the window keeps an empty night ok",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "(sleepFloor + PUTDOWN_LEAD_IN_MIN >= preMin || bedOccupiedAfter(onset))",
+    "replace": "true",
+    "expect": "killed",
+    "tests": [
+      "sleep-scoring-review.test.js"
+    ],
+    "namePattern": "#1359"
   }
 ]

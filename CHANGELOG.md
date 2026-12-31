@@ -14,6 +14,7 @@ features, patch bumps for fixes. History before 0.1.0 exists only as git history
 - **Hold alerts until asleep now counts its 45 minutes from when your child is put to bed.** Before, it counted from the first held alert, so a noise in an empty room around bedtime could use it up, and the put-down itself then alerted. If no put-down is seen, alerts come through by 2 hours 15 minutes after the sleep window starts.
 
 ### Fixed
+- A night when nobody slept in the bed no longer reads as a full night asleep because someone made the bed shortly before the sleep window opened (#1359).
 - A camera moved to another child during the night no longer carries the first child's asleep state with it (#1366).
 - The live night state no longer reports "not asleep yet" for an empty bed or a child without sleep tracking (#1367).
 

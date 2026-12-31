@@ -85,7 +85,9 @@ const REPORT_FRESH_MS = 2 * 60 * 60 * 1000;
 // for the put-down.
 // '13' (#670): an exit logged after the window closed, an hour or more after the bed's last burst of movement, is not
 // the child leaving; the wake moves back to where that burst ended. Moves the wake and the figures computed from it.
-export const SCORING_ALGO = '13';
+// '14': faults found by reading the code, shipped together, so one label covers them:
+//   #1359: a bed made before the window opened no longer keeps an empty night from reading `empty`.
+export const SCORING_ALGO = '14';
 
 const MOTION_ACTIVE = 0.01; // in-bed per-frame changed-fraction above this = real movement (sleeping room ~0)
 // Outside-bed changed-fraction above this = real activity outside the bed (someone in the room, or the
@@ -3339,7 +3341,15 @@ function computeNightPass(childId, nightDate, { includeTimeline = false, context
     const tooEarlyForEmpty = inProgress && winMin < ((endUtc.getTime() - startUtc.getTime()) / 60000) * EMPTY_IN_PROGRESS_MIN_FRAC;
     // #1343: never when a put-down burst moved the start. The burst is the movement this test would otherwise have counted
     // as time awake, and it is itself proof someone was in the bed. Only this return is skipped, as for #904 above.
-    if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !tooEarlyForEmpty && !sleepFloor) {
+    // #1359: except a burst that began BEFORE the window opened. No test here would have counted that movement, and an
+    // adult making the bed at 18:00 is the same burst: with the child away the night then read 12 hours asleep. So such
+    // a burst counts only when the bed also showed someone in it after the start (bedOccupiedAfter, which answers yes
+    // through a camera gap: `empty` deletes the night's timelapse, so a doubt keeps the night). KNOWN LIMIT: a bed made
+    // after the window opened, with peaks under EMPTY_BED_MAX_PEAK, still reads `ok`; it cannot be told from a still
+    // child on a camera that barely registers movement.
+    const burstProvesChild = sleepFloor > 0
+      && (sleepFloor + PUTDOWN_LEAD_IN_MIN >= preMin || bedOccupiedAfter(onset));
+    if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !tooEarlyForEmpty && !burstProvesChild) {
       return {
         ...result,
         status: 'empty',

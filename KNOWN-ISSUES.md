@@ -693,7 +693,10 @@ minute in which both the bed zone and the rest of the picture changed by 90% or 
 in 10 of 15 minutes), follows an hour in which the bed moved in 2 minutes or fewer, and starts no later than 2 hours
 after the window opens. A finished night that has no quiet stretch after such a put-down keeps the earlier answer. A short quiet put-down after a visit still leaves the visit's time as the start, and a very still
 sleeper resettled at length in the early evening is given the later time. The morning review corrects both. Measured on
-two cameras in one house.
+two cameras in one house. A night with such a put-down is never read as "no one was in the bed", with one exception
+(#1359): when it began before the window opened and the bed then moved in fewer than 3 of the 150 minutes after the
+start, it was an adult making the bed. A bed made after the window opened, with only faint movement, still reads as a
+night asleep.
 
 **A late visit taken for the morning exit (#670).** Moved back only when all hold: the logged exit is after the window
 end, a light came on with it, the bed's last burst of movement was 60 minutes or more before it and within 2 hours of
