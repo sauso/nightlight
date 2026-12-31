@@ -133,6 +133,13 @@ function settle() {
   for (let i = 0; i < ONSET_QUIET_MIN; i++) quiet();
   assert.equal(_state().get(CAM).asleep, true, 'expected the watcher to be armed after the onset gate');
 }
+// For tests that need an awake child HELD: the hold gives up 2 h 15 after the window starts, and
+// windowAroundNow() started six hours ago.
+function justOpenedWindow() {
+  const hm = (ms) => new Date(ms).toISOString().slice(11, 16);
+  db.prepare('UPDATE children SET sleep_window_start = ?, sleep_window_end = ? WHERE id = ?')
+    .run(hm(Date.now() - 10 * 60_000), hm(Date.now() + 6 * 3600_000), CHILD);
+}
 
 before(() => {
   const w = windowAroundNow();
@@ -189,6 +196,7 @@ describe('the current night can arm its analysis camera', () => {
     as_of: new Date(endMs(clock - 1)).toISOString(), ...extra });
 
   test('two consecutive onsets arm, save the latch and release the alert hold', () => {
+    justOpenedWindow();
     db.prepare('UPDATE children SET hold_alerts_until_asleep = 1 WHERE id = ?').run(CHILD);
     const writes = _latchWritesForTest().set;
     _setLiveNightProviderForTest(() => live('2026-11-20T20:00:00Z'));
@@ -216,6 +224,7 @@ describe('the current night can arm its analysis camera', () => {
   });
 
   test('one-minute onset is rejected; a withdrawn onset cannot undo an armed latch', () => {
+    justOpenedWindow();
     db.prepare('UPDATE children SET hold_alerts_until_asleep = 1 WHERE id = ?').run(CHILD);
     let onset = true;
     _setLiveNightProviderForTest(() => live(onset ? '2026-11-20T20:00:00Z' : null));
@@ -3616,6 +3625,7 @@ describe('#1037 asleep latch survives a restart only for its child and window', 
   });
 
   test('#1037 restart resumes sleep and allows the next alert before another minute arrives', () => {
+    justOpenedWindow();
     db.prepare('UPDATE children SET hold_alerts_until_asleep = 1 WHERE id = ?').run(CHILD);
     assert.equal(shouldHold({ id: CAM }), true, 'precondition: an awake child is held');
     settle();

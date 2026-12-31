@@ -4,43 +4,47 @@ import { useTempDataDir, cleanupTempDataDirs, makeChild, makeCamera } from './he
 
 useTempDataDir();
 const { default: db } = await import('../src/db.js');
-const { shouldHold, HOLD_CAP_MS, _reset, _state: holdState } = await import('../src/lib/alertHold.js');
+const { shouldHold, HOLD_CAP_MS, PUTDOWN_LOOKBACK_MS, PUTDOWN_LATEST_MS, _reset, _state: holdState } = await import('../src/lib/alertHold.js');
 const { _state, handleMinute, stopWakeWatcher, _setLiveNightProviderForTest } = await import('../src/lib/wakeWatcher.js');
 const { childWindowKeyNow, currentNightDate } = await import('../src/lib/sleepAnalysis.js');
 
-const pad = (n) => String(n).padStart(2, '0');
-const hm = (date) => `${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`;
-const windowAround = () => [hm(new Date(Date.now() - 3 * 60 * 60 * 1000)), hm(new Date(Date.now() + 3 * 60 * 60 * 1000))];
+// Settings timezone is the default UTC. Every test pins the clock: the countdown is measured from the
+// window start, so a real clock would make the verdict depend on when the suite runs.
+const BEDTIME = Date.parse('2026-10-31T19:00:00Z');
+const MIN = 60 * 1000;
+const at = (minAfterBedtime) => BEDTIME + minAfterBedtime * MIN;
+const clock = (ms) => mock.timers.setTime(ms);
+const ask = (cameraId, minAfterBedtime) => { clock(at(minAfterBedtime)); return shouldHold({ id: cameraId }); };
 const flag = (id, on) => db.prepare('UPDATE children SET hold_alerts_until_asleep = ? WHERE id = ?').run(on, id);
 const track = (id, on) => db.prepare('UPDATE children SET track_sleep = ? WHERE id = ?').run(on, id);
+const window_ = (id, start, end) => db.prepare('UPDATE children SET sleep_window_start = ?, sleep_window_end = ? WHERE id = ?').run(start, end, id);
+const transition = (cameraId, ms, { type = 'into_bed', verdict = null } = {}) => db
+  .prepare('INSERT INTO bed_transitions (camera_id, type, created_at, verdict) VALUES (?, ?, ?, ?)')
+  .run(cameraId, type, new Date(ms).toISOString().slice(0, 19).replace('T', ' '), verdict);
 
 before(() => {
-  const [start, end] = windowAround();
-  makeChild(db, { id: 'a', start, end });
-  makeChild(db, { id: 'b', start, end });
+  makeChild(db, { id: 'a', start: '19:00', end: '07:00' });
+  makeChild(db, { id: 'b', start: '19:00', end: '07:00' });
   makeCamera(db, { id: 'ca', childId: 'a' });
+  makeCamera(db, { id: 'ca2', childId: 'a' });
   makeCamera(db, { id: 'cb', childId: 'b' });
   makeCamera(db, { id: 'none' });
 });
-beforeEach(() => { _reset(); _state().clear(); flag('a', 0); flag('b', 0); track('a', 1); track('b', 1); });
+beforeEach(() => {
+  mock.timers.reset();
+  mock.timers.enable({ apis: ['Date'], now: new Date(BEDTIME) });
+  _reset();
+  _state().clear();
+  db.prepare('DELETE FROM bed_transitions').run();
+  db.prepare('UPDATE cameras SET disabled = 0').run();
+  for (const id of ['a', 'b']) { window_(id, '19:00', '07:00'); flag(id, 0); track(id, 1); }
+});
 after(() => { mock.timers.reset(); db.close(); cleanupTempDataDirs(); });
 
-test('a persistent live onset releases the hold before its unchanged 45-minute cap', () => {
-  flag('a', 1);
-  const base = Math.floor(Date.now() / 60_000) * 60_000;
-  const send = (ms) => handleMinute({ cameraId: 'ca', bucketStart: new Date(ms).toISOString().slice(0, 19).replace('T', ' '), motionPeak: 1, soundPeak: 0 });
-  _setLiveNightProviderForTest((_id, _date, at) => ({ in_progress: true, analysis_camera_id: 'ca',
-    onset_at: new Date(base).toISOString(), as_of: new Date(at).toISOString(),
-    window_start: new Date(childWindowKeyNow('a')).toISOString() }));
-  try {
-    assert.equal(shouldHold({ id: 'ca' }, 1000), true);
-    send(base - 120_000);
-    assert.equal(shouldHold({ id: 'ca' }, 2000), true);
-    send(base - 60_000);
-    assert.equal(shouldHold({ id: 'ca' }, 3000), false);
-    assert.equal(_state().get('ca').asleep, true);
-    assert.equal(HOLD_CAP_MS, 45 * 60_000);
-  } finally { stopWakeWatcher(); }
+test('the three durations are the chosen ones', () => {
+  assert.equal(HOLD_CAP_MS, 45 * MIN);
+  assert.equal(PUTDOWN_LOOKBACK_MS, 60 * MIN);
+  assert.equal(PUTDOWN_LATEST_MS, 90 * MIN);
 });
 
 test('#919 off by default, missing child and deleted child allow alerts', () => {
@@ -50,169 +54,186 @@ test('#919 off by default, missing child and deleted child allow alerts', () => 
   assert.equal(shouldHold({ id: 'deleted' }), false);
 });
 
-test('#919 outside the gate holds indefinitely without a clock, independently per child', () => {
-  mock.timers.enable({ apis: ['Date'], now: new Date('2026-10-31T10:00:00Z') });
-  try {
-    db.prepare('UPDATE children SET sleep_window_start = ?, sleep_window_end = ? WHERE id = ?').run('19:00', '07:00', 'a');
-    db.prepare('UPDATE children SET sleep_window_start = ?, sleep_window_end = ? WHERE id = ?').run('09:00', '15:00', 'b');
-    flag('a', 1); flag('b', 1);
-    _state().set('cb', { asleep: true, window: childWindowKeyNow('b') }); // the second child is inside its window and asleep
-    assert.equal(shouldHold({ id: 'ca' }, 1000), true);
-    assert.equal(holdState().has('a'), false, 'outside-window hold has no cap clock');
-    assert.equal(shouldHold({ id: 'cb' }, 1000), false, 'asleep child may alert');
-    assert.equal(shouldHold({ id: 'none' }, 1000), false, 'unassigned camera may alert');
-    assert.equal(holdState().size, 0, 'other cameras do not start a clock for the held child');
-    assert.equal(shouldHold({ id: 'ca' }, 1000 + HOLD_CAP_MS + 8 * 3600_000), true);
-    assert.equal(holdState().has('a'), false, 'hours of attempts cannot start or exhaust a cap');
-    flag('a', 0);
-    assert.equal(shouldHold({ id: 'ca' }, 1000 + HOLD_CAP_MS + 9 * 3600_000), false, 'flag off allows the same child');
-    flag('a', 1);
-    track('a', 0);
-    assert.equal(shouldHold({ id: 'ca' }, 1000 + HOLD_CAP_MS + 10 * 3600_000), false, 'Track sleep off allows alerts');
-  } finally {
-    mock.timers.reset();
-    const [start, end] = windowAround();
-    db.prepare('UPDATE children SET sleep_window_start = ?, sleep_window_end = ? WHERE id = ?').run(start, end, 'a');
-    db.prepare('UPDATE children SET sleep_window_start = ?, sleep_window_end = ? WHERE id = ?').run(start, end, 'b');
-  }
-});
-
-test('#919 first held alert starts one per-child clock; cap boundary releases for the night', () => {
-  assert.equal(HOLD_CAP_MS, 45 * 60 * 1000, 'the owner chose a 45-minute cap');
+// The 2026-12-31 evening, moved to a 19:00 bedtime: noise in an empty room before bedtime, the put-down
+// 78 minutes later. The old clock ran out at +41 and sent the put-down to the phone.
+test('noise before the put-down does not start the countdown', () => {
   flag('a', 1);
-  assert.equal(shouldHold({ id: 'ca' }, 1000), true);
-  assert.equal(shouldHold({ id: 'ca' }, 1000 + HOLD_CAP_MS - 1000), true);
-  assert.equal(shouldHold({ id: 'ca' }, 1000 + HOLD_CAP_MS), false);
-  assert.equal(shouldHold({ id: 'ca' }, 1000 + HOLD_CAP_MS + 60_000), false);
+  assert.equal(ask('ca', -4), true);
+  assert.equal(ask('ca', 48), true, 'more than 45 min after the first noise, still no put-down');
+  assert.equal(ask('ca', 78), true, 'the put-down itself, before it is logged');
+  transition('ca', at(78));
+  assert.equal(ask('ca', 79), true);
+  assert.equal(ask('ca', 122), true);
+  assert.equal(ask('ca', 123), false, '45 min after the put-down');
 });
 
-test('#919 clock is shared across cameras of one child, independent across children', () => {
+test('a put-down counts down 45 minutes, boundary released', () => {
+  flag('a', 1);
+  transition('ca', at(10));
+  clock(at(10));
+  assert.equal(shouldHold({ id: 'ca' }, at(55) - 1), true);
+  assert.equal(shouldHold({ id: 'ca' }, at(55)), false);
+});
+
+test('no put-down seen: alerts are released at bedtime + 2 h 15', () => {
+  flag('a', 1);
+  clock(at(100));
+  assert.equal(shouldHold({ id: 'ca' }, at(135) - 1), true);
+  assert.equal(shouldHold({ id: 'ca' }, at(135)), false);
+});
+
+test('a later put-down restarts the countdown, even after it ran out', () => {
+  flag('a', 1);
+  transition('ca', at(0));
+  assert.equal(ask('ca', 50), false);
+  transition('ca', at(60));
+  assert.equal(ask('ca', 61), true);
+  assert.equal(ask('ca', 105), false);
+});
+
+test('the range: a put-down at bedtime + 90 counts, one after it does not', () => {
+  flag('a', 1);
+  transition('ca', at(90));
+  assert.equal(ask('ca', 134), true);
+  assert.equal(ask('ca', 135), false);
+  db.prepare('DELETE FROM bed_transitions').run();
+  transition('ca', at(91));
+  assert.equal(ask('ca', 135), false, 'ignored: the no-put-down backstop applies');
+});
+
+test('the range: a put-down up to 60 minutes early counts from the gate, an older one does not count', () => {
+  flag('a', 1);
+  transition('ca', at(-60));
+  assert.equal(ask('ca', 39), true, 'counts from bedtime - 5, so held until +40');
+  assert.equal(ask('ca', 40), false);
+  db.prepare('DELETE FROM bed_transitions').run();
+  transition('ca', at(-61));
+  assert.equal(ask('ca', 41), true);
+});
+
+test('only the child’s own enabled cameras, into_bed, not marked wrong', () => {
+  flag('a', 1);
+  transition('cb', at(0));
+  transition('none', at(0));
+  transition('ca', at(0), { type: 'out_of_bed' });
+  transition('ca', at(0), { verdict: 'wrong' });
+  transition('ca2', at(0));
+  db.prepare("UPDATE cameras SET disabled = 1 WHERE id = 'ca2'").run();
+  assert.equal(ask('ca', 46), true, 'none of these is a put-down');
+  db.prepare('UPDATE cameras SET disabled = 0').run();
+  assert.equal(ask('ca', 46), false, 'the second camera of the same child counts');
+  db.prepare("UPDATE bed_transitions SET verdict = 'correct' WHERE camera_id = 'ca2'").run();
+  assert.equal(ask('ca', 46), false);
+});
+
+test('a countdown that ran out stays out if the clock steps back', () => {
+  flag('a', 1);
+  transition('ca', at(0));
+  assert.equal(ask('ca', 45), false);
+  assert.equal(ask('ca', 20), false);
+});
+
+test('a restart does not start a fresh countdown', () => {
+  flag('a', 1);
+  transition('ca', at(0));
+  assert.equal(ask('ca', 20), true);
+  _reset();
+  assert.equal(ask('ca', 45), false);
+});
+
+test('each child counts from its own put-down', () => {
   flag('a', 1); flag('b', 1);
-  makeCamera(db, { id: 'ca2', childId: 'a' });
-  assert.equal(shouldHold({ id: 'ca' }, 1000), true);
-  assert.equal(shouldHold({ id: 'cb' }, 2000), true);
-  assert.equal(shouldHold({ id: 'ca2' }, 1000 + HOLD_CAP_MS), false);
-  assert.equal(shouldHold({ id: 'cb' }, 1000 + HOLD_CAP_MS), true);
+  transition('ca', at(0));
+  transition('cb', at(30));
+  assert.equal(ask('ca', 50), false);
+  assert.equal(ask('cb', 50), true);
 });
 
-test('#919 motion and sound attempts on the same camera share one child clock', () => {
+test('#919 asleep releases at once', () => {
   flag('a', 1);
-  assert.equal(shouldHold({ id: 'ca' }, 1000), true); // motion call site
-  assert.equal(shouldHold({ id: 'ca' }, 1000 + HOLD_CAP_MS - 1), true); // sound call site
-  assert.equal(shouldHold({ id: 'ca' }, 1000 + HOLD_CAP_MS), false); // sound cannot restart the cap
+  assert.equal(ask('ca', 5), true);
+  _state().set('ca', { asleep: true, window: childWindowKeyNow('a') });
+  assert.equal(ask('ca', 6), false);
 });
 
-test('#919 reads child assignment fresh without resetting a spent cap', () => {
+test('a persistent live onset releases the hold', () => {
+  flag('a', 1);
+  clock(at(30));
+  const send = (ms) => handleMinute({ cameraId: 'ca', bucketStart: new Date(ms).toISOString().slice(0, 19).replace('T', ' '), motionPeak: 1, soundPeak: 0 });
+  _setLiveNightProviderForTest((_id, _date, asOf) => ({ in_progress: true, analysis_camera_id: 'ca',
+    onset_at: new Date(at(20)).toISOString(), as_of: new Date(asOf).toISOString(),
+    window_start: new Date(childWindowKeyNow('a')).toISOString() }));
+  try {
+    assert.equal(shouldHold({ id: 'ca' }), true);
+    send(at(28));
+    assert.equal(shouldHold({ id: 'ca' }), true);
+    send(at(29));
+    assert.equal(shouldHold({ id: 'ca' }), false);
+    assert.equal(_state().get('ca').asleep, true);
+  } finally { stopWakeWatcher(); _setLiveNightProviderForTest(null); }
+});
+
+test('#919 outside the gate holds indefinitely without a countdown', () => {
+  window_('b', '09:00', '23:00');
+  flag('a', 1); flag('b', 1);
+  clock(Date.parse('2026-10-31T10:00:00Z'));
+  _state().set('cb', { asleep: true, window: childWindowKeyNow('b') });
+  assert.equal(shouldHold({ id: 'ca' }), true);
+  assert.equal(shouldHold({ id: 'ca' }, at(8 * 60)), true);
+  assert.equal(holdState().has('a'), false, 'no countdown outside the window');
+  assert.equal(shouldHold({ id: 'cb' }), false, 'asleep child may alert');
+  assert.equal(shouldHold({ id: 'none' }), false, 'unassigned camera may alert');
+  flag('a', 0);
+  assert.equal(shouldHold({ id: 'ca' }), false, 'flag off allows the same child');
+  flag('a', 1);
+  track('a', 0);
+  assert.equal(shouldHold({ id: 'ca' }), false, 'Track sleep off allows alerts');
+});
+
+test('#919 reads the camera’s child assignment fresh', () => {
   flag('a', 1);
   const stale = { id: 'none', child_id: 'a' };
-  assert.equal(shouldHold(stale, 1000), false);
-  db.prepare('UPDATE cameras SET child_id = ? WHERE id = ?').run('a', 'none');
-  try { assert.equal(shouldHold(stale, 1000), true); }
-  finally { db.prepare('UPDATE cameras SET child_id = NULL WHERE id = ?').run('none'); }
-  assert.equal(shouldHold({ id: 'ca' }, 1000 + HOLD_CAP_MS), false);
-  flag('a', 0);
-  assert.equal(shouldHold({ id: 'ca' }, 1000 + HOLD_CAP_MS + 500), false);
+  assert.equal(shouldHold(stale), false);
+  db.prepare("UPDATE cameras SET child_id = 'a' WHERE id = 'none'").run();
+  try { assert.equal(shouldHold(stale), true); }
+  finally { db.prepare("UPDATE cameras SET child_id = NULL WHERE id = 'none'").run(); }
+});
+
+// #602: a window opening 00:00-00:04 has its 5-minute lead on the previous calendar day. The countdown
+// must be measured from that night's start (tomorrow's date), not today's.
+test('#602 a 00:02 window holds from its lead before midnight on one night across midnight', () => {
+  window_('a', '00:02', '07:00');
   flag('a', 1);
-  assert.equal(shouldHold({ id: 'ca' }, 1000 + HOLD_CAP_MS + 750), false);
-  track('a', 0);
-  assert.equal(shouldHold({ id: 'ca' }, 1000 + HOLD_CAP_MS + 1000), false);
-  track('a', 1);
-  assert.equal(shouldHold({ id: 'ca' }, 1000 + HOLD_CAP_MS + 2000), false);
+  const start = Date.parse('2026-11-01T00:02:00Z');
+  transition('ca', start - 4 * MIN);
+  clock(start - 5 * MIN);
+  assert.equal(currentNightDate('a'), null);
+  assert.equal(childWindowKeyNow('a'), start);
+  assert.equal(shouldHold({ id: 'ca' }), true);
+  clock(start + 40 * MIN);
+  assert.equal(childWindowKeyNow('a'), start);
+  assert.equal(shouldHold({ id: 'ca' }), true);
+  clock(start + 41 * MIN);
+  assert.equal(shouldHold({ id: 'ca' }), false);
 });
 
-test('#919 asleep releases without resetting the clock, and a backwards step fails open', () => {
+test('#919 a new night has a new countdown', () => {
   flag('a', 1);
-  assert.equal(shouldHold({ id: 'ca' }, 1000), true);
-  _state().set('ca', { asleep: true, window: childWindowKeyNow('a') });
-  assert.equal(shouldHold({ id: 'ca' }, 2000), false);
-  _state().clear();
-  assert.equal(shouldHold({ id: 'ca' }, 500), false);
-  assert.equal(shouldHold({ id: 'ca' }, 2500), false);
+  transition('ca', at(0));
+  assert.equal(ask('ca', 60), false);
+  assert.equal(ask('ca', 24 * 60), true);
 });
 
-test('#919 outside the gate has no clock; lead margin and configured window share the first clock', () => {
-  mock.timers.enable({ apis: ['Date'], now: new Date('2026-10-31T18:00:00Z') });
-  try {
-    db.prepare('UPDATE children SET sleep_window_start = ?, sleep_window_end = ? WHERE id = ?').run('19:00', '07:00', 'a');
-    flag('a', 1);
-    assert.equal(shouldHold({ id: 'ca' }, 1000), true, 'outside-window alert is held');
-    assert.equal(holdState().has('a'), false, 'outside-window alert does not start the cap');
-    mock.timers.setTime(Date.parse('2026-10-31T18:57:00Z'));
-    assert.equal(currentNightDate('a'), null);
-    const key = childWindowKeyNow('a');
-    assert.equal(key, Date.parse('2026-10-31T19:00:00Z'));
-    assert.equal(shouldHold({ id: 'ca' }, 1000), true);
-    assert.equal(holdState().get('a').firstAt, 1000);
-    mock.timers.setTime(Date.parse('2026-10-31T19:02:00Z'));
-    assert.equal(childWindowKeyNow('a'), key);
-    assert.equal(shouldHold({ id: 'ca' }, 1000 + HOLD_CAP_MS), false);
-  } finally {
-    mock.timers.reset();
-    const [start, end] = windowAround();
-    db.prepare('UPDATE children SET sleep_window_start = ?, sleep_window_end = ? WHERE id = ?').run(start, end, 'a');
-  }
-});
-
-// #602: the same lead margin for a window that opens 00:00-00:04, where the lead falls on the previous calendar day.
-// Settings timezone is the default UTC here. 23:57 on 10-31 is 5 minutes before a 00:02 start on 11-01. The hold
-// path runs the real wake-watcher gate (isChildAsleep -> childWindowActiveNow) and the real key (childWindowKeyNow),
-// so it fails if either call loses tomorrow's night, and the cap check after midnight fails if the key changes at 00:02.
-test('#602 a 00:02 window holds from its 5-minute lead before midnight, on one key and one clock across midnight', () => {
-  mock.timers.enable({ apis: ['Date'], now: new Date('2026-10-31T23:56:59.999Z') });
-  try {
-    db.prepare('UPDATE children SET sleep_window_start = ?, sleep_window_end = ? WHERE id = ?').run('00:02', '07:00', 'a');
-    flag('a', 1);
-    assert.equal(shouldHold({ id: 'ca' }, 1000), true, 'one millisecond before the lead: held without a clock');
-    assert.equal(holdState().has('a'), false);
-    mock.timers.setTime(Date.parse('2026-10-31T23:57:00Z'));
-    assert.equal(shouldHold({ id: 'ca' }, 1000), true, 'at the lead edge the watcher gate is open: held');
-    assert.equal(holdState().get('a').firstAt, 1000, 'the lead edge starts the clock');
-    mock.timers.setTime(Date.parse('2026-11-01T00:03:00Z'));
-    assert.equal(childWindowKeyNow('a'), Date.parse('2026-11-01T00:02:00Z'));
-    assert.equal(shouldHold({ id: 'ca' }, 1000 + HOLD_CAP_MS), false, 'same night, same clock: the cap from 23:57 still applies after midnight');
-  } finally {
-    mock.timers.reset();
-    const [start, end] = windowAround();
-    db.prepare('UPDATE children SET sleep_window_start = ?, sleep_window_end = ? WHERE id = ?').run(start, end, 'a');
-  }
-});
-
-test('#919 a new watcher window gives a new night clock', () => {
-  mock.timers.enable({ apis: ['Date'], now: new Date('2026-10-31T19:00:00Z') });
-  try {
-    db.prepare('UPDATE children SET sleep_window_start = ?, sleep_window_end = ? WHERE id = ?').run('19:00', '07:00', 'a');
-    flag('a', 1);
-    assert.equal(shouldHold({ id: 'ca' }, 1000), true);
-    assert.equal(shouldHold({ id: 'ca' }, 1000 + HOLD_CAP_MS), false);
-    mock.timers.setTime(Date.parse('2026-11-01T19:00:00Z'));
-    assert.equal(shouldHold({ id: 'ca' }, 1000 + 24 * 3600_000), true);
-  } finally {
-    mock.timers.reset();
-    const [start, end] = windowAround();
-    db.prepare('UPDATE children SET sleep_window_start = ?, sleep_window_end = ? WHERE id = ?').run(start, end, 'a');
-  }
-});
-
-test('#922 a nearly continuous window holds the next night’s first alert after its old latch', () => {
-  mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-01T23:54:00Z') });
-  try {
-    db.prepare('UPDATE children SET sleep_window_start = ?, sleep_window_end = ? WHERE id = ?').run('00:02', '23:52', 'a');
-    flag('a', 1);
-    const oldKey = childWindowKeyNow('a');
-    _state().set('ca', { asleep: true, window: oldKey });
-    assert.equal(shouldHold({ id: 'ca' }, 1000), false);
-    mock.timers.setTime(Date.parse('2026-11-01T23:58:00Z'));
-    assert.notEqual(childWindowKeyNow('a'), oldKey);
-    assert.equal(shouldHold({ id: 'ca' }, 2000), true);
-    assert.equal(holdState().get('a').firstAt, 2000);
-    mock.timers.setTime(Date.parse('2026-11-02T00:02:00Z'));
-    assert.equal(shouldHold({ id: 'ca' }, 3000), true);
-    assert.equal(holdState().get('a').firstAt, 2000, 'the new night keeps one cap clock');
-  } finally {
-    mock.timers.reset();
-    const [start, end] = windowAround();
-    db.prepare('UPDATE children SET sleep_window_start = ?, sleep_window_end = ? WHERE id = ?').run(start, end, 'a');
-  }
+test('#922 a nearly continuous window holds the next night after its old latch', () => {
+  window_('a', '00:02', '23:52');
+  flag('a', 1);
+  clock(Date.parse('2026-11-01T23:54:00Z'));
+  const oldKey = childWindowKeyNow('a');
+  _state().set('ca', { asleep: true, window: oldKey });
+  assert.equal(shouldHold({ id: 'ca' }), false);
+  clock(Date.parse('2026-11-01T23:58:00Z'));
+  assert.notEqual(childWindowKeyNow('a'), oldKey);
+  assert.equal(shouldHold({ id: 'ca' }), true);
 });
 
 test('#919 an internal database failure allows the alert', () => {
