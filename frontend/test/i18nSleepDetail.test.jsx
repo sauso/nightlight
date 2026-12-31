@@ -189,11 +189,11 @@ const rect = (width = 720) => vi.spyOn(HTMLElement.prototype, 'getBoundingClient
 // What may stay unmarked in the parts of the page this PR owns. A FORMATTED VALUE holds no word: a clock time, a duration, a number, a
 // unit, the dash between two times (all phase 3, left exactly as they were), so a text made only of those is not a phrase. Names that
 // came from data, and the server's own words, are listed by hand.
-const VALUE = /\d+:\d\d\s?[ap]m|\d+h|\d+m|\d+s|\d+(?:\.\d+)?|bpm|\/min|°[CF]|\b[ap]m\b|(?<=\d)[ap]\b/gi;
+const VALUE = /\d+:\d\d\s?[ap]m(?: AEST)?|\d+h|\d+m|\d+s|\d+(?:\.\d+)?|bpm|\/min|°[CF]|\b[ap]m\b|(?<=\d)[ap]\b/gi;
 const valueOnly = (text) => text.replace(VALUE, '').replace(/[\s–—·%,.:/-]/g, '') === '';
 const DATA = ['Child B', 'Bed cam', 'Door cam', 'Large movement', 'Crying', 'door'];
 // "<time> · <camera> · <detail>": a row's meta line, data joined by the page's own separators.
-const META = /^(\d{1,2}:\d\d [ap]m)?( ?· (Bed cam|Door cam|Large movement))*$/;
+const META = /^(\d{1,2}:\d\d [ap]m AEST)?( ?· (Bed cam|Door cam|Large movement))*$/;
 const PARTS = ['h1', '.sleep-title', '.sleep-card-title', '.sleep-detail__summary', '.sleep-detail__tools', '.sleep-settings-view', '.sleep-tl', '.sleep-legend',
   '.sleep-climate', '.sleep-vitals__note', '.sleep-vitals__legend', '.sleep-events', '.sleep-insight', '.sleep-detail__est'];
 function findings(extra = []) {
@@ -238,7 +238,7 @@ describe('#1282 phase 2d-1: ★ every phrase of the sleep detail page comes from
     expect(screen.getByText('Bed cam', { selector: 'strong' })).toBeInTheDocument();
     // The titles the bar's markers carry (a hover title on each) and the walker over everything above.
     const titles = [...document.querySelectorAll('.sleep-tl [title]')].map((el) => el.getAttribute('title'));
-    expect(titles).toEqual(expect.arrayContaining([`${M}Got into bed · 7:25 pm`, `${M}Got out of bed · 6:20 am`, `${M}Movement outside the bed · 10:00 pm`, `${M}Out of bed · 1:00 am`]));
+    expect(titles).toEqual(expect.arrayContaining([`${M}Got into bed · 7:25 pm AEST`, `${M}Got out of bed · 6:20 am AEST`, `${M}Movement outside the bed · 10:00 pm AEST`, `${M}Out of bed · 1:00 am AEST`]));
     expect(findings()).toEqual([]);
   });
 
@@ -279,8 +279,8 @@ describe('#1282 phase 2d-1: ★ every phrase of the sleep detail page comes from
     expect(screen.getAllByTitle(`${M}Recorded automatically — this wake did not raise an alert`)).toHaveLength(2);
     expect(screen.getAllByText(`${M}Recorded at the start of this wake`)).toHaveLength(2);
     // A clip with a length has a phrase with it; a clip with none has the phrase without.
-    expect(screen.getByText(`${M}8:00 pm · 30s · no alert was sent`)).toBeInTheDocument();
-    expect(screen.getByText(`${M}11:00 pm · no alert was sent`)).toBeInTheDocument();
+    expect(screen.getByText(`${M}8:00 pm AEST · 30s · no alert was sent`)).toBeInTheDocument();
+    expect(screen.getByText(`${M}11:00 pm AEST · no alert was sent`)).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: `${M}Play the clip recorded at the start of this wake` })).toHaveLength(2);
     expect(screen.getByRole('button', { name: `${M}Play clip from Bed cam` })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: `${M}Play clip from camera` })).toBeInTheDocument();
@@ -299,11 +299,11 @@ describe('#1282 phase 2d-1: ★ every phrase of the sleep detail page comes from
     expect(tag.textContent).toBe(`${M}Out${M} of bed`);
     expect(screen.getByRole('img', { name: `${M}Movement outside the bed` })).toHaveAttribute('title', `${M}Movement outside the bed`);
     for (const head of container.querySelectorAll('[role="tabpanel"]:not([hidden]) .sleep-wakes__head[aria-expanded="false"]')) await user.click(head);
-    expect(screen.getByRole('button', { name: `${M}Show the frame from 1:00 am (got out of bed)` })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: `${M}Show the frame from 1:04 am (got into bed)` })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: `${M}Show the frame from 1:00 am AEST (got out of bed)` })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: `${M}Show the frame from 1:04 am AEST (got into bed)` })).toBeInTheDocument();
     expect(screen.getByText(`${M}Got out of bed`, { selector: '.sleep-wakes__alert-label' })).toBeInTheDocument();
     expect(screen.getByText(`${M}Got into bed`, { selector: '.sleep-wakes__alert-label' })).toBeInTheDocument();
-    expect(screen.getByText(`${M}1:00 am · the frame the camera saved when it decided this`)).toBeInTheDocument();
+    expect(screen.getByText(`${M}1:00 am AEST · the frame the camera saved when it decided this`)).toBeInTheDocument();
     expect(findings()).toEqual([]);
   });
 
@@ -327,16 +327,16 @@ describe('#1282 phase 2d-1: ★ every phrase of the sleep detail page comes from
     const { user, container } = await page({ night: RICH });
     for (const head of container.querySelectorAll('.sleep-wakes__head[aria-expanded="false"]')) await user.click(head);
     await user.click(screen.getAllByRole('button', { name: `${M}Play the clip recorded at the start of this wake` })[0]);
-    expect(await screen.findByText(`${M}Wake-up · 8:00 pm`)).toBeInTheDocument();
+    expect(await screen.findByText(`${M}Wake-up · 8:00 pm AEST`)).toBeInTheDocument();
     await user.keyboard('{Escape}');
     await user.click(screen.getByRole('tab', { name: new RegExp(`^${M}Room activity`) }));
     for (const head of container.querySelectorAll('[role="tabpanel"]:not([hidden]) .sleep-wakes__head[aria-expanded="false"]')) await user.click(head);
-    await user.click(screen.getByRole('button', { name: `${M}Show the frame from 1:00 am (got out of bed)` }));
+    await user.click(screen.getByRole('button', { name: `${M}Show the frame from 1:00 am AEST (got out of bed)` }));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText(`${M}Bed transition · 1:00 am`)).toBeInTheDocument();
+    expect(within(dialog).getByText(`${M}Bed transition · 1:00 am AEST`)).toBeInTheDocument();
     expect(within(dialog).getByText(`${M}Got out of bed · the frame the camera saved when it decided this`)).toBeInTheDocument();
     await user.keyboard('{Escape}');
-    await user.click(screen.getByRole('button', { name: `${M}Show the frame from 1:04 am (got into bed)` }));
+    await user.click(screen.getByRole('button', { name: `${M}Show the frame from 1:04 am AEST (got into bed)` }));
     expect(within(await screen.findByRole('dialog')).getByText(`${M}Got into bed · the frame the camera saved when it decided this`)).toBeInTheDocument();
   });
 
@@ -345,21 +345,21 @@ describe('#1282 phase 2d-1: ★ every phrase of the sleep detail page comes from
     const first = await page({ night: live });
     expect(document.querySelector('.sleep-live-badge')).toHaveTextContent(`${M}so far`);
     expect(screen.getByText(`${M}Asleep`, { selector: '.sleep-stat__label' })).toBeInTheDocument();
-    expect(document.querySelector('.sleep-detail__summary')).toHaveTextContent(`${M}7:30 pm – awake since 12:00 am`);
-    expect(document.querySelector('.sleep-tl__ends')).toHaveTextContent(`${M}Now, 1:00 am`);
+    expect(document.querySelector('.sleep-detail__summary')).toHaveTextContent(`${M}7:30 pm AEST – awake since 12:00 am AEST`);
+    expect(document.querySelector('.sleep-tl__ends')).toHaveTextContent(`${M}Now, 1:00 am AEST`);
     expect(findings()).toEqual([]);
     first.unmount();
     await page({ night: { ...live, wake_at: null, in_bed_at: null } });
-    expect(document.querySelector('.sleep-detail__summary')).toHaveTextContent(`${M}7:30 pm, ongoing`);
+    expect(document.querySelector('.sleep-detail__summary')).toHaveTextContent(`${M}7:30 pm AEST, ongoing`);
     expect(findings()).toEqual([]);
   });
 
   test('a finished night with no wake time: "from ..., still asleep at ..."; and a plain range holds no words', async () => {
     const first = await page({ night: { ...BASE, wake_count: 0, wake_at: null } });
-    expect(document.querySelector('.sleep-detail__summary')).toHaveTextContent(`${M}from 7:30 pm · still asleep at 7:00 am`);
+    expect(document.querySelector('.sleep-detail__summary')).toHaveTextContent(`${M}from 7:30 pm AEST · still asleep at 7:00 am AEST`);
     first.unmount();
     await page({ night: { ...BASE, wake_count: 0 } });
-    expect(document.querySelector('.sleep-detail__summary')).toHaveTextContent('7:30 pm – 6:15 am');
+    expect(document.querySelector('.sleep-detail__summary')).toHaveTextContent('7:30 pm AEST – 6:15 am AEST');
     expect(findings()).toEqual([]);
   });
 
@@ -412,9 +412,9 @@ describe('#1282 phase 2d-1: ★ every phrase of the sleep detail page comes from
 
   test('the receipt after a save: on an ok night (inside the night card) and on another status (above it), every wording', async () => {
     const cases = [
-      [{ true_in_bed_at: at(9, 15), true_onset_at: at(9, 30), true_wake_at: at(20, 15) }, `${M}You said ${M}in bed 7:15 pm, ${M}asleep 7:30 pm, ${M}up at 6:15 am. Tap to change it.`],
-      [{ true_wake_at: at(20, 15) }, `${M}You said ${M}up at 6:15 am. Tap to change it.`],
-      [{ true_onset_at: at(9, 30) }, `${M}You said ${M}asleep 7:30 pm. Tap to change it.`],
+      [{ true_in_bed_at: at(9, 15), true_onset_at: at(9, 30), true_wake_at: at(20, 15) }, `${M}You said ${M}in bed 7:15 pm AEST, ${M}asleep 7:30 pm AEST, ${M}up at 6:15 am AEST. Tap to change it.`],
+      [{ true_wake_at: at(20, 15) }, `${M}You said ${M}up at 6:15 am AEST. Tap to change it.`],
+      [{ true_onset_at: at(9, 30) }, `${M}You said ${M}asleep 7:30 pm AEST. Tap to change it.`],
       [{ nobody_in_bed: 1 }, `${M}You said no one was in the bed. Tap to change it.`],
     ];
     for (const status of ['ok', 'empty']) {

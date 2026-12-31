@@ -14,6 +14,7 @@
 //   2026-08-31 02:00:00 UTC  =  7:00 pm on 30 Aug in Los Angeles  =  2:00 pm on 31 Aug in Auckland.
 import { describe, test, expect, vi, afterEach } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
+import { Routes, Route } from 'react-router-dom';
 import { renderAsAdmin } from './helpers/render.jsx';
 import { nameStartsWithPrinted } from './helpers/accessibleName.js';
 import AlertList from '../src/components/AlertList.jsx';
@@ -25,6 +26,9 @@ import ClipDatePicker from '../src/components/ClipDatePicker.jsx';
 import RecordingsCard from '../src/components/RecordingsCard.jsx';
 import TimelapseCard from '../src/components/TimelapseCard.jsx';
 import LiveMonitor from '../src/components/LiveMonitor.jsx';
+import SleepScoreCard from '../src/components/SleepScoreCard.jsx';
+import SleepDetail from '../src/pages/SleepDetail.jsx';
+import ChildDetail from '../src/pages/ChildDetail.jsx';
 import { api } from '../src/lib/api.js';
 import * as nativeBridge from '../src/lib/nativeBridge.js';
 
@@ -322,5 +326,62 @@ describe('CameraTile — the snooze end time', () => {
     const title = screen.getByTitle(/Alerts muted until/).getAttribute('title');
     expect(title).toBe(`Alerts muted until ${expected(DEVICE, false)}`);
     expect(title).not.toMatch(/GMT|NZST|NZDT/);
+  });
+});
+
+// #1384: the sleep screens were in home time but said nothing about it on a phone in another zone, beside a review screen and
+// an alert list that did.
+describe('the sleep screens', () => {
+  const night = {
+    night_date: '2026-08-30', status: 'ok', in_progress: false, onset_at: X, wake_at: '2026-08-31 13:15:00',
+    window_start: '2026-08-31 01:30:00', window_end: '2026-08-31 14:00:00', asleep_minutes: 675, coverage_minutes: 750,
+    wake_count: 0, longest_stretch_minutes: 675, segments: [], wakes: [], visits: [], alerts: [], wakeClips: [],
+  };
+  const PENDING = { night_date: night.night_date, state: 'ask', onset_at: X, wake_at: night.wake_at };
+  const serve = () => vi.spyOn(api, 'get').mockImplementation((path) => Promise.resolve(
+    path.includes('/sleep/live') ? { scope: 'last', night } : path.includes('/sleep?nights=') ? { nights: [] }
+      : path.includes('/review/pending') ? PENDING
+        : path.includes('/sleep/2') ? night : path.includes('/insights') ? null : []));
+  const detail = (timezone) => {
+    serve();
+    return renderAsAdmin(<Routes><Route path="/children/:id/sleep" element={<SleepDetail />} /></Routes>,
+      { kids: [{ id: 'k1', name: 'Child A' }], settings: { timezone }, route: '/children/k1/sleep?date=2026-08-30' });
+  };
+
+  test('★ the night page labels its times when the device is elsewhere', async () => {
+    detail(LA);
+    expect(await screen.findByText('7:00 pm GMT-7 – 6:15 am GMT-7')).toBeInTheDocument();
+  });
+
+  test('★ and adds nothing when the device is at home', async () => {
+    detail(DEVICE);
+    expect(await screen.findByText('2:00 pm – 1:15 am')).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/GMT|NZST|NZDT/);
+  });
+
+  test('★ the "why this score" list labels its times too', async () => {
+    const score = { version: 2, score: 80, band: 'good', components: [], early_estimate: false, provisional: true };
+    const { user } = renderAsAdmin(<SleepScoreCard night={{ ...night, score }} />, { settings: { timezone: LA } });
+    await user.click(screen.getByRole('button', { name: /why this score/i }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.textContent).toContain('7:00 pm GMT-7');
+    expect(dialog.textContent).toContain('6:15 am GMT-7');
+    expect(dialog.textContent).toContain('10:00 am GMT-7'); // when a provisional score is final
+  });
+
+  test('★ and so do the times inside the night summary', () => {
+    const summary = { headline: { key: 'typical' }, seed: 0, observations: [{ key: 'sleep_span', params: { onset_at: X, wake_at: night.wake_at } }] };
+    const first = renderAsAdmin(<SleepScoreCard night={{ ...night, summary }} />, { settings: { timezone: LA } });
+    expect(document.querySelector('.sleep-night-card__blurb')).toHaveTextContent(/7:00 pm GMT-7.*6:15 am GMT-7/);
+    first.unmount();
+    renderAsAdmin(<SleepScoreCard night={{ ...night, summary }} />, { settings: { timezone: DEVICE } });
+    expect(document.querySelector('.sleep-night-card__blurb').textContent).not.toMatch(/GMT|NZST|NZDT/);
+  });
+
+  test('★ the child page\'s morning question names the zone', async () => {
+    serve();
+    renderAsAdmin(<Routes><Route path="/children/:id" element={<ChildDetail />} /></Routes>,
+      { kids: [{ id: 'k1', name: 'Child A' }], settings: { timezone: LA }, route: '/children/k1' });
+    expect(await screen.findByText('Up at 6:15 am GMT-7. Is that right?')).toBeInTheDocument();
   });
 });

@@ -4,7 +4,7 @@ import Modal from './Modal.jsx';
 import ScoreRing from './ScoreRing.jsx';
 import { SettingsContext } from '../lib/SettingsContext.jsx';
 import { nightBlurbText } from '../lib/nightSummaryPhrases.js';
-import { formatInZone, TIME } from '../lib/homeTime.js';
+import { formatInZone, zonesDiffer, TIME } from '../lib/homeTime.js';
 import { showsInBed } from '../lib/inBed.js';
 import {
   sheetScoreOf, scoreQualifier, scoreLabel, componentName, componentDetail, droppedTerms, unavailableText, noScoreText,
@@ -31,9 +31,10 @@ const utcDate = (s) => {
   const d = new Date(`${s.replace(' ', 'T')}Z`);
   return Number.isNaN(d.getTime()) ? null : d;
 };
+// Home time, with the zone named on a device that is in another one (#1384), as everywhere else a time is shown.
 const time = (s, zone, display) => {
   const d = utcDate(s);
-  return d ? formatInZone(d, zone, TIME, false, display) : null;
+  return d ? formatInZone(d, zone, TIME, zonesDiffer(zone), display) : null;
 };
 const temp = (v, unit) => measured(v) ? `${Math.round(unit === 'F' ? v * 9 / 5 + 32 : v)}°${unit === 'F' ? 'F' : 'C'}` : null;
 
@@ -143,8 +144,12 @@ function nightNumbers(night, score, zone, unit, t, display) {
   if (night.analysis_camera_name) lines.push(t('sleepScoreCard.numbers.measuredFrom', { camera: night.analysis_camera_name ?? '' }));
   const start = utcDate(night.window_start);
   const end = utcDate(night.window_end);
-  if (measured(night.coverage_minutes) && start && end && end > start)
-    lines.push(t('sleepScoreCard.numbers.coverage', { percent: Math.round(night.coverage_minutes / Math.max(1, Math.round((end - start) / 60000)) * 100) }));
+  if (measured(night.coverage_minutes) && start && end && end > start) {
+    const windowMin = Math.max(1, Math.round((end - start) / 60000));
+    const percent = Math.round(night.coverage_minutes / windowMin * 100);
+    // #1384: 719 of 720 rounds to 100, which says nothing was missed. Same cap as the detail page's own Coverage line.
+    lines.push(t('sleepScoreCard.numbers.coverage', { percent: night.coverage_minutes < windowMin ? Math.min(99, percent) : percent }));
+  }
   return lines;
 }
 
@@ -159,7 +164,7 @@ export default function SleepScoreCard({ night, reviewAction = null }) {
   const hasScore = Boolean(raw) && typeof raw === 'object';
   const score = sheetScoreOf(night);
   // The heading already shows the time asleep, so the blurb says how it compares without restating it.
-  const blurb = nightBlurbText(night.summary, { zone: settings?.timezone, tempUnit: settings?.temp_unit, durationShown: measured(night.asleep_minutes), t, display });
+  const blurb = nightBlurbText(night.summary, { zone: settings?.timezone, zoneLabel: zonesDiffer(settings?.timezone), tempUnit: settings?.temp_unit, durationShown: measured(night.asleep_minutes), t, display });
   if (!hasScore && !blurb && night.status !== 'ok') return null;
   const fromSaved = night.score_source === 'stored';
   const why = hasScore && !score ? noScoreText(night.in_progress ? 'in_progress' : raw.reason, t) : '';
@@ -200,7 +205,7 @@ function ScoreBreakdown({ night, score, fromSaved, zone, unit, onClose }) {
   const capped = cappedText(score, t);
   const lowConfidence = lowConfidenceText(score, t);
   const end = utcDate(night.window_end);
-  const finalAt = end ? formatInZone(new Date(end.getTime() + PROVISIONAL_CHECK_HOURS * 60 * 60 * 1000), zone, TIME, false, display) : null;
+  const finalAt = end ? formatInZone(new Date(end.getTime() + PROVISIONAL_CHECK_HOURS * 60 * 60 * 1000), zone, TIME, zonesDiffer(zone), display) : null;
   const numbers = nightNumbers(night, score, zone, unit, t, display);
   return (
     <Modal title={t('sleepScoreCard.why')} onClose={onClose} wide>

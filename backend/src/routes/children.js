@@ -13,7 +13,7 @@ import {
   parseScoringContext, scoringContextChoice, computeNightForDisplay, displayContextFor, currentScoringContext,
 } from '../lib/sleepAnalysis.js';
 import { attachScore } from '../lib/sleepScoreAttach.js';
-import { buildSleepReport, parseReportQuery } from '../lib/sleepReport.js';
+import { buildSleepReport, parseReportQuery, isRealDate } from '../lib/sleepReport.js';
 import { withNightVitals } from '../lib/nightVitals.js';
 import { startMotionDetector } from '../lib/motionDetector.js';
 import { reconcileClipRing } from '../lib/clipCapture.js';
@@ -29,7 +29,6 @@ const router = Router();
 router.use(requireAuth);
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
-const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 // The UTC shape every timestamp in this database uses. Only used to sanity-check the values the
 // client echoes back as "what you showed me"; times a person TYPES arrive as wall-clock 'HH:MM'.
 const UTC_TIMESTAMP = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
@@ -416,7 +415,9 @@ router.get('/:id/sleep', (req, res) => {
 router.get('/:id/sleep/:date', (req, res) => {
   const child = db.prepare('SELECT id, birthday FROM children WHERE id = ?').get(req.params.id);
   if (!child) return sendError(res, 404, 'child.not_found');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(req.params.date)) return sendError(res, 400, 'sleep.date_format');
+  // isRealDate, not the shape alone, here and on both review routes (#1382): '2026-02-31' looks like a date and
+  // Date.UTC rolls it into March, so a night was worked out, and a review stored, under a day that does not exist.
+  if (!isRealDate(req.params.date)) return sendError(res, 400, 'sleep.date_format');
   // The SAVED row, computed once the morning after and never revisited. This is what the child's
   // "last night" card shows, and it is the only thing a recompute can actually change — so it is the
   // only honest "before" to compare against.
@@ -518,7 +519,10 @@ router.get('/:id/sleep/:date', (req, res) => {
     // whose saved row is missing or unscored is still recompute-eligible: comparing the saved row against an
     // overlaid preview would show the parent's times as what Save would store.
     const raw = contextChoice !== undefined && req.query.raw === '1';
-    let overlaid = raw ? night : applyCorrection(req.params.id, night);
+    // #1378: "Show with today's settings" (a finished night whose saved settings differ). The parent's times stay, but
+    // they are measured on THIS compute, and the saved correction's figures are never served under that heading.
+    const todaysView = night.scoring_view?.applied === 'current';
+    let overlaid = raw ? night : applyCorrection(req.params.id, night, { remeasure: todaysView });
     // #355: after samples expire or a later compute stops scoring the night,
     // a valid stored correction snapshot still has the five measured figures;
     // serve that saved night without inventing a timeline from the parent's
@@ -528,10 +532,11 @@ router.get('/:id/sleep/:date', (req, res) => {
     // (asScoredFromEmpty) is still not a scored detector night with a minute
     // basis, and without this it showed the promoted figures beside a card
     // reading the snapshot's.
-    const savedCorrection = !raw && includeTimeline && night.in_progress !== true
+    const savedCorrection = !raw && !todaysView && includeTimeline && night.in_progress !== true
       && (night.status !== 'ok' || !night.span_basis)
       ? storedCorrectedNightWithSnapshot(req.params.id, req.params.date) : null;
-    if (savedCorrection) overlaid = savedCorrection;
+    // The saved row has no `scoring_view`; without it the page loses its settings line and the switch (#1378).
+    if (savedCorrection) overlaid = night.scoring_view ? { ...savedCorrection, scoring_view: night.scoring_view } : savedCorrection;
     // The score, AFTER the correction (or without it for `raw`), from the context this night was really computed
     // with: see the list above the route. attachScore's own saved-row fallback
     // runs on no_data; #355's correction fallback above also handles a later
@@ -674,7 +679,7 @@ router.get('/:id/review/pending', (req, res) => {
 router.get('/:id/review/:date', (req, res) => {
   const child = db.prepare('SELECT id FROM children WHERE id = ?').get(req.params.id);
   if (!child) return sendError(res, 404, 'child.not_found');
-  if (!DATE_ONLY.test(req.params.date)) return sendError(res, 400, 'sleep.date_format');
+  if (!isRealDate(req.params.date)) return sendError(res, 400, 'sleep.date_format');
   const review = getNightReview(req.params.id, req.params.date);
   // `wake_range` (additive, lib/wakeRange.js) for the review screen's "Up between X and Y" question, and ONLY
   // here: the hold-out check of 2026-10-27 showed the range on 3 of 9 RIGHT nights (33%, above the 25% bar
@@ -697,7 +702,7 @@ router.get('/:id/review/:date', (req, res) => {
 router.put('/:id/review/:date', (req, res) => {
   const child = db.prepare('SELECT id FROM children WHERE id = ?').get(req.params.id);
   if (!child) return sendError(res, 404, 'child.not_found');
-  if (!DATE_ONLY.test(req.params.date)) return sendError(res, 400, 'sleep.date_format');
+  if (!isRealDate(req.params.date)) return sendError(res, 400, 'sleep.date_format');
 
   const body = req.body || {};
   // `reasons` is additive: an older open tab never sends it, and `undefined` means "unchanged", exactly

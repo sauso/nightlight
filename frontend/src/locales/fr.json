@@ -2297,6 +2297,7 @@
   "sleepDetail.timeline.now": "Maintenant, {time}",
   "sleepDetail.timeline.outOfBedAt": "Sortie du lit · {time}",
   "sleepDetail.timeline.title": "Chronologie",
+  "sleepDetail.timeline.unavailable": "Il n’y a ni chronologie ni liste des réveils pour cette nuit, seulement ses heures et ses totaux.",
   "sleepDetail.timeline.visitMovementAt": "Mouvement hors du lit · {time}",
   "sleepDetail.timeline.visitOutAt": "Hors du lit · {time}",
   "sleepDetail.title": "Sommeil",
