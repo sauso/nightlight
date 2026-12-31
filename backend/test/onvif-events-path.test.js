@@ -114,3 +114,148 @@ test('#1372 a camera that is off is asked again until it answers, and then subsc
   await until(() => seen.subscribed.length > 0, 'a subscription');
   assert.deepEqual(seen.subscribed, ['/onvif/Events']);
 });
+
+// #1399: the library's event loop can end for good. A camera with a working subscription, whose behaviour a test changes
+// while the client is on it. `mode`: 'ok' answers everything (a pull after 20 ms, with nothing to report unless `motion`);
+// 'fault' and 'refuse' fault every request, the second for its login; 'hold' answers all but the pulls, which it keeps
+// until `release()`; 'off' closes every connection. `creates` = subscriptions asked for, `pulledBy` = which subscription each pull was for.
+const stamps = '<wsnt:CurrentTime xmlns:wsnt="z">2026-01-01T00:00:00Z</wsnt:CurrentTime><wsnt:TerminationTime xmlns:wsnt="z">2026-01-01T00:02:00Z</wsnt:TerminationTime>';
+const pulledMotion = '<wsnt:NotificationMessage xmlns:wsnt="z"><wsnt:Topic Dialect="d">tns1:VideoSource/MotionAlarm</wsnt:Topic><wsnt:Message><tt:Message xmlns:tt="y"><tt:Data><tt:SimpleItem Name="State" Value="true"/></tt:Data></tt:Message></wsnt:Message></wsnt:NotificationMessage>';
+async function liveCamera({ mode = 'ok' } = {}) {
+  const cam = { mode, motion: false, creates: 0, pulledBy: [] };
+  const held = [];
+  const server = createServer((req, res) => {
+    let body = '';
+    req.on('data', (c) => { body += c; });
+    req.on('end', () => {
+      if (cam.mode === 'off') return req.socket.destroy();
+      res.setHeader('content-type', 'application/soap+xml');
+      if (body.includes('<CreatePullPointSubscription')) cam.creates += 1;
+      if (cam.mode === 'fault') return res.end(fault);
+      if (cam.mode === 'refuse') return res.end(refused('Sender not Authorized'));
+      if (body.includes('<GetEventProperties')) return res.end(topics);
+      if (body.includes('<CreatePullPointSubscription')) {
+        return res.end(subscription.replace('http://127.0.0.1:1/sub', `http://127.0.0.1:${server.address().port}/sub${cam.creates}`));
+      }
+      if (body.includes('<Renew')) return res.end(envelope(`<wsnt:RenewResponse xmlns:wsnt="z">${stamps}</wsnt:RenewResponse>`));
+      if (!body.includes('<PullMessages')) return res.end(fault);
+      cam.pulledBy.push(req.url);
+      const answer = () => res.end(envelope(`<tev:PullMessagesResponse xmlns:tev="x">${stamps}${cam.motion ? pulledMotion : ''}</tev:PullMessagesResponse>`));
+      if (cam.mode === 'hold') held.push(answer);
+      else setTimeout(answer, 20);
+    });
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  cameras.push(server);
+  cam.port = server.address().port;
+  cam.release = () => { for (const answer of held.splice(0)) answer(); };
+  return cam;
+}
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+
+test('#1399 motion comes back after the camera refused to renew its subscription, which ends the library loop', async () => {
+  const cam = await liveCamera();
+  const errors = [];
+  let motions = 0;
+  subscribe(cam.port, { silenceMs: 150, maxSilenceMs: 300, onError: (e) => errors.push(e.message), onMotion: () => { motions += 1; } });
+  await until(() => cam.pulledBy.length > 1, 'a working subscription');
+  for (const outage of [1, 2]) {
+    const before = cam.creates;
+    cam.mode = 'fault';
+    await until(() => cam.creates >= before + 3, 'several tries');
+    assert.equal(errors.length, outage, 'one warning per outage, however many tries');
+    cam.mode = 'ok';
+    const pulls = cam.pulledBy.length;
+    await until(() => cam.pulledBy.length > pulls + 1, 'a new subscription');
+  }
+  cam.motion = true;
+  await until(() => motions > 0, 'motion from the new subscription');
+});
+
+test('#1399 a pull the camera never answers is given up on, and the old client does not come back when it is answered late', async () => {
+  const cam = await liveCamera({ mode: 'hold' });
+  subscribe(cam.port, { silenceMs: 150, maxSilenceMs: 150 });
+  await until(() => cam.pulledBy.length >= 2, 'a pull on a second subscription');
+  assert.equal(new Set(cam.pulledBy).size, 2);
+  cam.mode = 'ok';
+  await until(() => cam.creates >= 3, 'one that is answered');
+  cam.release();
+  await pause(300);
+  const live = new Set(cam.pulledBy.slice(-5));
+  assert.equal(live.size, 1, `one subscription is being pulled, not ${[...live]}`);
+});
+
+test('#1399 a quiet camera that answers its pulls keeps its one subscription', async () => {
+  const cam = await liveCamera();
+  const errors = [];
+  subscribe(cam.port, { silenceMs: 500, maxSilenceMs: 500, onError: (e) => errors.push(e.message) });
+  await until(() => cam.pulledBy.length > 0, 'a subscription');
+  await pause(1500); // three times the limit
+  assert.equal(cam.creates, 1);
+  assert.deepEqual(errors, []);
+});
+
+test('#1399 a refused login waits the longest time at once: cameras lock out after a few', async () => {
+  const cam = await liveCamera({ mode: 'refuse' });
+  subscribe(cam.port, { silenceMs: 50, maxSilenceMs: 60_000 });
+  await until(() => cam.creates > 0, 'the refusal');
+  await pause(700);
+  assert.equal(cam.creates, 1);
+});
+
+test('#1399 a camera that refuses the OLD client (it rebooted, its clock changed) is not made to wait the longest time', async () => {
+  const cam = await liveCamera();
+  subscribe(cam.port, { silenceMs: 200, maxSilenceMs: 60_000 });
+  await until(() => cam.pulledBy.length > 1, 'a working subscription');
+  cam.mode = 'refuse';
+  await until(() => cam.creates > 1, 'the refusal');
+  cam.mode = 'ok';
+  await until(() => cam.creates > 2, 'a new subscription');
+});
+
+test('#1399 the wait doubles while nothing succeeds, up to the limit', async () => {
+  const doubling = await liveCamera({ mode: 'fault' });
+  const limited = await liveCamera({ mode: 'fault' });
+  subscribe(doubling.port, { silenceMs: 100, maxSilenceMs: 60_000 });
+  subscribe(limited.port, { silenceMs: 50, maxSilenceMs: 100 });
+  await until(() => doubling.creates > 0, 'the first try');
+  await pause(1500);
+  // Each try asks twice: once whether the camera answers at all, once for real. Tries at 0, 100, 300, 700, 1500 ms.
+  assert.ok(doubling.creates <= 10, `${doubling.creates} requests in 1.5 s: the wait does not grow`);
+  // At most 100 ms apart: 12 tries take about a second. Growing without a limit they would take over a minute.
+  await until(() => limited.creates >= 24, 'tries at the limit');
+});
+
+test('#1399 a success puts the wait back to the short one', async () => {
+  const cam = await liveCamera({ mode: 'refuse' });
+  subscribe(cam.port, { silenceMs: 100, maxSilenceMs: 3000 });
+  await until(() => cam.creates > 0, 'the refusal'); // the wait is now 3 s
+  cam.mode = 'ok';
+  await until(() => cam.pulledBy.length > 1, 'a working subscription');
+  const before = cam.creates;
+  cam.mode = 'hold';
+  const since = Date.now();
+  await until(() => cam.creates > before, 'a new subscription');
+  assert.ok(Date.now() - since < 2500, `took ${Date.now() - since} ms`);
+});
+
+test('#1399 stop() ends the retries', async () => {
+  const cam = await liveCamera({ mode: 'fault' });
+  const s = subscribe(cam.port, { silenceMs: 100, maxSilenceMs: 100 });
+  await until(() => cam.creates >= 4, 'two tries');
+  s.stop();
+  await pause(50); // a request already on its way
+  const before = cam.creates;
+  await pause(500);
+  assert.equal(cam.creates, before);
+});
+
+test('#1399 a wrong password is reported even when the camera was off first', async () => {
+  const cam = await liveCamera({ mode: 'off' });
+  const errors = [];
+  subscribe(cam.port, { retryMs: 50, silenceMs: 60_000, maxSilenceMs: 60_000, onError: (e) => errors.push(e.message) });
+  await until(() => errors.length > 0, 'the first failure');
+  cam.mode = 'refuse';
+  await until(() => errors.length > 1, 'the refusal');
+  assert.match(errors[1], /not Authorized/);
+});

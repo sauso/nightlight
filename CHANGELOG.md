@@ -40,6 +40,8 @@ features, patch bumps for fixes. History before 0.1.0 exists only as git history
 - For developers: the night's `wake_at_sensor` field no longer appears beside a corrected wake time, or disappears without one, when the night is worked out again (#1381).
 - The longest stretch can no longer be longer than the time asleep on a corrected night that is in progress again, and a date that does not exist (31 February) is refused instead of being read as a day in the next month (#1382).
 - **Why this score** no longer shows "Coverage 100%" for a night with missed minutes, and times on the child's page and the sleep night page name the home timezone when your device is in another one (#1384).
+- ONVIF motion alerts come back by themselves after a camera restarts or drops off the network. Before, some failures stopped them until the server was restarted or the camera was saved again. They can take a few minutes to return, up to about 10 after a long outage (#1399).
+- A camera you switch off, delete or edit while the server's 5-minute check is running is no longer started again, or started with its old address (#1400).
 
 ### Security
 - Updated the bundled `glob` package (through `rimraf` 6.1.7) to clear two Dependabot alerts. The app does not use the affected search options.

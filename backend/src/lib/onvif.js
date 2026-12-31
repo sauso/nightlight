@@ -30,6 +30,13 @@ const EVENTS_PATH_FALLBACKS = ['/onvif/events_service', DEVICE_PATH];
 // How long to leave a camera that did not answer before asking for its event path again (#1372). Chosen, not measured:
 // a camera reboot takes about a minute.
 const EVENTS_RETRY_MS = 60_000;
+// How long a subscription may go without one successful pull before it is thrown away and made again (#1399). A pull asks
+// the camera to answer within 60 s even when nothing moved and the library gives up on it at 80 s, so 3 minutes is two
+// missed pulls and more. The wait doubles up to the longer figure while nothing succeeds. Both are chosen, not measured:
+// the short one is how long motion alerts may stay out after a short outage, the long one keeps a wrong password from
+// locking the camera's account (cameras that lock do it after a handful of refusals; one attempt makes up to three).
+const EVENTS_SILENCE_MS = 3 * 60_000;
+const EVENTS_SILENCE_MAX_MS = 10 * 60_000;
 // Camera auto-stops a continuous move after this long even if the Stop command is lost
 // (dropped release, network blip) - the runaway-pan failsafe. Kept deliberately short: on a
 // camera that honours this timeout, a completely-lost Stop caps the overrun here instead of
@@ -477,9 +484,22 @@ export function extractMotion(message) {
   return { topic, state: null };
 }
 
+// Look at every answer `cam` gets to `method`, before the caller of that method does. The library runs its event loop by
+// itself and only reports motion and errors, so this is the one way to see that a quiet camera is still answering.
+function tapAnswers(cam, method, seen) {
+  const original = cam[method];
+  cam[method] = function tapped(...args) {
+    const callback = args.pop();
+    return original.call(this, ...args, function answered(...answer) {
+      seen(...answer);
+      callback.apply(this, answer);
+    });
+  };
+}
+
 // Subscribe to a camera's ONVIF motion events via a pull-point subscription. Returns a handle with
 // stop(). onMotion is called on a motion edge (true or indeterminate; a `false`/clear is dropped),
-// onLog per parsed motion message, onError on subscription/pull errors. All onvif-lib specifics
+// onLog per parsed motion message, onError on the first subscription/pull error of an outage. All onvif-lib specifics
 // (auth-clock seeding, finding the events path, the auto-managed pull loop) live here; callers deal
 // only in these callbacks. The high-level emitter starts pulling on the first 'event' listener and
 // stops (unsubscribing) when the last one is removed.
@@ -487,25 +507,84 @@ export function extractMotion(message) {
 // A camera that does not answer at all (off, or still booting after a power cut) is asked again every `retryMs`,
 // because which path it uses cannot be known until it answers (#1372). One that answers but names no motion topic is
 // subscribed on the usual path, as before: some cameras fault on the question and still send events.
-export function subscribeMotionEvents({ host, port, username, password, onMotion, onLog, onError, retryMs = EVENTS_RETRY_MS }) {
-  const cam = makeControlCam({ host, port, username, password });
+//
+// THE WATCHDOG (#1399). The library's event loop ends for good when asking for a new subscription fails with anything but
+// four socket errors: a SOAP fault, a "Network timeout" or EHOSTUNREACH stopped motion alerts until the server was
+// restarted. There are other silent ends (a reply with a field missing, one that never finishes), so this does not look at
+// how it ended: no successful pull for `silenceMs` means the client is dropped and everything is done again on a new one,
+// because a camera that rebooted may have a new clock and the login is signed with it.
+export function subscribeMotionEvents({ host, port, username, password, onMotion, onLog, onError, retryMs = EVENTS_RETRY_MS, silenceMs = EVENTS_SILENCE_MS, maxSilenceMs = EVENTS_SILENCE_MAX_MS }) {
+  let current = null; // the client in use; answers to an older one no longer count
   let stopped = false;
-  let retryTimer = null;
-  let told = false;
+  let timer = null; // the next thing to do: ask an absent camera again, or give up on a silent subscription
+  let wait = silenceMs;
+  let told = false; // one warning per outage, not one per try
+  let toldRefused = false;
+  const tell = (e) => {
+    if (stopped || told) return;
+    told = true;
+    onError?.(e);
+  };
+  const next = (fn, ms) => {
+    clearTimeout(timer);
+    if (stopped) return;
+    timer = setTimeout(fn, ms);
+    timer.unref?.(); // never the reason the process stays up
+  };
+  // Without listeners the library ends its loop by itself, whatever request is still open, and gives back a subscription
+  // that request may yet bring.
+  const drop = (cam) => {
+    try { cam.removeAllListeners('event'); } catch { /* ignore */ }
+    try { cam.removeAllListeners('eventsError'); } catch { /* ignore */ }
+    try { cam.unsubscribe(() => {}); } catch { /* ignore */ }
+  };
+  const watch = () => next(() => {
+    tell(new Error('the camera stopped answering for motion events; subscribing again until it does'));
+    wait = Math.min(wait * 2, maxSilenceMs);
+    drop(current);
+    start();
+  }, wait);
+  function start() {
+    begin().catch((e) => {
+      tell(e);
+      next(start, retryMs);
+    });
+  }
   async function begin() {
+    const cam = makeControlCam({ host, port, username, password });
+    current = cam;
+    let pulled = false;
+    tapAnswers(cam, 'pullMessages', (e, data) => {
+      if (stopped || cam !== current || e || !data) return;
+      pulled = true;
+      wait = silenceMs;
+      told = false;
+      toldRefused = false;
+      watch();
+    });
+    // A refused login waits the longest time at once. Only on a client that never worked: a camera that rebooted refuses
+    // the old client because its clock changed, and the new one's fresh clock puts that right.
+    tapAnswers(cam, 'createPullPointSubscription', (e, _data, xml) => {
+      if (stopped || cam !== current || pulled || !loginRefused(e, xml)) return;
+      // Said even after another warning of the same outage: "did not answer" at boot would hide the wrong password.
+      if (!toldRefused) told = false;
+      toldRefused = true;
+      wait = maxSilenceMs;
+      watch();
+    });
     const { path, answered } = await findEventsPath(cam);
-    if (stopped) {
-      try { cam.unsubscribe(() => {}); } catch { /* ignore */ } // the search may have just made one
+    if (stopped || cam !== current) {
+      drop(cam); // the search may have just made a subscription
       return;
     }
     if (!answered) {
-      if (!told) onError?.(new Error('the camera did not answer; trying again until it does')); // once, not every try
-      told = true;
-      retryTimer = setTimeout(begin, retryMs);
+      tell(new Error('the camera did not answer; trying again until it does'));
+      next(start, retryMs);
       return;
     }
+    watch();
     cam.uri = { ...(cam.uri || {}), events: { path: path ?? EVENTS_PATH_FALLBACKS[0] } };
-    cam.on('eventsError', (e) => { if (!stopped) onError?.(e); });
+    cam.on('eventsError', tell);
     cam.on('event', (message) => {
       if (stopped) return;
       const m = extractMotion(message);
@@ -514,14 +593,12 @@ export function subscribeMotionEvents({ host, port, username, password, onMotion
       if (m.state !== false) onMotion?.(m); // true or indeterminate → motion; false → clear (drop)
     });
   }
-  begin().catch((e) => onError?.(e));
+  start();
   return {
     stop() {
       stopped = true;
-      clearTimeout(retryTimer);
-      try { cam.removeAllListeners('event'); } catch { /* ignore */ }
-      try { cam.removeAllListeners('eventsError'); } catch { /* ignore */ }
-      try { cam.unsubscribe(() => {}); } catch { /* ignore */ }
+      clearTimeout(timer);
+      drop(current);
     },
   };
 }
