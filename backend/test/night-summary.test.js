@@ -466,6 +466,20 @@ describe('a correction by a parent', () => {
     assert.deepEqual(keys(lean('06:14')), ['total_sleep_vs_usual', 'settling_time']);
   });
 
+  test('#1377 no wake-based line contradicts the wake-up count a correction left on the night', () => {
+    // A small move that keeps every stored wake but changes the COUNT (the correction's own measurement): one more
+    // when the later time up takes in a new wake-up, one fewer when it cuts one short.
+    const three = facts([wakeAt('01:00'), wakeAt('01:20'), wakeAt('01:45')], 1);
+    const night = (count) => summarise(corrected('06:35', { wake_count: count, summary_facts: three }));
+    assert.deepEqual(obs(night(3), 'room_activity_near_wakes').params, { count: 1, wakes: 3 }, 'precondition: they agree');
+    assert.equal(obs(night(3), 'wake_clustering').params.count, 3);
+    for (const count of [2, 4]) {
+      assert.equal(obs(night(count), 'room_activity_near_wakes'), undefined, `"1 of the 3" beside a count of ${count}`);
+      assert.equal(obs(night(count), 'wake_clustering'), undefined, `three close together beside a count of ${count}`);
+      assert.equal((obs(night(count), 'wake_ups_vs_usual') ?? obs(night(count), 'wake_ups')).params.count, count, 'the count itself stays');
+    }
+  });
+
   test('a time given where the detector had none counts as moved: no wake-up or stretch line', () => {
     const night = stored({ corrected: true, wake_given: true, wake_at: '2026-03-11 06:30:00', algo_wake_at: null, wake_count: 4 });
     assert.equal(toScoringInput(night, { nowMs: NOW }).span_moved_minutes, Infinity, 'precondition');
