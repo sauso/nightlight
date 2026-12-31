@@ -54,6 +54,11 @@ function clampVelocity(n) {
   return Math.max(-1, Math.min(1, v));
 }
 
+// What cameras say when they refuse a login, or refuse every login for a while. Both take a lower-cased message.
+const saysLocked = (msg) => msg.includes('locked') || (msg.includes('try') && msg.includes('minute'));
+const saysBadLogin = (msg) =>
+  ['not authorized', 'notauthorized', 'unauthorized', 'requires authorization', 'authentication failed', 'auth failed'].some((s) => msg.includes(s));
+
 // Map an ONVIF SOAP fault to a clear, user-facing reason when it's specifically an auth
 // problem - so the add-camera dialog can say "wrong username/password" instead of a vague
 // "no profiles found". This matters because repeatedly retrying wrong ONVIF credentials is
@@ -65,19 +70,12 @@ function friendlyAuthError(err) {
   const msg = (err?.message || '').toLowerCase();
   if (!msg) return null;
   // The camera has locked out logins after too many bad attempts (fault wording varies).
-  if (msg.includes('locked') || (msg.includes('try') && msg.includes('minute'))) {
+  if (saysLocked(msg)) {
     return 'This camera has temporarily locked out logins after too many failed attempts. ' +
       'Wait a few minutes, then try again with the correct ONVIF username and password.';
   }
   // Wrong or missing credentials (explicit auth faults).
-  if (
-    msg.includes('not authorized') ||
-    msg.includes('notauthorized') ||
-    msg.includes('unauthorized') ||
-    msg.includes('requires authorization') ||
-    msg.includes('authentication failed') ||
-    msg.includes('auth failed')
-  ) {
+  if (saysBadLogin(msg)) {
     return 'The ONVIF username or password appears to be incorrect. Double-check them before ' +
       'retrying — repeated wrong attempts can temporarily lock the camera out.';
   }
@@ -349,14 +347,15 @@ function ensureAuthClock(cam) {
 }
 
 // Point the client at one event-service path and ask it for its topics (GetEventProperties). `verdict` is
-// classifyMotionEvents'; `answered` is false only when nothing came back at all (see noAnswer). Never throws.
+// classifyMotionEvents'; `answered` is false only when nothing came back at all (see noAnswer); `refused` is true when
+// the camera refused the login. Never throws.
 function askEventsPath(cam, path) {
   cam.uri = { ...(cam.uri || {}), events: { path } };
   return new Promise((resolve) => {
     // The first call to settle wins, so the timer below is a no-op once the camera has answered.
-    const done = (verdict, answered) => resolve({ verdict, answered });
+    const done = (verdict, answered, refused = false) => resolve({ verdict, answered, refused });
     try {
-      cam.getEventProperties((e, _props, xml) => done(classifyMotionEvents(e, xml), !noAnswer(e)));
+      cam.getEventProperties((e, _props, xml) => done(classifyMotionEvents(e, xml), !noAnswer(e), loginRefused(e, xml)));
     } catch { done('unknown', true); }
     setTimeout(() => done('unknown', false), REQUEST_TIMEOUT_MS);
   });
@@ -368,21 +367,35 @@ function noAnswer(err) {
   return !!err && (!!err.code || err.message === 'Network timeout');
 }
 
+// Did the camera refuse the user name and password? Only its own words for that count, in the message or in the fault's
+// code (some cameras say it only there). friendlyAuthError also takes an unreadable answer for one, which is right as a
+// hint to a person but not here: a web page on one path is the reason to try the next.
+function loginRefused(err, xml) {
+  if (!err) return false;
+  const msg = (err.message || '').toLowerCase();
+  return saysLocked(msg) || saysBadLogin(msg) || /:NotAuthorized\b/i.test(String(xml || ''));
+}
+
 // Which event-service path to subscribe on (#1372). The setup check below tries the path the camera advertises and
 // two known ones, but the subscription always used the first known one, so a camera with its own path passed setup
 // and then never sent anything. That known path is still asked FIRST: a camera that works on it keeps using it, and
 // is not sent the GetCapabilities call that minimal servers fault on.
 // Returns { path, answered }: path null = no path names a motion topic; answered false = the camera is not there.
 // Some cameras answer neither question and still take a subscription, so that is tried before calling one absent.
+// A refused login ends the search: every question carries the credentials, and cameras lock out after a few failures. The
+// subscription is still tried once, as it always was, and its error is what gets logged.
 async function findEventsPath(cam) {
   await ensureAuthClock(cam);
   const first = await askEventsPath(cam, EVENTS_PATH_FALLBACKS[0]);
   if (first.verdict === 'yes') return { path: EVENTS_PATH_FALLBACKS[0], answered: true };
+  if (first.refused) return { path: null, answered: true };
   let answered = first.answered;
+  let refused = false;
   const discovered = await new Promise((resolve) => {
     try {
-      cam.getCapabilities((e) => {
+      cam.getCapabilities((e, _caps, xml) => {
         if (!noAnswer(e)) answered = true;
+        refused = loginRefused(e, xml);
         resolve(e ? null : cam.capabilities?.events?.XAddr && cam.uri?.events?.path);
       });
     } catch { resolve(null); }
@@ -390,9 +403,11 @@ async function findEventsPath(cam) {
   });
   const rest = new Set([discovered, ...EVENTS_PATH_FALLBACKS.slice(1)].filter((p) => p && p !== EVENTS_PATH_FALLBACKS[0]));
   for (const path of rest) {
+    if (refused) break;
     const r = await askEventsPath(cam, path);
     if (r.verdict === 'yes') return { path, answered: true };
     answered ||= r.answered;
+    refused = r.refused;
   }
   return { path: null, answered: answered || (await answersSubscription(cam)) };
 }
