@@ -28688,5 +28688,258 @@
       "sleepReportNotify.test.js"
     ],
     "namePattern": "no sleep data"
+  },
+  {
+    "label": "#1368 the live state does not wait for the last minute's row",
+    "file": "backend/src/lib/nightLiveState.js",
+    "find": "  flush_grace_s: 10,",
+    "replace": "  flush_grace_s: 0,",
+    "expect": "killed",
+    "tests": [
+      "sleep-score-routes.test.js"
+    ],
+    "namePattern": "#1368"
+  },
+  {
+    "label": "#1365 an overtaken motion start launches anyway",
+    "file": "backend/src/lib/motionDetector.js",
+    "find": "  if (starting.get(camera.id) !== token) return; // a later start or a stop took over while we waited (#1365)",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "detector-double-start.test.js"
+    ],
+    "namePattern": "#1365 motion"
+  },
+  {
+    "label": "#1365 an overtaken sound start launches anyway",
+    "file": "backend/src/lib/soundDetector.js",
+    "find": "  if (starting.get(camera.id) !== token) return; // a later start or a stop took over while we waited (#1365)",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "detector-double-start.test.js"
+    ],
+    "namePattern": "#1365 sound"
+  },
+  {
+    "label": "#1365 a stop does not cancel a waiting motion start",
+    "file": "backend/src/lib/motionDetector.js",
+    "find": "  starting.delete(cameraId); // and a start still waiting for the old process gives up (#1365)",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "detector-double-start.test.js"
+    ],
+    "namePattern": "#1365 motion"
+  },
+  {
+    "label": "#1365 two ONVIF starts at once both keep a subscription",
+    "file": "backend/src/lib/onvifMotion.js",
+    "find": "  stopOnvifMotion(camera.id);\n  if (!onvifMotionWanted(camera)) return;",
+    "replace": "  await stopOnvifMotion(camera.id);\n  if (!onvifMotionWanted(camera)) return;",
+    "expect": "killed",
+    "tests": [
+      "onvif-motion-dispatch.test.js"
+    ],
+    "namePattern": "#1365"
+  },
+  {
+    "label": "#1369 a clock step back links an old bed movement to an exit",
+    "file": "backend/src/lib/bedTransitionTracker.js",
+    "find": "      cribLastActive = moved(cribLastActive);",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "detection-clock-steps.test.js"
+    ],
+    "namePattern": "#1369"
+  },
+  {
+    "label": "#1369 a clock step back stretches the pause after an exit",
+    "file": "backend/src/lib/bedTransitionTracker.js",
+    "find": "      oobLastLog = moved(oobLastLog);",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "detection-clock-steps.test.js"
+    ],
+    "namePattern": "#1369"
+  },
+  {
+    "label": "#1369 a clock step back links an old outside movement to an entry",
+    "file": "backend/src/lib/bedTransitionTracker.js",
+    "find": "      outLastActive = moved(outLastActive);",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "detection-clock-steps.test.js"
+    ],
+    "namePattern": "#1369"
+  },
+  {
+    "label": "#1369 a clock step back stretches the pause after an entry",
+    "file": "backend/src/lib/bedTransitionTracker.js",
+    "find": "      ibLastLog = moved(ibLastLog);",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "detection-clock-steps.test.js"
+    ],
+    "namePattern": "#1369"
+  },
+  {
+    "label": "#1370 a clock step back stretches the sound cooldown",
+    "file": "backend/src/lib/soundBaseline.js",
+    "find": "      if (lastAlert) lastAlert += step;",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "detection-clock-steps.test.js"
+    ],
+    "namePattern": "#1370"
+  },
+  {
+    "label": "#1370 a clock step back stalls the absorb of a loud steady sound",
+    "file": "backend/src/lib/soundBaseline.js",
+    "find": "      if (loudSince) loudSince += step;",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "detection-clock-steps.test.js"
+    ],
+    "namePattern": "#1370"
+  },
+  {
+    "label": "#1370 a clock step back stalls the dead-band escape",
+    "file": "backend/src/lib/soundBaseline.js",
+    "find": "      if (frozenSince) frozenSince += step;",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "detection-clock-steps.test.js"
+    ],
+    "namePattern": "#1370"
+  },
+  {
+    "label": "#1371 a short confirm time makes clumped audio a hole",
+    "file": "backend/src/lib/soundBaseline.js",
+    "find": "export const STALE_MIN_MS = 4000;",
+    "replace": "export const STALE_MIN_MS = 0;",
+    "expect": "killed",
+    "tests": [
+      "detection-clock-steps.test.js"
+    ],
+    "namePattern": "#1371"
+  },
+  {
+    "label": "#1372 the found events path is not used",
+    "file": "backend/src/lib/onvif.js",
+    "find": "events: { path: path ?? EVENTS_PATH_FALLBACKS[0] }",
+    "replace": "events: { path: EVENTS_PATH_FALLBACKS[0] }",
+    "expect": "killed",
+    "tests": [
+      "onvif-events-path.test.js"
+    ],
+    "namePattern": "#1372"
+  },
+  {
+    "label": "#1372 a camera that is off is not asked again",
+    "file": "backend/src/lib/onvif.js",
+    "find": "    if (!answered) {",
+    "replace": "    if (false) {",
+    "expect": "killed",
+    "tests": [
+      "onvif-events-path.test.js"
+    ],
+    "namePattern": "#1372"
+  },
+  {
+    "label": "#1373 a Motion value matches inside another word",
+    "file": "backend/src/lib/mqttClient.js",
+    "find": "    if (wordBreak(payload, m.index) &&",
+    "replace": "    if (true || wordBreak(payload, m.index) &&",
+    "expect": "killed",
+    "tests": [
+      "mqtt-motion-payload.test.js"
+    ],
+    "namePattern": "#1373"
+  },
+  {
+    "label": "#1373 a truthy state outvotes \"motion: false\"",
+    "file": "backend/src/lib/mqttClient.js",
+    "find": "      if (known.some((f) => saysNoMotion(j[f]))) return false;",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "mqtt-motion-payload.test.js"
+    ],
+    "namePattern": "#1373"
+  },
+  {
+    "label": "#1373 a battery reading counts as motion",
+    "file": "backend/src/lib/mqttClient.js",
+    "find": "!OTHER_READINGS.has(k.toLowerCase())",
+    "replace": "true",
+    "expect": "killed",
+    "tests": [
+      "mqtt-motion-payload.test.js"
+    ],
+    "namePattern": "#1373"
+  },
+  {
+    "label": "#1373 a zone numbered 0 reads as off",
+    "file": "backend/src/lib/mqttClient.js",
+    "find": ".replace(/(?<=[a-z][ _\\-/]?)0(?=[ _\\-/][a-z]|\"\\s*:)/g, '')",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "mqtt-motion-payload.test.js"
+    ],
+    "namePattern": "#1373"
+  },
+  {
+    "label": "#1373 a retained message alerts",
+    "file": "backend/src/lib/mqttClient.js",
+    "find": "packet?.retain === true",
+    "replace": "false",
+    "expect": "killed",
+    "tests": [
+      "mqtt-motion-payload.test.js"
+    ],
+    "namePattern": "#1373"
+  },
+  {
+    "label": "#1374 a sliver outside the bed zone is measured",
+    "file": "backend/src/lib/zoneMask.js",
+    "find": "export const MIN_OUTSIDE_PIXELS = 100;",
+    "replace": "export const MIN_OUTSIDE_PIXELS = 0;",
+    "expect": "killed",
+    "tests": [
+      "detection-clock-steps.test.js"
+    ],
+    "namePattern": "#1374"
+  },
+  {
+    "label": "#1375 ffmpeg is started against a stream that is not there",
+    "file": "backend/src/lib/soundDetector.js",
+    "find": "    if (st?.unknown && Date.now() > deadline) return main;",
+    "replace": "    if (Date.now() > deadline) return main;",
+    "expect": "killed",
+    "tests": [
+      "sound-camera-outage.test.js"
+    ],
+    "namePattern": "#1375"
+  },
+  {
+    "label": "#1375 a failure on an unconfirmed stream counts as no microphone",
+    "file": "backend/src/lib/soundDetector.js",
+    "find": "      } else if (!sawReading && !entry.pathReady) {",
+    "replace": "      } else if (false) {",
+    "expect": "killed",
+    "tests": [
+      "sound-camera-outage.test.js"
+    ],
+    "namePattern": "#1375"
   }
 ]

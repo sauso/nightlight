@@ -516,14 +516,17 @@ the motion alert, which uses the same helper.
 - **A clump after a stall drains quickly only because the detector watchdog caps a stall at about 75 s** (60 s
   of silence plus a 15 s check, roughly 375 repeats; see "A detector was restarted" below, issue #369).
 - **Sound alerts are not covered.** The sound analyser already drops its window on a gap longer than its own
-  confirm window (4 s at the default), so a shorter hole can still be bridged. Unchanged.
+  confirm window (and never less than 4 s, the default), so a shorter hole can still be bridged. Unchanged.
 - **Returning to the Low stream (see "Motion detection reads the Low stream" below) can still lose a pending exit** on a main stream
   that keeps stalling: its quiet period assumes an exit confirms 6 s after it opens, which a restart now
   lengthens. Suspected, not measured; refusing the switch while a candidate is pending is a follow-up.
 - **The wake watcher (#448) had the same "active, outage, active" shape; it is fixed separately.** See "A wake
   recording does not bridge a long gap in the readings" below.
-- A backward clock step of S seconds still suppresses a bed exit or entry (their 2-minute pause) and an ONVIF
-  or MQTT motion alert for up to S plus the cooldown (pre-existing, filed separately, #582). The **frame-diff**
+- A backward clock step of S seconds still suppresses an ONVIF or MQTT motion alert for up to S plus the cooldown
+  (pre-existing, filed separately, #582). Bed exits and entries and sound alerts no longer wait for it: their stored
+  times move back with the clock (#1369, #1370). The time since the last frame then counts as zero, so if the clock
+  steps back *during* an outage, movement from just before the outage can still be linked to movement just after
+  it. The **frame-diff**
   motion alert is different since #454: after a one-way backward step its cooldown is clamped to the new time,
   so it is silent for at most one cooldown, not S plus the cooldown. It has its own limit ("What a restart
   keeps", below).
@@ -969,7 +972,7 @@ moment of perfect quiet. No setting or threshold was added or changed.
 | Per-minute history | Sound 0, every window counted; a row is written even with no movement | A small excursion around 0, every window counted | Nothing from sound (no row unless there was movement) |
 | Alerts | Never on its own (it counts as quiet in the alert's average over the **Sound confirm** time: 4 s by default, 0–30 s) | When a noise rises past the margin | Never |
 | Changes the room's ambient level | **No**: silence never lowers it and never teaches it a level (one bounded exception: a long loud sound that ends just before the 45-second rule can still be absorbed a moment into the silence, below) | Yes, continuously | No |
-| A quick reconnect ("does this camera have a microphone?") | Not counted | Not counted | Counted; three in a row stop sound detection |
+| A quick reconnect ("does this camera have a microphone?") | Not counted | Not counted | Counted when the camera's stream was up; three in a row stop sound detection. A camera that is away is waited for instead |
 | Sleep numbers | Quiet, like a quiet room | Quiet unless a noise passes 6 dB over ambient | Decided by the video alone |
 
 In every column a minute with no video is unknown in the sleep numbers, whatever its sound (previous
@@ -981,7 +984,7 @@ section).
   ever heard silence has nothing to measure against, so its first 25 real windows become the ambient level:
   if that first sound is a sustained cry (a microphone un-muted into a crying room), the cry *is* the
   ambient and that first cry is not alerted. And while no level has been learned, a silence longer than the
-  **Sound confirm** time (4 s by default; 0.6 s at the shortest setting) is treated like a break in the
+  **Sound confirm** time (4 s by default; never less than 4 s, whatever the setting) is treated like a break in the
   stream and starts the learning over, so real sound that only ever comes in bursts shorter than ~5 seconds,
   with longer silences between, may never teach it a level at all: measured in a replay, a cold start
   followed by 9 minutes of 4-second bursts at -30 dBFS with 5 seconds of silence between learned nothing and
@@ -1237,7 +1240,7 @@ alert cannot fire sooner than **Motion cooldown** after it, whatever happened to
 - **A backward step of the server's clock** (a time-sync correction) silences the frame-diff alert for at most
   one cooldown, counted from the first video frame analysed after the step (at 5 frames a second that is
   immediate; if frames stop for ten minutes after the step it starts at the next frame). The ONVIF and MQTT
-  motion alerts and the bed-exit rules still wait the step plus a cooldown (see the gap section above, #582).
+  motion alerts still wait the step plus a cooldown (see the gap section above, #582).
   **Known limit:** this is only for a ONE-WAY step. If the clock steps back and is later corrected *forward*,
   the stored time stays at the stepped-back value and the first motion after the correction can alert once
   inside the cooldown; a clock that jumps by hours between consecutive frames can alert repeatedly. Real
