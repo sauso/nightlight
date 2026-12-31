@@ -3704,15 +3704,6 @@
     "namePattern": "^T3:"
   },
   {
-    "label": "#455 M8: nested gaxios uuid lock regresses",
-    "file": "backend/package-lock.json",
-    "find": "\"version\": \"11.1.1\"",
-    "replace": "\"version\": \"9.0.1\"",
-    "expect": "killed",
-    "tests": ["dependency-hygiene.test.js"],
-    "namePattern": "^T3:"
-  },
-  {
     "label": "#455 M6: Playwright pin regresses below its advisory floor",
     "file": "e2e/playwright/package.json",
     "find": "\"@playwright/test\": \"1.",

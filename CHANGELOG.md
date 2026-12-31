@@ -32,6 +32,11 @@ features, patch bumps for fixes. History before 0.1.0 exists only as git history
   (#1343).** When the bed has been still for an hour and then you settle your child for a while, the night starts after
   that. The evening card can show the earlier time until you have been settling them for about 10 minutes.
 
+### Security
+
+- Updated two bundled libraries with published advisories: `minimatch` (a pattern that could use excessive CPU) and
+  `@grpc/grpc-js` (error messages passed to the client). Both arrive through other dependencies.
+
 ## [0.53.1] - 2026-12-18
 
 ### Security
