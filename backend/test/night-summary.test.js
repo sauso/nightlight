@@ -30,6 +30,7 @@ const { scoreNight, toScoringInput, SCORE_CONFIG } = await import('../src/lib/sl
 const { selectSummary, SUMMARY_CONFIG } = await import('../src/lib/nightSummary.js');
 const { OBSERVATION_PARAMS, HEADLINE_KEYS } = await import('../src/lib/nightSummaryKeys.js');
 const { SLEEP_THRESHOLDS } = await import('../src/lib/sleepAnalysis.js');
+const { GRACE_MS } = await import('../src/lib/activityTracker.js');
 const { LIVE_STATE_CONFIG } = await import('../src/lib/nightLiveState.js');
 
 after(() => {
@@ -629,5 +630,7 @@ describe('the live state\'s copy of the wake gap', () => {
   test('LIVE_STATE_CONFIG.wake_gap_min is sleepAnalysis.js WAKE_GAP_MIN (nightLiveState.js cannot import it without pulling in the database)', () => {
     assert.equal(typeof SLEEP_THRESHOLDS.WAKE_GAP_MIN, 'number', 'precondition: the source is exported');
     assert.equal(LIVE_STATE_CONFIG.wake_gap_min, SLEEP_THRESHOLDS.WAKE_GAP_MIN);
+    // #1368: a minute's row is written GRACE_MS after it ends, on a 1 s tick; the live state has to outwait both.
+    assert.ok(LIVE_STATE_CONFIG.flush_grace_s * 1000 > GRACE_MS + 1000, 'a wake going on would read as asleep until its row lands');
   });
 });
