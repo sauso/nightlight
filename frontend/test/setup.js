@@ -86,7 +86,9 @@ async function settleInFlight() {
 // app touches while modules are being evaluated has to be stubbed here.
 // It is a plain function rather than a vi.fn(), so afterEach's restoreAllMocks leaves it alone and it
 // survives for the whole run.
-window.matchMedia = window.matchMedia || ((query) => ({
+// ⚠️ ASSIGNED ALWAYS, not only when missing: jsdom 31.3 added its own matchMedia, which reports a LIGHT system theme.
+// The suite was written against "no preference matches" (the app starts dark), and a fallback silently stopped applying.
+window.matchMedia = ((query) => ({
   matches: false, media: query, onchange: null,
   addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => false,
   addListener: () => {}, removeListener: () => {},
