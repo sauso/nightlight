@@ -524,12 +524,9 @@ the motion alert, which uses the same helper.
   recording does not bridge a long gap in the readings" below.
 - A backward clock step of S seconds still suppresses an ONVIF or MQTT motion alert for up to S plus the cooldown
   (pre-existing, filed separately, #582). Bed exits and entries and sound alerts no longer wait for it: their stored
-  times move back with the clock (#1369, #1370). The time since the last frame then counts as zero, so if the clock
-  steps back *during* an outage, movement from just before the outage can still be linked to movement just after
-  it. The **frame-diff**
-  motion alert is different since #454: after a one-way backward step its cooldown is clamped to the new time,
-  so it is silent for at most one cooldown, not S plus the cooldown. It has its own limit ("What a restart
-  keeps", below).
+  times move back with the clock (#1369, #1370). The **frame-diff** motion alert is different since #454: after a
+  one-way backward step its cooldown is clamped to the new time, so it is silent for at most one cooldown, not S
+  plus the cooldown. It has its own limit ("What a restart keeps", below).
 
 **What to do:** nothing. To see how often it fires, count the `restarted` lines per night.
 

@@ -20,6 +20,7 @@ const STILL = { cribActive: false, outActive: false, fraction: 0, outFraction: 0
 function trackerRig() {
   const tracker = createBedTransitionTracker({ activeGraceMs: 1500, maxFrameGapMs: 1500 });
   let now = T0;
+  let mono = 5000; // the monotonic clock: real time, whatever happens to the wall clock
   let occupied = null;
   const types = [];
   return {
@@ -28,12 +29,14 @@ function trackerRig() {
     run(frame, ms) {
       for (let left = ms; left > 0; left -= FRAME_MS) {
         now += FRAME_MS;
-        const r = tracker.pushFrame(frame, now, occupied);
+        mono += FRAME_MS;
+        const r = tracker.pushFrame(frame, now, occupied, mono);
         occupied = r.believedOccupied;
         types.push(...r.events.map((e) => e.type));
       }
     },
     step(ms) { now += ms; },
+    outage(ms) { now += ms; mono += ms; }, // real time passes and no frame arrives
     count: (type) => types.filter((t) => t === type).length,
   };
 }
@@ -66,6 +69,20 @@ for (const [name, first, second, prefix] of [
     assert.equal(r.count(`${prefix}-confirmed`), 2);
   });
 
+  // The step can leave the clock behind the last frame, or a moment after it: then the wall clock shows no gap at all.
+  for (const [how, back] of [['past the outage', -2 * HOUR], ['by about as much as the outage', -HOUR + 100]]) {
+    test(`#1369 a clock step back ${how} does not hide an hour without frames: no ${name} across it`, () => {
+      const r = trackerRig();
+      r.run(STILL, 5000);
+      r.run(first, 1000);
+      r.outage(HOUR);
+      r.step(back);
+      r.run(second, 1000);
+      r.run(STILL, 10_000);
+      assert.equal(r.count(`${prefix}-candidate-open`), 0);
+    });
+  }
+
   test(`#1369 a small time correction in the middle of a real ${name} does not lose it`, () => {
     const r = trackerRig();
     r.run(first, 1000);
@@ -83,6 +100,7 @@ const QUIET = -60;
 function soundRig({ trailN = 20, cooldownMs = 120_000 } = {}) {
   const a = createSoundAnalyser({ margin: MARGIN, trailN, cooldownMs });
   let now = T0;
+  let mono = 5000;
   return {
     a,
     // Returns how many readings satisfied the alert rules; an alert that fires starts the cooldown, as in the detector.
@@ -90,12 +108,25 @@ function soundRig({ trailN = 20, cooldownMs = 120_000 } = {}) {
       let alerts = 0;
       for (let left = ms; left > 0; left -= FRAME_MS) {
         now += FRAME_MS;
-        if (a.push(db, now).wouldAlert) { alerts += 1; a.markAlerted(now); }
+        mono += FRAME_MS;
+        if (a.push(db, now, mono).wouldAlert) { alerts += 1; a.markAlerted(now); }
       }
       return alerts;
     },
     step(ms) { now += ms; },
+    outage(ms) { now += ms; mono += ms; }, // real time passes and no audio arrives
   };
+}
+
+for (const [how, back] of [['past the outage', -120_000], ['by about as much as the outage', -59_900]]) {
+  test(`#1370 a clock step back ${how} does not hide a minute without audio: the cry before it is not averaged in`, () => {
+    const r = soundRig({ cooldownMs: 1000 });
+    r.run(QUIET, 10_000);
+    r.run(QUIET + 40, 2000); // half a confirm window of loud readings: not an alert yet
+    r.outage(60_000);
+    r.step(back);
+    assert.equal(r.run(QUIET, 2200), 0, 'a quiet room alerted');
+  });
 }
 
 test('#1370 a clock step back does not silence sound alerts beyond the cooldown', () => {

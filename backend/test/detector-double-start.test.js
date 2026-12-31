@@ -25,6 +25,7 @@ mock.module('node:child_process', {
     spawn(command, args) {
       const detector = args.includes('rawvideo') || args.includes('s16le');
       const proc = detector ? new SlowToExit(command, args) : new FakeFfmpeg(command, args);
+      proc.besides = procs.filter((p) => !p.ended).flatMap((p) => p.args.filter((a) => a.includes('path_'))); // still running at this launch
       if (detector) procs.push(proc);
       else proc.finish(1);
       return proc;
@@ -72,6 +73,8 @@ for (const leg of [
     await sleep(EXIT_MS * 3); // long enough for the overtaken start to have launched too
     assert.deepEqual(alive(id).map((p) => p.args.find((a) => a.includes('path_')).split('_').at(-1)), ['v3']);
 
+    assert.deepEqual(alive(id)[0].besides.filter((a) => a.includes(`path_${id}_`)), [], 'it was launched before the old process had exited');
+
     await leg.stop(id);
     assert.equal(alive(id).length, 0);
   });
@@ -84,6 +87,7 @@ for (const leg of [
       const starting = leg.start(cam(id, 'v2'));
       assert.equal(leg.running(id), true, 'a pending start counts as running, so reconcile leaves it alone');
       await stop(id);
+      assert.equal(alive(id).length, 0, 'the stop returned before the old process had exited');
       await starting;
       await sleep(EXIT_MS * 3);
       assert.equal(alive(id).length, 0);

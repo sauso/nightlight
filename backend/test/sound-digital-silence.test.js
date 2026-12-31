@@ -182,6 +182,19 @@ test('#919 held sound does not consume analyser cooldown and alerts after asleep
   _state().delete(cam.id);
 });
 
+test('#1370 a minute without audio that a clock step hides does not let old loud audio alert', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: T0 });
+  const cam = soundCam('hidden-hole');
+  const proc = await start(cam);
+  t.after(() => stopSoundDetector(cam.id));
+  deliver(t, proc, [...rep(30, AMBIENT), ...rep(10, tone(32_000))], T0); // half a confirm window of loud audio: no alert yet
+  const real = performance.now.bind(performance);
+  t.mock.method(performance, 'now', () => real() + 60_000); // a minute passes, but the wall clock shows 200 ms
+  deliver(t, proc, rep(11, AMBIENT), T0 + 40 * STEP_MS);
+  await settle();
+  assert.deepEqual(rowsFor('detection_events', cam.id), []);
+});
+
 test('#919 snoozed sound does not start the hold clock', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: T0 });
   const childId = 'sound-snoozed-child';

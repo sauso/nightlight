@@ -35,6 +35,7 @@ import {
   accumulateOutEvidence, trimOutSamples, evidenceFromSamples, EMPTY_EVIDENCE,
   intoBedRejected, outOfBedRejected, entryNearMissWorthLogging, createFrameGapDetector,
 } from './bedTransitionRules.js';
+import { createStepMeter } from './clockStep.js';
 
 // A rejected link is logged (rate-limited) up to this far back, so the real gap distribution stays
 // measurable from the logs rather than being invisible the way the 05:52 miss was.
@@ -77,7 +78,8 @@ export const CO_ACTIVE_LOG_COOLDOWN_MS = 10000;
 /**
  * Create the per-camera bed-transition tracker.
  *
- * `pushFrame({ cribActive, outActive, fraction, outFraction }, now)` returns
+ * `pushFrame({ cribActive, outActive, fraction, outFraction }, now, believedOccupied, mono)` (`mono` = performance.now()
+ * for this frame; without it an outage that a clock step hides cannot be seen) returns
  * `{ events, believedOccupied }` — `events` is a plain-data array (no logging, no side effects) of
  * everything worth telling a caller about from this one frame; `believedOccupied` is the (possibly
  * updated) belief the caller should pass back in on the NEXT call. Deliberately NOT owned by the
@@ -140,6 +142,7 @@ export function createBedTransitionTracker({
   // intervals that makes the bound adaptive needs the stream's normal spacing, and a gap that happens just before a
   // candidate opens must already be known to the detector, not discovered one frame late.
   const gapDetector = createFrameGapDetector({ floorMs: maxFrameGapMs });
+  const sinceLastFrame = createStepMeter();
 
   // --- Out-of-bed prototype state (mirrors motionDetector.js's OOB_* constants above). ---
   let cribLastActive = 0; // last frame the bed zone itself moved
@@ -178,7 +181,7 @@ export function createBedTransitionTracker({
   let coActiveOutPeak = 0;
   let coActiveLastLog = 0;
 
-  function pushFrame({ cribActive, outActive, fraction, outFraction }, now, believedOccupied) {
+  function pushFrame({ cribActive, outActive, fraction, outFraction }, now, believedOccupied, mono = null) {
     const events = [];
     let occupied = believedOccupied;
 
@@ -186,15 +189,15 @@ export function createBedTransitionTracker({
     // anything is pending, so the detector's picture of the stream's spacing never has holes of its own.
     // It decides only what a pending candidate does with the frame below; it never touches candidate
     // OPENING or the links (a real exit during an outage is the case worth keeping: see KNOWN-ISSUES.md).
-    const gap = gapDetector.observe(now);
+    const { elapsed, behind } = sinceLastFrame(now, mono);
+    const gap = gapDetector.observe(now, elapsed);
 
     // #1369: the wall clock stepped BACK. Every stored time is now "in the future", so an elapsed time reads as
     // negative: under every link window (two movements an hour apart became an exit) and under every two-minute
-    // pause (real exits went unrecorded for as long as the step was deep). Move the stored times by the same
-    // amount, so what had elapsed before this frame still has. The true time since the last frame is unknowable
-    // from a wall clock; it counts as zero, so an outage that hides the step is not counted either.
-    if (gap && gap.gapMs < 0) {
-      const moved = (t) => (t ? t + gap.gapMs : 0); // 0 means "never" and has to stay 0
+    // pause (real exits went unrecorded for as long as the step was deep). Move the stored times back by
+    // the same amount, so every elapsed time is the real one, including an outage the step would have hidden.
+    if (behind) {
+      const moved = (t) => (t ? t - behind : 0); // 0 means "never" and has to stay 0
       cribLastActive = moved(cribLastActive);
       oobPendingAt = moved(oobPendingAt);
       oobQuietFrom = moved(oobQuietFrom);
@@ -207,7 +210,7 @@ export function createBedTransitionTracker({
       ibLastNearMiss = moved(ibLastNearMiss);
       coActiveSince = moved(coActiveSince);
       coActiveLastLog = moved(coActiveLastLog);
-      outSamples = outSamples.map((s) => ({ ...s, t: s.t + gap.gapMs }));
+      outSamples = outSamples.map((s) => ({ ...s, t: s.t - behind }));
     }
 
     // Captured BEFORE cribLastActive updates below, for the unexplained-bed-activity diagnostic

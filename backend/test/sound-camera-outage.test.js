@@ -9,18 +9,21 @@ import { useTempDataDir, cleanupTempDataDirs } from './helpers/harness.js';
 import { FakeFfmpeg, startFakeMediamtx } from './helpers/fakeFfmpeg.js';
 
 useTempDataDir();
-let answer = false; // what MediaMTX says about the path: true, false, or 'hang' (never answers)
+let answer = false; // what MediaMTX says about the path: true, false, '404', or no use: 'hang' (never answers), '503', 'refuse'
 let asked = 0;
 const mediamtx = await startFakeMediamtx({ isReady: () => { asked += 1; return answer; } });
 
 const procs = [];
 let quickExit = false;
+let videoOnly = false;
 mock.module('node:child_process', {
   exports: {
     spawn(command, args) {
       const proc = new FakeFfmpeg(command, args);
       procs.push(proc);
-      if (quickExit) proc.finish(1); // what ffmpeg does on a path that is not there
+      // What ffmpeg does on a path that is not there. A stream with no audio track is opened first, and says so.
+      if (videoOnly) setImmediate(() => { proc.stderr.emit('data', Buffer.from("[info] Input #0, rtsp, from 'rtsp://127.0.0.2:8554/x':\n")); proc.finish(1); });
+      else if (quickExit) proc.finish(1);
       return proc;
     },
   },
@@ -51,8 +54,9 @@ async function until(pred, what) {
 const cam = (id) => ({ id, name: id, mediamtx_path: `path_${id}`, detect_sound_enabled: 1, sound_sensitivity: 50, sound_confirm_s: 4, sound_cooldown_s: 120 });
 const saidNoMicrophone = () => logger.getRecent().some((l) => l.includes('does this camera have a microphone'));
 
-test('#1375 a camera that is away for five minutes is waited for, then listened to', async () => {
-  answer = false;
+for (const away of [false, '404']) test(`#1375 a camera that is away for five minutes is waited for, then listened to (${away || 'not ready'})`, async () => {
+  procs.length = 0;
+  answer = away;
   quickExit = true;
   await startSoundDetector(cam('away'));
   for (let s = 0; s < 300; s += 2) {
@@ -70,13 +74,23 @@ test('#1375 a camera that is away for five minutes is waited for, then listened 
   await stopAllSoundDetectors();
 });
 
-test('#1375 when MediaMTX does not answer, ffmpeg is still tried, and its quick failures are not "no microphone"', async () => {
+for (const useless of ['hang', '503', 'refuse']) test(`#1375 when MediaMTX cannot say (${useless}), ffmpeg is still tried, and its quick failures are not "no microphone"`, async () => {
   procs.length = 0;
   setMediamtxApiTimeoutForTest(20); // this deadline runs on the real clock (AbortSignal), so keep it short
-  answer = 'hang';
+  answer = useless;
   quickExit = true;
-  await startSoundDetector(cam('silent-api'));
+  await startSoundDetector(cam(`silent-api-${useless}`));
   await until(() => { mock.timers.tick(250); return procs.length >= 3; }, 'three tries');
   assert.equal(saidNoMicrophone(), false);
   await until(() => { mock.timers.tick(250); return procs.length >= 4; }, 'a fourth: it goes on trying');
+  await stopAllSoundDetectors();
+});
+
+test('#1375 a stream that opens and has no audio is still reported as no microphone when MediaMTX cannot say', async () => {
+  procs.length = 0;
+  answer = '503';
+  videoOnly = true;
+  await startSoundDetector(cam('video-only'));
+  await until(() => { mock.timers.tick(250); return saidNoMicrophone(); }, 'the no-microphone line');
+  assert.equal(procs.length, 3);
 });
