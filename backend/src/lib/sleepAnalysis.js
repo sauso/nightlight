@@ -85,7 +85,13 @@ const REPORT_FRESH_MS = 2 * 60 * 60 * 1000;
 // for the put-down.
 // '13' (#670): an exit logged after the window closed, an hour or more after the bed's last burst of movement, is not
 // the child leaving; the wake moves back to where that burst ended. Moves the wake and the figures computed from it.
-export const SCORING_ALGO = '13';
+// '14': faults found by reading the code, shipped together, so one label covers them:
+//   #1359: a bed made before the window opened no longer keeps an empty night from reading `empty`.
+//   #1356: an exit before the put-down that delayed the start is not a morning wake.
+//   #1358: a bed that moved in more than 3 minutes since its last burst was not lying quiet, so #670 leaves the wake.
+//   #1360: a window time the clocks skip in spring moves forward west of UTC too, so that night's window can change.
+//   #1364: a run of activity that begins after the wake is drawn "awake", not "wake". The bar only, no figure.
+export const SCORING_ALGO = '14';
 
 const MOTION_ACTIVE = 0.01; // in-bed per-frame changed-fraction above this = real movement (sleeping room ~0)
 // Outside-bed changed-fraction above this = real activity outside the bed (someone in the room, or the
@@ -662,6 +668,11 @@ const LATE_EXIT_BURST_MOVES = 3;
 const LATE_EXIT_BURST_SPAN_MIN = 5;
 const LATE_EXIT_BURST_BEFORE_END_MIN = 120;
 const LATE_EXIT_LIGHT_MIN = 5;
+// #1358: how many moving minutes the "quiet" stretch may hold. The 90% test alone let 10 through in 100 minutes, so a
+// child turning over every quarter of an hour until 07:30 was reported up at 05:58. A few are still allowed: an adult's
+// arm, or the bed as someone comes in. 3 is a judgment, not a measurement (the beds of 2026-12-05 "lay flat"); a lower
+// number moves the wake back less often, which leaves the logged exit standing.
+const LATE_EXIT_MAX_MOVES = 3;
 // THE REAL PUT-DOWN AFTER A SILENT BED (issue #1343). On 2026-12-30 a visit to the room at 18:05 was logged as "into
 // bed". The child was put to bed about 20:07, and the card said asleep from 18:10: the empty bed had collected its
 // three "occupied" minutes by chance before then. No count of faint minutes separates that from a still sleeper, but the
@@ -842,12 +853,19 @@ function tzOffsetMs(instant, tz) {
 }
 
 // A wall-clock local time (moZero is 0-based) in tz -> the corresponding UTC Date. One refinement pass
-// handles DST edges cleanly enough for a night window.
+// is enough for every time that exists.
+//
+// A time the clocks SKIP in spring (02:30 when 02:00 becomes 03:00) matches neither offset, and the answer then depended
+// on which side of UTC the zone is: 03:30 in Melbourne, 01:30 in New York, 23:30 the day before in Santiago (#1360). A
+// window of 01:45-02:30 in New York ended before it started. It now always moves FORWARD by the hour skipped, the
+// documented answer and the one the eastern zones already gave: the smaller of the two offsets is the one in force
+// before the jump, and it gives the later instant.
 export function zonedToUtc(y, moZero, d, h, mi, tz) {
   const guess = Date.UTC(y, moZero, d, h, mi, 0);
-  let off = tzOffsetMs(new Date(guess), tz);
-  off = tzOffsetMs(new Date(guess - off), tz);
-  return new Date(guess - off);
+  const first = tzOffsetMs(new Date(guess), tz);
+  const off = tzOffsetMs(new Date(guess - first), tz);
+  const exists = tzOffsetMs(new Date(guess - off), tz) === off;
+  return new Date(guess - (exists ? off : Math.min(first, off)));
 }
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -1918,6 +1936,9 @@ function computeNightPass(childId, nightDate, { includeTimeline = false, context
   // nights in the whole-night A/B. A window inside an actual wake cannot declare onset
   // when it only qualifies because blip-adjacent sound was ignored. Vetoing overlap
   // with the unchanged wake run leaves no night with a new wake in that A/B.
+  // The run may begin with the put-down's own movement (#1361): settling that goes on after a gap of 3 minutes or
+  // less is still settling, the WAKE_GAP_MIN rule. Kept as measured. What it can delay is small: the part of such a
+  // run after the put-down that would not be a wake by itself is at most 4 active minutes and the gaps before them.
   const activeForWake = new Array(totalMin);
   for (let i = 0; i < totalMin; i++) {
     if (state[i] === null) activeForWake[i] = null;
@@ -2354,6 +2375,12 @@ function computeNightPass(childId, nightDate, { includeTimeline = false, context
   // the night had no bedtime into_bed at all. On a night like that the earliest into_bed on the timeline
   // can be a 2am re-settle, and delaying onset to it reports a 10-hour night as a 5-hour one. A
   // put-down hours after the room went quiet is not the one that began the sleep.
+  //
+  // The SETTLE is deliberately not bounded (#1357 asked for 45 minutes): a child put down at 19:30 in a room that was
+  // quiet from 19:00, who then fights sleep until 22:20, really does start at 22:20, and a limit would hand the night
+  // back to 19:00, an empty bed. The cost, a known limit: a child already asleep at 19:00 whose put-down was missed, and
+  // who is checked at 19:30 and restless until 22:20, gets the same answer. The two differ only by faint movement before
+  // 19:30, which has not been measured as a way to tell them apart.
   let transitionOnset = null;
   for (const t of transitions) {
     if (t.type !== TRANSITION.INTO_BED) continue;
@@ -2732,6 +2759,7 @@ function computeNightPass(childId, nightDate, { includeTimeline = false, context
     // the guard for why: it must never be the reason a night reports no wake at all.
     let settlingFallback = null;
     const firstMin = Math.max(algoOnset, 0);
+    const reportedOnset = USE_TRANSITION_TIMES && transitionOnset != null ? transitionOnset : algoOnset; // #1356
     for (let i = firstMin; i < totalMinExt; i++) {
       // ⚠️ STRICT checks against cribActExt's tri-state (issue #350): an absence may only begin, and
       // only extend through, a minute CONFIRMED quiet (`=== false`) or a bridged isolated blip. An
@@ -2753,7 +2781,13 @@ function computeNightPass(childId, nightDate, { includeTimeline = false, context
           // three-minutes-earlier event corroborated a gap starting at onset — reporting the morning
           // wake as 19:20 and the whole night as 0h00m asleep. A departure before the child fell asleep
           // is not a departure. Latent until onset moved earlier; the earlier onset merely exposed it.
-          if (txMs(t.created_at) < analysisStartUtc.getTime() + algoOnset * 60000) continue;
+          //
+          // #1356: measured from the onset the night will REPORT, not from `algoOnset`. A room quiet as the window
+          // opens, a parent leaving at 19:01, the child put down at 19:35 and asleep at 19:50: the start moves to 19:50
+          // after this scan, so 19:01 passed here and became the wake, 49 minutes before the start and 0 minutes asleep.
+          // Only this test moves. The scan itself still begins at `algoOnset`: beginning it at the later onset would
+          // open a gap in the middle of a lull, and a parent leaving minutes after the settle could then vouch for it.
+          if (txMs(t.created_at) < analysisStartUtc.getTime() + reportedOnset * 60000) continue;
           // AN EXIT THAT WAS REVERSED IS NOT A DEPARTURE. If the child is back in bed inside the
           // absence this gap claims, the claim is false on its own terms — so the window is
           // MORNING_ABSENCE_MIN itself rather than a new number to tune.
@@ -3197,10 +3231,13 @@ function computeNightPass(childId, nightDate, { includeTimeline = false, context
         && transitionExitIdx - burstEnd >= LATE_EXIT_QUIET_MIN
         // A camera gap is not quiet, and neither is a restless child: watched AND quiet, nearly all the way.
         && still >= (light - burstEnd) * EMPTY_MIN_COVERAGE_FRAC
+        && moves.filter((i) => i >= burstEnd).length <= LATE_EXIT_MAX_MOVES // #1358
         // The movement-only reading must not have the child still awake from later than the burst.
         && (algoSleepEnd === totalMin || algoSleepEnd <= burstEnd)
         && !cryAt.slice(burstEnd, light).includes(true)) {
       const burstEndMs = analysisStartUtc.getTime() + burstEnd * 60000;
+      // No onset check is needed here (#1358 asked): onset is a quiet minute that starts a 15-minute run whose stirs
+      // last 2 minutes at most, so a burst of 3 in 5 ends 5 minutes or more after it: the whole reach of WAKE_SNAP_MS.
       let logged = null; // the exit nearest the end of the burst, if one was logged there
       for (const t of transitions) {
         if (t.type !== TRANSITION.OUT_OF_BED || Math.abs(txMs(t.created_at) - burstEndMs) > WAKE_SNAP_MS) continue;
@@ -3339,7 +3376,28 @@ function computeNightPass(childId, nightDate, { includeTimeline = false, context
     const tooEarlyForEmpty = inProgress && winMin < ((endUtc.getTime() - startUtc.getTime()) / 60000) * EMPTY_IN_PROGRESS_MIN_FRAC;
     // #1343: never when a put-down burst moved the start. The burst is the movement this test would otherwise have counted
     // as time awake, and it is itself proof someone was in the bed. Only this return is skipped, as for #904 above.
-    if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !tooEarlyForEmpty && !sleepFloor) {
+    // #1359: except a burst that began BEFORE the window opened. No test here would have counted that movement, and an
+    // adult making the bed at 18:00 is the same burst: with the child away the night then read 12 hours asleep. So such
+    // a burst counts only when the bed also showed someone in it after the start (bedOccupiedAfter, which answers yes
+    // through a camera gap: `empty` deletes the night's timelapse, so a doubt keeps the night). Later in the night
+    // counts too (faintMovementAfter): a child can lie motionless for the first hours and only show later. KNOWN LIMIT: a bed made
+    // after the window opened, with peaks under EMPTY_BED_MAX_PEAK, still reads `ok`; it cannot be told from a still
+    // child on a camera that barely registers movement.
+    // The same count as bedOccupiedAfter in ANY witness-length stretch up to sleepEnd. Not bedOccupiedAfter called from
+    // each minute: it answers yes when too little timeline is left, which would keep every night.
+    const faintMovementAfter = (from) => {
+      const moved = [];
+      for (let i = from; i < sleepEnd; i++) {
+        if (occupancyPeakAt[i] >= OCCUPANCY_MIN_PEAK) {
+          moved.push(i);
+          if (moved.length >= OCCUPANCY_MIN_MINUTES && i - moved[moved.length - OCCUPANCY_MIN_MINUTES] < OCCUPANCY_WITNESS_MIN) return true;
+        }
+      }
+      return false;
+    };
+    const burstProvesChild = sleepFloor > 0
+      && (sleepFloor + PUTDOWN_LEAD_IN_MIN >= preMin || bedOccupiedAfter(onset) || faintMovementAfter(onset));
+    if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !tooEarlyForEmpty && !burstProvesChild) {
       return {
         ...result,
         status: 'empty',
@@ -3796,8 +3854,14 @@ function computeNightPass(childId, nightDate, { includeTimeline = false, context
     // (unchanged): a data gap bridged into an already-established wake by real activity on both sides
     // is real evidence of being awake, not missing data (see markWakeRuns). Found by adversarial
     // review of this fix's first draft, which only fixed the mislabel inside the sleep span.
+    //
+    // #1364: activity that BEGINS after the wake (a parent stripping the bed half an hour later) is in `inWake` too, and
+    // was drawn as one more wake-up that no count or list has. It is time awake. The run the wake itself falls in, or
+    // starts, keeps the wake colour to its end: that is by design (docs/sleep-tracking.md, "its morning run").
+    let morningRunEnd = sleepEnd;
+    while (inWake[morningRunEnd]) morningRunEnd++;
     const label = (i) =>
-      inWake[i] ? 'wake' : state[i] === null ? 'gap' : i < onset ? 'settling' : i >= sleepEnd ? 'awake' : activeForWake[i] === true ? 'stir' : 'asleep';
+      inWake[i] ? (i < morningRunEnd ? 'wake' : 'awake') : state[i] === null ? 'gap' : i < onset ? 'settling' : i >= sleepEnd ? 'awake' : activeForWake[i] === true ? 'stir' : 'asleep';
     const segments = [];
     for (let i = displayStart; i < totalMin; ) {
       const l = label(i);
@@ -4651,9 +4715,18 @@ export function runNightlySleepJob() {
         // is harmless: computeAndStoreNight already wrote the row, so `!existing` is false next tick
         // regardless, and nothing depends on notified_at/notified_wake_at being set for the ORIGINAL
         // report to have gone out).
-        if (!existing) {
+        //
+        // #1363: a row can also be there because an admin pressed Recompute (or saved the open night through the API)
+        // before this job's first pass; "a row exists" then silenced the night for good. The job ticks every
+        // SLEEP_JOB_INTERVAL_MS, so a night nobody was told about, seen within one interval of its window closing, is on
+        // its first pass. Later than that an untold night is one whose report was off or had nowhere to go at that
+        // pass, and it stays unsent as documented. (A restart inside the interval is a second pass: a night told on the
+        // first is stamped and not sent again.) `stored`: a refused pass describes a night worse than the saved one.
+        const endMs = summary.window_end ? new Date(summary.window_end.replace(' ', 'T') + 'Z').getTime() : 0;
+        const savedByHand = existing && canNotify && existing.notified_at == null && summary.stored
+          && now - endMs <= SLEEP_JOB_INTERVAL_MS;
+        if (!existing || savedByHand) {
           // Only notify if the window closed recently (guards against a mid-day restart re-notifying).
-          const endMs = summary.window_end ? new Date(summary.window_end.replace(' ', 'T') + 'Z').getTime() : 0;
           if (endMs && now - endMs <= REPORT_FRESH_MS) {
             fresh.push({ name: kid.name, summary, childId: kid.id, nightDate });
             if (canNotify) {
@@ -4670,7 +4743,10 @@ export function runNightlySleepJob() {
           canNotify &&
           existing.notified_at != null &&
           existing.notified_wake_at == null &&
-          summary.wake_at != null &&
+          // #1363: ...or a night first reported as "no sleep data" (or "no one in the bed") that has now scored. It may
+          // have no wake time, and the parent was otherwise left with "no sleep data" for a night the card shows in
+          // full. Once per change: the row reads `ok` from here on. A wake time found later still sends its own update.
+          (summary.wake_at != null || (summary.status === 'ok' && existing.status !== 'ok')) &&
           // ⚠️ ...and only while it is still news: no later than one job tick past the evidence horizon
           // (FOLLOWUP_FRESH_MS). Fix round 2, 2026-09-30, Opus #3, verified. The follow-up had no time limit
           // of its own; it relied on the job never recomputing a night past the horizon. Un-locking breaks
