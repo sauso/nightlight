@@ -252,7 +252,8 @@ export async function startSoundDetector(camera) {
       }
 
       const r = analyser.push(rms, now, performance.now());
-      if (r.recordDb !== null) recordSound(camera.id, r.recordDb, atMs);
+      // `rms` (#1394): the level itself, for the slow room level sleep tracking will use. Recorded only.
+      if (r.recordDb !== null) recordSound(camera.id, r.recordDb, atMs, rms);
       if (r.confirmed && r.over > windowMaxOver) windowMaxOver = r.over;
       // The analyser reports that the ALERT RULES are satisfied; the quiet-hours schedule is this
       // layer's business. `markAlerted` only runs when a notification actually went out, so the

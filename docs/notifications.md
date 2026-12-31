@@ -563,6 +563,14 @@ This is the one that surprises people, because motion sensitivity does **not** c
 also decides when a *steady* background noise gets absorbed into the room's ambient level, and sleep
 tracking counts a minute as "awake" partly from sound.
 
+**A separate level for sleep is being recorded, but not used yet.** Each minute, the app also stores a slower room
+level that ignores the alert settings. It changes no alert and no sleep figure today. It is there so that real nights
+can be compared before sleep tracking switches to it. Cameras with sound alerts off record nothing.
+
+**What is kept.** For each minute, the app stores how many moments were at each loudness. No audio is kept, and speech
+cannot be rebuilt from it. It does show when a room was noisy or quiet, minute by minute. It is deleted after 30 days,
+or when you delete the camera or its child, but a [backup](operations.md#3-backing-up) made before then still holds it.
+
 **How long a steady noise takes to be learned.** A source that starts up mid-night — a white-noise
 machine switched on at bedtime, a fan, an air purifier, a heater — is folded into the room's ambient
 level, after which it stops both alerting and counting toward "awake". How long that takes depends on

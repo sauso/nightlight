@@ -134,6 +134,16 @@ the fixed `/activity-history` SELECT does not expose these diagnostics. Only the
 the recorded p75/p90/sd will be available for that comparison. A different, unrecorded percentile cannot
 be recovered from these summaries and would require a fresh collection window.
 
+**A fresh collection window started with #1394 step 3a.** Each minute now also stores a 1 dB histogram of absolute
+levels and a slow room level that ignores the alert settings (`lib/sleepSoundLevel.js`), so any percentile or threshold
+can be tried. For step 3b:
+- **Take a database snapshot in time.** Rows go after 30 days, and at once when their camera or its child is deleted.
+- Choose the statistic and the threshold together. The slow level sits below the room's middle, so `sound_peak`'s 6 dB
+  does not carry over.
+- The histogram has no order: it cannot test a rule about how long one sound lasted within a minute.
+- A camera with automatic gain changes its own loudness, so absolute levels can shift without the room changing.
+- Only cameras with sound alerts on have data. Recording with alerts off is part of step 3b.
+
 **Data cutoff (issue #453):** digitally silent windows (every sample zero) used to be DROPPED; from the first
 release after 0.34.0 (0.35.0, the one whose CHANGELOG lists #453) each is stored as an excursion of 0. So for a camera
 that delivers digital silence, `sound_level`, `sound_p75`, `sound_p90`, `sound_sd` and `sound_windows` from

@@ -1114,6 +1114,16 @@ if (!activitySamplesColumns.includes('sound_sd')) {
   db.exec('ALTER TABLE activity_samples ADD COLUMN sound_sd REAL');
 }
 
+// #1394 step 3a: the slow room level for sleep tracking and what it was worked out from (lib/sleepSoundLevel.js), in
+// dBFS. Nothing reads them yet. NULL = not known: an older row, no sound in the minute, or too little to go on.
+// `sound_silent_windows` is last-sentinel, and is NULL rather than 0 on rows from before it was counted.
+if (!activitySamplesColumns.includes('sound_silent_windows')) {
+  db.exec('ALTER TABLE activity_samples ADD COLUMN sound_db_floor REAL');
+  db.exec('ALTER TABLE activity_samples ADD COLUMN sound_db_p10 REAL');
+  db.exec('ALTER TABLE activity_samples ADD COLUMN sound_db_hist BLOB');
+  db.exec('ALTER TABLE activity_samples ADD COLUMN sound_silent_windows INTEGER');
+}
+
 // Sleep Stage 2 phase 5 (temp/humidity correlation): store each computed night's average room
 // temperature (Celsius) and humidity (%), derived from the child's cameras' sensor_readings over the
 // window. Kept on the night row so the insights correlation reads them without re-scanning sensor
