@@ -919,7 +919,7 @@ columns are NULL on older rows and in a minute without sound:
 | `sound_silent_windows` | Digitally silent windows; 0 means none | |
 
 A clock set back can store a minute twice. To work out a stored floor again, use `EVIDENCE_SQL` with the row's own id:
-only rows **written before it** count, as when it was stored.
+only rows **written before it** count, as when it was stored, and at most 240 of them.
 
 **Deleting a child or a camera is `lib/entityPurge.js`** (#540, #554), and it deletes everything that belongs to
 it. `detection_events.protected` and `recordings.protected` are 0/1 clip flags. The protected-list and

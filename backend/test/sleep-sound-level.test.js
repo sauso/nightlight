@@ -140,6 +140,41 @@ test('#1394 after a clock set back, every stored floor can be worked out again f
   assert.notDeepEqual(rows.map((r) => replay(r, Number.MAX_SAFE_INTEGER)), rows.map((r) => r.sound_db_floor));
 });
 
+test('#1394 a clock set back many times cannot make the past hour unbounded, and a replay still agrees', () => {
+  const plant = db.prepare(`INSERT INTO activity_samples (camera_id, bucket_start, sound_windows, sound_silent_windows, sound_db_p10)
+    VALUES ('cam-1', ?, 300, 0, ?)`);
+  for (let i = 0; i < 240; i++) plant.run(label(M + 29 * MIN), -60);
+  for (let i = 0; i < 300; i++) plant.run(label(M), -90); // written later, but labelled earlier: past the limit
+  minute('cam-1', M + 30 * MIN, rep(300, -60));
+  const r = rowsOf('cam-1').at(-1);
+  assert.equal(r.sound_db_floor, -60);
+  const args = ['cam-1', label(M - 30 * MIN), r.bucket_start, r.id];
+  const past = db.prepare(EVIDENCE_SQL).all(...args);
+  assert.equal(past.length, 240);
+  assert.equal(slowFloor([...past, ev(r.sound_db_p10)]), r.sound_db_floor);
+  const plan = db.prepare(`EXPLAIN QUERY PLAN ${EVIDENCE_SQL}`).all(...args).map((p) => p.detail).join('; ');
+  assert.match(plan, /idx_activity_samples_cam_time/, 'by the index, not a walk of the whole table');
+  assert.doesNotMatch(plan, /TEMP B-TREE/, 'and it stops at the limit instead of sorting every row');
+});
+
+test('#1394 a minute that is never written stops collecting levels, and stores none rather than part of them', () => {
+  const pour = (cam, n) => { for (let i = 0; i < n; i++) at.recordSound(cam, 1, M + (i % 60) * 1000, -60); };
+  pour('cam-1', 3000);
+  pour('cam-2', 3001);
+  at.flushActivity(M + MIN + 8000);
+  const [full] = rowsOf('cam-1');
+  const [over] = rowsOf('cam-2');
+  assert.equal(full.sound_db_p10, -60);
+  assert.deepEqual(NEW.map((c) => over[c]), [null, null, null, null]);
+  assert.equal(over.sound_windows, 3001, 'the old figures are as before');
+});
+
+test('#1394 a window without a usable level drops the minute\'s level, so its counts always add up', () => {
+  minute('cam-1', M, [...rep(299, -60), NaN]);
+  const [r] = rowsOf('cam-1');
+  assert.deepEqual([r.sound_windows, ...NEW.map((c) => r[c])], [300, null, null, null, null]);
+});
+
 test('#1394 the alert settings change the old figures and not the new ones', () => {
   const results = [[1, 4], [50, 4], [100, 4], [50, 0], [50, 30]].map(([sensitivity, confirmS]) => {
     at._resetActivityTrackerForTests();

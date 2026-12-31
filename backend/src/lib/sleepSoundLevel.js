@@ -24,14 +24,19 @@ const MIN_MINUTES = 15; // a quarter of the hour; with fewer, one odd stretch wo
 const MIN_MINUTE_WINDOWS = 150;
 // 12 minutes of sound (300 windows each) across the hour, so 15 half-heard minutes are not enough on their own.
 const MIN_AUDIBLE_WINDOWS = 3600;
+// The most levels one minute keeps: 10 minutes' worth. A small clock step back can put about 4 minutes in one row.
+export const MAX_MINUTE_LEVELS = 3000;
 
 // The evidence for one row's floor, apart from the row's own: this camera, labelled in the 60 minutes up to it, and
 // WRITTEN BEFORE it. The last part matters after the clock was set back: the same minute labels are then stored twice,
 // and without it a floor worked out again later would include rows that did not exist when it was stored. The tracker
-// and any later replay must both use this one query. Parameters: camera id, label 60 minutes earlier, label, row id.
+// and any later replay must both use this one query. An hour is 60 rows; a clock set back again and again can store many
+// more under the same labels, so at most 240 are read: the latest labels, and for one label the latest written. That
+// order is the (camera_id, bucket_start) index read backwards, so SQLite stops at the limit. Parameters: camera id, label 60 minutes earlier, label, row id.
 export const EVIDENCE_SQL = `SELECT sound_db_p10 AS p10, sound_windows - sound_silent_windows AS audible
   FROM activity_samples
-  WHERE camera_id = ? AND bucket_start > ? AND bucket_start <= ? AND id < ? AND sound_db_p10 IS NOT NULL`;
+  WHERE camera_id = ? AND bucket_start > ? AND bucket_start <= ? AND id < ? AND sound_db_p10 IS NOT NULL
+  ORDER BY bucket_start DESC, id DESC LIMIT 240`;
 
 // Nearest rank, as activityTracker.js's soundPercentile.
 function percentile(values, p) {

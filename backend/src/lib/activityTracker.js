@@ -1,7 +1,7 @@
 import db from '../db.js';
 import { logger } from './logger.js';
 import { FINALIZE_MS } from './observationClock.js';
-import { EVIDENCE_SQL, FLOOR_WINDOW_MS, slowFloor, summariseMinute } from './sleepSoundLevel.js';
+import { EVIDENCE_SQL, FLOOR_WINDOW_MS, MAX_MINUTE_LEVELS, slowFloor, summariseMinute } from './sleepSoundLevel.js';
 
 // Per-minute activity timeline for sleep tracking. The motion and sound detectors call recordMotion /
 // recordSound on every analysis frame/window (~5/s each). We accumulate those raw signals in memory
@@ -237,7 +237,7 @@ function slot(cameraId, atMs) {
     s = { minuteMs, notified: false, keys: new Set(),
       motionSum: 0, motionPeak: 0, motionFrames: 0, observedMotionFrames: 0,
       soundSum: 0, soundPeak: 0, soundWindows: 0, soundValues: [], soundSumSq: 0,
-      // #1394: the audible windows' own levels (dBFS) and the count of silent ones. null once noting one failed.
+      // #1394: the audible windows' own levels (dBFS) and the count of silent ones. null = dropped, see noteLevel.
       soundLevels: [], silentWindows: 0,
       motionOutSum: 0, motionOutPeak: 0, motionOutFrames: 0, observedMotionOutFrames: 0,
       // #412: the samples that RAISED this minute's running peak, per channel, as { atMs, value } in
@@ -411,11 +411,14 @@ export function recordSound(cameraId, overDb, atMs = Date.now(), levelDb = undef
 // #1394. Part of recordSound and not a call of its own: a second slot() per window would count clock steps twice.
 // It must never throw: the caller is the sound detector's data handler, BEFORE its alert check, so an error here would
 // cost an alert. After a failure the minute's level is dropped whole, because a part-counted one would look complete.
+// The same goes for a window with no usable level (no real caller sends one), and for more windows than a minute can
+// hold: the slot is then never being written (a sound that arrives after the tracker stopped), and must not grow.
 function noteLevel(s, levelDb) {
   try {
     if (s.soundLevels === null) return;
     if (levelDb === -Infinity) s.silentWindows++;
-    else if (Number.isFinite(levelDb)) s.soundLevels.push(levelDb);
+    else if (Number.isFinite(levelDb) && s.soundLevels.length < MAX_MINUTE_LEVELS) s.soundLevels.push(levelDb);
+    else s.soundLevels = null;
   } catch {
     s.soundLevels = null;
   }

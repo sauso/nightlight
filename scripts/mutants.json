@@ -29337,5 +29337,27 @@
       "sound-digital-silence.test.js"
     ],
     "namePattern": "#453 C2:"
+  },
+  {
+    "label": "#1394 a minute that is never written keeps every level",
+    "file": "backend/src/lib/activityTracker.js",
+    "find": " && s.soundLevels.length < MAX_MINUTE_LEVELS",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "sleep-sound-level.test.js"
+    ],
+    "namePattern": "#1394"
+  },
+  {
+    "label": "#1394 the past hour is read without a limit",
+    "file": "backend/src/lib/sleepSoundLevel.js",
+    "find": " LIMIT 240",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "sleep-sound-level.test.js"
+    ],
+    "namePattern": "#1394"
   }
 ]
