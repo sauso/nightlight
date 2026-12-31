@@ -35,6 +35,7 @@ const {
 const { TRANSITION } = await import('../src/lib/bedTransitions.js');
 const { default: childrenRouter } = await import('../src/routes/children.js');
 const { logger } = await import('../src/lib/logger.js');
+const { saveNightReview } = await import('../src/lib/sleepReviews.js');
 
 const CHILD = 'dv-child';
 const CHILD2 = 'dv-child-2';
@@ -613,7 +614,6 @@ test('route: a caregiver\'s store=1&context=auto is a read that honours auto, an
 
 // --- 7. a corrected night in the two views (#1378) -----------------------------------------------------------------
 
-const { saveNightReview } = await import('../src/lib/sleepReviews.js');
 const FIGURES = ['asleep_minutes', 'awake_minutes', 'unknown_minutes', 'wake_count', 'longest_stretch_minutes'];
 
 test('#1378 "today\'s settings" measures a corrected night from today\'s camera, not from the saved correction', async (t) => {
