@@ -144,6 +144,19 @@ for (const [name, at, slow] of [
   });
 }
 
+test('#1365 a camera deleted while an enable starts its stream is not started', async () => {
+  const id = 'gone';
+  await runningCamera(id);
+  const step = holdAt(/transcoder/);
+  const enabling = request('PUT', `${id}/enabled`, { enabled: true });
+  await until(() => step.reached, 'the stream start');
+  assert.equal((await request('DELETE', id)).status, 204);
+  step.release();
+  await enabling;
+  await sleep(EXIT_MS * 3);
+  assert.deepEqual(legs(id), NOTHING);
+});
+
 test('#1365 detection switched off while an enable waits for the old process stays off', async () => {
   const id = 'off-late';
   await runningCamera(id);

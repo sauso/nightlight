@@ -29031,10 +29031,10 @@
     "namePattern": "#1370"
   },
   {
-    "label": "#1365 a save waits before it claims its legs",
+    "label": "#1365 a save waits for the video leg before it claims the others",
     "file": "backend/src/routes/cameras.js",
-    "find": "function applyDetectionLegs(cam) {",
-    "replace": "async function applyDetectionLegs(cam) { await stopMotionDetector(cam.id);",
+    "find": "function applyDetectionLegs(cam) {\r\n  const failed = (leg) => (e) => logger.error(`[${leg}] could not apply the settings of \"${cam.name}\": ${e.message}`);\r\n  const claimed = [\r\n    (motionLegWanted(cam) ?",
+    "replace": "async function applyDetectionLegs(cam) {\r\n  const failed = (leg) => (e) => logger.error(`[${leg}] could not apply the settings of \"${cam.name}\": ${e.message}`);\r\n  const claimed = [\r\n    await (motionLegWanted(cam) ?",
     "expect": "killed",
     "tests": [
       "camera-save-overlap-routes.test.js"
@@ -29075,7 +29075,7 @@
     "namePattern": "#1365"
   },
   {
-    "label": "#1365 an enable starts legs from the row it read first",
+    "label": "#1365 an enable starts the legs of a camera deleted meanwhile",
     "file": "backend/src/routes/cameras.js",
     "find": "  const saved = db.prepare('SELECT * FROM cameras WHERE id = ?').get(cam.id);",
     "replace": "  const saved = cam;",
