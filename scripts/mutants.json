@@ -28611,5 +28611,16 @@
       "sleep-scoring-review.test.js"
     ],
     "namePattern": "#1359"
+  },
+  {
+    "label": "#1356 an exit before the reported start can be the wake",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "const reportedOnset = USE_TRANSITION_TIMES && transitionOnset != null ? transitionOnset : algoOnset;",
+    "replace": "const reportedOnset = algoOnset;",
+    "expect": "killed",
+    "tests": [
+      "sleep-scoring-review.test.js"
+    ],
+    "namePattern": "#1356"
   }
 ]

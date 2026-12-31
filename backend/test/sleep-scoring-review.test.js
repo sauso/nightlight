@@ -55,6 +55,27 @@ before(() => {
 });
 after(() => { db.close(); cleanupTempDataDirs(); });
 
+describe('an exit before the child was put down (#1356)', () => {
+  // Adults in the room until 18:59 (so the hour before is not silent and #1343 does not apply), one leaves at 19:01,
+  // the child goes down at 19:35 and settles at 19:50.
+  const evening = [...span(18, 50, 10, move), ...span(19, 35, 15, move), ...span(23, 0, 2, move), ...span(27, 0, 1, move)];
+  const markers = [['out_of_bed', at(19, 1)], ['into_bed', at(19, 35)]];
+
+  test('is not the morning wake of a child still asleep when the window closes', (t) => {
+    const n = night(t, { events: evening, transitions: markers, base: breathing });
+    assert.equal(n.onset_at, sqlTime(at(19, 50)));
+    assert.equal(n.wake_at, null);
+    assert.ok(n.asleep_minutes > 11 * 60, String(n.asleep_minutes));
+  });
+
+  test('does not hide the real morning exit', (t) => {
+    const n = night(t, {
+      events: [...evening, ...span(30, 28, 2, move)], transitions: [...markers, ['out_of_bed', at(30, 30)]], base: breathing,
+    });
+    assert.equal(n.wake_at, sqlTime(at(30, 30)));
+  });
+});
+
 describe('a bed made before the window opened (#1359)', () => {
   const made = { events: span(18, 0, 11, move), transitions: [['into_bed', at(18, 5)]] };
 

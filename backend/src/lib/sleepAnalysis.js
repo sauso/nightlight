@@ -87,6 +87,7 @@ const REPORT_FRESH_MS = 2 * 60 * 60 * 1000;
 // the child leaving; the wake moves back to where that burst ended. Moves the wake and the figures computed from it.
 // '14': faults found by reading the code, shipped together, so one label covers them:
 //   #1359: a bed made before the window opened no longer keeps an empty night from reading `empty`.
+//   #1356: an exit before the put-down that delayed the start is not a morning wake.
 export const SCORING_ALGO = '14';
 
 const MOTION_ACTIVE = 0.01; // in-bed per-frame changed-fraction above this = real movement (sleeping room ~0)
@@ -2734,6 +2735,7 @@ function computeNightPass(childId, nightDate, { includeTimeline = false, context
     // the guard for why: it must never be the reason a night reports no wake at all.
     let settlingFallback = null;
     const firstMin = Math.max(algoOnset, 0);
+    const reportedOnset = USE_TRANSITION_TIMES && transitionOnset != null ? transitionOnset : algoOnset; // #1356
     for (let i = firstMin; i < totalMinExt; i++) {
       // ⚠️ STRICT checks against cribActExt's tri-state (issue #350): an absence may only begin, and
       // only extend through, a minute CONFIRMED quiet (`=== false`) or a bridged isolated blip. An
@@ -2755,7 +2757,13 @@ function computeNightPass(childId, nightDate, { includeTimeline = false, context
           // three-minutes-earlier event corroborated a gap starting at onset — reporting the morning
           // wake as 19:20 and the whole night as 0h00m asleep. A departure before the child fell asleep
           // is not a departure. Latent until onset moved earlier; the earlier onset merely exposed it.
-          if (txMs(t.created_at) < analysisStartUtc.getTime() + algoOnset * 60000) continue;
+          //
+          // #1356: measured from the onset the night will REPORT, not from `algoOnset`. A room quiet as the window
+          // opens, a parent leaving at 19:01, the child put down at 19:35 and asleep at 19:50: the start moves to 19:50
+          // after this scan, so 19:01 passed here and became the wake, 49 minutes before the start and 0 minutes asleep.
+          // Only this test moves. The scan itself still begins at `algoOnset`: beginning it at the later onset would
+          // open a gap in the middle of a lull, and a parent leaving minutes after the settle could then vouch for it.
+          if (txMs(t.created_at) < analysisStartUtc.getTime() + reportedOnset * 60000) continue;
           // AN EXIT THAT WAS REVERSED IS NOT A DEPARTURE. If the child is back in bed inside the
           // absence this gap claims, the claim is false on its own terms — so the window is
           // MORNING_ABSENCE_MIN itself rather than a new number to tune.
