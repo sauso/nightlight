@@ -694,8 +694,9 @@ in 10 of 15 minutes), follows an hour in which the bed moved in 2 minutes or few
 after the window opens. A finished night that has no quiet stretch after such a put-down keeps the earlier answer. A short quiet put-down after a visit still leaves the visit's time as the start, and a very still
 sleeper resettled at length in the early evening is given the later time. The morning review corrects both. Measured on
 two cameras in one house. A night with such a put-down is never read as "no one was in the bed", with one exception
-(#1359): when it began before the window opened and the bed then moved in fewer than 3 of the 150 minutes after the
-start, it was an adult making the bed. A bed made after the window opened, with only faint movement, still reads as a
+(#1359): when it began before the window opened and no 150-minute stretch afterwards has 3 minutes of movement in the
+bed, it was an adult making the bed. A child lying almost motionless all night, put down before the window, can read as
+"no one was in the bed". A bed made after the window opened, with only faint movement, still reads as a
 night asleep.
 
 **A check on a sleeping child taken for the put-down (#1357).** If the real put-down was missed and someone checks on the
@@ -703,6 +704,10 @@ child within 45 minutes of the room going quiet, that check can be logged as the
 next quiet quarter of an hour, hours later if the child stays restless, with no in-bed time. This is kept: a child put
 down in a room that was already quiet, who then takes hours to settle, looks the same, and an earlier start would count
 an empty bed as sleep. The morning review corrects it.
+
+**The morning report around the half hour after the window closes (#1363).** A night saved by hand (Recompute) in that
+half hour still gets its report, but not if the server is also down until the half hour has passed. Switching a child's
+report on within that half hour can send the night that just ended.
 
 **A late visit taken for the morning exit (#670).** Moved back only when all hold: the logged exit is after the window
 end, a light came on with it, the bed's last burst of movement was 60 minutes or more before it and within 2 hours of

@@ -3379,11 +3379,24 @@ function computeNightPass(childId, nightDate, { includeTimeline = false, context
     // #1359: except a burst that began BEFORE the window opened. No test here would have counted that movement, and an
     // adult making the bed at 18:00 is the same burst: with the child away the night then read 12 hours asleep. So such
     // a burst counts only when the bed also showed someone in it after the start (bedOccupiedAfter, which answers yes
-    // through a camera gap: `empty` deletes the night's timelapse, so a doubt keeps the night). KNOWN LIMIT: a bed made
+    // through a camera gap: `empty` deletes the night's timelapse, so a doubt keeps the night). Later in the night
+    // counts too (faintMovementAfter): a child can lie motionless for the first hours and only show later. KNOWN LIMIT: a bed made
     // after the window opened, with peaks under EMPTY_BED_MAX_PEAK, still reads `ok`; it cannot be told from a still
     // child on a camera that barely registers movement.
+    // The same count as bedOccupiedAfter in ANY witness-length stretch up to sleepEnd. Not bedOccupiedAfter called from
+    // each minute: it answers yes when too little timeline is left, which would keep every night.
+    const faintMovementAfter = (from) => {
+      const moved = [];
+      for (let i = from; i < sleepEnd; i++) {
+        if (occupancyPeakAt[i] >= OCCUPANCY_MIN_PEAK) {
+          moved.push(i);
+          if (moved.length >= OCCUPANCY_MIN_MINUTES && i - moved[moved.length - OCCUPANCY_MIN_MINUTES] < OCCUPANCY_WITNESS_MIN) return true;
+        }
+      }
+      return false;
+    };
     const burstProvesChild = sleepFloor > 0
-      && (sleepFloor + PUTDOWN_LEAD_IN_MIN >= preMin || bedOccupiedAfter(onset));
+      && (sleepFloor + PUTDOWN_LEAD_IN_MIN >= preMin || bedOccupiedAfter(onset) || faintMovementAfter(onset));
     if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !tooEarlyForEmpty && !burstProvesChild) {
       return {
         ...result,

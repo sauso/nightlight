@@ -28604,8 +28604,19 @@
   {
     "label": "#1359 a bed made before the window keeps an empty night ok",
     "file": "backend/src/lib/sleepAnalysis.js",
-    "find": "(sleepFloor + PUTDOWN_LEAD_IN_MIN >= preMin || bedOccupiedAfter(onset))",
+    "find": "(sleepFloor + PUTDOWN_LEAD_IN_MIN >= preMin || bedOccupiedAfter(onset) || faintMovementAfter(onset))",
     "replace": "true",
+    "expect": "killed",
+    "tests": [
+      "sleep-scoring-review.test.js"
+    ],
+    "namePattern": "#1359"
+  },
+  {
+    "label": "#1359 only the first hours can show a child after a burst",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "bedOccupiedAfter(onset) || faintMovementAfter(onset)",
+    "replace": "bedOccupiedAfter(onset)",
     "expect": "killed",
     "tests": [
       "sleep-scoring-review.test.js"

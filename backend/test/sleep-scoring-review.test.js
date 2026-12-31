@@ -148,4 +148,9 @@ describe('a bed made before the window opened (#1359)', () => {
     const n = night(t, { ...made, events: [...made.events, ...span(19, 20, 3, breathing, 30)] });
     assert.equal(n.status, 'ok');
   });
+
+  test('faint movement that only starts hours later still keeps the night', (t) => {
+    const n = night(t, { ...made, events: [...made.events, ...span(23, 0, 3, breathing, 30)] });
+    assert.equal(n.status, 'ok');
+  });
 });
