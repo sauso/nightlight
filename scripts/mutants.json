@@ -29198,12 +29198,34 @@
   {
     "label": "#1382 a review is stored under a date that does not exist",
     "file": "backend/src/routes/children.js",
-    "find": "  if (!isCalendarDate(req.params.date)) return sendError(res, 400, 'sleep.date_format');\n\n  const body = req.body || {};",
+    "find": "  if (!isRealDate(req.params.date)) return sendError(res, 400, 'sleep.date_format');\n\n  const body = req.body || {};",
     "replace": "  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(req.params.date)) return sendError(res, 400, 'sleep.date_format');\n\n  const body = req.body || {};",
     "expect": "killed",
     "tests": [
       "morning-review.test.js"
     ],
     "namePattern": "#1382"
+  },
+  {
+    "label": "#1377 \"most wake-ups\" ignores the count shown",
+    "file": "backend/src/lib/nightSummary.js",
+    "find": "cluster.count * 2 <= night.wake_count",
+    "replace": "false",
+    "expect": "killed",
+    "tests": [
+      "night-summary.test.js"
+    ],
+    "namePattern": "#1377"
+  },
+  {
+    "label": "#1381 the sensor wake comes from the fresh compute beside a saved correction",
+    "file": "backend/src/lib/sleepReviews.js",
+    "find": "if (k in out) out[k] = storedSpan[k] ?? null;",
+    "replace": "{}",
+    "expect": "killed",
+    "tests": [
+      "sleep-night-facts.test.js"
+    ],
+    "namePattern": "#1381"
   }
 ]
