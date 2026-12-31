@@ -196,17 +196,17 @@ test('#1399 a quiet camera that answers its pulls keeps its one subscription', a
   assert.deepEqual(errors, []);
 });
 
-test('#1399 a refused login waits the longest time at once: cameras lock out after a few', async () => {
+test('#1399 a refused login waits far longer than any other failure, at once: cameras lock out after a few', async () => {
   const cam = await liveCamera({ mode: 'refuse' });
-  subscribe(cam.port, { silenceMs: 50, maxSilenceMs: 60_000 });
+  subscribe(cam.port, { silenceMs: 50, maxSilenceMs: 100, refusedMs: 60_000 });
   await until(() => cam.creates > 0, 'the refusal');
   await pause(700);
   assert.equal(cam.creates, 1);
 });
 
-test('#1399 a camera that refuses the OLD client (it rebooted, its clock changed) is not made to wait the longest time', async () => {
+test('#1399 a camera that refuses the OLD client (it rebooted, its clock changed) is not made to wait as long as a wrong password', async () => {
   const cam = await liveCamera();
-  subscribe(cam.port, { silenceMs: 200, maxSilenceMs: 60_000 });
+  subscribe(cam.port, { silenceMs: 200, maxSilenceMs: 60_000, refusedMs: 60_000 });
   await until(() => cam.pulledBy.length > 1, 'a working subscription');
   cam.mode = 'refuse';
   await until(() => cam.creates > 1, 'the refusal');
@@ -229,7 +229,7 @@ test('#1399 the wait doubles while nothing succeeds, up to the limit', async () 
 
 test('#1399 a success puts the wait back to the short one', async () => {
   const cam = await liveCamera({ mode: 'refuse' });
-  subscribe(cam.port, { silenceMs: 100, maxSilenceMs: 3000 });
+  subscribe(cam.port, { silenceMs: 100, maxSilenceMs: 3000, refusedMs: 3000 });
   await until(() => cam.creates > 0, 'the refusal'); // the wait is now 3 s
   cam.mode = 'ok';
   await until(() => cam.pulledBy.length > 1, 'a working subscription');

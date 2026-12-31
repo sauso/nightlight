@@ -412,7 +412,7 @@ ambient level (about 5 s after it starts), so it is never a literal first-window
 
 **ONVIF motion after an outage.** When the camera has not answered for 3 minutes, Nightlight connects to its
 events again, then keeps trying at growing intervals of up to 10 minutes. So motion alerts can take a few minutes to come
-back, up to about 10 after a long outage. If the camera refuses the login, it is tried every 10 minutes, so a wrong
+back, up to about 10 after a long outage. If the camera refuses the login, it is tried only once an hour, so a wrong
 password does not lock the camera's account. While this goes on, the camera's status still shows the motion source
 as running. Saving the camera's settings tries again at once.
 

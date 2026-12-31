@@ -29381,7 +29381,7 @@
   {
     "label": "#1399 a refused login is tried again as soon as anything else",
     "file": "backend/src/lib/onvif.js",
-    "find": "      wait = maxSilenceMs;\r\n      watch();",
+    "find": "      wait = refusedMs;\r\n      watch();",
     "replace": "",
     "expect": "killed",
     "tests": ["onvif-events-path.test.js"],

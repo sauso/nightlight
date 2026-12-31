@@ -32,11 +32,14 @@ const EVENTS_PATH_FALLBACKS = ['/onvif/events_service', DEVICE_PATH];
 const EVENTS_RETRY_MS = 60_000;
 // How long a subscription may go without one successful pull before it is thrown away and made again (#1399). A pull asks
 // the camera to answer within 60 s even when nothing moved and the library gives up on it at 80 s, so 3 minutes is two
-// missed pulls and more. The wait doubles up to the longer figure while nothing succeeds. Both are chosen, not measured:
-// the short one is how long motion alerts may stay out after a short outage, the long one keeps a wrong password from
-// locking the camera's account (cameras that lock do it after a handful of refusals; one attempt makes up to three).
+// missed pulls and more. The wait doubles up to the longer figure while nothing succeeds. A refused login waits an hour,
+// because cameras that lock an account do it after a handful of refusals (often 5 to 7 within half an hour, and one
+// attempt makes up to three): a wrong password must not lock out the video stream's login too. All three are chosen,
+// not measured.
+// A dropped client's subscription is not waited for: nothing reads or renews it, so the camera expires it by itself.
 const EVENTS_SILENCE_MS = 3 * 60_000;
 const EVENTS_SILENCE_MAX_MS = 10 * 60_000;
+const EVENTS_REFUSED_MS = 60 * 60_000;
 // Camera auto-stops a continuous move after this long even if the Stop command is lost
 // (dropped release, network blip) - the runaway-pan failsafe. Kept deliberately short: on a
 // camera that honours this timeout, a completely-lost Stop caps the overrun here instead of
@@ -513,7 +516,7 @@ function tapAnswers(cam, method, seen) {
 // restarted. There are other silent ends (a reply with a field missing, one that never finishes), so this does not look at
 // how it ended: no successful pull for `silenceMs` means the client is dropped and everything is done again on a new one,
 // because a camera that rebooted may have a new clock and the login is signed with it.
-export function subscribeMotionEvents({ host, port, username, password, onMotion, onLog, onError, retryMs = EVENTS_RETRY_MS, silenceMs = EVENTS_SILENCE_MS, maxSilenceMs = EVENTS_SILENCE_MAX_MS }) {
+export function subscribeMotionEvents({ host, port, username, password, onMotion, onLog, onError, retryMs = EVENTS_RETRY_MS, silenceMs = EVENTS_SILENCE_MS, maxSilenceMs = EVENTS_SILENCE_MAX_MS, refusedMs = EVENTS_REFUSED_MS }) {
   let current = null; // the client in use; answers to an older one no longer count
   let stopped = false;
   let timer = null; // the next thing to do: ask an absent camera again, or give up on a silent subscription
@@ -562,14 +565,14 @@ export function subscribeMotionEvents({ host, port, username, password, onMotion
       toldRefused = false;
       watch();
     });
-    // A refused login waits the longest time at once. Only on a client that never worked: a camera that rebooted refuses
+    // A refused login waits much longer, at once. Only on a client that never worked: a camera that rebooted refuses
     // the old client because its clock changed, and the new one's fresh clock puts that right.
     tapAnswers(cam, 'createPullPointSubscription', (e, _data, xml) => {
       if (stopped || cam !== current || pulled || !loginRefused(e, xml)) return;
       // Said even after another warning of the same outage: "did not answer" at boot would hide the wrong password.
       if (!toldRefused) told = false;
       toldRefused = true;
-      wait = maxSilenceMs;
+      wait = refusedMs;
       watch();
     });
     const { path, answered } = await findEventsPath(cam);
