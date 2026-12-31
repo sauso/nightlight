@@ -406,7 +406,8 @@ describe('a correction by a parent', () => {
     // Precondition: with all six, three is half, so no cluster, and the room-activity count is there.
     assert.equal(obs(uncorrected, 'wake_clustering'), undefined);
     assert.deepEqual(obs(uncorrected, 'room_activity_near_wakes').params, { count: 2, wakes: 6 });
-    const s = summarise(corrected('06:20'));
+    // The count a saved correction measures over the parent's own span: three.
+    const s = summarise(corrected('06:20', { wake_count: 3 }));
     assert.deepEqual(obs(s, 'wake_clustering').params, { count: 3, from_at: '2026-03-11 01:00:00', to_at: '2026-03-11 01:50:00' });
     assert.equal(obs(s, 'room_activity_near_wakes'), undefined);
   });
@@ -451,8 +452,8 @@ describe('a correction by a parent', () => {
   });
 
   test('a time moved by 15 minutes keeps the wake-up and stretch lines; moved by 16 minutes selects none of them (and neither do the facts built on wakes)', () => {
-    const at15 = summarise(corrected('06:15'));
-    const at16 = summarise(corrected('06:14'));
+    const at15 = summarise(corrected('06:15', { wake_count: 3 })); // three wakes are left in the span
+    const at16 = summarise(corrected('06:14', { wake_count: 3 })); // three wakes are left in the span
     assert.equal(toScoringInput(corrected('06:15'), { nowMs: NOW }).span_moved_minutes, 15, 'precondition: a 15-minute move');
     assert.equal(toScoringInput(corrected('06:14'), { nowMs: NOW }).span_moved_minutes, 16, 'precondition: a 16-minute move');
     assert.equal(SCORE_CONFIG.correction_span_tolerance_minutes, 15, 'precondition: the tolerance these literals are written against');
@@ -478,6 +479,15 @@ describe('a correction by a parent', () => {
       assert.equal(obs(night(count), 'wake_clustering'), undefined, `three close together beside a count of ${count}`);
       assert.equal((obs(night(count), 'wake_ups_vs_usual') ?? obs(night(count), 'wake_ups')).params.count, count, 'the count itself stays');
     }
+  });
+
+  test('#1377 "most wake-ups" is judged against the count shown, which can equal the old list by chance', () => {
+    // Six stored wakes, two of them after the corrected time up; the correction measured six of its own. Three of the four
+    // that are left sit together, but three of the SIX on the card is not most.
+    const six = facts([wakeAt('01:00'), wakeAt('01:20'), wakeAt('01:45'), wakeAt('04:30'), wakeAt('06:22', 3), wakeAt('06:26', 3)], 0);
+    const night = (count) => summarise(corrected('06:20', { wake_count: count, summary_facts: six }));
+    assert.equal(obs(night(4), 'wake_clustering').params.count, 3, 'precondition: three of four is most');
+    assert.equal(obs(night(6), 'wake_clustering'), undefined);
   });
 
   test('a time given where the detector had none counts as moved: no wake-up or stretch line', () => {

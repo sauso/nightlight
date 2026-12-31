@@ -348,7 +348,10 @@ export function selectSummary(night, score, ctx = {}) {
   if (!spanMoved) {
     if (counted) {
       const cluster = wakeCluster(counted.wakes);
-      if (cluster) add(observation('wake_clustering', cluster), N.wake_clustering);
+      // #1377: "most" has to hold for the count on the card too. A correction can cut two wakes from the stored list and
+      // measure two new ones, so the counts match by chance while 3 of the 4 left is only 3 of the 6 shown.
+      const mostOfShown = cluster && !(input.corrected && finite(night.wake_count) && cluster.count * 2 <= night.wake_count);
+      if (mostOfShown) add(observation('wake_clustering', cluster), N.wake_clustering);
       // How many wake-ups had movement in the room around them is a count over ALL the night's wake-ups: once a
       // correction has dropped any of them, which ones had it is unknown, so the figure is not quoted. Needs at least
       // two wake-ups, so the sentence is never "1 of the 1".
