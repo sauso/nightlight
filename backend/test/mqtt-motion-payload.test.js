@@ -114,6 +114,10 @@ test('#1373 with no Motion value, fields about something else are not motion', (
     ['{"motion":false,"status":1}', false], ['{"occupancy":false,"state":"ON"}', false],
     ['{"motion":"","state":"ON"}', true], // a blank motion field says nothing, so the state still counts
     ['{"event":"update","state":"ON"}', true], // and neither does a word it does not know
+    // A state that says motion in words beats a "no" from a field about something else, but not one that names motion.
+    ['{"alarm":false,"state":"motion"}', true], ['{"alarm":0,"status":"motion"}', true], ['{"occupancy":false,"value":"motion_detected"}', true],
+    ['{"alarm":false,"state":"motion_stop"}', false], ['{"alarm":false,"state":"ON"}', false],
+    ['{"motion":false,"status":"motion detection enabled"}', false],
     ['{"temperature":20.1,"humidity":47}', false], ['{"temperature":21,"battery":1}', false],
     ['{"PIR":1,"battery":80}', true],
   ]) assert.equal(isMotionPayload(payload), expected, payload);

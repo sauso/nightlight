@@ -164,6 +164,12 @@ const ON_TOKENS = new Set(['on', '1', 'true', 'yes', 'motion', 'active', 'detect
 // "no": {"motion":false,"status":1} is a camera that is online, not motion (#1373).
 const STATE_FIELDS = ['state', 'status', 'value'];
 const MOTION_FIELDS = ['motion', 'motion_detected', 'motionDetected', 'event', 'alarm', 'occupancy', 'detected'];
+// Those of them that can only be about motion, so their "no" is final. An `alarm` or an `event` can be about something
+// else, so {"alarm":false,"state":"motion"} is motion: the state says it in words. A bare {"state":"ON"} does not say what
+// is on, so any "no" beats it. That includes `occupancy`: Zigbee motion sensors report motion in that field, and the
+// "state" next to it is a switch.
+const MOTION_ONLY_FIELDS = ['motion', 'motion_detected', 'motionDetected', 'detected'];
+const namesMotion = (v) => typeof v === 'string' && /motion|detected/i.test(v) && valueLooksLikeMotion(v);
 // Readings a sensor sends beside its motion, or on a topic used for both. In a payload with none of the fields above
 // the whole text is searched for on/off words, and a battery at 1 read as "on" (#1373), so these are left out first.
 const OTHER_READINGS = new Set(['temperature', 'humidity', 'battery', 'voltage', 'linkquality', 'illuminance', 'pressure']);
@@ -236,8 +242,9 @@ export function isMotionPayload(payloadStr, override) {
     if (j && typeof j === 'object' && !Array.isArray(j)) {
       const known = MOTION_FIELDS.filter((f) => f in j);
       if (known.some((f) => valueLooksLikeMotion(j[f]))) return true;
-      if (known.some((f) => saysNoMotion(j[f]))) return false;
       const state = STATE_FIELDS.filter((f) => f in j);
+      if (state.some((f) => namesMotion(j[f])) && !MOTION_ONLY_FIELDS.some((f) => saysNoMotion(j[f]))) return true;
+      if (known.some((f) => saysNoMotion(j[f]))) return false;
       if (known.length || state.length) return state.some((f) => valueLooksLikeMotion(j[f]));
       // Unknown object shape: a string check of what is left once the other readings are out.
       const rest = Object.entries(j).filter(([k]) => !OTHER_READINGS.has(k.toLowerCase()));

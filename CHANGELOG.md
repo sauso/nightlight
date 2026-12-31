@@ -23,12 +23,12 @@ features, patch bumps for fixes. History before 0.1.0 exists only as git history
 - A camera moved to another child during the night no longer carries the first child's asleep state with it (#1366).
 - The live night state no longer reports "not asleep yet" for an empty bed or a child without sleep tracking (#1367).
 - The live night state no longer flips from awake to asleep and back for a few seconds in the middle of one wake-up. It now says asleep 4 minutes and 10 seconds after a wake-up ends, 10 seconds later than before (#1368).
-- Saving a camera's detection settings twice in quick succession no longer leaves a second video or audio process running, which doubled alerts and bed exits (#1365).
+- Saving a camera's detection settings twice in quick succession no longer leaves a second video or audio process running, which doubled alerts and bed exits. Switching a camera off or deleting it during a save no longer leaves sound detection running (#1365).
 - When the server's clock is set back, two unrelated movements are no longer recorded as your child getting out of or into bed, and real ones are no longer missed until the clock catches up (#1369).
 - When the server's clock is set back, sound alerts no longer go silent until the clock catches up (#1370).
 - Sound detection with a **Sound confirm** time of less than 4 seconds no longer fails to learn the room's level when a camera sends its audio in bursts, which meant no sound alerts at all (#1371).
 - ONVIF motion now works on cameras that use their own address for events. They passed the setup check and then never sent an alert (#1372).
-- MQTT motion: a **Motion value** such as `ON` no longer matches letters inside another word (`motion_off`), a status or battery reading no longer counts as motion, and `zone_0_motion` is no longer read as "off". A message the broker had kept (retained) no longer alerts each time Nightlight reconnects (#1373).
+- MQTT motion: a **Motion value** such as `ON` no longer matches letters inside another word (`motion_off`), a status or battery reading no longer counts as motion, and `zone_0_motion` is no longer read as "off". A **Motion value** now has to start a word: if yours relied on a match inside a longer one (`motion` in `VIDEOMOTION`), alerts stop until you enter the whole word. A message the broker had kept (retained) no longer alerts each time Nightlight reconnects (#1373).
 - A bed zone that covers almost the whole picture no longer produces false bed exits from the few pixels left outside it (#1374).
 - A camera that is away for a few minutes no longer has its sound detection stopped with "does this camera have a microphone?", and the room's learned sound level is kept (#1375).
 

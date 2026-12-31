@@ -141,9 +141,12 @@ these shapes:
 - A word that plainly contains "motion", "detect", or "alarm" anywhere in the payload.
 
 In JSON, `state`, `status` and `value` count only when no other field in that list says "no":
-`{"motion": false, "status": 1}` is a camera that is online, not motion. If none of the fields is
-there, the rest of the payload is searched for the words above, leaving out `temperature`, `humidity`,
-`battery`, `voltage`, `linkquality`, `illuminance` and `pressure`.
+`{"motion": false, "status": 1}` is a camera that is online, not motion, and so is
+`{"occupancy": false, "state": "ON"}`. One that says motion in words, such as
+`{"alarm": false, "state": "motion"}`, counts unless `motion`, `motion_detected`, `motionDetected` or
+`detected` says "no". If none of the fields is there, the rest of the payload is searched for the words
+above, leaving out `temperature`, `humidity`, `battery`, `voltage`, `linkquality`, `illuminance` and
+`pressure`.
 
 An explicit "off" word (`OFF`, `0`, `false`, `clear`, `stop`/`stopped`, `idle`, `closed`, …)
 always wins over an "on" word in the same payload — so a compound value like `motion_stop`
@@ -154,7 +157,8 @@ If you set **Motion value** yourself, only that value counts, in upper or lower 
 recognition above is skipped for that camera. It is found anywhere in the payload where a word starts: `motion`
 matches `motion_start` and `MotionDetected`, but `active` does not match `inactive`. A value of three
 characters or fewer has to be the whole word, so `ON` matches `{"state":"ON"}` but not `online` or
-`motion_off`. A JSON field equal to the value also counts.
+`motion_off`. A JSON field equal to the value also counts. If your camera sends one longer word, such as
+`VIDEOMOTION`, enter all of it: `motion` does not match there.
 
 **Retained messages do not alert.** A broker can keep the last message on a topic and send it again
 whenever Nightlight connects. That says nothing about when the motion happened, so it is written to the log and
