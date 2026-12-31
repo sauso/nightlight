@@ -2062,8 +2062,8 @@ figure is time in **bed**, as parents reported it. Comparing it with minutes asl
 so the whole span is used on purpose. Minutes awake still pull the score down through the continuity part, which caps the
 total, and a night with missed minutes is marked low confidence. The score is also labelled an early estimate and gets no word.
 
-**What to do:** Nothing. From the seventh usable night, duration is minutes asleep against your child's own usual, and
-earlier nights are read the same way they always were. See
+**What to do:** Nothing. Once there are 7 usable nights to compare with, duration is minutes asleep against your child's own
+usual. See
 [The early estimate](docs/sleep-tracking.md#the-early-estimate).
 
 ## Confirmed bugs (fix pending)
