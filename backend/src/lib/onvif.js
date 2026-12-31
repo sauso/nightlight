@@ -373,6 +373,7 @@ function noAnswer(err) {
 // and then never sent anything. That known path is still asked FIRST: a camera that works on it keeps using it, and
 // is not sent the GetCapabilities call that minimal servers fault on.
 // Returns { path, answered }: path null = no path names a motion topic; answered false = the camera is not there.
+// Some cameras answer neither question and still take a subscription, so that is tried before calling one absent.
 async function findEventsPath(cam) {
   await ensureAuthClock(cam);
   const first = await askEventsPath(cam, EVENTS_PATH_FALLBACKS[0]);
@@ -393,7 +394,19 @@ async function findEventsPath(cam) {
     if (r.verdict === 'yes') return { path, answered: true };
     answered ||= r.answered;
   }
-  return { path: null, answered };
+  return { path: null, answered: answered || (await answersSubscription(cam)) };
+}
+
+// Ask for a subscription on the usual path: did the camera answer? One it grants is kept on `cam`, and the library
+// pulls from it when the 'event' listener is added.
+function answersSubscription(cam) {
+  cam.uri = { ...(cam.uri || {}), events: { path: EVENTS_PATH_FALLBACKS[0] } };
+  return new Promise((resolve) => {
+    try {
+      cam.createPullPointSubscription((e) => resolve(!noAnswer(e)));
+    } catch { resolve(false); }
+    setTimeout(() => resolve(false), REQUEST_TIMEOUT_MS);
+  });
 }
 
 // Does the camera advertise a motion event topic? Seeds the auth clock, then calls
@@ -466,7 +479,10 @@ export function subscribeMotionEvents({ host, port, username, password, onMotion
   let told = false;
   async function begin() {
     const { path, answered } = await findEventsPath(cam);
-    if (stopped) return;
+    if (stopped) {
+      try { cam.unsubscribe(() => {}); } catch { /* ignore */ } // the search may have just made one
+      return;
+    }
     if (!answered) {
       if (!told) onError?.(new Error('the camera did not answer; trying again until it does')); // once, not every try
       told = true;

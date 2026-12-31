@@ -9,24 +9,31 @@ const envelope = (body) => `<?xml version="1.0"?><s:Envelope xmlns:s="http://www
 const fault = envelope('<s:Fault><s:Code><s:Value>s:Receiver</s:Value></s:Code><s:Reason><s:Text xml:lang="en">not supported</s:Text></s:Reason></s:Fault>');
 const topics = envelope('<tev:GetEventPropertiesResponse xmlns:tev="x"><wstop:TopicSet xmlns:wstop="y"><tns1:VideoSource xmlns:tns1="z"><MotionAlarm wstop:topic="true"/></tns1:VideoSource></wstop:TopicSet></tev:GetEventPropertiesResponse>');
 
+const subscription = envelope(`<tev:CreatePullPointSubscriptionResponse xmlns:tev="x"><tev:SubscriptionReference><wsa:Address xmlns:wsa="y">http://127.0.0.1:1/sub</wsa:Address></tev:SubscriptionReference><wsnt:CurrentTime xmlns:wsnt="z">2026-01-01T00:00:00Z</wsnt:CurrentTime><wsnt:TerminationTime xmlns:wsnt="z">2026-01-01T00:02:00Z</wsnt:TerminationTime></tev:CreatePullPointSubscriptionResponse>`);
+
 const cameras = [];
 // `eventsPath` serves events; `advertised` is what GetCapabilities says (null = it faults, as minimal servers do);
-// `topicsKnown` false = the event path faults on GetEventProperties but still takes a subscription.
-async function fakeCamera({ eventsPath, advertised = null, topicsKnown = true, port = 0 }) {
+// `topicsKnown` false = the event path faults on GetEventProperties but still takes a subscription. `mute` = it closes the
+// connection on anything but a subscription. `host` = the host name GetCapabilities gives. `seen.subscribed` = accepted ones.
+async function fakeCamera({ eventsPath, advertised = null, topicsKnown = true, port = 0, mute = false, host = '127.0.0.1' }) {
   const seen = { subscribed: [], capabilities: 0 };
   const server = createServer((req, res) => {
     let body = '';
     req.on('data', (c) => { body += c; });
     req.on('end', () => {
+      if (mute && !body.includes('CreatePullPointSubscription')) return req.socket.destroy();
       res.setHeader('content-type', 'application/soap+xml');
       if (body.includes('GetCapabilities')) {
         seen.capabilities += 1;
-        const at = `http://127.0.0.1:${server.address().port}`;
+        const at = `http://${host}:${server.address().port}`;
         return res.end(advertised ? envelope(`<tds:GetCapabilitiesResponse xmlns:tds="x"><tds:Capabilities><tt:Events xmlns:tt="y"><tt:XAddr>${at}${advertised}</tt:XAddr></tt:Events></tds:Capabilities></tds:GetCapabilitiesResponse>`) : fault);
       }
       if (body.includes('GetEventProperties')) return res.end(req.url === eventsPath && topicsKnown ? topics : fault);
-      if (body.includes('CreatePullPointSubscription')) seen.subscribed.push(req.url);
-      return res.end(fault); // the subscription itself: which path it was sent to is all this file asks
+      if (body.includes('CreatePullPointSubscription') && req.url === eventsPath) {
+        seen.subscribed.push(req.url);
+        return res.end(subscription);
+      }
+      return res.end(fault);
     });
   });
   await new Promise((r) => server.listen(port, '127.0.0.1', r));
@@ -54,7 +61,10 @@ async function until(pred, what) {
 for (const [name, setup, expected] of [
   ['the path the camera advertises', { eventsPath: '/onvif/Events', advertised: '/onvif/Events' }, '/onvif/Events'],
   ['the device path, when that is the one that answers', { eventsPath: '/onvif/device_service' }, '/onvif/device_service'],
-  ['the usual path, when no path names a motion topic', { eventsPath: '/onvif/Events', advertised: '/onvif/Events', topicsKnown: false }, '/onvif/events_service'],
+  ['the usual path, when it takes a subscription but will not list its topics', { eventsPath: '/onvif/events_service', topicsKnown: false }, '/onvif/events_service'],
+  ['the usual path, when that is all the camera answers', { eventsPath: '/onvif/events_service', mute: true }, '/onvif/events_service'],
+  // Cameras often advertise an address that is not theirs (an old one, or one behind a router): only its path is used.
+  ['the camera itself, when it advertises another host', { eventsPath: '/onvif/Events', advertised: '/onvif/Events', host: 'elsewhere.invalid' }, '/onvif/Events'],
 ]) {
   test(`#1372 motion events are subscribed on ${name}`, async () => {
     const { port, seen } = await fakeCamera(setup);
