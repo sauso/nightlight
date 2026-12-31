@@ -21,7 +21,15 @@ const getNight = db.prepare('SELECT * FROM sleep_nights WHERE child_id = ? AND n
 const hasReview = db.prepare('SELECT 1 FROM sleep_reviews WHERE child_id = ? AND night_date = ?');
 const oldestSample = db.prepare('SELECT MIN(bucket_start) AS first FROM activity_samples WHERE camera_id = ?');
 // Protected clips outlive the ordinary alert history, so they cannot prove a replay has full history.
-const oldestEvent = db.prepare('SELECT MIN(created_at) AS first FROM detection_events WHERE camera_id = ? AND protected = 0');
+// #1376: over ALL cameras, not the night's own. "Clear history" and the row cap (lib/detectionEvents.js) remove
+// unprotected alerts whatever their camera, so one old alert anywhere proves nothing since then was lost, and a
+// camera with none of its own was simply quiet (or has alerts off). Asked per camera, such a camera had every night
+// skipped although its minutes were complete.
+const oldestEvent = db.prepare('SELECT MIN(created_at) AS first FROM detection_events WHERE protected = 0');
+// The table is AUTOINCREMENT, so SQLite keeps the highest id ever given out even after the rows are deleted. No
+// entry (or 0) means no alert was EVER recorded here: nothing can be missing. Once there has been one and none is
+// left, cleared and never-alerted look the same, and the night stays skipped (docs/sleep-tracking.md).
+const lastEventId = db.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'detection_events'");
 const cameraExists = db.prepare('SELECT 1 FROM cameras WHERE id = ?');
 const classifyAudio = db.prepare("SELECT classify_alert_audio FROM settings WHERE id = 'app'");
 const saveBackup = db.prepare(`INSERT INTO sleep_night_rewrites
@@ -69,9 +77,9 @@ function hasFullData(row, ctx, audioOn) {
   if (ctx.camera_id == null) return false;
   const firstSample = oldestSample.get(ctx.camera_id)?.first;
   if (!firstSample || firstSample > needed) return false;
-  const firstEvent = audioOn ? oldestEvent.get(ctx.camera_id)?.first : null;
-  if (audioOn && (!firstEvent || firstEvent > needed)) return false;
-  return true;
+  if (!audioOn || !lastEventId.get()?.seq) return true;
+  const firstEvent = oldestEvent.get()?.first;
+  return Boolean(firstEvent) && firstEvent <= needed;
 }
 
 // A dry run is the real write path inside an immediate transaction, rolled back by a sentinel.

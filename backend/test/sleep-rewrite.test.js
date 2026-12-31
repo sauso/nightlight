@@ -39,6 +39,10 @@ function samples() {
     insert.run(CAM, sql(t), moving ? 0.4 : 0.004, moving ? 0.4 : 0.004);
   }
 }
+function addAlert(camera, when) {
+  db.prepare(`INSERT INTO detection_events (camera_id, camera_name, type, created_at)
+    VALUES (?, 'A camera', 'motion', ?)`).run(camera, sql(when));
+}
 function stored() {
   samples();
   const result = computeAndStoreNight(CHILD, DATE);
@@ -175,7 +179,26 @@ test('legacy settings, missing camera, lost score and missing alert history have
   assert.equal(rewritePastNights({ apply: true }).children[0].skipped.would_downgrade, 1);
   db.prepare('UPDATE activity_samples SET motion_frames = 1 WHERE camera_id = ?').run(CAM);
   db.prepare("UPDATE settings SET classify_alert_audio = 1 WHERE id = 'app'").run();
+  // An alert that was recorded and is gone: cleared history. (With none EVER recorded nothing is missing, #1376.)
+  addAlert(CAM, at(16, 0));
+  db.prepare('DELETE FROM detection_events').run();
   assert.equal(rewritePastNights({ apply: true }).children[0].skipped.partial_data, 1);
+});
+
+test('#1376 a camera that never alerted is not missing alert history', () => {
+  stale();
+  db.prepare("UPDATE settings SET classify_alert_audio = 1 WHERE id = 'app'").run();
+  // Nothing was ever recorded on this install: there is no history to have lost.
+  db.prepare("DELETE FROM sqlite_sequence WHERE name = 'detection_events'").run();
+  assert.equal(rewriteRaw({ apply: false }).changed, 1, 'no alert ever recorded');
+  // Another camera's alert from before the night is still here, so nothing since has been cleared or pruned (both
+  // work on every camera at once) and this camera's empty list is a quiet camera.
+  addAlert('another-camera', at(16, 29));
+  assert.equal(rewriteRaw({ apply: false }).changed, 1, 'another camera proves the history is whole');
+  // One that is too recent proves nothing about the start of the night.
+  db.prepare('DELETE FROM detection_events').run();
+  addAlert('another-camera', at(16, 31));
+  assert.equal(rewriteRaw({ apply: false }).children[0].skipped.partial_data, 1);
 });
 
 test('an old early write is replayed while the last completed provisional night belongs to the job', () => {
