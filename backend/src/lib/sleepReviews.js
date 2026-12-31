@@ -31,7 +31,7 @@ import { errorText } from './errorCatalogue.js';
 export { VERDICTS, WRONG_REASONS };
 
 const getReviewStmt = db.prepare('SELECT * FROM sleep_reviews WHERE child_id = ? AND night_date = ?');
-const storedSpanNight = db.prepare('SELECT status, onset_at, wake_at, in_bed_at, window_end, computed_at FROM sleep_nights WHERE child_id = ? AND night_date = ?');
+const storedSpanNight = db.prepare('SELECT status, onset_at, wake_at, in_bed_at, wake_at_sensor, sensor_rejects, window_end, computed_at FROM sleep_nights WHERE child_id = ? AND night_date = ?');
 const writeSpanFigures = db.prepare('UPDATE sleep_reviews SET span_figures = ? WHERE child_id = ? AND night_date = ?');
 // #355 review (Opus M4, Codex M2): the nightly step runs every 30 minutes, and a correction it cannot
 // rebuild (samples gone, a night no longer scored) would otherwise pay a full computeNight on every tick
@@ -952,6 +952,8 @@ export function applyCorrection(childId, night, { remeasure = false } = {}) {
     out.algo_wake_at = storedSpan.wake_at ?? null;
     out.algo_in_bed_at = storedSpan.in_bed_at ?? null;
     if (!r.true_in_bed_at) out.in_bed_at = storedSpan.in_bed_at ?? null;
+    // #1381: the sensor's answer belongs to the detector wake beside it, so it comes from the same row.
+    for (const k of SENSOR_SHADOW_KEYS) if (k in out) out[k] = storedSpan[k] ?? null;
   }
   // #1381: judged against the detector wake this night SHOWS. With a snapshot that is the stored row's, not the wake
   // of the compute handed in: a compute that had drifted onto the parent's time left the sensor wake on the detail

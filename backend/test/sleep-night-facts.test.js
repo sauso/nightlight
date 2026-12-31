@@ -456,6 +456,7 @@ describe('#355 corrected span figures', () => {
     nightWith(t, { bed: [WAKE_23] });
     computeAndStoreNight(CHILD, DATE);
     const sensor = { wake_at_sensor: sqlTime(at(5, 58, 1)), sensor_rejects: 2 };
+    db.prepare('UPDATE sleep_nights SET wake_at_sensor = @wake_at_sensor, sensor_rejects = @sensor_rejects').run(sensor);
     const corrected = sqlTime(at(5, 0, 1));
     const bothPages = (drifted) => [
       applyCorrection(CHILD, { ...storedRow(), ...sensor }),
@@ -470,6 +471,19 @@ describe('#355 corrected span figures', () => {
       'precondition: a valid snapshot');
     const kept = [sensor.wake_at_sensor, sensor.sensor_rejects];
     assert.deepEqual(bothPages(sqlTime(at(6, 20, 1))), [kept, kept]);
+  });
+
+  test('#1381 with only the time asleep corrected, the detail page shows the saved sensor wake, not a later compute\'s', (t) => {
+    nightWith(t, { bed: [WAKE_23] });
+    computeAndStoreNight(CHILD, DATE);
+    db.prepare('UPDATE sleep_nights SET wake_at_sensor = ?, sensor_rejects = 2 WHERE child_id = ? AND night_date = ?')
+      .run(sqlTime(at(5, 58, 1)), CHILD, DATE);
+    saveNightReview(CHILD, DATE, { trueOnsetAt: sqlTime(at(19, 55)) });
+    const card = applyCorrection(CHILD, storedRow());
+    const detail = applyCorrection(CHILD, { ...computeNight(CHILD, DATE, { includeTimeline: true }),
+      wake_at: sqlTime(at(6, 20, 1)), wake_at_sensor: sqlTime(at(6, 5, 1)), sensor_rejects: 7 });
+    assert.deepEqual([card.wake_at_sensor, card.sensor_rejects], [sqlTime(at(5, 58, 1)), 2], 'precondition: the card has the saved ones');
+    assert.deepEqual([detail.wake_at, detail.wake_at_sensor, detail.sensor_rejects], [card.wake_at, card.wake_at_sensor, card.sensor_rejects]);
   });
 
   test('#1382 a correction on a night that is in progress again keeps the longest stretch within the sleep it is part of', (t) => {
