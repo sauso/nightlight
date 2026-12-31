@@ -28655,5 +28655,27 @@
       "sleep-scoring-review.test.js"
     ],
     "namePattern": "#1364"
+  },
+  {
+    "label": "#1363 a night saved by hand is never reported",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "if (!existing || savedByHand) {",
+    "replace": "if (!existing) {",
+    "expect": "killed",
+    "tests": [
+      "sleepReportNotify.test.js"
+    ],
+    "namePattern": "saved by hand"
+  },
+  {
+    "label": "#1363 a night that scores late with no wake is not corrected",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "(summary.wake_at != null || (summary.status === 'ok' && existing.status !== 'ok')) &&",
+    "replace": "summary.wake_at != null &&",
+    "expect": "killed",
+    "tests": [
+      "sleepReportNotify.test.js"
+    ],
+    "namePattern": "no sleep data"
   }
 ]

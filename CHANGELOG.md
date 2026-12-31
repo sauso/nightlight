@@ -19,6 +19,7 @@ features, patch bumps for fixes. History before 0.1.0 exists only as git history
 - A child who keeps turning over in the morning is no longer given an earlier wake time when someone comes in and lifts them after the sleep window has closed (#1358).
 - On the night the clocks go forward, a bedtime or wake time that falls in the skipped hour now moves forward in every timezone. West of UTC it moved back, so a short sleep window could end before it started (#1360).
 - The sleep timeline no longer draws a wake-up after your child is already up for the day (#1364).
+- The morning sleep report is no longer skipped when an admin recomputes the night just after the sleep window closes, and a night first reported as "no sleep data" or "no one in the bed" now gets a "Sleep report updated" once it can be scored, even if the wake time is still unknown (#1363).
 - A camera moved to another child during the night no longer carries the first child's asleep state with it (#1366).
 - The live night state no longer reports "not asleep yet" for an empty bed or a child without sleep tracking (#1367).
 

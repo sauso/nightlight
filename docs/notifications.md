@@ -679,10 +679,14 @@ replace — so on a night that plays out that way, the correction lands as an ad
 than a replacement. (A child whose report is switched off does not count: see the switches above.) This only ever fills in a
 wake time that was missing; it does not re-send if a wake time that was already reported later shifts by
 some amount — the original stands, since a later recompute is not always a more accurate one. **At most
-one follow-up per child per night** — if the wake time still hasn't settled after that, only the *stored*
+one follow-up with a wake time per child per night** — if the wake time still hasn't settled after that, only the *stored*
 report (the child's sleep card and detail page) keeps catching up, not another push. And if the wake time
 never resolves at all within that window, there is no follow-up to send — the original
 report, with no wake time listed, is what you get.
+
+**A night first reported as "no sleep data" or "no one in the bed" can be corrected too.** If it turns out to have
+been a night's sleep within those same 3 hours or so, you get a "Sleep report updated" with the figures, even if the
+wake time isn't known yet. If the wake time then becomes known, that sends its own update.
 
 **Correcting a night stops its follow-up.** Once you have corrected a night in the morning review (for
 that child and that night) — typed or picked an in-bed, asleep or wake time, confirmed it with **That's
@@ -709,7 +713,7 @@ summary still catches up on its next check, but no "Sleep report updated" goes o
 
 | | First "Sleep report" | "Sleep report updated" follow-up |
 |---|---|---|
-| Night not corrected | sent when the window closes | sent once, if the wake time was unknown and becomes known within about 3 hours |
+| Night not corrected | sent when the window closes | sent once if the wake time was unknown and becomes known within about 3 hours, and once if a night reported as no data or an empty bed turns out to be a night's sleep |
 | Night corrected after the first report | already sent, not recalled | not sent |
 | Night corrected before the first report | still sent, with the cameras' figures | not sent |
 | Correction removed after those ~3 hours | already sent | not sent (the saved summary still updates) |

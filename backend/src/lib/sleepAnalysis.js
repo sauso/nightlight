@@ -4693,9 +4693,18 @@ export function runNightlySleepJob() {
         // is harmless: computeAndStoreNight already wrote the row, so `!existing` is false next tick
         // regardless, and nothing depends on notified_at/notified_wake_at being set for the ORIGINAL
         // report to have gone out).
-        if (!existing) {
+        //
+        // #1363: a row can also be there because an admin pressed Recompute (or saved the open night through the API)
+        // before this job's first pass; "a row exists" then silenced the night for good. The job ticks every
+        // SLEEP_JOB_INTERVAL_MS, so a night nobody was told about, seen within one interval of its window closing, is on
+        // its first pass. Later than that an untold night is one whose report was off or had nowhere to go at that
+        // pass, and it stays unsent as documented. (A restart inside the interval is a second pass: a night told on the
+        // first is stamped and not sent again.) `stored`: a refused pass describes a night worse than the saved one.
+        const endMs = summary.window_end ? new Date(summary.window_end.replace(' ', 'T') + 'Z').getTime() : 0;
+        const savedByHand = existing && canNotify && existing.notified_at == null && summary.stored
+          && now - endMs <= SLEEP_JOB_INTERVAL_MS;
+        if (!existing || savedByHand) {
           // Only notify if the window closed recently (guards against a mid-day restart re-notifying).
-          const endMs = summary.window_end ? new Date(summary.window_end.replace(' ', 'T') + 'Z').getTime() : 0;
           if (endMs && now - endMs <= REPORT_FRESH_MS) {
             fresh.push({ name: kid.name, summary, childId: kid.id, nightDate });
             if (canNotify) {
@@ -4712,7 +4721,10 @@ export function runNightlySleepJob() {
           canNotify &&
           existing.notified_at != null &&
           existing.notified_wake_at == null &&
-          summary.wake_at != null &&
+          // #1363: ...or a night first reported as "no sleep data" (or "no one in the bed") that has now scored. It may
+          // have no wake time, and the parent was otherwise left with "no sleep data" for a night the card shows in
+          // full. Once per change: the row reads `ok` from here on. A wake time found later still sends its own update.
+          (summary.wake_at != null || (summary.status === 'ok' && existing.status !== 'ok')) &&
           // ⚠️ ...and only while it is still news: no later than one job tick past the evidence horizon
           // (FOLLOWUP_FRESH_MS). Fix round 2, 2026-09-30, Opus #3, verified. The follow-up had no time limit
           // of its own; it relied on the job never recomputing a night past the horizon. Un-locking breaks
