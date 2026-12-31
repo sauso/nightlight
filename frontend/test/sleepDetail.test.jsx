@@ -474,8 +474,9 @@ describe('timeline legend and night-event tabs', () => {
     await screen.findByRole('tab', { name: 'Wake-ups · 0' });
     await waitFor(() => expect(container.querySelectorAll('.sleep-tl__bar .sleep-seg--stir')).toHaveLength(2));
     const [short, wide] = container.querySelectorAll('.sleep-tl__bar .sleep-seg--stir');
+    // The bar is measured after it is first drawn: until then every stir is narrow. Wait for the wide one (#1321).
+    await waitFor(() => expect(wide).not.toHaveClass('sleep-seg--stir-quiet'));
     expect(short).toHaveClass('sleep-seg--stir-quiet');
-    expect(wide).not.toHaveClass('sleep-seg--stir-quiet');
   });
 
   test('tabs expose counts, keyboard navigation, separate rows and the original clip player', async () => {
