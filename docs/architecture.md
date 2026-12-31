@@ -907,6 +907,20 @@ Not covered by the key: a night with no usable saved context, whose key is `''` 
 
 **A child's manual recordings** are listed by `GET /api/recordings/child/:childId` (#1112). It returns a plain array, with an optional `limit` (1–200, default 50) and paired `before_created_at` and `before_id` query values for older pages. Rows are ordered by `created_at DESC, id DESC`; the last row's values form the next cursor, even if that row is later deleted.
 
+**`activity_samples` holds a second, slow room level** (#1394, `lib/sleepSoundLevel.js`) beside the figures measured
+against the alert baseline. **Nothing reads it yet**, except the tracker working out the next minute's floor. All four
+columns are NULL on older rows and in a minute without sound:
+
+| Column | Meaning | Also NULL when |
+|---|---|---|
+| `sound_db_floor` | The room's level in dBFS: the 25th percentile of the last 60 minutes' `sound_db_p10` | fewer than 15 usable minutes, or under 12 minutes of audible sound, in that hour |
+| `sound_db_p10` | The minute's 10th percentile level in dBFS | under 150 audible windows (30 s) |
+| `sound_db_hist` | Audible windows per 1 dB step; read it with `decodeLevels` | no audible window |
+| `sound_silent_windows` | Digitally silent windows; 0 means none | |
+
+A clock set back can store a minute twice. To work out a stored floor again, use `EVIDENCE_SQL` with the row's own id:
+only rows **written before it** count, as when it was stored.
+
 **Deleting a child or a camera is `lib/entityPurge.js`** (#540, #554), and it deletes everything that belongs to
 it. `detection_events.protected` and `recordings.protected` are 0/1 clip flags. The protected-list and
 admin toggle routes are `GET /api/cameras/clips/protected`, `PUT /api/cameras/alerts/:id/protected` and

@@ -12,6 +12,7 @@ features, patch bumps for fixes. History before 0.1.0 exists only as git history
 ### Changed
 - **A quiet, empty room no longer counts as a sleeping child (#1393).** Where the sleep camera has a bed zone, the app now waits until it has seen your child put to bed before it can call them asleep, so **Hold alerts until asleep** is no longer released just because the room was quiet. If no put-down is seen, quiet starts counting 2 hours after the sleep window starts. A first put-down up to 3 hours after the start holds alerts again, and only the child's sleep camera can now end the hold. Wake clips also start later on a night where the put-down was missed.
 - **Hold alerts until asleep now counts its 45 minutes from when your child is put to bed.** Before, it counted from the first held alert, so a noise in an empty room around bedtime could use it up, and the put-down itself then alerted. If no put-down is seen, alerts come through by 2 hours 15 minutes after the sleep window starts.
+- **The app now records a second, slower room sound level for sleep tracking (#1394).** It ignores the sound alert settings. Nothing uses it yet: alerts, sleep figures and screens are unchanged. It stores loudness counts per minute, never audio, for 30 days, and adds about 3 MB per camera to the database.
 
 ### Fixed
 - A night when nobody slept in the bed no longer reads as a full night asleep because someone made the bed shortly before the sleep window opened (#1359).

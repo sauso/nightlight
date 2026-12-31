@@ -7731,8 +7731,8 @@
   {
     "label": "#447 A34: recordSound is not given the receipt time",
     "file": "backend/src/lib/soundDetector.js",
-    "find": "      if (r.recordDb !== null) recordSound(camera.id, r.recordDb, atMs);",
-    "replace": "      if (r.recordDb !== null) recordSound(camera.id, r.recordDb);",
+    "find": "      if (r.recordDb !== null) recordSound(camera.id, r.recordDb, atMs, rms);",
+    "replace": "      if (r.recordDb !== null) recordSound(camera.id, r.recordDb, undefined, rms);",
     "expect": "killed",
     "tests": ["detector-observation-wiring.test.js"],
     "namePattern": "receipt minute"
@@ -9427,8 +9427,8 @@
   {
     "label": "#453 M10: the detector records a silent window only once the ambient is learned",
     "file": "backend/src/lib/soundDetector.js",
-    "find": "      if (r.recordDb !== null) recordSound(camera.id, r.recordDb, atMs);",
-    "replace": "      if (r.recordDb !== null && r.baseline !== null) recordSound(camera.id, r.recordDb, atMs);",
+    "find": "      if (r.recordDb !== null) recordSound(camera.id, r.recordDb, atMs, rms);",
+    "replace": "      if (r.recordDb !== null && r.baseline !== null) recordSound(camera.id, r.recordDb, atMs, rms);",
     "expect": "killed",
     "tests": ["sound-digital-silence.test.js"],
     "namePattern": "#453 C2:"
@@ -9436,8 +9436,8 @@
   {
     "label": "#453 M11: a silent window is filed by the detector's own Date.now(), not its event's receipt time",
     "file": "backend/src/lib/soundDetector.js",
-    "find": "      if (r.recordDb !== null) recordSound(camera.id, r.recordDb, atMs);",
-    "replace": "      if (r.recordDb !== null) recordSound(camera.id, r.recordDb, r.silent ? Date.now() : atMs);",
+    "find": "      if (r.recordDb !== null) recordSound(camera.id, r.recordDb, atMs, rms);",
+    "replace": "      if (r.recordDb !== null) recordSound(camera.id, r.recordDb, r.silent ? Date.now() : atMs, rms);",
     "expect": "killed",
     "tests": ["sound-digital-silence.test.js"],
     "namePattern": "#453 C2:"
@@ -9571,8 +9571,8 @@
   {
     "label": "#453 D6 (fix round 1): a silent window is filed by the handler's own clock (now), not its event's receipt time",
     "file": "backend/src/lib/soundDetector.js",
-    "find": "      if (r.recordDb !== null) recordSound(camera.id, r.recordDb, atMs);",
-    "replace": "      if (r.recordDb !== null) recordSound(camera.id, r.recordDb, r.silent ? now : atMs);",
+    "find": "      if (r.recordDb !== null) recordSound(camera.id, r.recordDb, atMs, rms);",
+    "replace": "      if (r.recordDb !== null) recordSound(camera.id, r.recordDb, r.silent ? now : atMs, rms);",
     "expect": "killed",
     "tests": ["sound-digital-silence.test.js"],
     "namePattern": "#453 C2:"
@@ -29227,5 +29227,115 @@
       "sleep-night-facts.test.js"
     ],
     "namePattern": "#1381"
+  },
+  {
+    "label": "#1394 a cry with pauses lifts the floor (the minute is judged on its middle)",
+    "file": "backend/src/lib/sleepSoundLevel.js",
+    "find": "const EVIDENCE_PERCENTILE = 0.10;",
+    "replace": "const EVIDENCE_PERCENTILE = 0.50;",
+    "expect": "killed",
+    "tests": [
+      "sleep-sound-level.test.js"
+    ],
+    "namePattern": "#1394"
+  },
+  {
+    "label": "#1394 a fan is learned in half an hour",
+    "file": "backend/src/lib/sleepSoundLevel.js",
+    "find": "const FLOOR_PERCENTILE = 0.25;",
+    "replace": "const FLOOR_PERCENTILE = 0.50;",
+    "expect": "killed",
+    "tests": [
+      "sleep-sound-level.test.js"
+    ],
+    "namePattern": "#1394"
+  },
+  {
+    "label": "#1394 a floor from a single minute",
+    "file": "backend/src/lib/sleepSoundLevel.js",
+    "find": "if (usable.length < MIN_MINUTES) return null;",
+    "replace": "if (usable.length < 1) return null;",
+    "expect": "killed",
+    "tests": [
+      "sleep-sound-level.test.js"
+    ],
+    "namePattern": "#1394"
+  },
+  {
+    "label": "#1394 sparse minutes are enough for a floor",
+    "file": "backend/src/lib/sleepSoundLevel.js",
+    "find": "if (usable.reduce((n, m) => n + m.audible, 0) < MIN_AUDIBLE_WINDOWS) return null;",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "sleep-sound-level.test.js"
+    ],
+    "namePattern": "#1394"
+  },
+  {
+    "label": "#1394 rows labelled after the minute set its floor",
+    "file": "backend/src/lib/sleepSoundLevel.js",
+    "find": "AND bucket_start <= ?",
+    "replace": "AND ? IS NOT NULL",
+    "expect": "killed",
+    "tests": [
+      "sleep-sound-level.test.js"
+    ],
+    "namePattern": "#1394"
+  },
+  {
+    "label": "#1394 a replay uses rows written after the one it works out",
+    "file": "backend/src/lib/sleepSoundLevel.js",
+    "find": "AND id < ?",
+    "replace": "AND ? IS NOT NULL",
+    "expect": "killed",
+    "tests": [
+      "sleep-sound-level.test.js"
+    ],
+    "namePattern": "#1394"
+  },
+  {
+    "label": "#1394 a silent window is not counted",
+    "file": "backend/src/lib/activityTracker.js",
+    "find": "if (levelDb === -Infinity) s.silentWindows++;",
+    "replace": "if (levelDb === -Infinity) return;",
+    "expect": "killed",
+    "tests": [
+      "sleep-sound-level.test.js"
+    ],
+    "namePattern": "#1394"
+  },
+  {
+    "label": "#1394 a failure noting a window reaches the sound detector",
+    "file": "backend/src/lib/activityTracker.js",
+    "find": "  } catch {\n    s.soundLevels = null;\n  }",
+    "replace": "  } catch (err) {\n    throw err;\n  }",
+    "expect": "killed",
+    "tests": [
+      "sleep-sound-level.test.js"
+    ],
+    "namePattern": "#1394"
+  },
+  {
+    "label": "#1394 a failure summing up a minute loses its row",
+    "file": "backend/src/lib/activityTracker.js",
+    "find": "    return [slowFloor([...past, m]), m.p10, m.hist, m.silent];\n  } catch {\n    return [null, null, null, null];\n  }",
+    "replace": "    return [slowFloor([...past, m]), m.p10, m.hist, m.silent];\n  } catch (err) {\n    throw err;\n  }",
+    "expect": "killed",
+    "tests": [
+      "sleep-sound-level.test.js"
+    ],
+    "namePattern": "#1394"
+  },
+  {
+    "label": "#1394 the detector does not pass the level on",
+    "file": "backend/src/lib/soundDetector.js",
+    "find": "recordSound(camera.id, r.recordDb, atMs, rms);",
+    "replace": "recordSound(camera.id, r.recordDb, atMs);",
+    "expect": "killed",
+    "tests": [
+      "sound-digital-silence.test.js"
+    ],
+    "namePattern": "#453 C2:"
   }
 ]

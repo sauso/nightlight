@@ -99,6 +99,7 @@ mock.module('node:child_process', {
 const { default: db } = await import('../src/db.js');
 const { logger } = await import('../src/lib/logger.js');
 const { flushActivity, _resetActivityTrackerForTests } = await import('../src/lib/activityTracker.js');
+const { decodeLevels } = await import('../src/lib/sleepSoundLevel.js');
 const { startMotionDetector, stopMotionDetector, _resetMotionAlertsForTests } = await import('../src/lib/motionDetector.js');
 const { startSoundDetector, stopSoundDetector, getSoundDetectorHealth } = await import('../src/lib/soundDetector.js');
 const {
@@ -606,8 +607,20 @@ function withoutCapture(observed, tag, capture) {
 // why) and every other column, and everything else in `observed`, compared exactly.
 // #453: sound_level and sound_sd join them, for the hand-derived 12:00 sound row (see GOLDEN_SOUND on why).
 const MEANS = new Set(['motion_level', 'motion_out_level', 'sound_level', 'sound_sd']);
+// #1394: the slow room level's columns are newer than the golden, so they are taken off here and the recorded literals
+// stay as they were. They are checked apart: no sound, nothing stored; sound, every window is in the histogram or silent.
+function withoutSlowLevel({ sound_db_floor, sound_db_p10, sound_db_hist, sound_silent_windows, ...row }) {
+  assert.equal(sound_db_floor, null, 'too short a stream for a floor');
+  if (row.sound_windows === 0) assert.deepEqual([sound_db_p10, sound_db_hist, sound_silent_windows], [null, null, null]);
+  else {
+    assert.equal(typeof sound_db_p10, 'number');
+    assert.equal(decodeLevels(sound_db_hist).reduce((n, s) => n + s.count, 0) + sound_silent_windows, row.sound_windows);
+  }
+  return row;
+}
 function assertGolden(observed, golden) {
-  const { activity, ...rest } = observed;
+  const { activity: stored, ...rest } = observed;
+  const activity = stored.map(withoutSlowLevel);
   const { activity: want, ...wantRest } = golden;
   assert.equal(activity.length, want.length, `${activity.length} activity rows`);
   activity.forEach((row, i) => {

@@ -1024,6 +1024,9 @@ section).
   and `sound_sd`. Nights already stored are not changed. Anything that compares those columns across time
   (the planned sound-statistics work, ROADMAP §1.4 Phase 2) must not mix rows from before and after that
   release for a camera that delivers silence.
+- **The new slow room level (#1394) leaves silence out.** It is recorded for later use and nothing reads it yet. A
+  silent window is counted in `sound_silent_windows` instead, so an hour of a muted microphone has no slow level
+  (NULL) rather than a wrong one.
 - **How often it happens depends on the camera.** On the install it was developed on, G711 A-law audio was
   never digitally silent in about 1.5 million windows (A-law cannot decode to exact zero), so there it
   changes nothing. Muted or gated microphones, and codecs that encode silence as zeros, can. The `[obs]` line's

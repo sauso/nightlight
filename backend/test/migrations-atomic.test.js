@@ -71,7 +71,9 @@ describe('sound percentile diagnostic migration', () => {
     const dir = freshDir();
     assert.equal(bootDbJs(dir).status, 0);
     const full = columnsOf(dir, 'activity_samples');
-    const diagnostics = ['sound_p75', 'sound_p90', 'sound_sd'];
+    // The last four are #1394's slow room level, its own group with its own sentinel.
+    const diagnostics = ['sound_p75', 'sound_p90', 'sound_sd', 'sound_db_floor', 'sound_db_p10', 'sound_db_hist', 'sound_silent_windows'];
+    const types = { sound_db_hist: 'BLOB', sound_silent_windows: 'INTEGER' };
     {
       const db = new Database(dbFile(dir));
       try {
@@ -105,14 +107,14 @@ describe('sound percentile diagnostic migration', () => {
         assert.deepEqual([...thisGroupsColumns].sort(), [...diagnostics].sort());
         for (const col of thisGroupsColumns) {
           const definition = info.find((c) => c.name === col);
-          assert.equal(definition.type, 'REAL');
+          assert.equal(definition.type, types[col] ?? 'REAL', col);
           assert.equal(definition.notnull, 0);
           assert.equal(definition.dflt_value, null);
         }
-        assert.deepEqual(db.prepare(`SELECT sound_level, sound_peak, sound_windows, sound_p75, sound_p90, sound_sd
+        assert.deepEqual(db.prepare(`SELECT sound_level, sound_peak, sound_windows, ${diagnostics.join(', ')}
                                     FROM activity_samples WHERE camera_id = 'old-cam'`).get(), {
           sound_level: 3, sound_peak: 8, sound_windows: 300,
-          sound_p75: null, sound_p90: null, sound_sd: null,
+          ...Object.fromEntries(diagnostics.map((c) => [c, null])),
         });
       } finally {
         db.close();

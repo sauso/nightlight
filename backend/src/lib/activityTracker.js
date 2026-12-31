@@ -1,6 +1,7 @@
 import db from '../db.js';
 import { logger } from './logger.js';
 import { FINALIZE_MS } from './observationClock.js';
+import { EVIDENCE_SQL, FLOOR_WINDOW_MS, slowFloor, summariseMinute } from './sleepSoundLevel.js';
 
 // Per-minute activity timeline for sleep tracking. The motion and sound detectors call recordMotion /
 // recordSound on every analysis frame/window (~5/s each). We accumulate those raw signals in memory
@@ -236,6 +237,8 @@ function slot(cameraId, atMs) {
     s = { minuteMs, notified: false, keys: new Set(),
       motionSum: 0, motionPeak: 0, motionFrames: 0, observedMotionFrames: 0,
       soundSum: 0, soundPeak: 0, soundWindows: 0, soundValues: [], soundSumSq: 0,
+      // #1394: the audible windows' own levels (dBFS) and the count of silent ones. null once noting one failed.
+      soundLevels: [], silentWindows: 0,
       motionOutSum: 0, motionOutPeak: 0, motionOutFrames: 0, observedMotionOutFrames: 0,
       // #412: the samples that RAISED this minute's running peak, per channel, as { atMs, value } in
       // arrival order. See recordMotion for why this is enough to find "the first frame over a threshold".
@@ -387,8 +390,9 @@ export function recordMotionOut(cameraId, fraction, sample = null, atMs = Date.n
 
 // Called by soundDetector for every loudness window. `overDb` = dB above the rolling ambient baseline
 // (already clamped to >= 0 by the caller); a cry pushes this up, a quiet room sits near 0. `atMs` = the
-// receipt time of the stdout event that delivered the window (every window of one event shares it).
-export function recordSound(cameraId, overDb, atMs = Date.now()) {
+// receipt time of the stdout event that delivered the window (every window of one event shares it). `levelDb` (#1394) =
+// the window's own level in dBFS, -Infinity for digital silence; it only feeds the slow room level.
+export function recordSound(cameraId, overDb, atMs = Date.now(), levelDb = undefined) {
   if (!(overDb >= 0)) return;
   const usedAt = Number.isFinite(atMs) ? atMs : Date.now(); // read once, see recordMotion (#412)
   const s = slot(cameraId, usedAt);
@@ -401,6 +405,20 @@ export function recordSound(cameraId, overDb, atMs = Date.now()) {
     s.soundRises.push({ atMs: usedAt, value: overDb });
   }
   s.soundWindows++;
+  noteLevel(s, levelDb);
+}
+
+// #1394. Part of recordSound and not a call of its own: a second slot() per window would count clock steps twice.
+// It must never throw: the caller is the sound detector's data handler, BEFORE its alert check, so an error here would
+// cost an alert. After a failure the minute's level is dropped whole, because a part-counted one would look complete.
+function noteLevel(s, levelDb) {
+  try {
+    if (s.soundLevels === null) return;
+    if (levelDb === -Infinity) s.silentWindows++;
+    else if (Number.isFinite(levelDb)) s.soundLevels.push(levelDb);
+  } catch {
+    s.soundLevels = null;
+  }
 }
 
 // 'YYYY-MM-DD HH:MM:00' in UTC (matches datetime('now') so it lines up with sensor_readings etc.).
@@ -412,9 +430,27 @@ function minuteBucketUtc(d = new Date()) {
 const insertSample = db.prepare(
   `INSERT INTO activity_samples
      (camera_id, bucket_start, motion_level, motion_peak, sound_level, sound_peak, motion_frames,
-      sound_windows, motion_out_level, motion_out_peak, sound_p75, sound_p90, sound_sd)
-   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      sound_windows, motion_out_level, motion_out_peak, sound_p75, sound_p90, sound_sd,
+      sound_db_floor, sound_db_p10, sound_db_hist, sound_silent_windows)
+   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 );
+const levelEvidence = db.prepare(EVIDENCE_SQL);
+
+// #1394: a minute's four slow-level columns, in the insert's order. The past hour is read back from the rows instead of
+// being kept in memory, so a restart or a settings save loses nothing. Any failure gives NULLs: the row is worth more.
+function slowLevelColumns(cameraId, s) {
+  try {
+    if (s.soundLevels === null) return [null, null, null, null];
+    const m = summariseMinute(s.soundLevels, s.silentWindows);
+    if (m.silent === null) return [null, null, null, null];
+    // Every row already stored was written before this one, hence no upper limit on the id.
+    const label = (ms) => minuteBucketUtc(new Date(ms));
+    const past = levelEvidence.all(cameraId, label(s.minuteMs - FLOOR_WINDOW_MS), label(s.minuteMs), Number.MAX_SAFE_INTEGER);
+    return [slowFloor([...past, m]), m.p10, m.hist, m.silent];
+  } catch {
+    return [null, null, null, null];
+  }
+}
 
 // Nearest rank uses the actual accepted count, including short minutes and buffered catch-up bursts.
 // The clamp is defensive for a future p > 1 caller; it cannot bind for today's p75/p90 (p <= 1).
@@ -515,7 +551,8 @@ function writeMinute(cameraId, s) {
       s.motionOutFrames ? s.motionOutPeak : null,
       soundP75,
       soundP90,
-      soundSd
+      soundSd,
+      ...slowLevelColumns(cameraId, s)
     );
     return 1;
   } catch {
