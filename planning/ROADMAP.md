@@ -205,6 +205,8 @@ detector watchdog). Every threshold in it came from one house's runs.
   `docs/cameras.md`, stated as best-tested rather than measured (both cameras moved on 2026-10-29 together with a camera
   model change and scoring improvements, so the position's own effect cannot be separated out). The measured before/after
   trial and a Settings hint for a tiny or misplaced bed zone are not planned.
+- **One late-wake shape shipped in 0.54.0 (part of #670):** an exit after the window end, with a light, over a bed quiet
+  for over an hour. The rest below is still held.
 - **Late or missing morning wake (#618 follow-up, #670, #936) — `HELD`** for a third occurrence (#700 was closed 2026-11-25:
   the early-exit rule fired on 5 nights on staging and 2 on production ever, and the one reviewed agrees).
 - **A sleep window of almost 24 hours never closes the wake watcher's gate (#922) — `SHIPPED` (0.50.0).** The watcher's state now belongs to one window key and resets when the key changes.
