@@ -103,15 +103,19 @@ const DATE_PARTS = /^(\d{4})-(\d{2})-(\d{2})$/;
 const MIN_YEAR = 2000;
 const MAX_YEAR = 2100;
 
-// A real calendar date in MIN_YEAR..MAX_YEAR, not just the shape: '2026-02-31' matches the pattern and is not a day
-// (Date.UTC would quietly roll it over to 3 March).
-export function isCalendarDate(s) {
+// A real calendar date, not just the shape: '2026-02-31' matches the pattern and is not a day (Date.UTC would quietly
+// roll it over to 3 March). No year limit: the routes that take one night's date (routes/children.js) use this one (#1382).
+export function isRealDate(s) {
   const m = typeof s === 'string' ? DATE_PARTS.exec(s) : null;
   if (!m) return false;
   const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  if (y < MIN_YEAR || y > MAX_YEAR) return false;
   const t = new Date(Date.UTC(y, mo - 1, d));
   return t.getUTCFullYear() === y && t.getUTCMonth() === mo - 1 && t.getUTCDate() === d;
+}
+
+// A date the report accepts: a real one in MIN_YEAR..MAX_YEAR.
+export function isCalendarDate(s) {
+  return isRealDate(s) && Number(s.slice(0, 4)) >= MIN_YEAR && Number(s.slice(0, 4)) <= MAX_YEAR;
 }
 
 // ISO weekday of a calendar date: 1 = Monday ... 7 = Sunday. Read in UTC, where the date IS the day: no zone applies.

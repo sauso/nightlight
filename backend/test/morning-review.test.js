@@ -612,6 +612,12 @@ test('#1382 a date that is not on the calendar is refused, never rolled into the
     assert.equal((await call(`${url}/sleep/${bad}`, { token })).status, 400, `GET sleep ${bad}`);
   }
   assert.equal(db.prepare('SELECT COUNT(*) c FROM sleep_reviews').get().c, 0);
+  // Any real day is a day, whatever the year: the sleep report's own year limit (2000 to 2100) is not a rule about dates.
+  for (const good of ['2101-01-01', '1999-12-31']) {
+    const url = `${server.url}/api/children/${CHILD}`;
+    assert.equal((await call(`${url}/review/${good}`, { token })).status, 200, `GET review ${good}`);
+    assert.equal((await call(`${url}/sleep/${good}`, { token })).status, 200, `GET sleep ${good}`);
+  }
   // A real leap day is a day.
   assert.equal((await call(`${server.url}/api/children/${CHILD}/review/2028-02-29`, { token })).status, 200);
 });

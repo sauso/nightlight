@@ -13,7 +13,7 @@ import {
   parseScoringContext, scoringContextChoice, computeNightForDisplay, displayContextFor, currentScoringContext,
 } from '../lib/sleepAnalysis.js';
 import { attachScore } from '../lib/sleepScoreAttach.js';
-import { buildSleepReport, parseReportQuery, isCalendarDate } from '../lib/sleepReport.js';
+import { buildSleepReport, parseReportQuery, isRealDate } from '../lib/sleepReport.js';
 import { withNightVitals } from '../lib/nightVitals.js';
 import { startMotionDetector } from '../lib/motionDetector.js';
 import { reconcileClipRing } from '../lib/clipCapture.js';
@@ -415,9 +415,9 @@ router.get('/:id/sleep', (req, res) => {
 router.get('/:id/sleep/:date', (req, res) => {
   const child = db.prepare('SELECT id, birthday FROM children WHERE id = ?').get(req.params.id);
   if (!child) return sendError(res, 404, 'child.not_found');
-  // isCalendarDate, not the shape alone, here and on both review routes (#1382): '2026-02-31' looks like a date and
+  // isRealDate, not the shape alone, here and on both review routes (#1382): '2026-02-31' looks like a date and
   // Date.UTC rolls it into March, so a night was worked out, and a review stored, under a day that does not exist.
-  if (!isCalendarDate(req.params.date)) return sendError(res, 400, 'sleep.date_format');
+  if (!isRealDate(req.params.date)) return sendError(res, 400, 'sleep.date_format');
   // The SAVED row, computed once the morning after and never revisited. This is what the child's
   // "last night" card shows, and it is the only thing a recompute can actually change — so it is the
   // only honest "before" to compare against.
@@ -679,7 +679,7 @@ router.get('/:id/review/pending', (req, res) => {
 router.get('/:id/review/:date', (req, res) => {
   const child = db.prepare('SELECT id FROM children WHERE id = ?').get(req.params.id);
   if (!child) return sendError(res, 404, 'child.not_found');
-  if (!isCalendarDate(req.params.date)) return sendError(res, 400, 'sleep.date_format');
+  if (!isRealDate(req.params.date)) return sendError(res, 400, 'sleep.date_format');
   const review = getNightReview(req.params.id, req.params.date);
   // `wake_range` (additive, lib/wakeRange.js) for the review screen's "Up between X and Y" question, and ONLY
   // here: the hold-out check of 2026-10-27 showed the range on 3 of 9 RIGHT nights (33%, above the 25% bar
@@ -702,7 +702,7 @@ router.get('/:id/review/:date', (req, res) => {
 router.put('/:id/review/:date', (req, res) => {
   const child = db.prepare('SELECT id FROM children WHERE id = ?').get(req.params.id);
   if (!child) return sendError(res, 404, 'child.not_found');
-  if (!isCalendarDate(req.params.date)) return sendError(res, 400, 'sleep.date_format');
+  if (!isRealDate(req.params.date)) return sendError(res, 400, 'sleep.date_format');
 
   const body = req.body || {};
   // `reasons` is additive: an older open tab never sends it, and `undefined` means "unchanged", exactly
