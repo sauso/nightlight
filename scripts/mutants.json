@@ -28538,7 +28538,7 @@
   {
     "label": "#1393 a latch without a put-down survives one",
     "file": "backend/src/lib/wakeWatcher.js",
-    "find": "if (st.hadPutDown) return false;",
+    "find": "if (st.hadPutDown !== false) return false;",
     "replace": "return false;",
     "expect": "killed",
     "tests": [

@@ -91,8 +91,7 @@ test('a camera with no usable bed zone cannot see a put-down, so nothing waits f
 
 test('a live onset does not arm before a put-down, or when it is older than the put-down', () => {
   _setLiveNightProviderForTest((_c, _d, atMs) => live(0, (atMs - BEDTIME) / MIN - 1));
-  minute(5); minute(6); minute(7);
-  assert.equal(armed(), false, 'no put-down seen');
+  for (const m of [5, 6, 7]) { minute(m); assert.equal(armed(), false, 'no put-down seen, not even for one minute'); }
   putDown(8.5);
   minute(9, { motion: 0.5 }); minute(10, { motion: 0.5 }); minute(11, { motion: 0.5 });
   assert.equal(armed(), false, 'onset at +0 is the empty bed');
