@@ -89,6 +89,7 @@ const REPORT_FRESH_MS = 2 * 60 * 60 * 1000;
 //   #1359: a bed made before the window opened no longer keeps an empty night from reading `empty`.
 //   #1356: an exit before the put-down that delayed the start is not a morning wake.
 //   #1358: a bed that moved in more than 3 minutes since its last burst was not lying quiet, so #670 leaves the wake.
+//   #1360: a window time the clocks skip in spring moves forward west of UTC too, so that night's window can change.
 export const SCORING_ALGO = '14';
 
 const MOTION_ACTIVE = 0.01; // in-bed per-frame changed-fraction above this = real movement (sleeping room ~0)
@@ -851,12 +852,19 @@ function tzOffsetMs(instant, tz) {
 }
 
 // A wall-clock local time (moZero is 0-based) in tz -> the corresponding UTC Date. One refinement pass
-// handles DST edges cleanly enough for a night window.
+// is enough for every time that exists.
+//
+// A time the clocks SKIP in spring (02:30 when 02:00 becomes 03:00) matches neither offset, and the answer then depended
+// on which side of UTC the zone is: 03:30 in Melbourne, 01:30 in New York, 23:30 the day before in Santiago (#1360). A
+// window of 01:45-02:30 in New York ended before it started. It now always moves FORWARD by the hour skipped, the
+// documented answer and the one the eastern zones already gave: the smaller of the two offsets is the one in force
+// before the jump, and it gives the later instant.
 export function zonedToUtc(y, moZero, d, h, mi, tz) {
   const guess = Date.UTC(y, moZero, d, h, mi, 0);
-  let off = tzOffsetMs(new Date(guess), tz);
-  off = tzOffsetMs(new Date(guess - off), tz);
-  return new Date(guess - off);
+  const first = tzOffsetMs(new Date(guess), tz);
+  const off = tzOffsetMs(new Date(guess - first), tz);
+  const exists = tzOffsetMs(new Date(guess - off), tz) === off;
+  return new Date(guess - (exists ? off : Math.min(first, off)));
 }
 
 const pad = (n) => String(n).padStart(2, '0');

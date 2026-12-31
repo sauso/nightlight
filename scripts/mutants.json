@@ -28633,5 +28633,16 @@
       "sleep-scoring-review.test.js"
     ],
     "namePattern": "#1358"
+  },
+  {
+    "label": "#1360 a skipped hour moves back west of UTC",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "(exists ? off : Math.min(first, off))",
+    "replace": "off",
+    "expect": "killed",
+    "tests": [
+      "sleep-scoring-review.test.js"
+    ],
+    "namePattern": "#1360"
   }
 ]

@@ -89,6 +89,23 @@ describe('a late exit after a child who kept moving (#1358)', () => {
   });
 });
 
+describe('a local time the clocks skip in spring (#1360)', () => {
+  const utc = (...args) => zonedToUtc(...args).toISOString().slice(0, 16);
+
+  test('moves forward by the hour skipped, on both sides of UTC', () => {
+    assert.equal(utc(2026, 2, 8, 2, 30, 'America/New_York'), '2026-03-08T07:30'); // 03:30 EDT
+    assert.equal(utc(2026, 8, 6, 0, 30, 'America/Santiago'), '2026-09-06T04:30'); // 01:30, not 23:30 the day before
+    assert.equal(utc(2026, 9, 4, 2, 30, 'Australia/Melbourne'), '2026-10-03T16:30'); // 03:30 AEDT, as before
+  });
+
+  test('times that exist around both changes keep their instant', () => {
+    assert.equal(utc(2026, 2, 8, 1, 59, 'America/New_York'), '2026-03-08T06:59');
+    assert.equal(utc(2026, 2, 8, 3, 0, 'America/New_York'), '2026-03-08T07:00');
+    assert.equal(utc(2026, 10, 1, 0, 59, 'America/New_York'), '2026-11-01T04:59');
+    assert.equal(utc(2026, 10, 1, 2, 0, 'America/New_York'), '2026-11-01T07:00');
+  });
+});
+
 describe('a bed made before the window opened (#1359)', () => {
   const made = { events: span(18, 0, 11, move), transitions: [['into_bed', at(18, 5)]] };
 
