@@ -80,6 +80,9 @@ export async function startFakeMediamtx({ isReady = () => true } = {}) {
     if (m) {
       const ready = await isReady(decodeURIComponent(m[1]));
       if (ready === 'hang') return; // the client's own deadline ends it
+      if (ready === '503') { res.statusCode = 503; return res.end('{}'); } // up, but not able to say
+      if (ready === '404') { res.statusCode = 404; return res.end('{}'); } // no such path
+      if (ready === 'refuse') return req.socket.destroy(); // the connection fails, as when nothing listens
       return res.end(JSON.stringify({ ready: !!ready, name: 'x' }));
     }
     res.end('{}');

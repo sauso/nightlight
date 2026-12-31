@@ -605,7 +605,7 @@ before that fix.
 *digital silence* (every audio sample exactly zero: muted, gated, or a codec that encodes silence that way)
 gives `peak=?dB` whenever every window since the last line was silent, and `ambient=?dB` until it has
 learned the room's level from about 5 seconds of real sound in a row (bursts of sound shorter than that,
-separated by silences longer than the **Sound confirm** time, may never teach it one). Silence is treated as
+separated by silences longer than the **Sound confirm** time (or 4 seconds, if that is longer), may never teach it one). Silence is treated as
 a moment exactly at the room's ambient level: on its own it never alerts, it is recorded as quiet (0 over
 ambient) in the sleep data, and it breaks up separate noises rather than letting them add up to an alert.
 Unlike real quiet, it cannot lower the ambient level, so `ambient=` normally holds still through a silent

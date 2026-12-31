@@ -43,6 +43,7 @@ import {
   REBASELINE_MS,
   DEAD_BAND_MAX_MS,
   SEED_WINDOWS,
+  STALE_MIN_MS,
 } from '../src/lib/soundBaseline.js';
 
 // One loudness window is 1600 samples at 8 kHz = 200 ms (soundDetector.js's WIN_SAMPLES / WIN_RATE).
@@ -468,7 +469,7 @@ function differentialStream(seed, reach) {
   const trailN = Math.max(3, Math.round((confirmS * 1000) / READING_MS)); // as soundDetector.js derives it
   const margin = marginDb(chance(0.4) ? 50 : 1 + Math.floor(rnd() * 100));
   const cooldownMs = 1000 * (chance(0.5) ? 120 : 1 + Math.floor(rnd() * 600));
-  const staleMs = trailN * READING_MS;
+  const staleMs = Math.max(trailN * READING_MS, STALE_MIN_MS); // as soundBaseline.js derives it (#1371)
   const opts = { margin, trailN, cooldownMs };
   const a = createSoundAnalyser(opts);
   const b = createSoundAnalyser(opts);
@@ -1138,13 +1139,16 @@ test('the cooldown suppresses a second alert for exactly sound_cooldown_s, then 
   const tA = first[first.findIndex((r) => r.wouldAlert)].t;
   a.markAlerted(tA);
 
-  // Quiet for three minutes so the floor recovers and `loudSince` resets — otherwise the 45 s
+  // Quiet until 4 s before the cooldown ends, so the floor recovers and `loudSince` resets — otherwise the 45 s
   // rebaseline absorbs the source mid-cooldown and the second burst has nothing to alert about.
   // ⚠️ My first version of this test jumped the clock straight from tA to tA + cooldown with the
   // source still loud, and that is exactly what happened: the assertion failed for a reason that had
   // nothing to do with the cooldown. Readings arrive every 200 ms in production; a fixture that skips
   // two minutes of them is not testing the code that runs.
-  const quiet = drive(a, rep(secs(3 * 60), QUIET), first[first.length - 1].t + READING_MS);
+  // (It used to be a fixed three minutes, which ran PAST the second burst's start: the clock then stepped back 80 s
+  // in the middle of this test. Since #1370 a backward step moves the cooldown with it, so that no longer passes.)
+  const quietFrom = first[first.length - 1].t + READING_MS;
+  const quiet = drive(a, rep(Math.floor((tA + COOLDOWN_MS - 4000 - quietFrom) / READING_MS), QUIET), quietFrom);
   assert.ok(Math.abs(quiet[quiet.length - 1].baseline - QUIET) < 0.05);
 
   // Start a second burst 4 s before the cooldown expires. The trailing average needs ~3 s to cross the

@@ -758,7 +758,8 @@ What to know:
   data has gone. The fields are empty for those nights, which means "not known", not "no stirring".
 - **A camera with no bed zone drawn treats its whole picture as the bed.** All the movement it sees then
   counts as stirring, including someone walking through the room. Draw the zone over the bed to avoid this.
-  Nothing checks that a zone you drew actually sits on the bed.
+  Nothing checks that a zone you drew actually sits on the bed. A zone that covers almost everything (less than one
+  square of the Bed area grid left outside it) is treated the same way, because so little is left to compare with.
 - The figures are comparable from night to night for one camera, not between rooms: how much movement counts
   was measured on two cameras in one house.
 - A wake-up that runs past the end of the sleep window is only checked for room movement up to the end of
@@ -1369,8 +1370,8 @@ score** and no judgement of the night: half a night says nothing about how it co
 
 A wake-up counts only once it has lasted at least 5 active minutes, and the detector joins short quiet
 gaps (up to 3 minutes) into one wake-up. So the state does not flip back to asleep the moment movement
-stops: **a child stays "awake" until 4 minutes after the last wake-up ended**, then reads asleep since the
-end of it. That also covers the few seconds after each minute while the camera's reading for it is still
+stops: **a child stays "awake" until 4 minutes and 10 seconds after the last wake-up ended**, then reads asleep since the
+end of it. The 10 seconds cover the short time after each minute while the camera's reading for it is still
 being saved. The times are the detector's, not a clock on the child: "asleep since 8:05 PM" is when the
 detector decided, as it does for the night's other times.
 
@@ -1389,7 +1390,7 @@ Known limits:
 - **The state can be a few minutes behind.** The child's card re-reads about every 3 minutes, and a
   minute's reading is saved a few seconds after the minute ends.
 - "No wake-ups so far" means none have been counted yet. The wake-up in progress is counted once it ends.
-- The 4-minute and 6-minute figures are starting values, set from how the detector joins wake-ups and how
+- The 4-minute-10-second and 6-minute figures are starting values, set from how the detector joins wake-ups and how
   often the page asks; nothing measured them across other homes.
 - **What the app shows today.** The facts so far appear in the blurb of the night card on tonight's sleep page,
   with "Score and night summary after <time>" in place of the "No score yet" line. The child's card shows that same line instead of a headline. The where-the-child-is

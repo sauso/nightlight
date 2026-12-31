@@ -326,10 +326,10 @@ describe('every MediaMTX API call has a deadline (#451)', () => {
     // which is evidence; marking it unknown would switch the watchdog off for a MediaMTX that is down.
     handler = destroySocket;
     const refused = await settles('socket destroyed', () => getPathStatus('cam_t9'));
-    assert.deepEqual(refused.result, { ready: false, tracks: [] });
+    assert.deepEqual(refused.result, { ready: false, tracks: [], failed: true }); // `failed` is for the sound detector (#1375)
 
     handler = json(500, { error: 'boom' });
     const failed = await settles('500', () => getPathStatus('cam_t9'));
-    assert.deepEqual(failed.result, { ready: false, tracks: [] });
+    assert.deepEqual(failed.result, { ready: false, tracks: [], failed: true });
   });
 });

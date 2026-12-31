@@ -23,6 +23,7 @@ import {
 } from './processGuards.js';
 import { buildMotionTaps, createStderrRouter, SIDE_CHANNEL_LOG_ARGS } from './ffmpegSideChannel.js';
 import { openObservation } from './observationClock.js';
+import { createStepMeter } from './clockStep.js';
 
 // Server-side motion detection. Per camera with detection enabled, a cheap FFmpeg leg reads
 // the already-published MediaMTX stream (the sub-stream when there is one — far cheaper to
@@ -139,6 +140,17 @@ export function _motionAlertStampCountForTests() {
 export function _resetMotionAlertsForTests() {
   motionAlertStamps.clear();
 }
+
+// #1365: cameras whose start is waiting for the previous process to exit (camera id -> that start's token). In that
+// wait the camera is in neither map above, so a second start (two quick saves) found nothing to stop, launched, and
+// was then overwritten by the first one: its ffmpeg ran on with nobody able to stop it, and every alert and bed
+// transition came twice. The latest call owns the slot; an earlier start that finds its token gone gives up. stop()
+// takes the token too, so a camera deleted or switched off during the wait stays off.
+const starting = new Map();
+
+// Cameras whose killed process has not exited yet (camera id -> a promise for its exit). It has already left
+// `detectors`, so without this a third quick save found nothing to wait for and launched next to it.
+const stopping = new Map();
 
 const RESTART_DELAY_MS = 5000;
 const FORCE_KILL_TIMEOUT_MS = 3000;
@@ -343,8 +355,9 @@ async function pickReadyPath(camera, entry) {
   }
 }
 
+// True while a start is pending too (#1365): the reconcile pass must not start a second one from an older row.
 export function isDetecting(cameraId) {
-  return detectors.has(cameraId);
+  return detectors.has(cameraId) || starting.has(cameraId);
 }
 
 // #369: this leg's freshness for the detector watchdog, as AGES (see detectorHealthOf in processGuards.js for
@@ -408,7 +421,12 @@ export async function reconcileMotionLeg(cam) {
 }
 
 export async function startMotionDetector(camera) {
-  await stopMotionDetector(camera.id);
+  const stopped = stopMotionDetector(camera.id);
+  const token = {};
+  starting.set(camera.id, token); // after the stop above, which takes away any earlier start's token
+  await stopped;
+  if (starting.get(camera.id) !== token) return; // a later start or a stop took over while we waited (#1365)
+  starting.delete(camera.id);
   if (!motionLegWanted(camera)) return;
   // Activity-only when we want the leg but it isn't the alerting one (MQTT-source or motion-off, but
   // child-assigned). In that mode we record the movement signal and skip all alert bookkeeping.
@@ -594,6 +612,7 @@ export async function startMotionDetector(camera) {
     // both read the same stream, so they agree). One per launch, like the tracker: a relaunch starts with no
     // history and its first frame is never a gap.
     const frameGap = createFrameGapDetector({ floorMs: FRAME_GAP_MS });
+    const sinceLastFrame = createStepMeter(); // the gap is judged in real time, so a clock step cannot hide one
 
     const outPixels = mask ? FRAME_BYTES - zonePixels : 0; // area outside the bed zone (0 = whole frame)
 
@@ -623,7 +642,8 @@ export async function startMotionDetector(camera) {
         // #452: did this frame arrive after a gap? Once per analysed frame, ahead of both the bed-transition
         // block and the alert block (and outside the `!activityOnly` branch, so the detector's picture of the
         // stream's spacing has no holes on any leg).
-        const gap = frameGap.observe(now);
+        const mono = performance.now();
+        const gap = frameGap.observe(now, sinceLastFrame(now, mono).elapsed);
         // #500: when the room last moved, in EITHER channel, for the return-to-sub quiet gate. Set here, ahead of
         // the `!activityOnly` branch below: a sleep-tracking-only leg is exactly the one whose bed transitions
         // a relaunch could lose. Monotonic, like the other #369 stamps on the entry.
@@ -664,7 +684,8 @@ export async function startMotionDetector(camera) {
           const { events, believedOccupied: nextBelievedOccupied } = bedTransitionTracker.pushFrame(
             { cribActive, outActive, fraction, outFraction },
             now,
-            believedOccupied
+            believedOccupied,
+            mono
           );
           believedOccupied = nextBelievedOccupied;
           for (const ev of events) {
@@ -959,16 +980,18 @@ export function stopMotionDetector(cameraId) {
   // FIRST, before the early return: a camera in the 5s restart gap has no entry but does have a
   // relaunch armed, and stop() used to return without cancelling it (#253).
   cancelPendingRestart(cameraId);
+  starting.delete(cameraId); // and a start still waiting for the old process gives up (#1365)
 
+  // With nothing of our own to stop, an earlier stop may still be waiting for its process to exit: wait for it too.
   const entry = detectors.get(cameraId);
-  if (!entry) return Promise.resolve();
+  if (!entry) return stopping.get(cameraId) ?? Promise.resolve();
   entry.stopped = true;
   detectors.delete(cameraId);
   disarmReturnCheck(entry); // #500: synchronously, before the kill, so no tick can race the stop
   // Caught during launch()'s async path-selection gap (no process spawned yet) — the launch
   // will see `stopped` and abort itself, so there's nothing to kill.
-  if (!entry.proc) return Promise.resolve();
-  return new Promise((resolve) => {
+  if (!entry.proc) return stopping.get(cameraId) ?? Promise.resolve();
+  const gone = new Promise((resolve) => {
     let resolved = false;
     const done = () => {
       if (!resolved) {
@@ -990,12 +1013,15 @@ export function stopMotionDetector(cameraId) {
         done();
       }
     }, FORCE_KILL_TIMEOUT_MS);
-  });
+  }).then(() => { stopping.delete(cameraId); });
+  stopping.set(cameraId, gone);
+  return gone;
 }
 
 export async function stopAllMotionDetectors() {
-  // Union of both maps: a camera in its restart gap is in pendingRestarts only, and iterating
-  // detectors alone would leave its relaunch armed through shutdown.
-  const ids = new Set([...detectors.keys(), ...pendingRestarts.keys()]);
+  // Union of the four maps: a camera in its restart gap is in pendingRestarts only, and one waiting to start is
+  // in `starting` only, so iterating detectors alone would let either launch during shutdown. One in `stopping`
+  // only still has a process that has not exited.
+  const ids = new Set([...detectors.keys(), ...pendingRestarts.keys(), ...starting.keys(), ...stopping.keys()]);
   await Promise.all([...ids].map(stopMotionDetector));
 }

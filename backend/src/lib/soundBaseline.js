@@ -7,6 +7,7 @@
 // path that `npm run test:core` did not watch — while `sleepAnalysis.js` downstream sat at 99.5%.
 // A verified defect (below) lived there for months. The extraction is the fix's real cost, and the
 // reason it is worth paying is that the file is now in the coverage include list.
+import { createStepMeter } from './clockStep.js';
 
 // Rolling ambient EMA. At ~5 readings/s, alpha 0.01 gives a ~20 s time constant — slow enough that a
 // cry doesn't get absorbed before it alerts, fast enough to track a fan/AC/white-noise change.
@@ -47,6 +48,13 @@ export const DEAD_BAND_MAX_MS = 300000;
 // the seed; the analyser reports nothing at all until it has them.
 export const SEED_WINDOWS = 25;
 
+// #1371: the shortest silence in the stream that counts as a hole, whatever the confirm time. The rule in
+// `push` was the confirm window alone, so a confirm time of 0 s made it 600 ms (1 s: one second), and audio
+// delivered in clumps further apart than that restarted the ~5 s seed for ever: no ambient, no alerts, no error.
+// 4 s is what the default confirm time already gave, and it stays under the detector's 5 s relaunch delay, so a
+// restart is always still seen as a hole. Chosen from those two numbers, not measured.
+export const STALE_MIN_MS = 4000;
+
 // Map 1..100 sensitivity to how many dB the trailing-average loudness must exceed the ambient baseline
 // by. Higher sensitivity => smaller margin => easier to trigger. ~18 dB (needs a clearly loud sound)
 // at 1, ~4 dB (quite sensitive) at 100, ~11 dB at the 50 default. This is compared against the AVERAGE
@@ -67,7 +75,8 @@ export function marginDb(sensitivity) {
  * @param {number} opts.readingMs how far apart readings arrive (200 ms for a 1600-sample window at
  *   8 kHz). Used ONLY to recognise a gap in the stream — see the staleness reset in `push`.
  *
- * `push(rms, now)` takes one loudness window in dBFS and returns:
+ * `push(rms, now, mono)` takes one loudness window in dBFS (`mono` = performance.now() for it; without it an outage
+ * that a clock step hides cannot be seen) and returns:
  *   { baseline, over, confirmed, recordDb, wouldAlert, silent }
  * where `recordDb` is the excursion to feed the activity timeline (null = record nothing: an AUDIBLE
  * reading while the ambient is still being seeded, or invalid input), `over` is the trailing average
@@ -96,12 +105,13 @@ export function createSoundAnalyser({ margin, trailN, cooldownMs, readingMs = 20
   // window is meant to reach back, and both elapsed-time rules would be measuring silence we never
   // heard. Drop all of it — but KEEP `baseline`, which is the only thing worth carrying across a
   // restart and the reason the analyser is hoisted in the first place.
-  const staleMs = Math.max(trailN, 1) * readingMs;
+  // Never shorter than STALE_MIN_MS (#1371): at a very short confirm time a clump of late audio is not a hole.
+  const staleMs = Math.max(Math.max(trailN, 1) * readingMs, STALE_MIN_MS);
 
   let baseline = null;
   const seed = [];
   const recent = [];
-  let lastPush = 0;
+  const sinceLastPush = createStepMeter();
   let loudSince = 0; // start of the current above-margin run (0 = not currently above margin)
   // Start of the current run in which the baseline is NOT tracking. Deliberately NOT cleared merely
   // by being above the margin: a source oscillating across the margin is still continuously elevated,
@@ -113,7 +123,7 @@ export function createSoundAnalyser({ margin, trailN, cooldownMs, readingMs = 20
   let frozenSince = 0;
   let lastAlert = 0;
 
-  function push(rms, now) {
+  function push(rms, now, mono = null) {
     // ★★ #453: DIGITAL SILENCE IS AN OBSERVATION, AND IT IS A READING AT THE AMBIENT. An all-zero window
     // (rms 0, so -Infinity dBFS) is what a muted, gated or genuinely silent microphone delivers: the stream
     // is up and the room was heard. It used to be dropped before it reached here, and that did three wrong
@@ -140,7 +150,7 @@ export function createSoundAnalyser({ margin, trailN, cooldownMs, readingMs = 20
     if (silent) {
       // No ambient yet (still seeding, or never seeded): record the window as quiet, but keep it OUT of the
       // seed — a zero is no evidence of what the room's floor is, and a median taken over zeros would put the
-      // floor at -Infinity. It does not advance `lastPush` either: the seed is meant to be ~5 s of contiguous
+      // floor at -Infinity. It does not reach `sinceLastPush` either: the seed is meant to be ~5 s of contiguous
       // AUDIBLE readings, so a silence longer than the trailing window in the middle of the seed is a hole,
       // exactly as an outage is. This is the one documented asymmetry: until the ambient is learned an
       // audible window records nothing (there is nothing to measure it against) but a silent one records 0.
@@ -153,14 +163,24 @@ export function createSoundAnalyser({ margin, trailN, cooldownMs, readingMs = 20
       return { baseline, over: null, confirmed: false, recordDb: null, wouldAlert: false, silent };
     }
 
+    // #1370: the wall clock stepped BACK. The three stored times below would read as "in the future" and stall for
+    // as long as the step is deep: no alert, and an ambient that never moves. Shift them by the same amount, so what
+    // had elapsed still has (the same rule as bedTransitionTracker.js, #1369).
+    const { elapsed, behind } = sinceLastPush(now, mono);
+    if (behind) {
+      const step = -behind;
+      if (loudSince) loudSince += step;
+      if (frozenSince) frozenSince += step;
+      if (lastAlert) lastAlert += step;
+    }
+
     // A hole in the stream — see `staleMs`. Everything time- or position-dependent goes; the floor stays.
-    if (lastPush && now - lastPush > staleMs) {
+    if (elapsed > staleMs) {
       recent.length = 0;
       seed.length = 0;
       loudSince = 0;
       frozenSince = 0;
     }
-    lastPush = now;
 
     if (baseline === null) {
       seed.push(rms);

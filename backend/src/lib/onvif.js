@@ -27,6 +27,9 @@ const PTZ_PATH = '/onvif/ptz_service';
 // Thingino) don't advertise it via GetCapabilities, so we inject a known path; the device_service
 // endpoint is a fallback since some cameras route every ONVIF service through the one URL.
 const EVENTS_PATH_FALLBACKS = ['/onvif/events_service', DEVICE_PATH];
+// How long to leave a camera that did not answer before asking for its event path again (#1372). Chosen, not measured:
+// a camera reboot takes about a minute.
+const EVENTS_RETRY_MS = 60_000;
 // Camera auto-stops a continuous move after this long even if the Stop command is lost
 // (dropped release, network blip) - the runaway-pan failsafe. Kept deliberately short: on a
 // camera that honours this timeout, a completely-lost Stop caps the overrun here instead of
@@ -51,6 +54,11 @@ function clampVelocity(n) {
   return Math.max(-1, Math.min(1, v));
 }
 
+// What cameras say when they refuse a login, or refuse every login for a while. Both take a lower-cased message.
+const saysLocked = (msg) => msg.includes('locked') || (msg.includes('try') && msg.includes('minute'));
+const saysBadLogin = (msg) =>
+  ['not authorized', 'notauthorized', 'unauthorized', 'requires authorization', 'authentication failed', 'auth failed'].some((s) => msg.includes(s));
+
 // Map an ONVIF SOAP fault to a clear, user-facing reason when it's specifically an auth
 // problem - so the add-camera dialog can say "wrong username/password" instead of a vague
 // "no profiles found". This matters because repeatedly retrying wrong ONVIF credentials is
@@ -62,19 +70,12 @@ function friendlyAuthError(err) {
   const msg = (err?.message || '').toLowerCase();
   if (!msg) return null;
   // The camera has locked out logins after too many bad attempts (fault wording varies).
-  if (msg.includes('locked') || (msg.includes('try') && msg.includes('minute'))) {
+  if (saysLocked(msg)) {
     return 'This camera has temporarily locked out logins after too many failed attempts. ' +
       'Wait a few minutes, then try again with the correct ONVIF username and password.';
   }
   // Wrong or missing credentials (explicit auth faults).
-  if (
-    msg.includes('not authorized') ||
-    msg.includes('notauthorized') ||
-    msg.includes('unauthorized') ||
-    msg.includes('requires authorization') ||
-    msg.includes('authentication failed') ||
-    msg.includes('auth failed')
-  ) {
+  if (saysBadLogin(msg)) {
     return 'The ONVIF username or password appears to be incorrect. Double-check them before ' +
       'retrying — repeated wrong attempts can temporarily lock the camera out.';
   }
@@ -345,6 +346,84 @@ function ensureAuthClock(cam) {
   });
 }
 
+// Point the client at one event-service path and ask it for its topics (GetEventProperties). `verdict` is
+// classifyMotionEvents'; `answered` is false only when nothing came back at all (see noAnswer); `refused` is true when
+// the camera refused the login. Never throws.
+function askEventsPath(cam, path) {
+  cam.uri = { ...(cam.uri || {}), events: { path } };
+  return new Promise((resolve) => {
+    // The first call to settle wins, so the timer below is a no-op once the camera has answered.
+    const done = (verdict, answered, refused = false) => resolve({ verdict, answered, refused });
+    try {
+      cam.getEventProperties((e, _props, xml) => done(classifyMotionEvents(e, xml), !noAnswer(e), loginRefused(e, xml)));
+    } catch { done('unknown', true); }
+    setTimeout(() => done('unknown', false), REQUEST_TIMEOUT_MS);
+  });
+}
+
+// Did this error mean the camera was not there (refused, unreachable, timed out), as against answering with a fault?
+// A socket error carries a `code`; the onvif library's own timeout is a plain Error with this fixed message.
+function noAnswer(err) {
+  return !!err && (!!err.code || err.message === 'Network timeout');
+}
+
+// Did the camera refuse the user name and password? Only its own words for that count, in the message or in the fault's
+// code (some cameras say it only there). friendlyAuthError also takes an unreadable answer for one, which is right as a
+// hint to a person but not here: a web page on one path is the reason to try the next.
+function loginRefused(err, xml) {
+  if (!err) return false;
+  const msg = (err.message || '').toLowerCase();
+  return saysLocked(msg) || saysBadLogin(msg) || /:NotAuthorized\b/i.test(String(xml || ''));
+}
+
+// Which event-service path to subscribe on (#1372). The setup check below tries the path the camera advertises and
+// two known ones, but the subscription always used the first known one, so a camera with its own path passed setup
+// and then never sent anything. That known path is still asked FIRST: a camera that works on it keeps using it, and
+// is not sent the GetCapabilities call that minimal servers fault on.
+// Returns { path, answered }: path null = no path names a motion topic; answered false = the camera is not there.
+// Some cameras answer neither question and still take a subscription, so that is tried before calling one absent.
+// A refused login ends the search: every question carries the credentials, and cameras lock out after a few failures. The
+// subscription is still tried once, as it always was, and its error is what gets logged.
+async function findEventsPath(cam) {
+  await ensureAuthClock(cam);
+  const first = await askEventsPath(cam, EVENTS_PATH_FALLBACKS[0]);
+  if (first.verdict === 'yes') return { path: EVENTS_PATH_FALLBACKS[0], answered: true };
+  if (first.refused) return { path: null, answered: true };
+  let answered = first.answered;
+  let refused = false;
+  const discovered = await new Promise((resolve) => {
+    try {
+      cam.getCapabilities((e, _caps, xml) => {
+        if (!noAnswer(e)) answered = true;
+        refused = loginRefused(e, xml);
+        resolve(e ? null : cam.capabilities?.events?.XAddr && cam.uri?.events?.path);
+      });
+    } catch { resolve(null); }
+    setTimeout(() => resolve(null), REQUEST_TIMEOUT_MS);
+  });
+  const rest = new Set([discovered, ...EVENTS_PATH_FALLBACKS.slice(1)].filter((p) => p && p !== EVENTS_PATH_FALLBACKS[0]));
+  for (const path of rest) {
+    if (refused) break;
+    const r = await askEventsPath(cam, path);
+    if (r.verdict === 'yes') return { path, answered: true };
+    answered ||= r.answered;
+    refused = r.refused;
+  }
+  return { path: null, answered: answered || (await answersSubscription(cam)) };
+}
+
+// Ask for a subscription on the usual path: did the camera answer? One it grants is kept on `cam`, and the library
+// pulls from it when the 'event' listener is added.
+function answersSubscription(cam) {
+  cam.uri = { ...(cam.uri || {}), events: { path: EVENTS_PATH_FALLBACKS[0] } };
+  return new Promise((resolve) => {
+    try {
+      cam.createPullPointSubscription((e) => resolve(!noAnswer(e)));
+    } catch { resolve(false); }
+    setTimeout(() => resolve(false), REQUEST_TIMEOUT_MS);
+  });
+}
+
 // Does the camera advertise a motion event topic? Seeds the auth clock, then calls
 // GetEventProperties across the known event-service paths and scans the returned TopicSet for a
 // motion topic. Returns 'yes' | 'no' | 'unknown'. Best-effort — never throws.
@@ -356,15 +435,7 @@ async function detectMotionEvents(cam) {
   const discovered = cam.uri?.events?.path;
   const paths = [...new Set([discovered, ...EVENTS_PATH_FALLBACKS].filter(Boolean))];
   for (const path of paths) {
-    cam.uri = { ...(cam.uri || {}), events: { path } };
-    const verdict = await new Promise((resolve) => {
-      let settled = false;
-      const done = (v) => { if (!settled) { settled = true; resolve(v); } };
-      try {
-        cam.getEventProperties((e, _props, xml) => done(classifyMotionEvents(e, xml)));
-      } catch { done('unknown'); }
-      setTimeout(() => done('unknown'), REQUEST_TIMEOUT_MS);
-    });
+    const { verdict } = await askEventsPath(cam, path);
     if (verdict === 'yes') return 'yes';
     if (verdict === 'no') sawResponse = true; // valid TopicSet but no motion topic — try the next path anyway
   }
@@ -409,15 +480,31 @@ export function extractMotion(message) {
 // Subscribe to a camera's ONVIF motion events via a pull-point subscription. Returns a handle with
 // stop(). onMotion is called on a motion edge (true or indeterminate; a `false`/clear is dropped),
 // onLog per parsed motion message, onError on subscription/pull errors. All onvif-lib specifics
-// (auth-clock seeding, events path injection, the auto-managed pull loop) live here; callers deal
+// (auth-clock seeding, finding the events path, the auto-managed pull loop) live here; callers deal
 // only in these callbacks. The high-level emitter starts pulling on the first 'event' listener and
 // stops (unsubscribing) when the last one is removed.
-export function subscribeMotionEvents({ host, port, username, password, onMotion, onLog, onError }) {
+//
+// A camera that does not answer at all (off, or still booting after a power cut) is asked again every `retryMs`,
+// because which path it uses cannot be known until it answers (#1372). One that answers but names no motion topic is
+// subscribed on the usual path, as before: some cameras fault on the question and still send events.
+export function subscribeMotionEvents({ host, port, username, password, onMotion, onLog, onError, retryMs = EVENTS_RETRY_MS }) {
   const cam = makeControlCam({ host, port, username, password });
-  cam.uri = { ...(cam.uri || {}), events: { path: EVENTS_PATH_FALLBACKS[0] } };
   let stopped = false;
-  ensureAuthClock(cam).then(() => {
-    if (stopped) return;
+  let retryTimer = null;
+  let told = false;
+  async function begin() {
+    const { path, answered } = await findEventsPath(cam);
+    if (stopped) {
+      try { cam.unsubscribe(() => {}); } catch { /* ignore */ } // the search may have just made one
+      return;
+    }
+    if (!answered) {
+      if (!told) onError?.(new Error('the camera did not answer; trying again until it does')); // once, not every try
+      told = true;
+      retryTimer = setTimeout(begin, retryMs);
+      return;
+    }
+    cam.uri = { ...(cam.uri || {}), events: { path: path ?? EVENTS_PATH_FALLBACKS[0] } };
     cam.on('eventsError', (e) => { if (!stopped) onError?.(e); });
     cam.on('event', (message) => {
       if (stopped) return;
@@ -426,10 +513,12 @@ export function subscribeMotionEvents({ host, port, username, password, onMotion
       onLog?.(m.topic, m.state);
       if (m.state !== false) onMotion?.(m); // true or indeterminate → motion; false → clear (drop)
     });
-  });
+  }
+  begin().catch((e) => onError?.(e));
   return {
     stop() {
       stopped = true;
+      clearTimeout(retryTimer);
       try { cam.removeAllListeners('event'); } catch { /* ignore */ }
       try { cam.removeAllListeners('eventsError'); } catch { /* ignore */ }
       try { cam.unsubscribe(() => {}); } catch { /* ignore */ }

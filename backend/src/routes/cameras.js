@@ -1422,14 +1422,8 @@ router.put('/:id', requireAdmin, asyncHandler(async (req, res) => {
     }
     // The stream (or which path the detector should read) may have changed — restart the pixel-diff
     // leg so it re-attaches to the current stream. motionLegWanted covers both the alerting leg and
-    // the activity-only sleep leg; no-op if neither applies.
-    if (motionLegWanted(updated)) await startMotionDetector(updated).catch(() => {});
-    else await stopMotionDetector(updated.id).catch(() => {});
-    // ONVIF motion subscription follows the same restart (its endpoint/creds may have changed).
-    if (onvifMotionWanted(updated)) await startOnvifMotion(updated).catch(() => {});
-    else await stopOnvifMotion(updated.id).catch(() => {});
-    if (updated.detect_sound_enabled) await startSoundDetector(updated).catch(() => {});
-    else await stopSoundDetector(updated.id).catch(() => {});
+    // the activity-only sleep leg; no-op if neither applies. The ONVIF motion subscription and the sound leg
+    // follow the same restart (the endpoint or credentials may have changed).
     // #490: RECONCILE the clip ring, never restart it. This used to be stopClipCapture + startClipCapture "so it
     // re-attaches to the (possibly changed) path", but stopSegmenter clears every ring hold and startSegmenter
     // deletes every segment, so ANY save (a rename too) lost an on-demand recording in progress, a detection clip's
@@ -1443,27 +1437,54 @@ router.put('/:id', requireAdmin, asyncHandler(async (req, res) => {
     // capture still holds the ring (#446).
     // Given up, deliberately: the old restart also restarted a segmenter that had stalled but still answered
     // SIGTERM. Nothing designed that, the 5-minute reconcile never did it, and it cost every capture in flight.
-    reconcileClipRing(updated);
+    // Read again: the sub-stream change above was awaited, and the camera may be disabled or gone by now (#1365).
+    const now = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);
+    if (now && !now.disabled) await applyDetectionLegs(now);
   }
   subscribeAllCameraTopics();
   res.json(publicCamera(db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id), true));
 }));
+
+// Start or stop every detection leg of a camera, and its clip ring, to match `cam`. The one place a route does it.
+//
+// ⚠️ EVERY LEG IS CLAIMED BEFORE THE FIRST AWAIT (#1365). Each start and stop takes over its leg as soon as it is called
+// and only then waits, so the last request to call wins. Awaiting one leg before calling the next broke that: a delete
+// or a disable that arrived in the wait stopped sound, and this request then started it again from its older settings,
+// on a camera that was off or gone. So: no `await` in here before the last call, and none in the CALLER between reading
+// `cam` from the database and calling this.
+function applyDetectionLegs(cam) {
+  const failed = (leg) => (e) => logger.error(`[${leg}] could not apply the settings of "${cam.name}": ${e.message}`);
+  const claimed = [
+    (motionLegWanted(cam) ? startMotionDetector(cam) : stopMotionDetector(cam.id)).catch(failed('detect')),
+    (onvifMotionWanted(cam) ? startOnvifMotion(cam) : stopOnvifMotion(cam.id)).catch(failed('onvif-motion')),
+    (cam.detect_sound_enabled ? startSoundDetector(cam) : stopSoundDetector(cam.id)).catch(failed('sound')),
+  ];
+  reconcileClipRing(cam);
+  return Promise.all(claimed);
+}
+
+// Stop all of them, for a camera that is being disabled or deleted. Those two call it twice: at the start, and again once
+// the row says so. In between they wait for MediaMTX, and a request that starts the legs then has nothing to stop it.
+function stopDetectionLegs(cameraId) {
+  const stopped = [stopMotionDetector(cameraId), stopOnvifMotion(cameraId), stopSoundDetector(cameraId)];
+  stopClipCapture(cameraId);
+  return Promise.all(stopped.map((p) => p.catch(() => {})));
+}
 
 // Start every leg of a camera that is about to run: the transcoder, the sub-stream, motion, ONVIF motion, sound
 // and the clip ring, each only if the camera wants it. Its MediaMTX path must already exist. Extracted from the
 // enable route below, unchanged, so the DELETE route can bring a camera straight back when its delete fails
 // part-way (#719 re-review). The 5-minute reconcileCameraPaths in index.js keeps the same legs alive, but its
 // per-camera body is inline there (index.js cannot be imported by a test, and structural tests and catalogue
-// entries are anchored on that body), so it is not shared with this.
-async function startCameraLegs(cam) {
+// entries are anchored on that body), so it is not shared with this. Returns the row the detection legs were started from.
+async function startCameraLegs(cam, { enabling = false } = {}) {
   await startTranscoder(cam.id, cam.rtsp_url, cam.mediamtx_path, cam.name);
   if (subConfigured(cam)) await startSubStream(cam).catch((e) => logger.error(`[substream] enable failed: ${e.message}`));
-  if (motionLegWanted(cam)) await startMotionDetector(cam).catch(() => {});
-  if (onvifMotionWanted(cam)) await startOnvifMotion(cam).catch(() => {});
-  if (cam.detect_sound_enabled) await startSoundDetector(cam).catch(() => {});
-  // Re-arm the ring on whichever grounds want it (clipRingWanted, not detect_record_clips alone —
-  // otherwise re-enabling a camera silently left its Record button missing).
-  startClipCapture(cam);
+  // The starts above take seconds: the camera may have been deleted, or its detection settings saved, since `cam` was
+  // read (#1365). While a camera is being enabled its row still says disabled, so that one is set here.
+  const saved = db.prepare('SELECT * FROM cameras WHERE id = ?').get(cam.id);
+  if (saved) await applyDetectionLegs({ ...saved, ...(enabling && { disabled: 0 }) });
+  return saved;
 }
 
 // Turn a camera fully on/off server-side (admin-only, like editing). Disabling stops the
@@ -1474,6 +1495,7 @@ router.put('/:id/enabled', requireAdmin, asyncHandler(async (req, res) => {
   const existing = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);
   if (!existing) return sendError(res, 404, 'camera.not_found');
   const enabled = !!(req.body || {}).enabled;
+  let startedFrom; // the row the detection legs were started from, on an enable
   if (enabled) {
     try {
       await upsertPath(existing.mediamtx_path);
@@ -1492,7 +1514,7 @@ router.put('/:id/enabled', requireAdmin, asyncHandler(async (req, res) => {
     // The UPDATE deliberately stays at the bottom: a failed upsertPath above returns 502 and must
     // leave the camera recorded as disabled, so the flag is corrected here rather than written early.
     const cam = { ...existing, disabled: 0 };
-    await startCameraLegs(cam);
+    startedFrom = await startCameraLegs(cam, { enabling: true });
   } else {
     // #806: RECORD THE DISABLE BEFORE THE FIRST AWAIT, and again at the bottom (unchanged). The stops below take seconds
     // (three detector stops, then two MediaMTX removals), and every other route decides "may I start this camera?" by
@@ -1505,10 +1527,7 @@ router.put('/:id/enabled', requireAdmin, asyncHandler(async (req, res) => {
     db.prepare('UPDATE cameras SET disabled = 1 WHERE id = ?').run(req.params.id);
     await stopTranscoder(req.params.id);
     await stopSubStream(existing).catch(() => {});
-    await stopMotionDetector(req.params.id).catch(() => {});
-    await stopOnvifMotion(req.params.id).catch(() => {});
-    await stopSoundDetector(req.params.id).catch(() => {});
-    stopClipCapture(req.params.id);
+    await stopDetectionLegs(req.params.id);
     try {
       await removePath(existing.mediamtx_path);
       await removePath(hlsPathName(existing.mediamtx_path)); // sibling AAC/HLS path
@@ -1519,6 +1538,7 @@ router.put('/:id/enabled', requireAdmin, asyncHandler(async (req, res) => {
     }
   }
   db.prepare('UPDATE cameras SET disabled = ? WHERE id = ?').run(enabled ? 0 : 1, req.params.id);
+  if (!enabled) await stopDetectionLegs(req.params.id); // an enable may have started them during the waits above (#1365)
   if (enabled) {
     // #806: AN EDIT THAT SAVED A NEW ADDRESS WHILE THIS ENABLE WAS STARTING THE CAMERA. The legs above started from
     // `existing`, read before any await, and `disabled` was still 1 until the UPDATE just above, so that edit skipped
@@ -1529,11 +1549,12 @@ router.put('/:id/enabled', requireAdmin, asyncHandler(async (req, res) => {
     // one synchronous block (startSubStream reaches startTranscoder before its first await), so a later edit's
     // start queues behind them and a disable's stop generation covers both; awaiting the main start first would let
     // a stale sub address land after a newer edit's. Starts are serialised per camera (#478). A failure is logged and
-    // never fails the enable. Not covered, by design: the other columns the legs read at start (detection settings,
-    // child) come from the same early snapshot; the 5-minute reconcile corrects those.
+    // never fails the enable. The detection legs follow the same rule, compared with the row they were started from: a
+    // detection save in between saw a disabled camera and left them alone, and nothing else would stop sound (#1365).
     const fresh = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);
     if (fresh) {
       const reapply = [];
+      if (JSON.stringify({ ...fresh, disabled: 0 }) !== JSON.stringify({ ...startedFrom, disabled: 0 })) reapply.push(applyDetectionLegs(fresh));
       if (fresh.rtsp_url !== existing.rtsp_url) {
         reapply.push(startTranscoder(fresh.id, fresh.rtsp_url, fresh.mediamtx_path, fresh.name)
           .catch((e) => logger.error(`[enable] applying the address saved during the enable failed: ${e.message}`)));
@@ -1655,28 +1676,12 @@ router.put('/:id/detection', requireAdmin, asyncHandler(async (req, res) => {
   // re-enabled). startMotionDetector itself no-ops for the 'mqtt' source, so switching a camera to
   // MQTT here stops any running frame-diff leg; switching back to frame-diff starts it.
   if (!updated.disabled) {
-    if (motionLegWanted(updated)) {
-      await startMotionDetector(updated).catch((e) => logger.error(`[detect] start failed: ${e.message}`));
-    } else {
-      await stopMotionDetector(updated.id).catch(() => {});
-    }
-    // ONVIF motion subscription: start when the camera is on the 'onvif' source, stop otherwise
-    // (e.g. switching to/from ONVIF here). startOnvifMotion itself no-ops for other sources.
-    if (onvifMotionWanted(updated)) {
-      await startOnvifMotion(updated).catch((e) => logger.error(`[onvif-motion] start failed: ${e.message}`));
-    } else {
-      await stopOnvifMotion(updated.id).catch(() => {});
-    }
-    if (updated.detect_sound_enabled) {
-      await startSoundDetector(updated).catch((e) => logger.error(`[sound] start failed: ${e.message}`));
-    } else {
-      await stopSoundDetector(updated.id).catch(() => {});
-    }
+    // The ONVIF motion subscription runs when the camera is on the 'onvif' source, and is stopped otherwise.
     // The ring follows all three reasons a camera can want it (clipRingWanted) — turning detection
     // clips off must not take the Record button away with them, and now a wake-only camera's edit
     // must not drop its buffer either. reconcileClipRing (issue #387) so this stays one implementation
     // with index.js/cameras.js's /assign/children.js instead of a fifth copy free to drift from them.
-    reconcileClipRing(updated);
+    await applyDetectionLegs(updated);
   }
   // Re-subscribe MQTT so a new/changed/removed motion topic takes effect immediately.
   refreshMqttConnection();
@@ -1707,9 +1712,10 @@ router.put('/:id/assign', requireAdmin, asyncHandler(async (req, res) => {
   // Unassigning was worse: with no periodic stop path at the time (see index.js), the ring never stopped
   // at all. That half is fixed too, but reconciling here still matters so it's immediate, not eventual.
   if (!updated.disabled) {
-    if (motionLegWanted(updated)) await startMotionDetector(updated).catch(() => {});
-    else await stopMotionDetector(updated.id).catch(() => {});
+    // Both claimed before the wait, as in applyDetectionLegs (#1365).
+    const motion = motionLegWanted(updated) ? startMotionDetector(updated) : stopMotionDetector(updated.id);
     reconcileClipRing(updated);
+    await motion.catch(() => {});
   }
   // Through publicCamera like every other camera response. This route used to be open to caregivers, and
   // it was the ONLY site in this file returning the raw row — which handed rtsp_url, with the stream
@@ -1745,9 +1751,7 @@ router.delete('/:id', requireAdmin, asyncHandler(async (req, res) => {
   }
   await stopTranscoder(req.params.id);
   await stopSubStream(existing).catch(() => {});
-  await stopMotionDetector(req.params.id).catch(() => {});
-  await stopOnvifMotion(req.params.id).catch(() => {});
-  await stopSoundDetector(req.params.id).catch(() => {});
+  await stopDetectionLegs(req.params.id);
   // #373: a deleted camera's observation clocks go, tombstones included (a stopped camera keeps its own
   // until the idle sweep, so its next start still reports the restart).
   forgetObservationClocks(req.params.id);
@@ -1762,7 +1766,6 @@ router.delete('/:id', requireAdmin, asyncHandler(async (req, res) => {
   // and the same reason only: a deleted camera's id is never seen again. Not on a stop or an edit.
   forgetOnvifAlert(req.params.id);
   forgetMqttMotionAlert(req.params.id);
-  stopClipCapture(req.params.id);
   try {
     await removePath(existing.mediamtx_path);
     await removePath(hlsPathName(existing.mediamtx_path)); // sibling AAC/HLS path
@@ -1795,6 +1798,7 @@ router.delete('/:id', requireAdmin, asyncHandler(async (req, res) => {
     }
     return refusal(res, e);
   }
+  await stopDetectionLegs(req.params.id); // a save may have started them while the row was still there (#1365)
   res.status(204).end();
 }));
 

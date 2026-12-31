@@ -5,10 +5,16 @@
 export const FW = 320;
 export const FH = 180;
 
+// #1374: the least area outside the zone worth measuring: one square of the Bed area grid (32 x 18 squares of 10 x 10
+// pixels), so no zone painted there is affected. Only an older hand-drawn box, or a zone set through the API, can
+// leave less. With one or two pixels outside, a single flickering pixel read as 50-100% movement in the room: false
+// exits and entries, and bed movement that looked like the lights changing.
+export const MIN_OUTSIDE_PIXELS = 100;
+
 // detect_zone JSON -> a per-pixel mask over the analysis frame. The zone is a LIST of rectangles
 // ({x,y,w,h} in 0..1 frame fractions); a pixel counts if it falls in ANY of them (so overlapping or
 // diagonal boxes are handled correctly, each pixel counted once). Returns { mask, zonePixels }: mask
-// is a Uint8Array(FW*FH) of 0/1, or null when the whole frame is used (no/degenerate zone), in which
+// is a Uint8Array(FW*FH) of 0/1, or null when the whole frame is used (no/degenerate/near-full zone), in which
 // case zonePixels is the full frame. A legacy single-object zone still works (treated as one rect).
 export function buildZoneMask(camera) {
   let rects = null;
@@ -44,6 +50,8 @@ export function buildZoneMask(camera) {
     }
   }
   if (count < 4) return { mask: null, zonePixels: FW * FH };
+  // Too little outside to measure (#1374): such a zone is the whole picture in all but name, so treat it as that.
+  if (FW * FH - count < MIN_OUTSIDE_PIXELS) return { mask: null, zonePixels: FW * FH };
   return { mask, zonePixels: count };
 }
 

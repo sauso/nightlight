@@ -209,10 +209,12 @@ export async function removePath(pathName) {
 export async function getPathStatus(pathName) {
   try {
     const res = await mtxRequest('GET', `/v3/paths/get/${pathName}`);
-    if (!res.ok) return { ready: false, tracks: [] };
+    // `failed`: MediaMTX did not say whether the path is up (an error, or below, no connection). A 404 does say: it is
+    // not. Only the sound detector reads it (#1375); everything else goes on treating it as "not ready".
+    if (!res.ok) return { ready: false, tracks: [], ...(res.status !== 404 && { failed: true }) };
     const data = JSON.parse(res.text);
     return { ready: !!data.ready, readers: data.readers?.length || 0, tracks: data.tracks || [] };
   } catch (e) {
-    return e instanceof MediamtxTimeoutError ? { ready: false, tracks: [], unknown: true } : { ready: false, tracks: [] };
+    return e instanceof MediamtxTimeoutError ? { ready: false, tracks: [], unknown: true } : { ready: false, tracks: [], failed: true };
   }
 }

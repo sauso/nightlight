@@ -43,7 +43,9 @@ function onvifEndpoint(camera) {
 }
 
 export async function startOnvifMotion(camera) {
-  await stopOnvifMotion(camera.id);
+  // Not awaited (#1365): the stop does all its work before it returns, and yielding here let a second start slip in
+  // between the stop and the claim below, so one of the two subscriptions could never be stopped.
+  stopOnvifMotion(camera.id);
   if (!onvifMotionWanted(camera)) return;
   const ep = onvifEndpoint(camera);
   if (!ep) {
