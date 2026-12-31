@@ -21,8 +21,9 @@
 //      back. (On /sleep/live as_of is the moment of the read, so this fires for a night object that was held and
 //      shown later, a clock that disagrees, or a client of another route; it is the one bound that keeps a stale
 //      answer from being presented as current.)
-//   3. No onset yet: `not_asleep_yet`, since null. A night with NO camera data at all (`no_data`) is the exception:
-//      "not asleep yet" would be a claim about a room nobody watched, so it is `unknown`.
+//   3. No onset yet: `not_asleep_yet`, since null, for a `no_sleep` night only. A night with no camera data
+//      (`no_data`), an empty bed or an untracked child is `unknown`: "not asleep yet" would be a claim about a child
+//      nobody watched or one who is not there (#1367).
 //   4. `wake_at` non-null: `awake`, since wake_at (the wake run reaches the last elapsed minute, or the bed-transition
 //      rule saw the child leave the bed).
 //   5. No counted-wakes list to read (an older or unreadable `summary_facts`): `unknown`. Without it the last wake
@@ -70,7 +71,8 @@ export function liveState(night, nowMs, facts = null) {
   const asOfMs = utcMs(night.as_of);
   if (!Number.isFinite(asOfMs) || !Number.isFinite(nowMs) || nowMs - asOfMs > C.stale_after_min * MIN) return result('unknown');
 
-  if (!night.onset_at) return result(night.status === 'no_data' ? 'unknown' : 'not_asleep_yet');
+  // #1367: only `no_sleep` means "watched, not asleep yet". An empty bed, an untracked child and no data are not that.
+  if (!night.onset_at) return result(night.status === 'no_sleep' ? 'not_asleep_yet' : 'unknown');
 
   if (night.wake_at) return result('awake', night.wake_at);
 

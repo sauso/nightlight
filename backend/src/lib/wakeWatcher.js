@@ -2,7 +2,7 @@ import db from '../db.js';
 import { logger } from './logger.js';
 import { onMinuteFlushed } from './activityTracker.js';
 import { SLEEP_THRESHOLDS, childTracksSleep, childWindowActiveNow, childWindowKeyNow, currentNightDate, computeNight } from './sleepAnalysis.js';
-import { primaryCameraRowFor } from './primaryCamera.js';
+import { mainCameraId, canSeePutDown, nightPutDown, NO_PUTDOWN_QUIET_FROM_MS } from './putDown.js';
 import { holdRing, releaseRing, isSegmenterRunning, ringOldestStartMs, ringHasFootageFor, clipCoverStartMs } from './clipRecorder.js';
 import { RING_OWNER, wakeCaptureHoldOwner } from './ringHolds.js';
 import { captureWakeClip, pruneWakeClips, getWakeClipSettings, WAKE_CLIP_LEAD_SEC } from './recordings.js';
@@ -20,7 +20,8 @@ import { captureWakeClip, pruneWakeClips, getWakeClipSettings, WAKE_CLIP_LEAD_SE
 // equal (#358): this is a streaming approximation, so the timeline can show a wake that has no clip.
 // What differs, read from sleepAnalysis.js (the nightly rule can use hindsight, this one cannot):
 //   * nightly, a minute is also active on motion OUTSIDE the bed (motion_out_peak); here it is not;
-//   * nightly scores ONE analysis camera; this tracks every camera assigned to the child;
+//   * nightly scores ONE analysis camera; this tracks every camera assigned to the child (only that camera's
+//     result says the child is asleep, see isChildAsleep);
 //   * that analysis camera arms after the current night's onset persists on two consecutive minute
 //     computes. Other cameras still need ONSET_QUIET_MIN observed quiet minutes.
 // Replayed with the real watcher code over stored minute rows from 60 staging / 62 production
@@ -42,6 +43,9 @@ import { captureWakeClip, pruneWakeClips, getWakeClipSettings, WAKE_CLIP_LEAD_SE
 //   * a run of active minutes, bridging quiet gaps up to WAKE_GAP_MIN, is a WAKE once it contains
 //     WAKE_ACTIVE_MIN active minutes;
 //   * anything shorter is a stir and is deliberately NOT recorded (owner's call, 2026-08-26).
+//
+// #1393: where the sleep camera can see a put-down (lib/putDown.js), nothing counts towards asleep until one is
+// seen, and then only what follows it; with none seen, quiet counts from 2 h after the window starts.
 //
 // The ring is the reason this can work at all. It is only 23-63 s deep (depending on the clip settings,
 // see handleMinute), but a wake needs several minutes to qualify, so the moment we see the FIRST active
@@ -116,7 +120,7 @@ let captureSeq = 0;
 function slot(cameraId) {
   let st = state.get(cameraId);
   if (!st) {
-    st = { window: null, asleep: false, latched: false, latchedWindow: null, pendingClearKey: null, quietRun: 0, onsetWindow: null, onsetLastAt: null, onsetLastComputeAt: null, onsetRun: 0, run: null, lastAt: null, restartLogAt: null, restartsUnlogged: 0, restartsLongest: 0 };
+    st = { window: null, asleep: false, latched: false, latchedWindow: null, pendingClearKey: null, quietRun: 0, onsetWindow: null, onsetLastAt: null, onsetLastComputeAt: null, onsetRun: 0, run: null, lastAt: null, restartLogAt: null, restartsUnlogged: 0, restartsLongest: 0, childId: null, hadPutDown: true };
     state.set(cameraId, st);
   }
   return st;
@@ -139,6 +143,8 @@ function endRun(cameraId, st, why) {
 function resetMemory(cameraId, st) {
   endRun(cameraId, st, null);
   st.asleep = false;
+  st.childId = null;
+  st.hadPutDown = true;
   // #922: forget the old key with the run, while retaining any failed persisted-row clear for retry.
   st.window = null;
   st.quietRun = 0;
@@ -155,10 +161,10 @@ function resetMemory(cameraId, st) {
 // #1037, Opus/Codex plan review: these writes are rare (once per night per camera), and a database
 // failure must not change a live alert or wake decision. A failed delete keeps latched true so the
 // next payload or sweep retries it. Suppress repeated error lines during a database outage.
-const latchRowsQ = db.prepare('SELECT camera_id, child_id, window_start_ms, asleep_at FROM wake_asleep_latch');
-const setLatchQ = db.prepare(`INSERT INTO wake_asleep_latch (camera_id, child_id, window_start_ms, asleep_at)
-  VALUES (?, ?, ?, ?) ON CONFLICT(camera_id) DO UPDATE SET child_id = excluded.child_id,
-  window_start_ms = excluded.window_start_ms, asleep_at = excluded.asleep_at`);
+const latchRowsQ = db.prepare('SELECT camera_id, child_id, window_start_ms, asleep_at, had_putdown FROM wake_asleep_latch');
+const setLatchQ = db.prepare(`INSERT INTO wake_asleep_latch (camera_id, child_id, window_start_ms, asleep_at, had_putdown)
+  VALUES (?, ?, ?, ?, ?) ON CONFLICT(camera_id) DO UPDATE SET child_id = excluded.child_id,
+  window_start_ms = excluded.window_start_ms, asleep_at = excluded.asleep_at, had_putdown = excluded.had_putdown`);
 const clearLatchQ = db.prepare('DELETE FROM wake_asleep_latch WHERE camera_id = ?');
 // #922: a retry for yesterday must not erase a latch saved under today's key.
 const clearLatchByKeyQ = db.prepare('DELETE FROM wake_asleep_latch WHERE camera_id = ? AND window_start_ms = ?');
@@ -207,7 +213,6 @@ function retryPendingClear(cameraId, st) {
 }
 
 const cameraQ = db.prepare('SELECT id, name, child_id, disabled FROM cameras WHERE id = ?');
-const childCamerasQ = db.prepare('SELECT id FROM cameras WHERE child_id = ? AND disabled = 0');
 
 // One result per child, latch-window key and payload minute. Only the sleep camera asks for it;
 // a repeated label can reuse it, while a clock step or #922 window change cannot.
@@ -238,12 +243,24 @@ function liveNightFor(childId, windowStart, at) {
   return night;
 }
 
+// #1393: a latch made before any put-down was seen is wrong once one arrives. The empty, quiet room was not the
+// child. Checked on the payload path AND in isChildAsleep, because the put-down's own noise can raise an alert
+// before the next minute's payload.
+function superseded(childId, st, key) {
+  if (st.hadPutDown) return false;
+  const main = mainCameraId(childId);
+  return main !== null && canSeePutDown(main) && nightPutDown(main, key) !== null;
+}
+
 // #919/#922: consult today's gate and key, since a stale latch can survive a closure or a silent key flip.
+// #1393: only the child's sleep camera answers. Any camera used to, so a second one aimed at the room could
+// release the alert hold while the sleep camera still saw the child settling.
 export function isChildAsleep(childId) {
   if (!childTracksSleep(childId) || !childWindowActiveNow(childId)) return undefined;
   const key = childWindowKeyNow(childId);
+  const st = state.get(mainCameraId(childId));
   // #922: a silent camera can keep memory until the next sweep, but cannot release this night's hold.
-  return childCamerasQ.all(childId).some(({ id }) => state.get(id)?.asleep === true && state.get(id)?.window === key);
+  return st?.asleep === true && st.window === key && st.childId === childId && !superseded(childId, st, key);
 }
 
 // 'YYYY-MM-DD HH:MM:00' (UTC, from activityTracker) -> epoch ms of the minute's START.
@@ -319,13 +336,21 @@ export function handleMinute(payload) {
   }
 
   const key = childWindowKeyNow(camera.child_id);
-  const changedWindow = st.window != null && st.window !== key;
+  // #1366: a camera moved to another child mid-night is a new night for this slot too.
+  const changedWindow = st.window != null && (st.window !== key || st.childId !== camera.child_id);
   if (changedWindow) {
     // #922: the gate can remain open across nights; its key, not gate closure, ends the latch.
     reset(cameraId, st);
   }
   st.window = key;
+  st.childId = camera.child_id;
   if (!changedWindow) retryPendingClear(cameraId, st);
+  if (st.asleep && superseded(camera.child_id, st, key)) {
+    logger.info(`[wake] "${camera.name}" put-down seen after it was marked asleep; watching for sleep again`);
+    reset(cameraId, st);
+    st.window = key;
+    st.childId = camera.child_id;
+  }
 
   // ★ THE MINUTE IS HEARD AT ITS END (#447, resolved for the clip by #412). activityTracker labels a minute
   // by when its samples arrived and hands it over at that minute's END, within ~1 s (its flush tick). So
@@ -458,6 +483,15 @@ export function handleMinute(payload) {
     const lostMin = missingMin > 0 && !active ? st.quietRun : 0;
     if (missingMin > 0) st.quietRun = 0;
     st.quietRun = active ? 0 : st.quietRun + 1;
+    // #1393: what may count. Where the sleep camera can see a put-down: only minutes that start after it, or,
+    // with none seen, minutes from NO_PUTDOWN_QUIET_FROM_MS. A camera with no usable bed zone cannot see one,
+    // so nothing waits there.
+    const main = mainCameraId(camera.child_id);
+    const putDown = key === null || main === null ? null : nightPutDown(main, key);
+    const gated = key !== null && main !== null && canSeePutDown(main);
+    if (gated && (putDown === null ? at - MINUTE_MS < key + NO_PUTDOWN_QUIET_FROM_MS : at - MINUTE_MS < putDown)) {
+      st.quietRun = 0;
+    }
     // ★ #590: the restart is announced AFTER the count changed (the order the `settled` line below uses), and
     // writes nothing the decisions read, so when the watcher arms is exactly what it was without this line.
     // Why it exists: holes can prevent the quiet fallback from arming, especially on a secondary camera.
@@ -501,15 +535,19 @@ export function handleMinute(payload) {
     let computedAt = null;
     // The scoring camera is resolved by the same helper as computeNight. Secondary cameras
     // keep the quiet rule without paying for a full live night every minute.
-    if (windowStart !== null && st.quietRun < ONSET_QUIET_MIN &&
-        primaryCameraRowFor(camera.child_id, { tieBreak: 'id' })?.id === cameraId) {
+    // #1393: a live onset with no put-down seen is the empty room again, so the gate shuts this path until one is.
+    if (windowStart !== null && st.quietRun < ONSET_QUIET_MIN && main === cameraId && !(gated && putDown === null)) {
       const night = liveNightFor(camera.child_id, windowStart, at);
       // #922: a 24-hour window's new lead still computes the previous night until its start.
       const nightStart = night?.window_start == null ? NaN : Date.parse(
         night.window_start.includes('T') ? night.window_start : `${night.window_start.replace(' ', 'T')}Z`);
+      // #1341: an onset the card is still withholding (no bed movement yet) arms the watcher as it always did.
+      const onset = night?.onset_at ?? night?.unconfirmed_onset_at ?? null;
+      const onsetMs = onset === null ? NaN : Date.parse(onset.includes('T') ? onset : `${onset.replace(' ', 'T')}Z`);
       liveOnset = night?.in_progress === true && night.analysis_camera_id === cameraId &&
-        // #1341: an onset the card is still withholding (no bed movement yet) arms the watcher as it always did.
-        (night.onset_at ?? night.unconfirmed_onset_at) != null && nightStart === st.window;
+        onset !== null && nightStart === st.window &&
+        // #1393: an onset from before the put-down is quiet in an empty bed. Onsets are whole minutes.
+        !(gated && !(onsetMs >= putDown - (putDown % MINUTE_MS)));
       // The minute labels can be delivered in one event-loop tick after a stall. Require
       // the live calculation's own clock to advance too; as_of is UTC SQL time.
       const asOfMs = night?.as_of == null ? Date.now() : Date.parse(
@@ -523,16 +561,18 @@ export function handleMinute(payload) {
     if (st.quietRun >= ONSET_QUIET_MIN || st.onsetRun >= 2) {
       const liveRule = st.onsetRun >= 2;
       st.asleep = true;
+      st.hadPutDown = putDown !== null;
       st.quietRun = 0;
       // #1037: the window start is the latch's identity. Keep the in-memory decision even if
       // the window changes at this instant or SQLite fails; only a successful write arms clearing.
       try {
         if (windowStart === null) latchError('save skipped: no open window');
         else {
-          setLatchQ.run(cameraId, camera.child_id, windowStart, Date.now());
+          setLatchQ.run(cameraId, camera.child_id, windowStart, Date.now(), putDown === null ? 0 : 1);
           latchWrites.set++;
           st.latched = true;
           st.latchedWindow = windowStart;
+          st.pendingClearKey = null; // a failed earlier clear must not delete the row just written
         }
       } catch (err) { latchError(`save failed: ${err.message}`); }
       logger.info(`[wake] "${camera.name}" settled — watching for wakes${liveRule ? " (night's onset)" : ''}`);
@@ -725,11 +765,13 @@ export function sweepStaleRuns(now = Date.now()) {
     }
     const camera = cameraQ.get(cameraId);
     const watched = watchedNow(camera);
-    const changedWindow = watched && st.window != null && st.window !== childWindowKeyNow(camera.child_id);
+    const changedWindow = watched && st.window != null &&
+      (st.window !== childWindowKeyNow(camera.child_id) || st.childId !== camera.child_id);
     if (changedWindow) {
       // #922: a silent camera needs the same new-night reset as a reporting camera.
       reset(cameraId, st);
       st.window = childWindowKeyNow(camera.child_id);
+      st.childId = camera.child_id;
     }
     if (watched && !changedWindow) retryPendingClear(cameraId, st);
   }
@@ -764,6 +806,8 @@ export function startWakeWatcher() {
       const st = slot(row.camera_id);
       st.asleep = true;
       st.latched = true;
+      st.childId = row.child_id;
+      st.hadPutDown = row.had_putdown !== 0;
       st.window = row.window_start_ms;
       st.latchedWindow = row.window_start_ms;
       const iso = (value) => Number.isSafeInteger(value) && Number.isFinite(new Date(value).getTime())

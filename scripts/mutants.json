@@ -28138,8 +28138,8 @@
   {
     "label": "#1341 the wake watcher loses the onset the card is withholding",
     "file": "backend/src/lib/wakeWatcher.js",
-    "find": "(night.onset_at ?? night.unconfirmed_onset_at) != null",
-    "replace": "night.onset_at != null",
+    "find": "night?.onset_at ?? night?.unconfirmed_onset_at ?? null",
+    "replace": "night?.onset_at ?? null",
     "expect": "killed",
     "tests": [
       "wake-watcher.test.js"
@@ -28397,33 +28397,6 @@
     ]
   },
   {
-    "label": "#919 hold countdown: a put-down is ignored",
-    "file": "backend/src/lib/alertHold.js",
-    "find": "if (!at) return",
-    "replace": "if (true) return",
-    "expect": "killed",
-    "tests": ["alert-hold.test.js"],
-    "namePattern": "noise before the put-down"
-  },
-  {
-    "label": "#919 hold countdown: a wrong-marked into_bed counts",
-    "file": "backend/src/lib/alertHold.js",
-    "find": "AND COALESCE(t.verdict, '') <> 'wrong' ",
-    "replace": "",
-    "expect": "killed",
-    "tests": ["alert-hold.test.js"],
-    "namePattern": "own enabled cameras"
-  },
-  {
-    "label": "#919 hold countdown: a disabled camera counts",
-    "file": "backend/src/lib/alertHold.js",
-    "find": "c.disabled = 0 AND ",
-    "replace": "",
-    "expect": "killed",
-    "tests": ["alert-hold.test.js"],
-    "namePattern": "own enabled cameras"
-  },
-  {
     "label": "#919 hold countdown: no-put-down backstop starts at the window",
     "file": "backend/src/lib/alertHold.js",
     "find": "{ start: key + PUTDOWN_LATEST_MS, putDown: false }",
@@ -28433,24 +28406,6 @@
     "namePattern": "no put-down seen"
   },
   {
-    "label": "#919 hold countdown: the earliest put-down wins",
-    "file": "backend/src/lib/alertHold.js",
-    "find": "SELECT MAX(t.created_at)",
-    "replace": "SELECT MIN(t.created_at)",
-    "expect": "killed",
-    "tests": ["alert-hold.test.js"],
-    "namePattern": "a later put-down restarts"
-  },
-  {
-    "label": "#919 hold countdown: an early put-down is not moved to the gate",
-    "file": "backend/src/lib/alertHold.js",
-    "find": "Math.max(Date.parse(`${at.replace(' ', 'T')}Z`), key - GATE_LEAD_MS)",
-    "replace": "Date.parse(`${at.replace(' ', 'T')}Z`)",
-    "expect": "killed",
-    "tests": ["alert-hold.test.js"],
-    "namePattern": "up to 60 minutes early"
-  },
-  {
     "label": "#919 hold countdown: a clock step back re-holds",
     "file": "backend/src/lib/alertHold.js",
     "find": "return !entry.expired;",
@@ -28458,5 +28413,181 @@
     "expect": "killed",
     "tests": ["alert-hold.test.js"],
     "namePattern": "stays out if the clock steps back"
+  },
+  {
+    "label": "#1393 a put-down is ignored",
+    "file": "backend/src/lib/putDown.js",
+    "find": "return row ? Date.parse",
+    "replace": "return false ? Date.parse",
+    "expect": "killed",
+    "tests": [
+      "alert-hold.test.js"
+    ],
+    "namePattern": "noise before the put-down"
+  },
+  {
+    "label": "#1393 a wrong-marked into_bed counts",
+    "file": "backend/src/lib/putDown.js",
+    "find": "AND COALESCE(verdict, '') <> 'wrong' ",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "alert-hold.test.js"
+    ],
+    "namePattern": "sleep camera, into_bed"
+  },
+  {
+    "label": "#1393 the earliest early-range put-down wins",
+    "file": "backend/src/lib/putDown.js",
+    "find": "ORDER BY created_at DESC LIMIT 1",
+    "replace": "ORDER BY created_at LIMIT 1",
+    "expect": "killed",
+    "tests": [
+      "alert-hold.test.js"
+    ],
+    "namePattern": "restarts the countdown"
+  },
+  {
+    "label": "#1393 the latest late put-down wins",
+    "file": "backend/src/lib/putDown.js",
+    "find": "AND created_at <= ? ORDER BY created_at LIMIT 1",
+    "replace": "AND created_at <= ? ORDER BY created_at DESC LIMIT 1",
+    "expect": "killed",
+    "tests": [
+      "alert-hold.test.js"
+    ],
+    "namePattern": "the late range"
+  },
+  {
+    "label": "#1393 a late put-down is ignored",
+    "file": "backend/src/lib/putDown.js",
+    "find": "?? firstLateQ.get(cameraId, sqlUtc(key + PUTDOWN_LATEST_MS), sqlUtc(key + PUTDOWN_LATE_MS));",
+    "replace": ";",
+    "expect": "killed",
+    "tests": [
+      "alert-hold.test.js"
+    ],
+    "namePattern": "late first put-down"
+  },
+  {
+    "label": "#1393 an early put-down is not moved to the gate",
+    "file": "backend/src/lib/alertHold.js",
+    "find": "Math.max(at, key - GATE_LEAD_MS)",
+    "replace": "at",
+    "expect": "killed",
+    "tests": [
+      "alert-hold.test.js"
+    ],
+    "namePattern": "up to 60 minutes early"
+  },
+  {
+    "label": "#1393 an empty quiet room counts before the put-down",
+    "file": "backend/src/lib/wakeWatcher.js",
+    "find": "if (gated && (putDown === null",
+    "replace": "if (false && (putDown === null",
+    "expect": "killed",
+    "tests": [
+      "put-down-gate.test.js"
+    ],
+    "namePattern": "quiet empty room|only the quiet minutes|from bedtime"
+  },
+  {
+    "label": "#1393 quiet before the put-down counts towards it",
+    "file": "backend/src/lib/wakeWatcher.js",
+    "find": ": at - MINUTE_MS < putDown))",
+    "replace": ": false))",
+    "expect": "killed",
+    "tests": [
+      "put-down-gate.test.js"
+    ],
+    "namePattern": "only the quiet minutes"
+  },
+  {
+    "label": "#1393 a camera with no bed zone waits for a put-down",
+    "file": "backend/src/lib/wakeWatcher.js",
+    "find": "const gated = key !== null && main !== null && canSeePutDown(main);",
+    "replace": "const gated = key !== null && main !== null;",
+    "expect": "killed",
+    "tests": [
+      "put-down-gate.test.js"
+    ],
+    "namePattern": "no usable bed zone"
+  },
+  {
+    "label": "#1393 a live onset arms with no put-down",
+    "file": "backend/src/lib/wakeWatcher.js",
+    "find": "&& !(gated && putDown === null)) {",
+    "replace": ") {",
+    "expect": "killed",
+    "tests": [
+      "put-down-gate.test.js"
+    ],
+    "namePattern": "does not arm before a put-down"
+  },
+  {
+    "label": "#1393 a live onset from before the put-down arms",
+    "file": "backend/src/lib/wakeWatcher.js",
+    "find": "!(gated && !(onsetMs >= putDown - (putDown % MINUTE_MS)));",
+    "replace": "true;",
+    "expect": "killed",
+    "tests": [
+      "put-down-gate.test.js"
+    ],
+    "namePattern": "does not arm before a put-down"
+  },
+  {
+    "label": "#1393 a latch without a put-down survives one",
+    "file": "backend/src/lib/wakeWatcher.js",
+    "find": "if (st.hadPutDown) return false;",
+    "replace": "return false;",
+    "expect": "killed",
+    "tests": [
+      "put-down-gate.test.js"
+    ],
+    "namePattern": "drops a latch|after a restart"
+  },
+  {
+    "label": "#1393 the alert hold waits for the next minute to drop the latch",
+    "file": "backend/src/lib/wakeWatcher.js",
+    "find": " && !superseded(childId, st, key);",
+    "replace": ";",
+    "expect": "killed",
+    "tests": [
+      "put-down-gate.test.js"
+    ],
+    "namePattern": "drops a latch"
+  },
+  {
+    "label": "#1393 a restart forgets that no put-down was seen",
+    "file": "backend/src/lib/wakeWatcher.js",
+    "find": "st.hadPutDown = row.had_putdown !== 0;",
+    "replace": "st.hadPutDown = true;",
+    "expect": "killed",
+    "tests": [
+      "put-down-gate.test.js"
+    ],
+    "namePattern": "after a restart"
+  },
+  {
+    "label": "#1393 any camera says the child is asleep",
+    "file": "backend/src/lib/wakeWatcher.js",
+    "find": "const st = state.get(mainCameraId(childId));",
+    "replace": "const st = state.get(childId) ?? [...state.values()].find((v) => v.asleep);",
+    "expect": "killed",
+    "tests": [
+      "put-down-gate.test.js"
+    ],
+    "namePattern": "only the sleep camera"
+  },
+  {
+    "label": "#1393 a moved camera keeps the asleep state",
+    "file": "backend/src/lib/wakeWatcher.js",
+    "find": "(st.window !== key || st.childId !== camera.child_id)",
+    "replace": "(st.window !== key)",
+    "expect": "killed",
+    "tests": [
+      "put-down-gate.test.js"
+    ],
+    "namePattern": "#1366"
   }
 ]

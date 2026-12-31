@@ -45,7 +45,7 @@ const { MOTION_ACTIVE, SOUND_ACTIVE, ONSET_QUIET_MIN, WAKE_ACTIVE_MIN, WAKE_GAP_
 const CHILD = 'kid-1';
 const CAM = 'cam-1';
 
-test('#919 isChildAsleep requires an armed child and any enabled camera asleep', () => {
+test('#919 isChildAsleep requires an armed child and its sleep camera asleep', () => {
   const w = windowAroundNow();
   // This test uses its own child so it does not affect the watcher's existing fixture.
   makeChild(db, { id: 'hold-child', start: w.start, end: w.end });
@@ -55,12 +55,14 @@ test('#919 isChildAsleep requires an armed child and any enabled camera asleep',
   try {
     assert.equal(isChildAsleep('hold-child'), false);
     const key = childWindowKeyNow('hold-child');
-    _state().set('hold-cam-2', { asleep: true, window: key });
+    _state().set('hold-cam-2', { asleep: true, window: key, childId: 'hold-child' });
     assert.equal(isChildAsleep('hold-child'), false);
-    _state().set('hold-cam-1', { asleep: true, window: key });
+    _state().set('hold-cam-1', { asleep: true, window: key, childId: 'hold-child' });
     assert.equal(isChildAsleep('hold-child'), true);
     _state().delete('hold-cam-1');
-    _state().set('hold-cam-3', { asleep: true, window: key });
+    _state().set('hold-cam-3', { asleep: true, window: key, childId: 'hold-child' });
+    assert.equal(isChildAsleep('hold-child'), false, '#1393: a second camera does not answer for the child');
+    db.prepare('UPDATE cameras SET disabled = 1 WHERE id = ?').run('hold-cam-1'); // cam 3 is now the sleep camera
     assert.equal(isChildAsleep('hold-child'), true);
     const pad = (n) => String(n).padStart(2, '0');
     const hm = (ms) => { const d = new Date(ms); return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`; };

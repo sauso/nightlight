@@ -155,7 +155,9 @@ that gap without making alerts noisier.
 - Only once the watcher has detected sleep. The child's sleep camera can start from the current night's
   onset after it persists on two consecutive minute calculations; every camera can also start after
   **15 quiet minutes in a row that the camera actually reported**. A missing minute or a video stall
-  breaks that quiet count. The live-onset path can cover wakes during a restless settle; in a replay
+  breaks that quiet count. Where the sleep camera has a bed zone, nothing counts until it has seen the
+  child [put to bed](notifications.md#hold-alerts-until-asleep), or until 2 hours after the window starts
+  if it has not, so on a night where the put-down is missed, wake clips start later. The live-onset path can cover wakes during a restless settle; in a replay
   with the real watcher code over stored minute rows from 60 staging and 62 production
   child-nights, wakes with a clip rose from 330 to 385 and 341 to 390. Clips not near a wake
   rose by 53 and 47. All 60 and 62 nights armed (previously 51 and 53); the arm was 16 minutes

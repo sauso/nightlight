@@ -4,7 +4,8 @@ import { useTempDataDir, cleanupTempDataDirs, makeChild, makeCamera } from './he
 
 useTempDataDir();
 const { default: db } = await import('../src/db.js');
-const { shouldHold, HOLD_CAP_MS, PUTDOWN_LOOKBACK_MS, PUTDOWN_LATEST_MS, _reset, _state: holdState } = await import('../src/lib/alertHold.js');
+const { shouldHold, HOLD_CAP_MS, _reset, _state: holdState } = await import('../src/lib/alertHold.js');
+const { PUTDOWN_LOOKBACK_MS, PUTDOWN_LATEST_MS, PUTDOWN_LATE_MS, NO_PUTDOWN_QUIET_FROM_MS } = await import('../src/lib/putDown.js');
 const { _state, handleMinute, stopWakeWatcher, _setLiveNightProviderForTest } = await import('../src/lib/wakeWatcher.js');
 const { childWindowKeyNow, currentNightDate } = await import('../src/lib/sleepAnalysis.js');
 
@@ -41,10 +42,12 @@ beforeEach(() => {
 });
 after(() => { mock.timers.reset(); db.close(); cleanupTempDataDirs(); });
 
-test('the three durations are the chosen ones', () => {
+test('the durations are the chosen ones', () => {
   assert.equal(HOLD_CAP_MS, 45 * MIN);
   assert.equal(PUTDOWN_LOOKBACK_MS, 60 * MIN);
   assert.equal(PUTDOWN_LATEST_MS, 90 * MIN);
+  assert.equal(PUTDOWN_LATE_MS, 180 * MIN);
+  assert.equal(NO_PUTDOWN_QUIET_FROM_MS, 120 * MIN);
 });
 
 test('#919 off by default, missing child and deleted child allow alerts', () => {
@@ -91,14 +94,36 @@ test('a later put-down restarts the countdown, even after it ran out', () => {
   assert.equal(ask('ca', 105), false);
 });
 
-test('the range: a put-down at bedtime + 90 counts, one after it does not', () => {
+// #1393: a late bedtime. One past night: put down at +158, after the backstop had already released at +135.
+test('a late first put-down holds again, up to bedtime + 3 h', () => {
   flag('a', 1);
-  transition('ca', at(90));
-  assert.equal(ask('ca', 134), true);
-  assert.equal(ask('ca', 135), false);
+  assert.equal(ask('ca', 150), false, 'no put-down yet: released by the backstop');
+  transition('ca', at(158));
+  assert.equal(ask('ca', 159), true);
+  assert.equal(ask('ca', 202), true);
+  assert.equal(ask('ca', 203), false);
+});
+
+test('the late range: the first one counts, one after bedtime + 3 h does not', () => {
+  flag('a', 1);
+  transition('ca', at(100));
+  transition('ca', at(170)); // a parent in again later: must not silence alerts again
+  assert.equal(ask('ca', 144), true);
+  assert.equal(ask('ca', 145), false, 'counted from the first, at +100');
+  assert.equal(ask('ca', 171), false);
   db.prepare('DELETE FROM bed_transitions').run();
-  transition('ca', at(91));
-  assert.equal(ask('ca', 135), false, 'ignored: the no-put-down backstop applies');
+  transition('ca', at(181));
+  assert.equal(ask('ca', 182), false);
+  db.prepare('DELETE FROM bed_transitions').run();
+  transition('ca', at(180));
+  assert.equal(ask('ca', 182), true);
+});
+
+test('a later put-down does not restart a countdown once one was seen in the early range', () => {
+  flag('a', 1);
+  transition('ca', at(10));
+  transition('ca', at(100));
+  assert.equal(ask('ca', 101), false, 'the 1 a.m. kind of visit: ran out at +55, stays out');
 });
 
 test('the range: a put-down up to 60 minutes early counts from the gate, an older one does not count', () => {
@@ -111,18 +136,18 @@ test('the range: a put-down up to 60 minutes early counts from the gate, an olde
   assert.equal(ask('ca', 41), true);
 });
 
-test('only the child’s own enabled cameras, into_bed, not marked wrong', () => {
+test('only the child’s sleep camera, into_bed, not marked wrong', () => {
   flag('a', 1);
   transition('cb', at(0));
   transition('none', at(0));
   transition('ca', at(0), { type: 'out_of_bed' });
   transition('ca', at(0), { verdict: 'wrong' });
   transition('ca2', at(0));
-  db.prepare("UPDATE cameras SET disabled = 1 WHERE id = 'ca2'").run();
-  assert.equal(ask('ca', 46), true, 'none of these is a put-down');
+  assert.equal(ask('ca', 46), true, 'none of these is a put-down, the second camera included (#1393)');
+  db.prepare("UPDATE cameras SET disabled = 1 WHERE id = 'ca'").run(); // ca2 is now the sleep camera
+  assert.equal(ask('ca2', 46), false);
   db.prepare('UPDATE cameras SET disabled = 0').run();
-  assert.equal(ask('ca', 46), false, 'the second camera of the same child counts');
-  db.prepare("UPDATE bed_transitions SET verdict = 'correct' WHERE camera_id = 'ca2'").run();
+  db.prepare("UPDATE bed_transitions SET verdict = 'correct' WHERE camera_id = 'ca' AND type = 'into_bed'").run();
   assert.equal(ask('ca', 46), false);
 });
 
@@ -152,7 +177,7 @@ test('each child counts from its own put-down', () => {
 test('#919 asleep releases at once', () => {
   flag('a', 1);
   assert.equal(ask('ca', 5), true);
-  _state().set('ca', { asleep: true, window: childWindowKeyNow('a') });
+  _state().set('ca', { asleep: true, window: childWindowKeyNow('a'), childId: 'a' });
   assert.equal(ask('ca', 6), false);
 });
 
@@ -177,7 +202,7 @@ test('#919 outside the gate holds indefinitely without a countdown', () => {
   window_('b', '09:00', '23:00');
   flag('a', 1); flag('b', 1);
   clock(Date.parse('2026-10-31T10:00:00Z'));
-  _state().set('cb', { asleep: true, window: childWindowKeyNow('b') });
+  _state().set('cb', { asleep: true, window: childWindowKeyNow('b'), childId: 'b' });
   assert.equal(shouldHold({ id: 'ca' }), true);
   assert.equal(shouldHold({ id: 'ca' }, at(8 * 60)), true);
   assert.equal(holdState().has('a'), false, 'no countdown outside the window');
@@ -229,7 +254,7 @@ test('#922 a nearly continuous window holds the next night after its old latch',
   flag('a', 1);
   clock(Date.parse('2026-11-01T23:54:00Z'));
   const oldKey = childWindowKeyNow('a');
-  _state().set('ca', { asleep: true, window: oldKey });
+  _state().set('ca', { asleep: true, window: oldKey, childId: 'a' });
   assert.equal(shouldHold({ id: 'ca' }), false);
   clock(Date.parse('2026-11-01T23:58:00Z'));
   assert.notEqual(childWindowKeyNow('a'), oldKey);

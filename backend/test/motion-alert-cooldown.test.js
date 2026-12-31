@@ -526,7 +526,7 @@ describe('#454 the frame-diff alert cooldown across a detector relaunch', { conc
     g.burst(T0 + 3200);
     assert.equal(await g.alerts(), 0);
     assert.equal(stampOf(cam.id), undefined, 'held motion stamped the alert cooldown');
-    wakeState().set(cam.id, { asleep: true, window: childWindowKeyNow(childId) });
+    wakeState().set(cam.id, { asleep: true, window: childWindowKeyNow(childId), childId });
     await g.relaunch();
     g.burst(T0 + 10_200);
     assert.equal(await g.alerts(), 1);

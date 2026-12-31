@@ -52,7 +52,8 @@ test('not in progress: null, whatever else the night holds (a finished night has
 
 test('no onset: not asleep yet, with no time; a night with no camera data at all is unknown, not "not asleep yet"', () => {
   assert.deepEqual(liveState(night({ onset_at: null, status: 'no_sleep' }), AS_OF_MS, null), { state: 'not_asleep_yet', since: null });
-  assert.deepEqual(liveState(night({ onset_at: null, status: 'empty' }), AS_OF_MS, null), { state: 'not_asleep_yet', since: null });
+  assert.deepEqual(liveState(night({ onset_at: null, status: 'empty' }), AS_OF_MS, null), { state: 'unknown', since: null }); // #1367: nobody in bed
+  assert.deepEqual(liveState(night({ onset_at: null, status: 'off' }), AS_OF_MS, null), { state: 'unknown', since: null }); // #1367
   // Nothing in the facts can bring a state back when there is no onset.
   assert.deepEqual(liveState(night({ onset_at: null, status: 'no_sleep' }), AS_OF_MS, factsOf([wake('2026-03-11 02:00:00', 5)])), { state: 'not_asleep_yet', since: null });
   assert.deepEqual(liveState(night({ onset_at: null, status: 'no_data' }), AS_OF_MS, null), { state: 'unknown', since: null });
