@@ -21,7 +21,7 @@ mock.module('../src/lib/detectionAlert.js', {
 });
 
 const { default: db } = await import('../src/db.js');
-const { startOnvifMotion, stopAllOnvifMotion, _setOnvifAlertStampForTests, _onvifAlertStampForTests } =
+const { startOnvifMotion, stopOnvifMotion, stopAllOnvifMotion, _setOnvifAlertStampForTests, _onvifAlertStampForTests } =
   await import('../src/lib/onvifMotion.js');
 const { _reset, _state: holdState } = await import('../src/lib/alertHold.js');
 const { _state } = await import('../src/lib/wakeWatcher.js');
@@ -78,6 +78,17 @@ test('#919 ONVIF cooldown cannot start a hold, held motion keeps its stamp, rele
   assert.equal(alerts.length, before + 1);
   _state().delete(id);
   alerts.length = 0;
+});
+
+test('#1365 two starts at the same moment leave one subscription, and stop ends it', async () => {
+  const cam = camera('onvif-twice');
+  const from = subscriptions.length;
+  await Promise.all([startOnvifMotion(cam), startOnvifMotion(cam)]);
+  const mine = subscriptions.slice(from);
+  assert.equal(mine.length, 2, 'precondition: both starts subscribed');
+  assert.deepEqual(mine.map((s) => s.stopped), [true, false], 'the first subscription was left running');
+  await stopOnvifMotion(cam.id);
+  assert.deepEqual(mine.map((s) => s.stopped), [true, true]);
 });
 
 test('an ONVIF motion edge dispatches one alert for the current camera row', async () => {

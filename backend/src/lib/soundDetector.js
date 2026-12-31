@@ -28,7 +28,7 @@ import { openObservation } from './observationClock.js';
 // that was FACTUALLY FALSE for any step landing inside the dead band, and the comment stated it
 // confidently for months while the opposite shipped. See soundBaseline.js's DEAD_BAND_MAX_MS.
 
-// camera_id -> { proc, stopped, path, spawnedMono, lastDataMono, lastInputRecordMono, watchdogKill }
+// camera_id -> { proc, stopped, pathReady, path, spawnedMono, lastDataMono, lastInputRecordMono, watchdogKill }
 // The four #369 fields are the detector watchdog's only view of this leg (getSoundDetectorHealth below).
 const detectors = new Map();
 
@@ -48,6 +48,9 @@ function cancelPendingRestart(cameraId) {
     pendingRestarts.delete(cameraId);
   }
 }
+
+// #1365: cameras whose start is waiting for the previous process to exit. See motionDetector.js, same map, same reason.
+const starting = new Map(); // cameraId -> that start's token
 
 const RESTART_DELAY_MS = 5000;
 const FORCE_KILL_TIMEOUT_MS = 3000;
@@ -73,20 +76,30 @@ const NO_AUDIO_MAX_STRIKES = 3;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Resolves to the path once MediaMTX says it is publishing, or null if the detector was stopped meanwhile.
+// #1375: it used to give up after PATH_GRACE_MS whatever the answer was, so while a camera was away ffmpeg was
+// started against a path that did not exist, and three of those quick exits read as "this camera has no
+// microphone". A camera that is plainly not publishing is now waited for, as the motion detector always did. Only
+// when MediaMTX does not ANSWER (`unknown`, a timeout) does the wait end: the stream may be fine, so let ffmpeg try.
+// `entry.pathReady` says which it was; the exit handler's no-microphone count reads it.
 async function waitForPath(camera, entry) {
   const main = camera.mediamtx_path;
   const deadline = Date.now() + PATH_GRACE_MS;
   for (;;) {
     if (entry.stopped) return null;
     const st = await getPathStatus(main).catch(() => null);
-    if (st && st.ready) return main;
-    if (Date.now() > deadline) return main; // give up waiting; let ffmpeg try (and restart if it fails)
+    if (st && st.ready) {
+      entry.pathReady = true;
+      return main;
+    }
+    if (st?.unknown && Date.now() > deadline) return main;
     await sleep(READY_POLL_MS);
   }
 }
 
+// True while a start is pending too (#1365): the reconcile pass must not start a second one from an older row.
 export function isSoundDetecting(cameraId) {
-  return detectors.has(cameraId);
+  return detectors.has(cameraId) || starting.has(cameraId);
 }
 
 // #369: this leg's freshness for the detector watchdog, as AGES (processGuards.js detectorHealthOf). Bytes, not
@@ -103,7 +116,12 @@ export function restartSoundDetector(cameraId, expect) {
 }
 
 export async function startSoundDetector(camera) {
-  await stopSoundDetector(camera.id);
+  const stopped = stopSoundDetector(camera.id);
+  const token = {};
+  starting.set(camera.id, token); // after the stop above, which takes away any earlier start's token
+  await stopped;
+  if (starting.get(camera.id) !== token) return; // a later start or a stop took over while we waited (#1365)
+  starting.delete(camera.id);
   if (!camera.detect_sound_enabled || camera.disabled) return;
 
   const margin = marginDb(camera.sound_sensitivity);
@@ -321,6 +339,9 @@ export async function startSoundDetector(camera) {
         // WALL clock: a backward clock step makes `Date.now() - startedAt` small or negative, so without this a
         // stalled leg killed three times could be declared "no microphone" and stopped for good (Astra R2).
         noAudioStrikes = 0;
+      } else if (!sawReading && !entry.pathReady) {
+        // #1375: nobody confirmed there was a stream to read, so this exit says nothing about a microphone. It
+        // neither adds a strike nor clears the count.
       } else if (!sawReading && Date.now() - startedAt < 10000) {
         // A quick exit with no readings ever = almost certainly no audio track on this camera. A digitally
         // silent window IS a reading (#453): a muted or gated microphone delivers real zero bytes, so its quick
@@ -351,6 +372,7 @@ export function stopSoundDetector(cameraId) {
   // FIRST, before the early return: a camera in the 5s restart gap has no entry but does have a
   // relaunch armed, and stop() used to return without cancelling it (#253).
   cancelPendingRestart(cameraId);
+  starting.delete(cameraId); // and a start still waiting for the old process gives up (#1365)
 
   const entry = detectors.get(cameraId);
   if (!entry) return Promise.resolve();
@@ -383,8 +405,8 @@ export function stopSoundDetector(cameraId) {
 }
 
 export async function stopAllSoundDetectors() {
-  // Union of both maps: a camera in its restart gap is in pendingRestarts only, and iterating
-  // detectors alone would leave its relaunch armed through shutdown.
-  const ids = new Set([...detectors.keys(), ...pendingRestarts.keys()]);
+  // Union of the three maps: a camera in its restart gap is in pendingRestarts only, and one waiting to start is
+  // in `starting` only, so iterating detectors alone would let either launch during shutdown.
+  const ids = new Set([...detectors.keys(), ...pendingRestarts.keys(), ...starting.keys()]);
   await Promise.all([...ids].map(stopSoundDetector));
 }
