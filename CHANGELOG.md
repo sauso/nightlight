@@ -31,6 +31,14 @@ features, patch bumps for fixes. History before 0.1.0 exists only as git history
 - MQTT motion: a **Motion value** such as `ON` no longer matches letters inside another word (`motion_off`), a status or battery reading no longer counts as motion, and `zone_0_motion` is no longer read as "off". A **Motion value** now has to start a word: if yours relied on a match inside a longer one (`motion` in `VIDEOMOTION`), alerts stop until you enter the whole word. A message the broker had kept (retained) no longer alerts each time Nightlight reconnects (#1373).
 - A bed zone that covers almost the whole picture no longer produces false bed exits from the few pixels left outside it (#1374).
 - A camera that is away for a few minutes no longer has its sound detection stopped with "does this camera have a microphone?", and the room's learned sound level is kept (#1375).
+- **Update past nights** no longer skips every night of a camera that has never sent an alert (#1376).
+- The night summary no longer contradicts the wake-up count after you correct a night by a few minutes (#1377).
+- **Show with today's settings** on a night you corrected now measures the night between your times from today's camera, instead of showing the saved camera's figures over today's timeline (#1378).
+- An old night you corrected no longer shows an empty timeline and "No wake-ups counted" under a wake-up count. It says there is no timeline for that night (#1379).
+- A time you corrected is no longer explained as coming from bed entry and exit detection (#1380).
+- For developers: the night's `wake_at_sensor` field no longer appears beside a corrected wake time, or disappears without one, when the night is worked out again (#1381).
+- The longest stretch can no longer be longer than the time asleep on a corrected night that is in progress again, and a date that does not exist (31 February) is refused instead of being read as a day in the next month (#1382).
+- **Why this score** no longer shows "Coverage 100%" for a night with missed minutes, and times on the child's page and the sleep night page name the home timezone when your device is in another one (#1384).
 
 ### Security
 - Updated the bundled `glob` package (through `rimraf` 6.1.7) to clear two Dependabot alerts. The app does not use the affected search options.

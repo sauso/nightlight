@@ -133,7 +133,7 @@ The **Wake-ups** count is the same number as the **Wake-ups** figure in the nigh
 the morning wake is listed at the end as **Up for the day** with the time the child got up, and is not counted.
 The **Coverage** figure appears only when part of the night was not watched, even by a single minute, and a partial night
 is never shown as 100%: the figure is the covered share of the window rounded to the nearest whole percent, then held at
-99% (719 of 720 minutes reads 99%, not 100%). The line is hidden for a fully covered night, so "no Coverage line" means
+99% (719 of 720 minutes reads 99%, not 100%), here and under **Why this score**. The line is hidden for a fully covered night, so "no Coverage line" means
 every minute was watched.
 **Up for the day** shows the wake the app kept, and also a wake you gave in the review. It is left off only when the app
 set an earlier exit aside as unusually early for this child and no one has confirmed the time (the sleep score calls such a
@@ -194,6 +194,9 @@ page to today's, and the same menu item switches back. The choice is for that ni
 back to the saved settings. Before, the page always used today's settings, so after such a change a finished night
 could show different numbers from its card, or "no data". The morning review uses the same settings as this page
 (see [A night whose settings have changed](#a-night-whose-settings-have-changed)).
+On a night you corrected, **Show with today's settings** keeps your times and measures the night between them again from
+today's camera and window, so the figures, the timeline and the score all describe the same camera. Nothing is saved: the
+child's card, and this page once you switch back, keep the figures measured when you corrected it.
 If switching views fails, the page keeps showing the previous night and shows an error. Choose the same item in the
 **⋯** menu again to retry.
 
@@ -223,7 +226,8 @@ Known limits. For the first three, use **Show with today's settings**, or have a
 - A night saved while **no camera was on** stays "no data" after a camera is assigned, even if today's settings
   could work it out.
 - A night whose minute-by-minute data has **aged out** (kept 30 days) shows "no data" with either settings, while
-  the card keeps its numbers. Nothing brings that data back.
+  the card keeps its numbers. Nothing brings that data back. A night you corrected before then still shows its times and
+  totals, with a line saying there is no timeline or wake-up list for it.
 - "Finished" means both the saved night's own window and today's window have ended: last night uses its saved
   settings from then on, including the ~3 hours the nightly update may still re-save it. When that update re-saves
   it with today's settings, the page follows.
@@ -964,6 +968,9 @@ not judged on settling.
 - Every weight and curve is a starting value, tuned on two cameras in one house. Expect them to change;
   when they do, past nights are rescored too, because the score is worked out when it is read and not
   saved.
+- An early estimate judges duration on the whole time from falling asleep to waking, including minutes awake and
+  minutes the camera missed. A broken or half-watched night can therefore get full marks for duration in the first week
+  ([why](../KNOWN-ISSUES.md#an-early-sleep-score-gives-full-marks-for-duration-on-a-broken-night)).
 - If the minute-by-minute data for a night has gone (it is kept 30 days), the detail view can no longer
   draw the night, and the score comes from the saved summary instead.
 
@@ -2001,6 +2008,9 @@ corrected or reviewed nights alone, including nights with only an answered or di
 the nightly job's current night, nights without saved settings, nights with sleep tracking off, and nights
 without all the minute or unprotected alert data needed for a faithful replay. Protected clips can outlive
 ordinary alert history and do not satisfy that requirement. Minute data is normally kept 30 days.
+Alert history is judged across all cameras: one ordinary alert from before the night, on any camera, shows that
+nothing since has been removed, so a camera that never alerts is not skipped for it. After **Clear history**, earlier
+nights stay skipped, because the alerts that could change them are gone.
 The existing guards also leave a night alone if its saved camera is missing, the replay would lose its score
 or a notified wake time, or a scored night would become empty. Room climate (including the stored climate
 summary) and sensor evidence are kept from the original row; this action re-scores sleep, not the room's measurements.
