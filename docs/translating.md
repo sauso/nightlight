@@ -353,9 +353,9 @@ Gotify) is described in [notifications.md](notifications.md#the-language-of-a-no
 - **Phrases about a child do not agree with a gender.** The app does not store one, so write them so they read for any
   child (French `sommeil 8 h 12`, not `endormi` or `endormie`; `Un enfant` for a hidden name).
 - **A phrase that can reach ntfy must be Latin-1.** Nightlight drops anything outside Latin-1 from the text of an
-  ntfy message that has no snapshot (titles are sent whole), so `l’alerte` would arrive as `lalerte` and `œ` would vanish. Use the ASCII apostrophe `'`, `oe` and
+  ntfy message that has no snapshot (titles are sent whole; the same rule is kept for them so there is one rule), so `l’alerte` would arrive as `lalerte` and `œ` would vanish. Use the ASCII apostrophe `'`, `oe` and
   three dots `...`. Accented letters (é, è, à, ç) and « » are Latin-1 and fine. The dash `—` is allowed only where the
-  English phrase for that key has one (ntfy drops it there in English too). Three phrases never go to ntfy and are free
+  English phrase for that key has one. Three phrases never go to ntfy and are free
   of the rule: the Pushover and Gotify test messages, and Pushover's link title (`alert.common.link_title`).
 - **The clock time** in a sleep report (`06:47`) is written the same way in every language: 24-hour, in the app
   timezone. The duration (`8h12`, French `8 h 12`) and its words come from the file.
