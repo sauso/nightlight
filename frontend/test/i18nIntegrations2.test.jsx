@@ -577,7 +577,8 @@ describe('#1282 phase 2f-2: ★ ESPHome page, every state', () => {
       vi.mocked(saveTextDownload).mockRejectedValueOnce(error);
       await cardMenu(next, 'Download CSV');
       await next.user.click(within(screen.getByRole('dialog')).getByRole('button', { name: fill('esphome.export.download') }));
-      expect(await screen.findByRole('dialog')).toHaveTextContent(shown);
+      // The dialog is already there: wait for the words the failure puts in it (#1350).
+      await waitFor(() => expect(screen.getByRole('dialog')).toHaveTextContent(shown));
       assertMarked(document.body, ['the share sheet was closed']);
       next.unmount();
       vi.restoreAllMocks();
@@ -590,7 +591,7 @@ describe('#1282 phase 2f-2: ★ ESPHome page, every state', () => {
     await screen.findByText('Device A');
     await cardMenu(last, 'Download CSV');
     await last.user.click(within(screen.getByRole('dialog')).getByRole('button', { name: fill('esphome.export.download') }));
-    expect(await screen.findByRole('dialog')).toHaveTextContent(fill('esphome.export.downloadFailed'));
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveTextContent(fill('esphome.export.downloadFailed')));
     assertMarked();
   });
 

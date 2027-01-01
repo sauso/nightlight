@@ -474,6 +474,8 @@ describe('#1282 phase 2a: ★ every phrase of the discovery card comes from the 
     // "Looking for {noun}": the noun is cut from the caller's own label, which is still English here (a known seam, in the PR).
     expect(screen.getByRole('status')).toHaveTextContent(`${M}Looking for things`);
     expect(check(['1.1.1.1', '1.1.1.2'])).toEqual([]);
+    // The results are asked for after the scan starts; on a slow answer that has not happened yet (#1350).
+    await waitFor(() => expect(finish).toBeDefined());
     await act(async () => { finish(); });
     expect(await screen.findByRole('button', { name: `${M}Search again` })).toBeInTheDocument();
     expect(screen.getByText(`${M}Added`)).toBeInTheDocument();

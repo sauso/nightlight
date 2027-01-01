@@ -9,6 +9,9 @@ features, patch bumps for fixes. History before 0.1.0 exists only as git history
 
 ## [Unreleased]
 
+### Fixed
+- Saving your own profile with a first or last name that is not text is now refused with a clear message, instead of a server error (#1301).
+
 ## [0.54.1] - 2027-01-01
 
 ### Changed

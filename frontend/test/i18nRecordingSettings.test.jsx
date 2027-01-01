@@ -1553,7 +1553,8 @@ describe('#1282 phase 2e: ★ composed phrases have their inner phrases translat
     renderAs(FR_ADMIN, wrapped(<RecordingScopePanel cam={{ ...SCOPE_CAM, detect_source: 'mqtt' }} />), { kids: SCOPE_KIDS, settings: { timezone: 'UTC', language: 'fr' } });
     expect(await screen.findByText('Enregistrement et alertes')).toBeInTheDocument();
     expect(screen.getByText('Les événements de la caméra (MQTT)')).toBeInTheDocument();
-    expect(screen.getAllByText('Prêt').length).toBeGreaterThan(0);
+    // Readiness is fetched after the panel draws, and reads "Checking…" until it answers (#1350).
+    expect((await screen.findAllByText('Prêt')).length).toBeGreaterThan(0);
     expect(screen.getByText('Set up')).toBeInTheDocument();
   });
 
