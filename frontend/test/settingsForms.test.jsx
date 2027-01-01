@@ -216,9 +216,12 @@ describe('Settings → Integrations → MQTT', () => {
   // ⚠️ jsdom implements the constraint-validation flags (rangeOverflow/rangeUnderflow) but not the popup the
   // browser draws; this proves the field REPORTS invalid, which is what blocks the form's submit.
   test('★ #562 the broker port is bounded 1-65535, and blank stays valid (the server default)', async () => {
-    loadMqtt({ mqtt_host: null, mqtt_port: null, mqtt_username: null });
+    // A stored host, so there is something to wait for: the boxes are on screen before the settings arrive, and what
+    // is typed into them then is overwritten when they do (#1350). The port stays blank, which is what is tested.
+    loadMqtt({ mqtt_host: '192.0.2.50', mqtt_port: null, mqtt_username: null });
     const { user } = renderAsAdmin(<SettingsMqtt />);
-    const port = await screen.findByLabelText('Broker port');
+    await waitFor(() => expect(screen.getByLabelText('Broker host')).toHaveValue('192.0.2.50'));
+    const port = screen.getByLabelText('Broker port');
     expect(port).toHaveAttribute('min', '1');
     expect(port).toHaveAttribute('max', '65535');
 
