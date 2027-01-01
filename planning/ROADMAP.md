@@ -134,7 +134,7 @@ the fixed `/activity-history` SELECT does not expose these diagnostics. Only the
 the recorded p75/p90/sd will be available for that comparison. A different, unrecorded percentile cannot
 be recovered from these summaries and would require a fresh collection window.
 
-**A fresh collection window started with #1394 step 3a.** Each minute now also stores a 1 dB histogram of absolute
+**A fresh collection window started with #1394 step 3a (released in 0.54.1).** Each minute now also stores a 1 dB histogram of absolute
 levels and a slow room level that ignores the alert settings (`lib/sleepSoundLevel.js`), so any percentile or threshold
 can be tried. For step 3b:
 - **Take a database snapshot in time.** Rows go after 30 days, and at once when their camera or its child is deleted.
