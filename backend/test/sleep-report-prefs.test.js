@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { useTempDataDir, cleanupTempDataDirs, makeUser, makeSession, signToken, mountRouter, call } from './helpers/harness.js';
+import { readNtfyHeaders } from './helpers/ntfyHeader.js';
 
 const dataDir = useTempDataDir();
 
@@ -49,7 +50,7 @@ before(async () => {
   globalThis.fetch = async (url, options = {}) => {
     // Only the providers are captured; this file's own requests to the router under test go through.
     if (String(url).startsWith('http://127.0.0.1')) return realFetch(url, options);
-    fetched.push({ url: String(url), headers: JSON.stringify(options.headers || {}), body: bodyText(options.body) });
+    fetched.push({ url: String(url), headers: JSON.stringify(readNtfyHeaders(options.headers)), body: bodyText(options.body) });
     return new Response(JSON.stringify({ status: 1 }), { status: 200, headers: { 'content-type': 'application/json' } });
   };
   fs.writeFileSync(path.join(dataDir, 'firebase-service-account.json'), JSON.stringify({ project_id: 'test-project', private_key: 'x' }));

@@ -357,13 +357,13 @@ describe('#1282 5 key usage', () => {
 
 // --- Latin-1: what ntfy can carry ----------------------------------------------------------------------------
 
-// ntfy sends the title (and the message, when a snapshot rides along) as HTTP headers, and lib/ntfy.js strips every
-// character outside Latin-1 from them, so `l’alerte` would arrive as `lalerte` and `œ` would vanish. So a phrase that
+// lib/ntfy.js strips every character outside Latin-1 from a message it sends as the body (no snapshot), so `l’alerte` would arrive as `lalerte` and `œ` would vanish. So a phrase that
 // can reach ntfy must be Latin-1: an ASCII apostrophe, `oe`, `...`. French accents (é è à ç « ») are Latin-1 and pass.
 // The one exception is the em dash, and only in a phrase whose English already has one (the "<camera> — offline"
 // title separator): it degrades on ntfy exactly as English does today ("Nursery  offline", pinned in
 // alert-english-frozen.test.js). Exempt: the Pushover and Gotify test messages and the link title, which never reach
-// ntfy (plan review L3). Whether ntfy's server shows the Latin-1 accents correctly is NOT shown here (docs say so).
+// ntfy (plan review L3). Headers (titles, and a message with a
+// snapshot) are encoded since #1332 and carry anything; the rule stays for the body.
 const NOT_TO_NTFY = new Set(['alert.test.pushover', 'alert.test.gotify', 'alert.common.link_title']);
 function latin1Problems(code, words) {
   const problems = [];

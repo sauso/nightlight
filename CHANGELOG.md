@@ -9,7 +9,11 @@ features, patch bumps for fixes. History before 0.1.0 exists only as git history
 
 ## [Unreleased]
 
+### Changed
+- **The ESPHome sensor list now says when a sensor is not used as heart or breathing rate (#1390).** Those two are recognised by name only ("heart rate", "respiratory rate"). A sensor measured in `bpm` or `brpm` under another name now says what to call it. Which sensors are used is unchanged.
+
 ### Fixed
+- Accented letters in ntfy notification titles arrived garbled, as did the text of a notification with a snapshot. They now arrive as written, and so do emoji, other scripts and the dash in titles such as "Nursery — motion", which used to be dropped. A very old self-hosted ntfy server would show encoded text instead (#1332).
 - Saving your own profile with a first or last name that is not text is now refused with a clear message, instead of a server error (#1301).
 
 ## [0.54.1] - 2027-01-01

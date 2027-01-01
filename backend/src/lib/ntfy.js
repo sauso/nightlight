@@ -41,17 +41,24 @@ function authHeader(c) {
   return null;
 }
 
-// ntfy carries title/message in HTTP headers, which are effectively latin1 — Node's fetch throws on
-// a non-latin1 header value. Strip anything outside that range so an emoji or CJK camera name can't
-// make the whole request fail (the ASCII/Western text still goes through).
+// The message BODY (no snapshot attached) keeps what it has always sent: characters outside Latin-1 are dropped.
+// A body could carry them; changing what people already receive is a separate decision (#643 N7).
 const latin1 = (s) => String(s || '').replace(/[^\x00-\xFF]/g, '').trim();
 
-// ⚠️ A HEADER value must also be a single line, and \r and \n are inside latin1: fetch throws on them, so one
+// ⚠️ A HEADER value must also be a single line: fetch throws on \r and \n, so one
 // stray newline pasted into a camera or child name (the title is "<name> - motion") made every ntfy alert for it
 // fail as "send failed (network)" while the other channels carried on (#551). Control characters become a
 // space, not nothing, so "Nursery\nCam" stays two words. NOT applied to the BODY below: the sleep report is a
 // multi-line message ("<child>: asleep ...\n<child>: ...") and a body may legitimately contain newlines.
-const headerSafe = (s) => latin1(s).replace(/[\x00-\x1F\x7F]+/g, ' ').trim();
+//
+// #1332: a header is bytes. fetch writes one byte per character (Latin-1) and ntfy reads the bytes as UTF-8, so an
+// accented letter arrived garbled ("Prêt" as "Pr�t", checked against ntfy.sh, 2027-01-01). A value with anything
+// beyond ASCII is therefore sent as an RFC 2047 word, which ntfy decodes; that also carries emoji and other scripts,
+// so nothing is stripped from a header any more. Plain ASCII is sent exactly as before.
+const headerSafe = (s) => {
+  const line = String(s || '').replace(/[\x00-\x1F\x7F]+/g, ' ').trim();
+  return /^[\x20-\x7E]*$/.test(line) ? line : `=?UTF-8?B?${Buffer.from(line, 'utf8').toString('base64')}?=`;
+};
 
 // Fire-and-forget. Never throws into the caller. `image` (JPEG Buffer) is attached inline; `click`
 // is a URL opened when the notification is tapped; `priority` is ntfy's 1..5.

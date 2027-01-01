@@ -28,6 +28,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { useTempDataDir, cleanupTempDataDirs, makeUser, makeSession, makeCamera, signToken, mountRouter, call } from './helpers/harness.js';
+import { readNtfyHeader, readNtfyHeaders } from './helpers/ntfyHeader.js';
 
 const dataDir = useTempDataDir();
 
@@ -406,7 +407,7 @@ function shared() {
   return {
     pushover: from('pushover.net').map(({ options: { body } }) => ({ title: body.get('title'), message: body.get('message'), url_title: body.get('url_title') })),
     gotify: from('gotify.example').map(({ options }) => JSON.parse(options.body)),
-    ntfy: from('ntfy.example').map(({ options }) => ({ title: options.headers.Title, body: options.body })),
+    ntfy: from('ntfy.example').map(({ options }) => ({ title: readNtfyHeader(options.headers.Title), body: options.body })),
   };
 }
 // Everything that left the process, as one string per provider, to search for a planted marker.
@@ -415,7 +416,7 @@ function outgoing() {
   const text = (f) => {
     const b = f.options.body;
     const body = b instanceof FormData ? JSON.stringify([...b.entries()]) : String(b ?? '');
-    return `${f.url}\n${JSON.stringify(f.options.headers || {})}\n${body}`;
+    return `${f.url}\n${JSON.stringify(readNtfyHeaders(f.options.headers))}\n${body}`;
   };
   const by = (host) => fetched.filter((f) => f.url.includes(host)).map(text).join('\n');
   return { push, pushover: by('pushover.net'), ntfy: by('ntfy.example'), gotify: by('gotify.example') };
@@ -470,8 +471,8 @@ describe('★ R5 the shared channels read the household language', () => {
     const s = shared();
     assert.deepEqual(s.pushover, [{ title, message: body, url_title: FR('alert.common.link_title') }]);
     assert.deepEqual(s.gotify.map(({ title: t, message }) => ({ title: t, message })), [{ title, message: body }]);
-    // ntfy's header drops what Latin-1 cannot carry (the em dash); the text, sent as the body, keeps its accents.
-    assert.deepEqual(s.ntfy, [{ title: title.replace(/[^\x00-\xFF]/g, '').trim(), body }]);
+    // ntfy's title header carries it whole, encoded (#1332); the text, sent as the body, keeps its accents.
+    assert.deepEqual(s.ntfy, [{ title, body }]);
     assert.equal(messages()[0].notification.body, 'Motion detected', 'the English reader\'s own push stays English');
   });
 

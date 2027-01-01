@@ -102,11 +102,6 @@ alerts. Who reads which language depends on the provider:
 - **French is a machine-translated draft**, like the rest of the French app. A phrase a language does not have yet is
   sent in English. If a message cannot be worded in someone's language, it reaches them in English; if even that
   fails, it reads `Nightlight` / `Alert`. A notification is never blank.
-- **Accents in ntfy titles are untested.** The text of an ntfy message sent without a snapshot travels as UTF-8 and
-  keeps its accents. The title, and the text of a message that carries a snapshot, travel in HTTP headers, which only
-  hold Latin-1 (see [Option C](#option-c-ntfy)). French letters such as `é` are Latin-1, so Nightlight sends them,
-  but whether they show correctly there depends on your ntfy server, and that has not been checked. The French
-  phrases are written to need nothing beyond Latin-1.
 - **Known limit: a very long name.** If a camera or child name makes a phone alert's title longer than 250
   characters, or its text longer than 1000, or the whole message too big for Firebase (about 3800 bytes; letters
   with accents and other non-English characters take up to 3 bytes each), that phone gets the English instead, or
@@ -256,11 +251,14 @@ other notifications pass through it too, including the sleep report with a child
 [what each provider receives](#what-gets-sent-and-what-each-provider-receives)).
 
 ntfy carries the alert's **title** (and, when a snapshot is attached, the whole message too) in an HTTP header,
-which cannot hold a line break or any other control character, and which only carries Latin-1 text. Nightlight
-therefore sends a line break in a camera or child name, or in a message that travels as a header, as a
-**space**, and drops characters outside Latin-1
-(an emoji in a camera name does not appear in the ntfy title). The message **body** is not affected: the
-multi-line nightly sleep report keeps its line breaks.
+which cannot hold a line break or any other control character, so Nightlight sends a line break in a camera or child
+name, or in a message that travels as a header, as a **space**. Accents, emoji and other scripts arrive whole: a header
+with anything beyond plain ASCII is sent in the encoded form ntfy reads (`=?UTF-8?B?…?=`). A self-hosted ntfy server
+too old to decode it would show that encoded text instead, so update it if you see that.
+
+A message **without** a snapshot travels as the body instead. The multi-line nightly sleep report keeps its line
+breaks, but characters outside Latin-1 (an emoji, for example) are still dropped from that text. Accented letters
+such as `é` are Latin-1 and are kept.
 
 The **access token** travels in a header too. If the saved one contains a character a header cannot carry (a
 line break or another control character pasted into the middle of it, say), every ntfy send fails and

@@ -19,6 +19,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { useTempDataDir, cleanupTempDataDirs, makeCamera } from './helpers/harness.js';
+import { readNtfyHeader } from './helpers/ntfyHeader.js';
 
 useTempDataDir();
 
@@ -121,10 +122,8 @@ describe('with every channel switched on', () => {
     await arrived();
     const link = 'nightlight://camera/cam-1';
 
-    // ntfy carries the title in an HTTP header, which is Latin-1: ntfy.js strips what does not fit, and the em
-    // dash in "<camera> — motion" does not. So ntfy shows "Nursery  motion" (two spaces) while Gotify and
-    // Pushover show the dash. Pinned as it behaves today, not as an endorsement: see the PR's observations.
-    assert.equal(ntfy[0].headers.title, 'Nursery  motion');
+    // The title has an em dash, so its header travels encoded (#1332) and ntfy shows it like Gotify and Pushover.
+    assert.equal(readNtfyHeader(ntfy[0].headers.title), 'Nursery — motion');
     assert.equal(ntfy[0].headers.message, 'Motion detected');
     assert.equal(ntfy[0].headers.click, link);
     assert.equal(ntfy[0].headers.priority, '4', 'an alert is ntfy high priority');

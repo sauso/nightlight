@@ -282,6 +282,12 @@ const CATEGORY_LABELS = {
   heart_rate: tk('esphome.category.heartRate'), respiratory_rate: tk('esphome.category.breathingRate'), target_number: tk('esphome.category.targets'), occupancy: tk('esphome.category.presence'),
   distance: tk('esphome.category.distance'), illuminance: tk('esphome.category.light'), temperature: tk('esphome.category.temperature'), humidity: tk('esphome.category.humidity'),
 };
+// #1390: heart and breathing rate are recognised by NAME only (backend lib/esphomeRoles.js), because ESPHome has no
+// device class for them. A sensor that reports in beats or breaths per minute but was not recognised gets told why.
+// One with another unit, or none, gets no hint: nothing says it measures either.
+const VITAL_UNITS = ['bpm', 'brpm'];
+const unrecognisedVital = (e) => !e.category && VITAL_UNITS.includes(String(e.unit || '').trim().toLowerCase());
+
 // "no update yet" is a phrase; "{n} s ago" and "{n} min ago" are worded by lib/timeWords.js (phase 3b).
 function ageText(seconds, t) {
   if (seconds == null) return t('esphome.noUpdateYet');
@@ -315,6 +321,7 @@ function Entities({ device }) {
             {Object.hasOwn(CATEGORY_LABELS, e.category) ? <span className="camera-tile__sub"> · {t(CATEGORY_LABELS[e.category])}</span> : null}
           </span>
           <span className="camera-tile__sub">{valueText(e, t, display)} · {ageText(e.age_s, t)}</span>
+          {unrecognisedVital(e) ? <span className="camera-tile__sub esphome-entities__hint">{t('esphome.vitalNameHint')}</span> : null}
         </li>
       ))}
     </ul>
