@@ -114,8 +114,10 @@ export function isRealDate(s) {
 }
 
 // A date the report accepts: a real one in MIN_YEAR..MAX_YEAR.
+// The string check repeats isRealDate's on purpose: Express hands over a repeated parameter as an array, which also has
+// .slice, and CodeQL (js/type-confusion-through-parameter-tampering) cannot see the guard inside another function.
 export function isCalendarDate(s) {
-  return isRealDate(s) && Number(s.slice(0, 4)) >= MIN_YEAR && Number(s.slice(0, 4)) <= MAX_YEAR;
+  return typeof s === 'string' && isRealDate(s) && Number(s.slice(0, 4)) >= MIN_YEAR && Number(s.slice(0, 4)) <= MAX_YEAR;
 }
 
 // ISO weekday of a calendar date: 1 = Monday ... 7 = Sunday. Read in UTC, where the date IS the day: no zone applies.
