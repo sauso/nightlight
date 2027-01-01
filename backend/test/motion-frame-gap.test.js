@@ -387,4 +387,16 @@ describe('#452 bed transitions through the real detector: a pending exit/entry i
       assert.equal(g.lines('confirmation restarted').length, restarts);
     });
   }
+
+  test('#1369 a 20 s hole that a clock step hides is still a gap, for the alert and for a pending exit', async (t) => {
+    const g = await rig(t, withZone('hidden'));
+    exitScript(g); // the bed moved until 1200, so the alert's run is still open as well
+    const real = performance.now.bind(performance);
+    t.mock.method(performance, 'now', () => real() + 20_000); // 20 s pass, but the wall clock shows 200 ms
+    g.quiet(T0 + 1800);
+    t.mock.restoreAll();
+    assert.equal(g.restarts().length, 1);
+    assert.match(g.restarts()[0], /no frames for 20\d{3}ms$/);
+    assert.equal(g.lines('confirmation restarted').length, 1);
+  });
 });

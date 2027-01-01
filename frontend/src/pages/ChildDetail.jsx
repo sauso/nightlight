@@ -17,11 +17,9 @@ import SleepSummaryCard from '../components/SleepSummaryCard.jsx';
 import RecordingsCard from '../components/RecordingsCard.jsx';
 import ReportLink from '../components/ReportLink.jsx';
 import MorningReviewCard from '../components/MorningReviewCard.jsx';
-import { useSettings } from '../lib/SettingsContext.jsx';
 import { ageLabel } from '../lib/age.js';
 import { useT } from '../lib/I18nContext.jsx';
-import { useDisplay } from '../lib/useHomeTime.js';
-import { dateFormatter } from '../lib/displayLocale.js';
+import { useHomeTime } from '../lib/useHomeTime.js';
 
 // A child's hub: ONE night card (identity, last night's sleep, the morning question), then their camera, alerts and recordings.
 // The avatar opens the photo (or Child settings when there is none) and the gear opens Child settings (name / birthday /
@@ -34,19 +32,15 @@ import { dateFormatter } from '../lib/displayLocale.js';
 
 export default function ChildDetail() {
   const t = useT();
-  const display = useDisplay();
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
   const { kids, cameras, loaded: camerasLoaded, error: camerasError, refresh: refreshCameras } = useCameras();
-  const { settings } = useSettings();
   // Same formatter the sleep card uses, so the card and the review agree to the minute.
-  const fmtTime = (utc) => {
-    if (!utc) return '';
-    const d = new Date(String(utc).replace(' ', 'T') + 'Z');
-    return dateFormatter(display, { timeZone: settings?.timezone || undefined, hour: 'numeric', minute: '2-digit' }).format(d);
-  };
+  // Home time, with the zone named on a device that is in another one (#1384).
+  const homeTime = useHomeTime();
+  const fmtTime = (utc) => (utc ? homeTime.time(new Date(String(utc).replace(' ', 'T') + 'Z')) : '');
   const kid = kids.find((k) => k.id === id);
   const childCams = cameras.filter((c) => c.child_id === id);
   const [alerts, setAlerts] = useState([]);

@@ -603,6 +603,25 @@ test('a bad date is refused on the PUT as well as the GET', async () => {
   assert.equal(db.prepare('SELECT COUNT(*) c FROM sleep_reviews').get().c, 0);
 });
 
+test('#1382 a date that is not on the calendar is refused, never rolled into the next month', async () => {
+  for (const bad of ['2026-02-31', '2026-13-01', '2026-02-29']) {
+    const url = `${server.url}/api/children/${CHILD}`;
+    const put = await call(`${url}/review/${bad}`, { method: 'PUT', token, body: { true_wake_local: '06:00' } });
+    assert.equal(put.status, 400, `PUT review ${bad}`);
+    assert.equal((await call(`${url}/review/${bad}`, { token })).status, 400, `GET review ${bad}`);
+    assert.equal((await call(`${url}/sleep/${bad}`, { token })).status, 400, `GET sleep ${bad}`);
+  }
+  assert.equal(db.prepare('SELECT COUNT(*) c FROM sleep_reviews').get().c, 0);
+  // Any real day is a day, whatever the year: the sleep report's own year limit (2000 to 2100) is not a rule about dates.
+  for (const good of ['2101-01-01', '1999-12-31']) {
+    const url = `${server.url}/api/children/${CHILD}`;
+    assert.equal((await call(`${url}/review/${good}`, { token })).status, 200, `GET review ${good}`);
+    assert.equal((await call(`${url}/sleep/${good}`, { token })).status, 200, `GET sleep ${good}`);
+  }
+  // A real leap day is a day.
+  assert.equal((await call(`${server.url}/api/children/${CHILD}/review/2028-02-29`, { token })).status, 200);
+});
+
 // --- a correction is what gets SHOWN -----------------------------------------------------------------
 
 test('a corrected night displays the corrected times, not the detector\'s', async () => {

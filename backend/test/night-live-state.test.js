@@ -5,7 +5,7 @@
 //
 // EVERY TEST HAS A LITERAL EXPECTED VALUE AND SITS ON A BOUNDARY:
 //   awake with the last minute's row still missing (a wake that ended 2 minutes ago) ..... "a wake that ended 2 minutes ago ..."
-//   the hysteresis edge: 3:59 after the wake ended is awake, 4:00 is asleep ............... "the hysteresis edge ..."
+//   the hysteresis edge: 4:09 after the wake ended is awake, 4:10 is asleep ............... "the hysteresis edge ..."
 //   no onset ................................................................................ "no onset ..."
 //   the staleness edge: 6:00 old is trusted, 6:01 is not ................................... "the staleness edge ..."
 //   a night that is not in progress ......................................................... "not in progress ..."
@@ -52,7 +52,8 @@ test('not in progress: null, whatever else the night holds (a finished night has
 
 test('no onset: not asleep yet, with no time; a night with no camera data at all is unknown, not "not asleep yet"', () => {
   assert.deepEqual(liveState(night({ onset_at: null, status: 'no_sleep' }), AS_OF_MS, null), { state: 'not_asleep_yet', since: null });
-  assert.deepEqual(liveState(night({ onset_at: null, status: 'empty' }), AS_OF_MS, null), { state: 'not_asleep_yet', since: null });
+  assert.deepEqual(liveState(night({ onset_at: null, status: 'empty' }), AS_OF_MS, null), { state: 'unknown', since: null }); // #1367: nobody in bed
+  assert.deepEqual(liveState(night({ onset_at: null, status: 'off' }), AS_OF_MS, null), { state: 'unknown', since: null }); // #1367
   // Nothing in the facts can bring a state back when there is no onset.
   assert.deepEqual(liveState(night({ onset_at: null, status: 'no_sleep' }), AS_OF_MS, factsOf([wake('2026-03-11 02:00:00', 5)])), { state: 'not_asleep_yet', since: null });
   assert.deepEqual(liveState(night({ onset_at: null, status: 'no_data' }), AS_OF_MS, null), { state: 'unknown', since: null });
@@ -75,11 +76,14 @@ test('a wake that ended 2 minutes ago still reads AWAKE, since the wake started 
   assert.deepEqual(liveState(night(), AS_OF_MS, factsOf([now.w])), { state: 'awake', since: now.start });
 });
 
-test('the hysteresis edge: 3:59 after a wake ended is awake, 4:00 is asleep, since the END of that wake; 5 minutes is asleep', () => {
-  assert.equal(LIVE_STATE_CONFIG.wake_gap_min + LIVE_STATE_CONFIG.hysteresis_extra_min, 4, 'precondition: the edge is 4 minutes');
-  const justInside = endedAgo(4 * MIN - 1000);
+test('the hysteresis edge: 4:09 after a wake ended is awake, 4:10 is asleep, since the END of that wake; 5 minutes is asleep', () => {
+  // 3 minutes the detector bridges, the minute still in progress, and 10 s for that minute's row to be saved (#1368).
+  const EDGE = 4 * MIN + 10_000;
+  const C = LIVE_STATE_CONFIG;
+  assert.equal((C.wake_gap_min + C.hysteresis_extra_min) * MIN + C.flush_grace_s * 1000, EDGE, 'precondition');
+  const justInside = endedAgo(EDGE - 1000);
   assert.deepEqual(liveState(night(), AS_OF_MS, factsOf([justInside.w])), { state: 'awake', since: justInside.start });
-  const onTheEdge = endedAgo(4 * MIN);
+  const onTheEdge = endedAgo(EDGE);
   assert.deepEqual(liveState(night(), AS_OF_MS, factsOf([onTheEdge.w])), { state: 'asleep', since: onTheEdge.end });
   const five = endedAgo(5 * MIN);
   assert.equal(five.end, '2026-03-11 02:25:00');

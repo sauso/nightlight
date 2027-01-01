@@ -17,8 +17,8 @@ mock.module('../src/lib/detectionAlert.js', {
 });
 
 const { default: db } = await import('../src/db.js');
-const { isMotionPayload, refreshMqttConnection, stopMqtt, forgetMqttMotionAlert, _mqttMotionStampForTests, _setMqttMotionStampForTests } = await import('../src/lib/mqttClient.js');
-const { shouldHold, HOLD_CAP_MS, _reset } = await import('../src/lib/alertHold.js');
+const { isMotionPayload, getReading, refreshMqttConnection, stopMqtt, forgetMqttMotionAlert, _mqttMotionStampForTests, _setMqttMotionStampForTests } = await import('../src/lib/mqttClient.js');
+const { _reset, _state: holdState } = await import('../src/lib/alertHold.js');
 const { _state } = await import('../src/lib/wakeWatcher.js');
 const { childWindowKeyNow } = await import('../src/lib/sleepAnalysis.js');
 
@@ -35,7 +35,7 @@ test('#919 MQTT cooldown cannot start a hold, held motion keeps its stamp, relea
   const pad = (n) => String(n).padStart(2, '0');
   const hm = (ms) => { const d = new Date(ms); return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`; };
   const now = Date.now();
-  makeChild(db, { id: childId, start: hm(now - 3 * 3600_000), end: hm(now + 3 * 3600_000) });
+  makeChild(db, { id: childId, start: hm(now - 10 * 60_000), end: hm(now + 3 * 3600_000) });
   db.prepare('UPDATE children SET hold_alerts_until_asleep = 1 WHERE id = ?').run(childId);
   makeCamera(db, { id, childId, extra: { detect_motion_enabled: 1, detect_source: 'mqtt', motion_mqtt_topic: topic, detect_cooldown_s: 60 } });
   db.prepare("UPDATE settings SET mqtt_enabled = 1, mqtt_host = 'broker.example', mqtt_port = 1883, timezone = 'UTC' WHERE id = 'app'").run();
@@ -47,19 +47,19 @@ test('#919 MQTT cooldown cannot start a hold, held motion keeps its stamp, relea
   db.prepare('UPDATE cameras SET detect_schedule_enabled = 1, detect_start = ?, detect_end = ? WHERE id = ?')
     .run((minute + 120) % 1440, (minute + 121) % 1440, id);
   publish();
-  assert.equal(shouldHold({ id }, now + HOLD_CAP_MS + 5_000), true, 'out-of-schedule motion started the cap');
+  assert.equal(holdState().has(childId), false, 'out-of-schedule motion started the countdown');
   _reset();
   db.prepare('UPDATE cameras SET detect_schedule_enabled = 0 WHERE id = ?').run(id);
   _setMqttMotionStampForTests(id, now);
   publish();
   assert.equal(alerts.length, before);
-  assert.equal(shouldHold({ id }, now + HOLD_CAP_MS + 5_000), true, 'cooling message started the cap');
+  assert.equal(holdState().has(childId), false, 'cooling message started the countdown');
   _reset();
   _setMqttMotionStampForTests(id, now - 61_000);
   publish();
   assert.equal(alerts.length, before);
   assert.equal(_mqttMotionStampForTests(id), now - 61_000, 'held message stamped cooldown');
-  _state().set(id, { asleep: true, window: childWindowKeyNow(childId) }); // #922: a pre-armed slot carries its window key
+  _state().set(id, { asleep: true, window: childWindowKeyNow(childId), childId }); // #922: a pre-armed slot carries its window key
   publish();
   assert.equal(alerts.length, before + 1);
   _state().delete(id);
@@ -95,6 +95,59 @@ test('payload interpretation covers plain tokens, JSON fields, overrides and rej
   for (const [payload, override, expected] of cases) {
     assert.equal(isMotionPayload(payload, override), expected, `${JSON.stringify(payload)} / ${JSON.stringify(override)}`);
   }
+});
+
+// #1373. Each row reads the other way without the fix.
+test('#1373 a Motion value is matched as a word, not as letters inside another word', () => {
+  for (const [payload, override, expected] of [
+    ['motion_off', 'ON', false], ['{"state":"OFF","motion":"none"}', 'on', false], // the "on" in "motion"
+    ['inactive', 'active', false], ['nomotion', 'motion', false],
+    ['{"battery":100,"state":0}', '1', false], ['{"temperature":21.1}', '1', false],
+    // Still found: next to punctuation, in camelCase, at the start of a longer word, as a piece of JSON.
+    ['{"state":"ON"}', 'on', true], ['pir1', '1', true], ['cameraMotion', 'motion', true],
+    ['motiondetected', 'motion', true], ['{"state":"ON","x":2}', '"state":"on"', true],
+  ]) assert.equal(isMotionPayload(payload, override), expected, `${payload} / ${override}`);
+});
+
+test('#1373 with no Motion value, fields about something else are not motion', () => {
+  for (const [payload, expected] of [
+    ['{"motion":false,"status":1}', false], ['{"occupancy":false,"state":"ON"}', false],
+    ['{"motion":"","state":"ON"}', true], // a blank motion field says nothing, so the state still counts
+    ['{"event":"update","state":"ON"}', true], // and neither does a word it does not know
+    // A state that says motion in words beats a "no" from a field about something else, but not one that names motion.
+    ['{"alarm":false,"state":"motion"}', true], ['{"alarm":0,"status":"motion"}', true], ['{"occupancy":false,"value":"motion_detected"}', true],
+    ['{"alarm":false,"state":"motion_stop"}', false], ['{"alarm":false,"state":"ON"}', false],
+    ['{"motion":false,"status":"motion detection enabled"}', false],
+    ['{"temperature":20.1,"humidity":47}', false], ['{"temperature":21,"battery":1}', false],
+    ['{"PIR":1,"battery":80}', true],
+  ]) assert.equal(isMotionPayload(payload), expected, payload);
+});
+
+test('#1373 a 0 that numbers a zone is not an "off"', () => {
+  for (const [payload, expected] of [
+    ['zone_0_motion', true], ['zone 0 motion', true], ['{"zone_0":"motion"}', true],
+    ['zone_0_motion_stop', false], ['motion_0', false], ['motion:0', false],
+  ]) assert.equal(isMotionPayload(payload), expected, payload);
+});
+
+test('#1373 a retained message replayed by the broker does not alert; the next live one does', () => {
+  const id = 'mqtt-retained';
+  const topic = 'test/motion/retained';
+  makeCamera(db, { id, name: 'MQTT retained', extra: {
+    detect_motion_enabled: 1, detect_source: 'mqtt', motion_mqtt_topic: topic, detect_cooldown_s: 60,
+  } });
+  db.prepare("UPDATE settings SET mqtt_enabled = 1, mqtt_host = 'broker.example', mqtt_port = 1883 WHERE id = 'app'").run();
+  refreshMqttConnection();
+  const before = alerts.length;
+  broker.emit('message', topic, Buffer.from('ON'), { retain: true });
+  assert.equal(alerts.length, before, 'an old message alerted');
+  assert.equal(_mqttMotionStampForTests(id), undefined, 'and it must not start the cooldown');
+  broker.emit('message', topic, Buffer.from('ON'), { retain: false });
+  assert.equal(alerts.length, before + 1);
+  // A retained temperature is still a reading.
+  broker.emit('message', 'test/climate', Buffer.from('{"temperature":21.5}'), { retain: true });
+  assert.equal(getReading('test/climate').temperature, 21.5);
+  alerts.length = 0;
 });
 
 test('broker messages select the topic camera and gate OFF, schedule and cooldown before alerting', () => {

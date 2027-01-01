@@ -359,6 +359,52 @@ test('a night corrected before it was ever stored still gets its first report, a
   assert.equal(sendEach.mock.callCount(), 1, 'and nothing more was sent');
 });
 
+test('#1363 a night an admin saved by hand before the first pass still gets its first report, once', async (t) => {
+  // The row used to be the only sign that the job had been here, so a Recompute in the half hour before its first pass
+  // silenced the night for good.
+  layNight(CAM, [[at(19, 0), at(19, 10)], [at(23, 0), at(23, 6)], [at(1, 0, 1), at(1, 9, 1)]], at(7, 0, 1));
+  t.mock.timers.enable({ apis: ['Date'], now: at(7, 5, 1).getTime() });
+  const nightDate = lastCompletedNightDate(KID);
+  computeAndStoreNight(KID, nightDate, { allowDowngrade: false });
+
+  t.mock.timers.tick(15 * 60 * 1000);
+  runNightlySleepJob();
+  assert.equal(sendEach.mock.callCount(), 1);
+  assert.equal(sendEach.mock.calls[0].arguments[0][0].notification.title, 'Sleep report — Notify Kid');
+  assert.ok(db.prepare('SELECT notified_at FROM sleep_nights WHERE child_id = ? AND night_date = ?').get(KID, nightDate).notified_at);
+
+  t.mock.timers.tick(5 * 60 * 1000); // a restart runs the job again inside the same half hour
+  runNightlySleepJob();
+  assert.equal(sendEach.mock.callCount(), 1, 'told once');
+});
+
+test('#1363 a night first reported as "no sleep data" is corrected when it scores, even with no wake time', async (t) => {
+  // A child awake until 01:40, then a microphone that ticks all night. The faulty-microphone guard (#904) needs 336
+  // ticking minutes in 8 hours: 320 have passed when the window closes, so the first pass finds no sleep at all; half an
+  // hour later there are enough, and the night reads as asleep since 01:40, still asleep at the window's end.
+  layNight(CAM, [[at(19, 0), at(1, 40, 1)]], at(8, 0, 1));
+  db.prepare('UPDATE activity_samples SET sound_peak = 20, sound_p75 = 0 WHERE bucket_start >= ?').run(sqlTime(at(1, 40, 1)));
+  t.mock.timers.enable({ apis: ['Date'], now: at(7, 2, 1).getTime() });
+  runNightlySleepJob();
+  const nightDate = lastCompletedNightDate(KID);
+  const row = () => db.prepare('SELECT status, wake_at FROM sleep_nights WHERE child_id = ? AND night_date = ?').get(KID, nightDate);
+  assert.equal(row().status, 'no_sleep', 'precondition: nothing scored at the first pass');
+  assert.equal(sendEach.mock.callCount(), 1);
+  sendEach.mock.resetCalls();
+
+  t.mock.timers.tick(30 * 60 * 1000);
+  runNightlySleepJob();
+  assert.deepEqual({ ...row() }, { status: 'ok', wake_at: null }, 'precondition: scored, with no wake time');
+  assert.equal(sendEach.mock.callCount(), 1);
+  const updated = sendEach.mock.calls[0].arguments[0][0].notification;
+  assert.equal(updated.title, 'Sleep report updated — Notify Kid');
+  assert.match(updated.body, /asleep 5h/);
+
+  t.mock.timers.tick(30 * 60 * 1000);
+  runNightlySleepJob();
+  assert.equal(sendEach.mock.callCount(), 1, 'sent once');
+});
+
 test('the original also carries a tag when it is a single-child report, matching what a later follow-up would use', async (t) => {
   // A night that resolves its wake time on the very FIRST pass never gets a follow-up at all — but the
   // ORIGINAL must still be tagged in that case, since nothing else will ever tag it and a later,

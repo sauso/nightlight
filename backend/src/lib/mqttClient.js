@@ -160,13 +160,66 @@ function subscribeAllCameraTopics() {
 const OFF_TOKENS = new Set(['off', '0', 'false', 'no', 'clear', 'cleared', 'inactive', 'idle', 'stop', 'stopped', 'end', 'ended', 'closed', 'none', 'normal']);
 const ON_TOKENS = new Set(['on', '1', 'true', 'yes', 'motion', 'active', 'detected', 'start', 'started', 'open', 'alarm', 'detect']);
 
+// Fields that say something about the device as a whole. They count only when no motion field in the same payload says
+// "no": {"motion":false,"status":1} is a camera that is online, not motion (#1373).
+const STATE_FIELDS = ['state', 'status', 'value'];
+const MOTION_FIELDS = ['motion', 'motion_detected', 'motionDetected', 'event', 'alarm', 'occupancy', 'detected'];
+// Those of them that can only be about motion, so their "no" is final. An `alarm` or an `event` can be about something
+// else, so {"alarm":false,"state":"motion"} is motion: the state says it in words. A bare {"state":"ON"} does not say what
+// is on, so any "no" beats it. That includes `occupancy`: Zigbee motion sensors report motion in that field, and the
+// "state" next to it is a switch.
+const MOTION_ONLY_FIELDS = ['motion', 'motion_detected', 'motionDetected', 'detected'];
+const namesMotion = (v) => typeof v === 'string' && /motion|detected/i.test(v) && valueLooksLikeMotion(v);
+// Readings a sensor sends beside its motion, or on a topic used for both. In a payload with none of the fields above
+// the whole text is searched for on/off words, and a battery at 1 read as "on" (#1373), so these are left out first.
+const OTHER_READINGS = new Set(['temperature', 'humidity', 'battery', 'voltage', 'linkquality', 'illuminance', 'pressure']);
+
+// Is there a word break in `s` just before index `i`? Punctuation, a change between letters and digits, and camelCase
+// all are; the middle of a word or of a number (the "1" in 21.1) is not.
+function wordBreak(s, i) {
+  const a = s[i - 1];
+  const b = s[i];
+  if (a === undefined || b === undefined) return true;
+  const digit = (c) => /\d/.test(c ?? '');
+  const letter = (c) => /\p{L}/u.test(c);
+  if (letter(a) && letter(b)) return /\p{Ll}/u.test(a) && /\p{Lu}/u.test(b);
+  if (digit(a) && digit(b)) return false;
+  if (a === '.' && digit(b) && digit(s[i - 2])) return false;
+  if (b === '.' && digit(a) && digit(s[i + 1])) return false;
+  return true;
+}
+
+// Does the payload contain the camera's Motion value as a word (#1373)? A plain substring search found the "on" of ON
+// in "motion_off" and the "active" in "inactive". The value has to start at a word break. It may run on into a longer
+// word ("motion" finds "motiondetected", which people rely on) unless it is three characters or fewer, where that
+// would again be chance ("on" in "online", "1" in "100").
+function containsWord(payload, word) {
+  for (const m of payload.matchAll(new RegExp(RegExp.escape(word), 'giu'))) {
+    if (wordBreak(payload, m.index) && (word.length > 3 || wordBreak(payload, m.index + m[0].length))) return true;
+  }
+  return false;
+}
+
+// The words of a payload, lower-cased. A 0 that numbers something ("zone_0_motion", or a "zone_0" key) is a label, not an
+// "off", and is left out (#1373). A decimal stays one token, so the 1 of 20.1 is not an "on".
+function wordsOf(s) {
+  return s.toLowerCase().replace(/(?<=[a-z][ _\-/]?)0(?=[ _\-/][a-z]|"\s*:)/g, '').match(/\d+\.\d+|[a-z0-9]+/g) || [];
+}
+
+// An explicit "no" only: an unknown word ({"event":"update"}) says nothing either way.
+function saysNoMotion(v) {
+  if (v === false) return true;
+  if (typeof v === 'number') return v <= 0;
+  return typeof v === 'string' && wordsOf(v).some((t) => OFF_TOKENS.has(t));
+}
+
 function valueLooksLikeMotion(v) {
   if (v === true) return true;
   if (typeof v === 'number') return v > 0;
   if (typeof v !== 'string') return false;
   const s = v.trim().toLowerCase();
   if (!s) return false;
-  const tokens = s.split(/[^a-z0-9]+/).filter(Boolean);
+  const tokens = wordsOf(s);
   if (tokens.some((t) => OFF_TOKENS.has(t))) return false; // an OFF word wins (e.g. "motion_stop")
   if (tokens.some((t) => ON_TOKENS.has(t))) return true;
   return /motion|detect|alarm/.test(s);
@@ -177,7 +230,7 @@ export function isMotionPayload(payloadStr, override) {
   if (!s) return false;
   if (override && override.trim()) {
     const o = override.trim().toLowerCase();
-    if (s.toLowerCase() === o || s.toLowerCase().includes(o)) return true;
+    if (s.toLowerCase() === o || containsWord(s, o)) return true;
     try {
       const j = JSON.parse(s);
       if (j && typeof j === 'object') return Object.values(j).some((v) => String(v).toLowerCase() === o);
@@ -187,10 +240,15 @@ export function isMotionPayload(payloadStr, override) {
   try {
     const j = JSON.parse(s);
     if (j && typeof j === 'object' && !Array.isArray(j)) {
-      const fields = ['motion', 'motion_detected', 'motionDetected', 'event', 'state', 'alarm', 'occupancy', 'value', 'status', 'detected'];
-      const known = fields.filter((f) => f in j);
-      if (known.length) return known.some((f) => valueLooksLikeMotion(j[f]));
-      // Unknown object shape — fall through to a whole-payload string check.
+      const known = MOTION_FIELDS.filter((f) => f in j);
+      if (known.some((f) => valueLooksLikeMotion(j[f]))) return true;
+      const state = STATE_FIELDS.filter((f) => f in j);
+      if (state.some((f) => namesMotion(j[f])) && !MOTION_ONLY_FIELDS.some((f) => saysNoMotion(j[f]))) return true;
+      if (known.some((f) => saysNoMotion(j[f]))) return false;
+      if (known.length || state.length) return state.some((f) => valueLooksLikeMotion(j[f]));
+      // Unknown object shape: a string check of what is left once the other readings are out.
+      const rest = Object.entries(j).filter(([k]) => !OTHER_READINGS.has(k.toLowerCase()));
+      return valueLooksLikeMotion(JSON.stringify(Object.fromEntries(rest)));
     }
   } catch { /* not JSON */ }
   return valueLooksLikeMotion(s);
@@ -199,7 +257,11 @@ export function isMotionPayload(payloadStr, override) {
 // Camera-native motion over MQTT: a camera on the 'mqtt' source published to its motion topic. Runs
 // the SAME downstream as frame-diff (record event + push with snapshot), gated by the same per-camera
 // cooldown and quiet-hours schedule so a chatty camera can't flood alerts.
-function handleMotionMessage(topic, str) {
+//
+// `retained`: the broker is replaying the last message it kept for the topic, not passing on a new one. It does that on
+// every (re)connection and every time the topics are subscribed again (any camera edit), and says nothing about when
+// the motion happened, so it must not alert (#1373). A live message never carries the flag.
+function handleMotionMessage(topic, str, retained) {
   let cams;
   try {
     cams = db
@@ -218,6 +280,10 @@ function handleMotionMessage(topic, str) {
     const isMotion = isMotionPayload(str, cam.motion_mqtt_value);
     if (!isMotion) {
       logger.info(`[mqtt] "${cam.name}" motion topic ${topic}: ${shortPayload(str)} → no motion`);
+      continue;
+    }
+    if (retained) {
+      logger.info(`[mqtt] "${cam.name}" motion (${topic}) ignored — an old message the broker kept (retained)`);
       continue;
     }
     if (!inActiveWindow(cam)) {
@@ -461,7 +527,7 @@ export function refreshMqttConnection() {
     logger.error('[mqtt] Connection error:', lastError.detail);
   });
 
-  client.on('message', (topic, payload) => {
+  client.on('message', (topic, payload, packet) => {
     const str = payload.toString();
     // Log the first message seen on each topic (once), so it's visible that the broker is actually
     // delivering on a subscribed topic — invaluable when a topic is mistyped and nothing arrives.
@@ -470,7 +536,7 @@ export function refreshMqttConnection() {
       logger.info(`[mqtt] receiving on topic "${topic}" — first message: ${shortPayload(str)}`);
     }
     // A topic may be a motion topic, a temp/humidity topic, or (rarely) both — try both handlers.
-    handleMotionMessage(topic, str);
+    handleMotionMessage(topic, str, packet?.retain === true);
     // Fails silently on anything unexpected (not JSON, no recognizable fields) - this is meant to
     // degrade gracefully for an unrelated topic/payload shape, not spam errors for something that
     // was never meant to be a temp/humidity reading.

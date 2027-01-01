@@ -9,6 +9,45 @@ features, patch bumps for fixes. History before 0.1.0 exists only as git history
 
 ## [Unreleased]
 
+## [0.54.1] - 2027-01-01
+
+### Changed
+- **A quiet, empty room no longer counts as a sleeping child (#1393).** Where the sleep camera has a bed zone, the app now waits until it has seen your child put to bed before it can call them asleep, so **Hold alerts until asleep** is no longer released just because the room was quiet. If no put-down is seen, quiet starts counting 2 hours after the sleep window starts. A first put-down up to 3 hours after the start holds alerts again, and only the child's sleep camera can now end the hold. Wake clips also start later on a night where the put-down was missed.
+- **Hold alerts until asleep now counts its 45 minutes from when your child is put to bed.** Before, it counted from the first held alert, so a noise in an empty room around bedtime could use it up, and the put-down itself then alerted. If no put-down is seen, alerts come through by 2 hours 15 minutes after the sleep window starts.
+- **The app now records a second, slower room sound level for sleep tracking (#1394).** It ignores the sound alert settings. Nothing uses it yet: alerts, sleep figures and screens are unchanged. It stores loudness counts per minute, never audio, for 30 days, and adds about 3 MB per camera to the database.
+
+### Fixed
+- A night when nobody slept in the bed no longer reads as a full night asleep because someone made the bed shortly before the sleep window opened (#1359).
+- Someone leaving the room before your child was put down is no longer taken for the morning wake, which showed a wake time before the bedtime and 0 minutes asleep (#1356).
+- A child who keeps turning over in the morning is no longer given an earlier wake time when someone comes in and lifts them after the sleep window has closed (#1358).
+- On the night the clocks go forward, a bedtime or wake time that falls in the skipped hour now moves forward in every timezone. West of UTC it moved back, so a short sleep window could end before it started (#1360).
+- The sleep timeline no longer draws a wake-up after your child is already up for the day (#1364).
+- The morning sleep report is no longer skipped when an admin recomputes the night just after the sleep window closes, and a night first reported as "no sleep data" or "no one in the bed" now gets a "Sleep report updated" once it can be scored, even if the wake time is still unknown (#1363).
+- A camera moved to another child during the night no longer carries the first child's asleep state with it (#1366).
+- The live night state no longer reports "not asleep yet" for an empty bed or a child without sleep tracking (#1367).
+- The live night state no longer flips from awake to asleep and back for a few seconds in the middle of one wake-up. It now says asleep 4 minutes and 10 seconds after a wake-up ends, 10 seconds later than before (#1368).
+- Saving a camera's detection settings twice in quick succession no longer leaves a second video or audio process running, which doubled alerts and bed exits. Switching a camera off or deleting it during a save no longer leaves sound detection running (#1365).
+- When the server's clock is set back, two unrelated movements are no longer recorded as your child getting out of or into bed, and real ones are no longer missed until the clock catches up (#1369).
+- When the server's clock is set back, sound alerts no longer go silent until the clock catches up (#1370).
+- Sound detection with a **Sound confirm** time of less than 4 seconds no longer fails to learn the room's level when a camera sends its audio in bursts, which meant no sound alerts at all (#1371).
+- ONVIF motion now works on cameras that use their own address for events. They passed the setup check and then never sent an alert (#1372).
+- MQTT motion: a **Motion value** such as `ON` no longer matches letters inside another word (`motion_off`), a status or battery reading no longer counts as motion, and `zone_0_motion` is no longer read as "off". A **Motion value** now has to start a word: if yours relied on a match inside a longer one (`motion` in `VIDEOMOTION`), alerts stop until you enter the whole word. A message the broker had kept (retained) no longer alerts each time Nightlight reconnects (#1373).
+- A bed zone that covers almost the whole picture no longer produces false bed exits from the few pixels left outside it (#1374).
+- A camera that is away for a few minutes no longer has its sound detection stopped with "does this camera have a microphone?", and the room's learned sound level is kept (#1375).
+- **Update past nights** no longer skips every night of a camera that has never sent an alert (#1376).
+- The night summary no longer contradicts the wake-up count after you correct a night by a few minutes (#1377).
+- **Show with today's settings** on a night you corrected now measures the night between your times from today's camera, instead of showing the saved camera's figures over today's timeline (#1378).
+- An old night you corrected no longer shows an empty timeline and "No wake-ups counted" under a wake-up count. It says there is no timeline for that night (#1379).
+- A time you corrected is no longer explained as coming from bed entry and exit detection (#1380).
+- For developers: the night's `wake_at_sensor` field no longer appears beside a corrected wake time, or disappears without one, when the night is worked out again (#1381).
+- The longest stretch can no longer be longer than the time asleep on a corrected night that is in progress again, and a date that does not exist (31 February) is refused instead of being read as a day in the next month (#1382).
+- **Why this score** no longer shows "Coverage 100%" for a night with missed minutes, and times on the child's page and the sleep night page name the home timezone when your device is in another one (#1384).
+- ONVIF motion alerts come back by themselves after a camera restarts or drops off the network. Before, some failures stopped them until the server was restarted or the camera was saved again. They can take a few minutes to return, up to about 10 after a long outage (#1399).
+- A camera you switch off, delete or edit while the server's 5-minute check is running is no longer started again, or started with its old address (#1400).
+
+### Security
+- Updated the bundled `glob` package (through `rimraf` 6.1.7) to clear two Dependabot alerts. The app does not use the affected search options.
+
 ## [0.54.0] - 2026-12-31
 
 ### Added

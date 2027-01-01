@@ -39,14 +39,14 @@ import {
 } from './lib/webrtcSessions.js';
 import { talkConfigured } from './lib/twoWayAudio.js';
 import { handleTalkConnection } from './lib/talkSocket.js';
-import { subConfigured, isSubRunning, startSubStream } from './lib/subStream.js';
 import db from './db.js';
-import { upsertPath, isPathConfiguredCorrectly, MEDIAMTX_INTERNAL_HOST } from './lib/mediamtx.js';
-import { startTranscoder, stopAllTranscoders, isRunning } from './lib/transcoder.js';
-import { stopAllMotionDetectors, reconcileMotionLeg } from './lib/motionDetector.js';
-import { startOnvifMotion, stopOnvifMotion, isOnvifMotion, onvifMotionWanted, stopAllOnvifMotion } from './lib/onvifMotion.js';
-import { startSoundDetector, isSoundDetecting, stopAllSoundDetectors } from './lib/soundDetector.js';
-import { reconcileClipRing, stopAllClipCapture } from './lib/clipCapture.js';
+import { MEDIAMTX_INTERNAL_HOST } from './lib/mediamtx.js';
+import { reconcileCamera } from './lib/cameraReconcile.js';
+import { stopAllTranscoders } from './lib/transcoder.js';
+import { stopAllMotionDetectors } from './lib/motionDetector.js';
+import { stopAllOnvifMotion } from './lib/onvifMotion.js';
+import { stopAllSoundDetectors } from './lib/soundDetector.js';
+import { stopAllClipCapture } from './lib/clipCapture.js';
 import { stopAudioClassifier } from './lib/audioClassifier.js';
 import { stopAllRecordingsForShutdown, reconcileStaleRecordings } from './lib/recordings.js';
 import { startClipStorage, stopClipStorage } from './lib/clipStorage.js';
@@ -499,68 +499,10 @@ async function reconcileCameraPaths(attempt = 1) {
   if (cameras.length === 0) return;
   try {
     let fixedCount = 0;
+    // One camera's checks live in lib/cameraReconcile.js, where a test can reach them (this file boots the app at import).
+    // Only the id is handed over: the rest of this row may be out of date by the time the loop gets to it (#1400).
     for (const cam of cameras) {
-      // Disabled cameras are deliberately off - don't recreate their path or start their
-      // transcoder (that's what keeps them off across an app restart, since this runs on boot).
-      if (cam.disabled) continue;
-      // `=== false`, never `!`: null means MediaMTX did not answer in time, and a write we give up on
-      // can still land and drop a publisher that was working (#451; see isPathConfiguredCorrectly). An
-      // unknown path is left alone and asked about again on the next pass, 5 minutes later.
-      if ((await isPathConfiguredCorrectly(cam.mediamtx_path)) === false) {
-        await upsertPath(cam.mediamtx_path);
-        fixedCount++;
-      }
-      if (!isRunning(cam.id)) {
-        await startTranscoder(cam.id, cam.rtsp_url, cam.mediamtx_path, cam.name);
-      }
-      // Keep the optional low-quality sub-stream (adaptive quality) alive the same way.
-      if (subConfigured(cam) && !isSubRunning(cam.id)) {
-        await startSubStream(cam);
-      }
-      // Keep the pixel-diff leg alive (reads the stream above). It runs to ALERT for frame-diff
-      // cameras, or ACTIVITY-ONLY for child-assigned cameras whose alerts come from MQTT (sleep
-      // tracking's motion signal) — motionLegWanted() decides; startMotionDetector picks the mode.
-      // motionLegWanted() also gates the activity-only leg on the sleep window: it starts 3 h before
-      // the sleep window opens and is torn down 3 h after it closes (the inference's own lookbehind and
-      // lookahead, #353).
-      // The alert leg is 24/7 and never hits the stop branch. The start/stop decision lives in
-      // motionDetector.js (reconcileMotionLeg), not here, because this file spawns MediaMTX and the
-      // transcoders at import so no test can import it; a decision in here could not be tested.
-      await reconcileMotionLeg(cam);
-      // Keep the ONVIF motion subscription alive for cameras on the 'onvif' source (peer to the
-      // pixel-diff leg; the camera reports motion over its Event service). Tear one down if the
-      // camera has since switched away from ONVIF.
-      if (onvifMotionWanted(cam) && !isOnvifMotion(cam.id)) {
-        await startOnvifMotion(cam).catch((e) => logger.error(`[onvif-motion] start failed: ${e.message}`));
-      } else if (!onvifMotionWanted(cam) && isOnvifMotion(cam.id)) {
-        await stopOnvifMotion(cam.id).catch(() => {});
-      }
-      // Keep the optional sound detector alive the same way (audio-only leg off the same stream).
-      if (cam.detect_sound_enabled && !isSoundDetecting(cam.id)) {
-        await startSoundDetector(cam).catch((e) => logger.error(`[sound] start failed: ${e.message}`));
-      }
-      // Keep the clip/recording ring alive the same way (its own leg off the same path). The condition
-      // lives in clipRingWanted — this used to test `detect_record_clips` alone, which left on-demand
-      // recording unarmed on every restart for anyone who hadn't also turned on detection clips.
-      //
-      // reconcileClipRing has BOTH directions (see clipCapture.js) — until issue #387's adversarial
-      // review, this only had the start half, so a camera that stopped wanting the ring for any reason
-      // nothing else happened to catch (assign to no child, a child deleted, any future caller that
-      // forgets clipRingWanted) kept its segmenter, and so its ffmpeg process, running indefinitely.
-      // Confirmed live: PUT /api/cameras/:id/assign (unassign) and DELETE /api/children/:id both left a
-      // wake-only ring running with no path back before this fix.
-      //
-      // ⚠️ THIS CALL SITE IS UNTESTED, honestly: index.js spawns MediaMTX/transcoders at import time,
-      // which every existing test deliberately avoids triggering (see clip-capture.test.js's own
-      // header), so nothing here can import this file to prove the line still calls reconcileClipRing.
-      // reconcileClipRing itself IS thoroughly tested (clip-capture.test.js), so a bug in the DECISION
-      // would be caught — a future edit silently deleting or bypassing this call would not be. Confirmed
-      // by a second adversarial review pass (issue #387 follow-up) as a genuine structural limit, not
-      // one given up on early — closing it for real needs either an e2e test with a real ffmpeg
-      // (clipRing.test.js's own header defers the analogous on-demand-recording case there) or
-      // extracting reconcileCameraPaths's loop body into something importable, which wasn't judged
-      // worth the risk of touching for this fix alone.
-      reconcileClipRing(cam);
+      if (await reconcileCamera(cam.id)) fixedCount++;
     }
     if (fixedCount > 0) {
       logger.info(`Reconciled ${fixedCount} of ${cameras.length} camera path(s) with MediaMTX.`);

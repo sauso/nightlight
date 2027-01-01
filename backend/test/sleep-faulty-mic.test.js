@@ -74,7 +74,8 @@ const AUTO_COLUMNS = new Set(['id', 'created_at']);
 // What computeNight reads, from the scenario.
 const READ_COLUMNS = new Set(['camera_id', 'bucket_start', 'motion_peak', 'motion_out_peak', 'sound_peak', 'sound_p75', 'motion_frames']);
 // What it does not read: each a decoy (see the header).
-const DECOY_COLUMNS = new Set(['motion_level', 'motion_out_level', 'sound_level', 'sound_p90', 'sound_sd', 'sound_windows']);
+const DECOY_COLUMNS = new Set(['motion_level', 'motion_out_level', 'sound_level', 'sound_p90', 'sound_sd', 'sound_windows',
+  'sound_db_floor', 'sound_db_p10', 'sound_db_hist', 'sound_silent_windows']); // #1394: recorded, read by nothing yet
 const unclassified = SAMPLE_COLUMNS.filter((c) => !AUTO_COLUMNS.has(c) && !READ_COLUMNS.has(c) && !DECOY_COLUMNS.has(c));
 assert.deepEqual(unclassified, [], `activity_samples has column(s) this fixture has not classified: ${unclassified.join(', ')}`);
 const WRITTEN = SAMPLE_COLUMNS.filter((c) => !AUTO_COLUMNS.has(c));
@@ -101,6 +102,11 @@ function writeMinute(t, { move = false, sound = QUIET, p75Null = false, still = 
     sound_level: spiky ? 20 : 0,
     sound_p90: spiky ? 30 : 0,
     sound_sd: spiky ? 0 : 20,
+    // #1394: a floor and evidence that say the opposite of the minute, too.
+    sound_db_floor: peak > 6 ? 0 : -120,
+    sound_db_p10: peak > 6 ? -120 : 0,
+    sound_db_hist: Buffer.from([128, 44, 1]),
+    sound_silent_windows: 300,
     sound_windows: 300,
   });
 }

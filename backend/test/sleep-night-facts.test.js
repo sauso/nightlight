@@ -79,7 +79,8 @@ const AUTO_COLUMNS = new Set(['id', 'created_at']);
 // What computeNight reads, from the scenario.
 const READ_COLUMNS = new Set(['camera_id', 'bucket_start', 'motion_peak', 'motion_out_peak', 'sound_peak', 'sound_p75', 'motion_frames']);
 // What it does not read: each a decoy.
-const DECOY_COLUMNS = new Set(['motion_level', 'motion_out_level', 'sound_level', 'sound_p90', 'sound_sd', 'sound_windows']);
+const DECOY_COLUMNS = new Set(['motion_level', 'motion_out_level', 'sound_level', 'sound_p90', 'sound_sd', 'sound_windows',
+  'sound_db_floor', 'sound_db_p10', 'sound_db_hist', 'sound_silent_windows']); // #1394: recorded, read by nothing yet
 const unclassified = SAMPLE_COLUMNS.filter((c) => !AUTO_COLUMNS.has(c) && !READ_COLUMNS.has(c) && !DECOY_COLUMNS.has(c));
 assert.deepEqual(unclassified, [], `activity_samples has column(s) this fixture has not classified: ${unclassified.join(', ')}`);
 const WRITTEN = SAMPLE_COLUMNS.filter((c) => !AUTO_COLUMNS.has(c));
@@ -105,6 +106,11 @@ function writeMinute(t, { bed = false, room = false, noise = false, still = STIL
     sound_level: noise ? 0 : 20,
     sound_p90: noise ? 0 : 30,
     sound_sd: noise ? 0 : 20,
+    // #1394: a floor and evidence that say the opposite of the minute, too.
+    sound_db_floor: noise ? 0 : -120,
+    sound_db_p10: noise ? -120 : 0,
+    sound_db_hist: Buffer.from([128, 44, 1]),
+    sound_silent_windows: 300,
     sound_windows: 300,
   });
 }
@@ -450,6 +456,51 @@ describe('#355 corrected span figures', () => {
     assert.equal(toScoringInput(detail).span_moved_minutes, toScoringInput(card).span_moved_minutes);
     assert.deepEqual(toScoringInput(detail).metrics.settle_minutes, toScoringInput(card).metrics.settle_minutes,
       'the settling term pairs the same put-down with the same onset on both pages');
+  });
+
+  test('#1381 the sensor wake is hidden or kept by the time SHOWN, the same on the card and the detail page', (t) => {
+    nightWith(t, { bed: [WAKE_23] });
+    computeAndStoreNight(CHILD, DATE);
+    const sensor = { wake_at_sensor: sqlTime(at(5, 58, 1)), sensor_rejects: 2 };
+    db.prepare('UPDATE sleep_nights SET wake_at_sensor = @wake_at_sensor, sensor_rejects = @sensor_rejects').run(sensor);
+    const corrected = sqlTime(at(5, 0, 1));
+    const bothPages = (drifted) => [
+      applyCorrection(CHILD, { ...storedRow(), ...sensor }),
+      applyCorrection(CHILD, { ...computeNight(CHILD, DATE, { includeTimeline: true }), ...sensor, wake_at: drifted }),
+    ].map((n) => [n.wake_at_sensor, n.sensor_rejects]);
+    // The parent moved the wake, and a later compute has drifted onto the parent's time: still a corrected wake.
+    saveNightReview(CHILD, DATE, { trueWakeAt: corrected });
+    assert.deepEqual(bothPages(corrected), [[null, null], [null, null]]);
+    // The parent moved only the time asleep and sent the wake back unchanged; a drifted compute is not a correction.
+    saveNightReview(CHILD, DATE, { trueOnsetAt: sqlTime(at(19, 55)), trueWakeAt: storedRow().wake_at });
+    assert.ok(db.prepare('SELECT span_figures FROM sleep_reviews WHERE child_id = ? AND night_date = ?').get(CHILD, DATE).span_figures,
+      'precondition: a valid snapshot');
+    const kept = [sensor.wake_at_sensor, sensor.sensor_rejects];
+    assert.deepEqual(bothPages(sqlTime(at(6, 20, 1))), [kept, kept]);
+  });
+
+  test('#1381 with only the time asleep corrected, the detail page shows the saved sensor wake, not a later compute\'s', (t) => {
+    nightWith(t, { bed: [WAKE_23] });
+    computeAndStoreNight(CHILD, DATE);
+    db.prepare('UPDATE sleep_nights SET wake_at_sensor = ?, sensor_rejects = 2 WHERE child_id = ? AND night_date = ?')
+      .run(sqlTime(at(5, 58, 1)), CHILD, DATE);
+    saveNightReview(CHILD, DATE, { trueOnsetAt: sqlTime(at(19, 55)) });
+    const card = applyCorrection(CHILD, storedRow());
+    const detail = applyCorrection(CHILD, { ...computeNight(CHILD, DATE, { includeTimeline: true }),
+      wake_at: sqlTime(at(6, 20, 1)), wake_at_sensor: sqlTime(at(6, 5, 1)), sensor_rejects: 7 });
+    assert.deepEqual([card.wake_at_sensor, card.sensor_rejects], [sqlTime(at(5, 58, 1)), 2], 'precondition: the card has the saved ones');
+    assert.deepEqual([detail.wake_at, detail.wake_at_sensor, detail.sensor_rejects], [card.wake_at, card.wake_at_sensor, card.sensor_rejects]);
+  });
+
+  test('#1382 a correction on a night that is in progress again keeps the longest stretch within the sleep it is part of', (t) => {
+    // A window whose end was moved later after the correction reopens the night, so it has no saved measurement.
+    const night = nightWith(t, { bed: [WAKE_23] });
+    db.prepare('INSERT INTO sleep_reviews (child_id, night_date, true_onset_at) VALUES (?, ?, ?)')
+      .run(CHILD, DATE, sqlTime(at(4, 0, 1)));
+    assert.ok(night.longest_stretch_minutes > 120, 'precondition: longer than the corrected night');
+    const out = applyCorrection(CHILD, { ...night, in_progress: true });
+    assert.equal(out.asleep_minutes, 120 - night.awake_minutes);
+    assert.equal(out.longest_stretch_minutes, out.asleep_minutes);
   });
 
   test('a put-down the parent gave stays theirs beside a snapshot, on the card and the detail page', (t) => {

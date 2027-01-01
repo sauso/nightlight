@@ -516,17 +516,17 @@ the motion alert, which uses the same helper.
 - **A clump after a stall drains quickly only because the detector watchdog caps a stall at about 75 s** (60 s
   of silence plus a 15 s check, roughly 375 repeats; see "A detector was restarted" below, issue #369).
 - **Sound alerts are not covered.** The sound analyser already drops its window on a gap longer than its own
-  confirm window (4 s at the default), so a shorter hole can still be bridged. Unchanged.
+  confirm window (and never less than 4 s, the default), so a shorter hole can still be bridged. Unchanged.
 - **Returning to the Low stream (see "Motion detection reads the Low stream" below) can still lose a pending exit** on a main stream
   that keeps stalling: its quiet period assumes an exit confirms 6 s after it opens, which a restart now
   lengthens. Suspected, not measured; refusing the switch while a candidate is pending is a follow-up.
 - **The wake watcher (#448) had the same "active, outage, active" shape; it is fixed separately.** See "A wake
   recording does not bridge a long gap in the readings" below.
-- A backward clock step of S seconds still suppresses a bed exit or entry (their 2-minute pause) and an ONVIF
-  or MQTT motion alert for up to S plus the cooldown (pre-existing, filed separately, #582). The **frame-diff**
-  motion alert is different since #454: after a one-way backward step its cooldown is clamped to the new time,
-  so it is silent for at most one cooldown, not S plus the cooldown. It has its own limit ("What a restart
-  keeps", below).
+- A backward clock step of S seconds still suppresses an ONVIF or MQTT motion alert for up to S plus the cooldown
+  (pre-existing, filed separately, #582). Bed exits and entries and sound alerts no longer wait for it: their stored
+  times move back with the clock (#1369, #1370). The **frame-diff** motion alert is different since #454: after a
+  one-way backward step its cooldown is clamped to the new time, so it is silent for at most one cooldown, not S
+  plus the cooldown. It has its own limit ("What a restart keeps", below).
 
 **What to do:** nothing. To see how often it fires, count the `restarted` lines per night.
 
@@ -693,11 +693,25 @@ minute in which both the bed zone and the rest of the picture changed by 90% or 
 in 10 of 15 minutes), follows an hour in which the bed moved in 2 minutes or fewer, and starts no later than 2 hours
 after the window opens. A finished night that has no quiet stretch after such a put-down keeps the earlier answer. A short quiet put-down after a visit still leaves the visit's time as the start, and a very still
 sleeper resettled at length in the early evening is given the later time. The morning review corrects both. Measured on
-two cameras in one house.
+two cameras in one house. A night with such a put-down is never read as "no one was in the bed", with one exception
+(#1359): when it began before the window opened and no 150-minute stretch afterwards has 3 minutes of movement in the
+bed, it was an adult making the bed. A child lying almost motionless all night, put down before the window, can read as
+"no one was in the bed". A bed made after the window opened, with only faint movement, still reads as a
+night asleep.
+
+**A check on a sleeping child taken for the put-down (#1357).** If the real put-down was missed and someone checks on the
+child within 45 minutes of the room going quiet, that check can be logged as the put-down. The night then starts at the
+next quiet quarter of an hour, hours later if the child stays restless, with no in-bed time. This is kept: a child put
+down in a room that was already quiet, who then takes hours to settle, looks the same, and an earlier start would count
+an empty bed as sleep. The morning review corrects it.
+
+**The morning report around the half hour after the window closes (#1363).** A night saved by hand (Recompute) in that
+half hour still gets its report, but not if the server is also down until the half hour has passed. Switching a child's
+report on within that half hour can send the night that just ended.
 
 **A late visit taken for the morning exit (#670).** Moved back only when all hold: the logged exit is after the window
 end, a light came on with it, the bed's last burst of movement was 60 minutes or more before it and within 2 hours of
-the window end, and the bed was quiet between with no cry detected. A late wake inside the window is not covered. A still child lifted after
+the window end, and the bed was quiet between (at most 3 moving minutes, #1358) with no cry detected. A late wake inside the window is not covered. A still child lifted after
 the window with a light switched on is given the earlier time. Measured on two cameras in one house.
 
 **Nights already stored** change only when recomputed (the nightly job's own passes in the ~3 hours after
@@ -808,8 +822,10 @@ The quiet fallback remains useful when the live onset is absent or its compute f
 stays armed for the rest of the window even if an onset is withdrawn. With **Hold alerts until asleep**
 on, that leaves the hold released, allowing alerts through. A wrong live onset can arm early: the
 live calculation's occupancy check (`bedOccupiedAfter`, #669) fails open while its 150-minute
-horizon runs past now. Its microphone discount (#904) does not apply until 480 timeline minutes
-have accumulated. A child with more than one camera was not measured.
+horizon runs past now. Since #1393 a camera with a bed zone waits for a put-down first; a false put-down,
+or a camera with no usable bed zone, still lets a quiet empty room arm it. Its microphone discount (#904) does not apply until 480 timeline minutes
+have accumulated. Only the sleep camera's result releases
+the hold; a child with more than one camera was not measured.
 
 Replaying the real watcher code over stored minute rows from 60 staging and 62 production
 child-nights, the sleep camera armed on all 60 and all 62 (previously 51 and 53). The arm was
@@ -953,7 +969,7 @@ moment of perfect quiet. No setting or threshold was added or changed.
 | Per-minute history | Sound 0, every window counted; a row is written even with no movement | A small excursion around 0, every window counted | Nothing from sound (no row unless there was movement) |
 | Alerts | Never on its own (it counts as quiet in the alert's average over the **Sound confirm** time: 4 s by default, 0–30 s) | When a noise rises past the margin | Never |
 | Changes the room's ambient level | **No**: silence never lowers it and never teaches it a level (one bounded exception: a long loud sound that ends just before the 45-second rule can still be absorbed a moment into the silence, below) | Yes, continuously | No |
-| A quick reconnect ("does this camera have a microphone?") | Not counted | Not counted | Counted; three in a row stop sound detection |
+| A quick reconnect ("does this camera have a microphone?") | Not counted | Not counted | Counted when the camera's stream was up; three in a row stop sound detection. A camera that is away is waited for instead |
 | Sleep numbers | Quiet, like a quiet room | Quiet unless a noise passes 6 dB over ambient | Decided by the video alone |
 
 In every column a minute with no video is unknown in the sleep numbers, whatever its sound (previous
@@ -965,7 +981,7 @@ section).
   ever heard silence has nothing to measure against, so its first 25 real windows become the ambient level:
   if that first sound is a sustained cry (a microphone un-muted into a crying room), the cry *is* the
   ambient and that first cry is not alerted. And while no level has been learned, a silence longer than the
-  **Sound confirm** time (4 s by default; 0.6 s at the shortest setting) is treated like a break in the
+  **Sound confirm** time (4 s by default; never less than 4 s, whatever the setting) is treated like a break in the
   stream and starts the learning over, so real sound that only ever comes in bursts shorter than ~5 seconds,
   with longer silences between, may never teach it a level at all: measured in a replay, a cold start
   followed by 9 minutes of 4-second bursts at -30 dBFS with 5 seconds of silence between learned nothing and
@@ -1008,6 +1024,9 @@ section).
   and `sound_sd`. Nights already stored are not changed. Anything that compares those columns across time
   (the planned sound-statistics work, ROADMAP §1.4 Phase 2) must not mix rows from before and after that
   release for a camera that delivers silence.
+- **The new slow room level (#1394) leaves silence out.** It is recorded for later use and nothing reads it yet. A
+  silent window is counted in `sound_silent_windows` instead, so an hour of a muted microphone has no slow level
+  (NULL) rather than a wrong one.
 - **How often it happens depends on the camera.** On the install it was developed on, G711 A-law audio was
   never digitally silent in about 1.5 million windows (A-law cannot decode to exact zero), so there it
   changes nothing. Muted or gated microphones, and codecs that encode silence as zeros, can. The `[obs]` line's
@@ -1217,11 +1236,11 @@ alert cannot fire sooner than **Motion cooldown** after it, whatever happened to
   longer re-arms an alert (it did, before).
 - **An alert that was silenced** (outside the alert schedule, or by snoozing the camera) does not start a
   cooldown, so one can fire as soon as the schedule opens or the snooze ends (unchanged).
-- **Hold alerts until asleep (#919, #1037, #922):** held live motion and sound alerts are dropped, not queued, and the hold does not stamp their cooldown. Outside the sleep window the watcher cannot detect sleep, so the hold has no time limit: an evening crying spell or daytime nap can be silent. After sleep is detected, a restart in the same window resumes the saved asleep result; before detection, a restart resets the quiet count and inside-window 45-minute clock, allowing up to another 45 minutes of holding. A saved result for a camera reassigned to another child is discarded at restart. Each night starts unarmed even when the window remains open between nights. Changing the window's start time or the timezone also resets the watcher at once, so held alerts are dropped until it re-arms or the cap expires; changing only its end does not (the key is the start time). `alerting_now` still reports true during a hold because it only reads snooze and the Alert schedule. The 45-minute cap is a design choice, not measured; inside the window, a child who cries without settling can be alerted only after it. This is not a safety device. Demo sample events bypass the live alert path.
+- **Hold alerts until asleep (#919, #1037, #922):** held live motion and sound alerts are dropped, not queued, and the hold does not stamp their cooldown. Outside the sleep window the watcher cannot detect sleep, so the hold has no time limit: an evening crying spell or daytime nap can be silent. After sleep is detected, a restart in the same window resumes the saved asleep result; before detection, a restart resets the quiet count; the 45-minute countdown is worked out from the recorded put-down, so it does not restart. A saved result for a camera reassigned to another child is discarded at restart. Each night starts unarmed even when the window remains open between nights. Changing the window's start time or the timezone also resets the watcher at once, so held alerts are dropped until it re-arms or the countdown runs out; changing only its end does not (the key is the start time). `alerting_now` still reports true during a hold because it only reads snooze and the Alert schedule. The 45-minute countdown from the put-down, and the range a put-down is looked for in (60 minutes before the window start to 90 after, or the first one up to 3 hours after when none came earlier), are design choices made on one household, not measured. A missed put-down holds alerts until 2 hours 15 minutes after the window starts; a second bedtime attempt more than 90 minutes after the start is not held again; a restart during the put-down can miss it; moving the window start during the evening can leave the put-down outside the range and hold longer; a false put-down inside the range moves the countdown, so an early false one can run out before the child is really put to bed, and that put-down can then alert. With no usable bed zone on the sleep camera a quiet empty room can count as asleep. Put-downs are recorded per camera, so a camera moved from one child to another in the evening carries an earlier put-down with it. Inside the window, a child who cries without settling can be alerted only after it. This is not a safety device. Demo sample events bypass the live alert path.
 - **A backward step of the server's clock** (a time-sync correction) silences the frame-diff alert for at most
   one cooldown, counted from the first video frame analysed after the step (at 5 frames a second that is
   immediate; if frames stop for ten minutes after the step it starts at the next frame). The ONVIF and MQTT
-  motion alerts and the bed-exit rules still wait the step plus a cooldown (see the gap section above, #582).
+  motion alerts still wait the step plus a cooldown (see the gap section above, #582).
   **Known limit:** this is only for a ONE-WAY step. If the clock steps back and is later corrected *forward*,
   the stored time stays at the stepped-back value and the first motion after the correction can alert once
   inside the cooldown; a clock that jumps by hours between consecutive frames can alert repeatedly. Real
@@ -2035,6 +2054,20 @@ change that fails with an error is logged as a separate warning.
 **What to do:** Nothing in Nightlight can change this. On such a filesystem the protection is its own access
 control (the Windows folder's permissions, the share's mount options), so set that up instead. See
 [Who can read the data directory](docs/operations.md#who-can-read-the-data-directory).
+
+## An early sleep score gives full marks for duration on a broken night
+
+**What you see:** In a child's first week, a night with hours awake, or hours the camera did not see, can show a full
+duration score. The part's figure is the whole time from falling asleep to waking, not the time asleep.
+
+**Why:** Until there are 7 nights to go on, duration is compared with a published figure for the child's age, and that
+figure is time in **bed**, as parents reported it. Comparing it with minutes asleep scored ordinary nights close to zero,
+so the whole span is used on purpose. Minutes awake still pull the score down through the continuity part, which caps the
+total, and a night with missed minutes is marked low confidence. The score is also labelled an early estimate and gets no word.
+
+**What to do:** Nothing. Once there are 7 usable nights to compare with, duration is minutes asleep against your child's own
+usual. See
+[The early estimate](docs/sleep-tracking.md#the-early-estimate).
 
 ## Confirmed bugs (fix pending)
 

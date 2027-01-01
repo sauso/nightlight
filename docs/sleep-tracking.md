@@ -19,7 +19,7 @@ A child can have more than one camera; the night is measured from one of them (s
 
 Under **Track sleep** there is also **Show sleep score** (on by default, admin only): off hides that child's [sleep score](#turning-the-score-off) and changes nothing else.
 
-An admin can also switch on [Hold alerts until asleep](notifications.md#hold-alerts-until-asleep) under **Track sleep**. It is off by default. Motion and sound alerts are dropped until the watcher detects sleep. Outside the sleep window there is no sleep signal, so the hold has no time limit: an evening crying spell or daytime nap may be silent. Inside the window, alerts can resume 45 minutes after the first held alert even if sleep is not detected. The 45 minutes is a design choice, not a measured safety limit. A restart in the same window remembers detected sleep; a restart before detection starts the quiet count and 45-minute cap again. Held alerts are not sent later. Camera-offline alerts continue normally. This is not a safety device.
+An admin can also switch on [Hold alerts until asleep](notifications.md#hold-alerts-until-asleep) under **Track sleep**. It is off by default. Motion and sound alerts are dropped until the watcher detects sleep. Outside the sleep window there is no sleep signal, so the hold has no time limit: an evening crying spell or daytime nap may be silent. Inside the window, alerts can resume 45 minutes after the child is put to bed even if sleep is not detected, and by 2 hours 15 minutes after the window starts when no put-down is seen ([the full rules](notifications.md#hold-alerts-until-asleep)). These are design choices, not measured safety limits. A restart in the same window remembers detected sleep; a restart before detection starts the quiet count again, but not the 45 minutes. Held alerts are not sent later. Camera-offline alerts continue normally. This is not a safety device.
 
 ## What you see
 
@@ -60,9 +60,13 @@ earlier time can show until about 10 minutes into the put-down. Known limits: a 
 hour and is then resettled at length is given the later time, and a short, quiet put-down does not count. The numbers
 come from one house; correct a wrong night in the morning review.
 
+A bed made before the sleep window opens can look the same. If nothing moves in the bed afterwards, the finished night
+reads **No one in the bed**. A bed made *after* the window opens can still read as a night asleep on a camera that
+barely registers movement in the bed.
+
 **A late visit does not set the wake time.** If someone comes in after the sleep window has closed, switches a light
 on and is recorded as "got out of bed", but the bed had last moved in a burst an hour or more earlier (no more than two
-hours before the window closed) and lay quiet since with no crying detected, the wake is where that movement ended. Inside the window a long
+hours before the window closed) and lay quiet since (moving in no more than 3 separate minutes) with no crying detected, the wake is where that movement ended. Inside the window a long
 quiet bed is read as a child sleeping still, and nothing changes. Known limits: with no light (broad daylight) the late
 time stands, and a child who sleeps completely still past the window and is lifted then is given the earlier time. The
 numbers come from one house; correct a wrong night in the morning review.
@@ -129,7 +133,7 @@ The **Wake-ups** count is the same number as the **Wake-ups** figure in the nigh
 the morning wake is listed at the end as **Up for the day** with the time the child got up, and is not counted.
 The **Coverage** figure appears only when part of the night was not watched, even by a single minute, and a partial night
 is never shown as 100%: the figure is the covered share of the window rounded to the nearest whole percent, then held at
-99% (719 of 720 minutes reads 99%, not 100%). The line is hidden for a fully covered night, so "no Coverage line" means
+99% (719 of 720 minutes reads 99%, not 100%), here and under **Why this score**. The line is hidden for a fully covered night, so "no Coverage line" means
 every minute was watched.
 **Up for the day** shows the wake the app kept, and also a wake you gave in the review. It is left off only when the app
 set an earlier exit aside as unusually early for this child and no one has confirmed the time (the sleep score calls such a
@@ -190,6 +194,9 @@ page to today's, and the same menu item switches back. The choice is for that ni
 back to the saved settings. Before, the page always used today's settings, so after such a change a finished night
 could show different numbers from its card, or "no data". The morning review uses the same settings as this page
 (see [A night whose settings have changed](#a-night-whose-settings-have-changed)).
+On a night you corrected, **Show with today's settings** keeps your times and measures the night between them again from
+today's camera and window, so the figures, the timeline and the score all describe the same camera. Nothing is saved: the
+child's card, and this page once you switch back, keep the figures measured when you corrected it.
 If switching views fails, the page keeps showing the previous night and shows an error. Choose the same item in the
 **⋯** menu again to retry.
 
@@ -219,7 +226,8 @@ Known limits. For the first three, use **Show with today's settings**, or have a
 - A night saved while **no camera was on** stays "no data" after a camera is assigned, even if today's settings
   could work it out.
 - A night whose minute-by-minute data has **aged out** (kept 30 days) shows "no data" with either settings, while
-  the card keeps its numbers. Nothing brings that data back.
+  the card keeps its numbers. Nothing brings that data back. A night you corrected before then still shows its times and
+  totals, with a line saying there is no timeline or wake-up list for it.
 - "Finished" means both the saved night's own window and today's window have ended: last night uses its saved
   settings from then on, including the ~3 hours the nightly update may still re-save it. When that update re-saves
   it with today's settings, the page follows.
@@ -754,7 +762,8 @@ What to know:
   data has gone. The fields are empty for those nights, which means "not known", not "no stirring".
 - **A camera with no bed zone drawn treats its whole picture as the bed.** All the movement it sees then
   counts as stirring, including someone walking through the room. Draw the zone over the bed to avoid this.
-  Nothing checks that a zone you drew actually sits on the bed.
+  Nothing checks that a zone you drew actually sits on the bed. A zone that covers almost everything (less than one
+  square of the Bed area grid left outside it) is treated the same way, because so little is left to compare with.
 - The figures are comparable from night to night for one camera, not between rooms: how much movement counts
   was measured on two cameras in one house.
 - A wake-up that runs past the end of the sleep window is only checked for room movement up to the end of
@@ -959,6 +968,9 @@ not judged on settling.
 - Every weight and curve is a starting value, tuned on two cameras in one house. Expect them to change;
   when they do, past nights are rescored too, because the score is worked out when it is read and not
   saved.
+- An early estimate judges duration on the whole time from falling asleep to waking, including minutes awake and
+  minutes the camera missed. A broken or half-watched night can therefore get full marks for duration in the first week
+  ([why](../KNOWN-ISSUES.md#an-early-sleep-score-gives-full-marks-for-duration-on-a-broken-night)).
 - If the minute-by-minute data for a night has gone (it is kept 30 days), the detail view can no longer
   draw the night, and the score comes from the saved summary instead.
 
@@ -1365,8 +1377,8 @@ score** and no judgement of the night: half a night says nothing about how it co
 
 A wake-up counts only once it has lasted at least 5 active minutes, and the detector joins short quiet
 gaps (up to 3 minutes) into one wake-up. So the state does not flip back to asleep the moment movement
-stops: **a child stays "awake" until 4 minutes after the last wake-up ended**, then reads asleep since the
-end of it. That also covers the few seconds after each minute while the camera's reading for it is still
+stops: **a child stays "awake" until 4 minutes and 10 seconds after the last wake-up ended**, then reads asleep since the
+end of it. The 10 seconds cover the short time after each minute while the camera's reading for it is still
 being saved. The times are the detector's, not a clock on the child: "asleep since 8:05 PM" is when the
 detector decided, as it does for the night's other times.
 
@@ -1385,7 +1397,7 @@ Known limits:
 - **The state can be a few minutes behind.** The child's card re-reads about every 3 minutes, and a
   minute's reading is saved a few seconds after the minute ends.
 - "No wake-ups so far" means none have been counted yet. The wake-up in progress is counted once it ends.
-- The 4-minute and 6-minute figures are starting values, set from how the detector joins wake-ups and how
+- The 4-minute-10-second and 6-minute figures are starting values, set from how the detector joins wake-ups and how
   often the page asks; nothing measured them across other homes.
 - **What the app shows today.** The facts so far appear in the blurb of the night card on tonight's sleep page,
   with "Score and night summary after <time>" in place of the "No score yet" line. The child's card shows that same line instead of a headline. The where-the-child-is
@@ -1610,7 +1622,8 @@ times, and the longest stretch is never longer than the asleep total. The child'
 for a night you have not corrected, so the two can differ a little.
 
 The wake-up list and sleep bar use your times when that measurement is available. Wake-coloured segments
-outside your corrected span are by design: the detector paints its morning run as a wake. Room visits, alerts, bed
+outside your corrected span are by design: the detector paints its morning run as a wake. On a night you have not
+corrected, activity that starts after your child is up is drawn as awake. Room visits, alerts, bed
 transitions and restlessness still describe what the detector saw. Alerts and automatic wake clips are fetched
 only up to the detector's morning end, so a later time you enter may have none beside it.
 
@@ -1995,6 +2008,9 @@ corrected or reviewed nights alone, including nights with only an answered or di
 the nightly job's current night, nights without saved settings, nights with sleep tracking off, and nights
 without all the minute or unprotected alert data needed for a faithful replay. Protected clips can outlive
 ordinary alert history and do not satisfy that requirement. Minute data is normally kept 30 days.
+Alert history is judged across all cameras: one ordinary alert from before the night, on any camera, shows that
+nothing since has been removed, so a camera that never alerts is not skipped for it. After **Clear history**, earlier
+nights stay skipped, because the alerts that could change them are gone.
 The existing guards also leave a night alone if its saved camera is missing, the replay would lose its score
 or a notified wake time, or a scored night would become empty. Room climate (including the stored climate
 summary) and sensor evidence are kept from the original row; this action re-scores sleep, not the room's measurements.

@@ -122,9 +122,12 @@ test('overlapping rectangles count each pixel once', () => {
 });
 
 test('rectangles are clamped to the frame rather than overflowing it', () => {
-  const { mask, zonePixels } = md.buildZoneMask(zone({ x: -0.5, y: -0.5, w: 5, h: 5 }));
-  assert.equal(zonePixels, FULL_FRAME, 'a zone larger than the frame is the whole frame');
+  const { mask, zonePixels } = md.buildZoneMask(zone({ x: 0.5, y: -0.5, w: 5, h: 5 }));
+  assert.equal(zonePixels, FULL_FRAME / 2, 'a zone hanging over three edges is the half of the frame it covers');
   assert.equal(mask[FULL_FRAME - 1], 1, 'and the very last pixel really is set');
+  // Larger than the frame in every direction: nothing is outside it, so it is the whole frame (#1374: no mask kept).
+  const all = md.buildZoneMask(zone({ x: -0.5, y: -0.5, w: 5, h: 5 }));
+  assert.ok(all.mask === null && all.zonePixels === FULL_FRAME);
 });
 
 test('a legacy single-object zone is still honoured', () => {

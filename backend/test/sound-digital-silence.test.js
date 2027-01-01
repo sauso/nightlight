@@ -52,6 +52,7 @@ const { default: db } = await import('../src/db.js');
 const { logger } = await import('../src/lib/logger.js');
 const { childWindowKeyNow } = await import('../src/lib/sleepAnalysis.js');
 const { flushActivity, onMinuteFlushed, _resetActivityTrackerForTests } = await import('../src/lib/activityTracker.js');
+const { encodeLevels } = await import('../src/lib/sleepSoundLevel.js');
 const { startSoundDetector, stopSoundDetector } = await import('../src/lib/soundDetector.js');
 const { _setObservationClockFactoryForTests } = await import('../src/lib/observationClock.js');
 const { handleMinute, _state } = await import('../src/lib/wakeWatcher.js');
@@ -161,6 +162,8 @@ function rowsFor(table, cameraId) {
   return db.prepare(`SELECT ${cols.join(', ')} FROM ${table} WHERE camera_id = ? ORDER BY id`).all(cameraId);
 }
 // What an activity row with no video looks like: every motion column empty.
+// #1394: the slow room level of a minute with too little sound for it: no floor, no evidence.
+const NO_LEVEL = { sound_db_floor: null, sound_db_p10: null };
 const NO_VIDEO = { motion_level: null, motion_peak: null, motion_frames: 0, motion_out_level: null, motion_out_peak: null };
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -175,11 +178,24 @@ test('#919 held sound does not consume analyser cooldown and alerts after asleep
   deliver(t, proc, [...rep(30, AMBIENT), ...rep(30, LOUD)], T0);
   await settle();
   assert.deepEqual(rowsFor('detection_events', cam.id), [], 'held sound wrote an alert');
-  _state().set(cam.id, { asleep: true, window: childWindowKeyNow('sound-hold-child') }); // #922: a pre-armed slot carries its window key
+  _state().set(cam.id, { asleep: true, window: childWindowKeyNow('sound-hold-child'), childId: 'sound-hold-child' }); // #922: a pre-armed slot carries its window key
   deliver(t, proc, rep(10, LOUD), T0 + 60 * STEP_MS);
   await settle();
   assert.equal(rowsFor('detection_events', cam.id).length, 1, 'released sound remained in cooldown');
   _state().delete(cam.id);
+});
+
+test('#1370 a minute without audio that a clock step hides does not let old loud audio alert', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: T0 });
+  const cam = soundCam('hidden-hole');
+  const proc = await start(cam);
+  t.after(() => stopSoundDetector(cam.id));
+  deliver(t, proc, [...rep(30, AMBIENT), ...rep(10, tone(32_000))], T0); // half a confirm window of loud audio: no alert yet
+  const real = performance.now.bind(performance);
+  t.mock.method(performance, 'now', () => real() + 60_000); // a minute passes, but the wall clock shows 200 ms
+  deliver(t, proc, rep(11, AMBIENT), T0 + 40 * STEP_MS);
+  await settle();
+  assert.deepEqual(rowsFor('detection_events', cam.id), []);
 });
 
 test('#919 snoozed sound does not start the hold clock', async (t) => {
@@ -202,7 +218,7 @@ test('#919 snoozed sound does not start the hold clock', async (t) => {
   deliver(t, proc, rep(20, LOUD), reopenedAt); // the stream gap clears the 20-window confirm history
   await settle();
   assert.deepEqual(rowsFor('detection_events', cam.id), [], 'first eligible sound was not held');
-  assert.equal(holdState().get(childId)?.firstAt, reopenedAt + 19 * STEP_MS, 'the hold clock did not start at the first eligible sound');
+  assert.equal(holdState().has(childId), true, 'the first eligible sound did not reach the hold');
 });
 
 test('#453 C2: a stream of nothing but digital silence is a quiet room from its first window: stored, logged, never alerted', async (t) => {
@@ -217,10 +233,10 @@ test('#453 C2: a stream of nothing but digital silence is a quiet room from its 
 
   // No ambient is ever learned (silence is not evidence of one), and still every window is a quiet
   // observation: "heard, nothing above ambient", stored as 0 with its windows counted. Before #453: no row.
-  const quiet = { ...NO_VIDEO, sound_level: 0, sound_peak: 0, sound_p75: 0, sound_p90: 0, sound_sd: 0 };
+  const quiet = { ...NO_VIDEO, sound_level: 0, sound_peak: 0, sound_p75: 0, sound_p90: 0, sound_sd: 0, ...NO_LEVEL, sound_db_hist: null };
   assert.deepEqual(rowsFor('activity_samples', cam.id), [
-    { camera_id: cam.id, bucket_start: '2026-09-25 12:00:00', ...quiet, sound_windows: 300 },
-    { camera_id: cam.id, bucket_start: '2026-09-25 12:01:00', ...quiet, sound_windows: 50 },
+    { camera_id: cam.id, bucket_start: '2026-09-25 12:00:00', ...quiet, sound_windows: 300, sound_silent_windows: 300 },
+    { camera_id: cam.id, bucket_start: '2026-09-25 12:01:00', ...quiet, sound_windows: 50, sound_silent_windows: 50 },
   ]);
   assert.deepEqual(rowsFor('detection_events', cam.id), [], 'silence never alerts');
   // A muted microphone still prints its 15-second level line (at 15, 30, 45 and 60 s): nothing learned yet
@@ -302,11 +318,13 @@ test('#453 C2: silent windows count in the minute (before the ambient is learned
   assert.deepEqual(rows[0], {
     camera_id: cam.id, bucket_start: '2026-09-25 12:00:00', ...NO_VIDEO,
     sound_level: 0, sound_peak: 0, sound_windows: 15, sound_p75: 0, sound_p90: 0, sound_sd: 0,
+    ...NO_LEVEL, sound_db_hist: encodeLevels(rep(5, levelOf(AMBIENT))), sound_silent_windows: 10,
   });
   const { sound_level: level, sound_sd: sd, ...rest } = rows[1];
   assert.deepEqual(rest, {
     camera_id: cam.id, bucket_start: '2026-09-25 12:01:00', ...NO_VIDEO,
     sound_peak: peak, sound_windows: 15, sound_p75: 0, sound_p90: 0,
+    ...NO_LEVEL, sound_db_hist: encodeLevels([levelOf(LOUD)]), sound_silent_windows: 14,
   });
   // The mean and the population sd of one `peak` and fourteen zeros: the silent windows really are in the mean.
   assert.ok(Math.abs(level - peak / 15) < 1e-12, `sound_level ${level}, want ${peak / 15}`);

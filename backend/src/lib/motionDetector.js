@@ -5,6 +5,9 @@ import { forwardProcessLines } from './processOutput.js';
 import { subPathName, getPathStatus, mediamtxRtspUrl } from './mediamtx.js';
 import { inActiveWindow } from './detectSchedule.js';
 import { shouldHold } from './alertHold.js';
+import { FW, FH, buildZoneMask } from './zoneMask.js';
+
+export { buildZoneMask }; // tests reach it here
 import { fireDetectionAlert } from './detectionAlert.js';
 import { ALERT } from './detectionEvents.js';
 import { recordMotion, recordMotionOut, excludeClone } from './activityTracker.js';
@@ -20,6 +23,7 @@ import {
 } from './processGuards.js';
 import { buildMotionTaps, createStderrRouter, SIDE_CHANNEL_LOG_ARGS } from './ffmpegSideChannel.js';
 import { openObservation } from './observationClock.js';
+import { createStepMeter } from './clockStep.js';
 
 // Server-side motion detection. Per camera with detection enabled, a cheap FFmpeg leg reads
 // the already-published MediaMTX stream (the sub-stream when there is one — far cheaper to
@@ -137,14 +141,23 @@ export function _resetMotionAlertsForTests() {
   motionAlertStamps.clear();
 }
 
+// #1365: cameras whose start is waiting for the previous process to exit (camera id -> that start's token). In that
+// wait the camera is in neither map above, so a second start (two quick saves) found nothing to stop, launched, and
+// was then overwritten by the first one: its ffmpeg ran on with nobody able to stop it, and every alert and bed
+// transition came twice. The latest call owns the slot; an earlier start that finds its token gone gives up. stop()
+// takes the token too, so a camera deleted or switched off during the wait stays off.
+const starting = new Map();
+
+// Cameras whose killed process has not exited yet (camera id -> a promise for its exit). It has already left
+// `detectors`, so without this a third quick save found nothing to wait for and launched next to it.
+const stopping = new Map();
+
 const RESTART_DELAY_MS = 5000;
 const FORCE_KILL_TIMEOUT_MS = 3000;
 
 // Analysis frame geometry: tiny + grayscale. Aspect is deliberately squashed to a fixed size
 // (irrelevant for frame-diff, and fixed dimensions let us slice exact frame-sized chunks off
 // ffmpeg's stdout). 320x180 gray8 @ 5fps is a trivial amount of data to diff in JS.
-const FW = 320;
-const FH = 180;
 const FPS = 5;
 const FRAME_BYTES = FW * FH; // gray8: 1 byte/pixel
 
@@ -313,48 +326,6 @@ export function activeFractionThreshold(sensitivity) {
   return 0.002 + (0.1 - 0.002) * ((100 - s) / 99);
 }
 
-// detect_zone JSON -> a per-pixel mask over the analysis frame. The zone is a LIST of rectangles
-// ({x,y,w,h} in 0..1 frame fractions); a pixel counts if it falls in ANY of them (so overlapping or
-// diagonal boxes are handled correctly, each pixel counted once). Returns { mask, zonePixels }: mask
-// is a Uint8Array(FW*FH) of 0/1, or null when the whole frame is used (no/degenerate zone), in which
-// case zonePixels is the full frame. A legacy single-object zone still works (treated as one rect).
-export function buildZoneMask(camera) {
-  let rects = null;
-  if (camera.detect_zone) {
-    try {
-      const z = JSON.parse(camera.detect_zone);
-      rects = Array.isArray(z) ? z : [z];
-    } catch {
-      rects = null;
-    }
-  }
-  rects = (rects || []).filter((r) => r && [r.x, r.y, r.w, r.h].every((v) => typeof v === 'number'));
-  if (rects.length === 0) return { mask: null, zonePixels: FW * FH };
-
-  const clamp = (v) => Math.min(1, Math.max(0, v));
-  const mask = new Uint8Array(FW * FH);
-  let count = 0;
-  for (const z of rects) {
-    // Round to the NEAREST pixel edge, not outward (floor/ceil). The zone picker paints on a 32x18
-    // grid whose cells are exactly 10x10 pixels here, but its fractions are stored rounded, so an
-    // edge arrives as 10.0008 rather than 10 — rounding outward turned that into a whole extra row
-    // of pixels per rect. Nearest-edge absorbs the rounding and makes a painted zone pixel-exact.
-    // For an older hand-drawn box this shifts an edge by at most half a pixel.
-    const x0 = Math.round(clamp(z.x) * FW);
-    const y0 = Math.round(clamp(z.y) * FH);
-    const x1 = Math.min(FW, Math.round(clamp(z.x + z.w) * FW));
-    const y1 = Math.min(FH, Math.round(clamp(z.y + z.h) * FH));
-    for (let y = y0; y < y1; y++) {
-      let idx = y * FW + x0;
-      for (let x = x0; x < x1; x++, idx++) {
-        if (!mask[idx]) { mask[idx] = 1; count++; }
-      }
-    }
-  }
-  if (count < 4) return { mask: null, zonePixels: FW * FH };
-  return { mask, zonePixels: count };
-}
-
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Resolve to the path to analyse once one is actually publishing, preferring the sub-stream
@@ -384,8 +355,9 @@ async function pickReadyPath(camera, entry) {
   }
 }
 
+// True while a start is pending too (#1365): the reconcile pass must not start a second one from an older row.
 export function isDetecting(cameraId) {
-  return detectors.has(cameraId);
+  return detectors.has(cameraId) || starting.has(cameraId);
 }
 
 // #369: this leg's freshness for the detector watchdog, as AGES (see detectorHealthOf in processGuards.js for
@@ -449,7 +421,12 @@ export async function reconcileMotionLeg(cam) {
 }
 
 export async function startMotionDetector(camera) {
-  await stopMotionDetector(camera.id);
+  const stopped = stopMotionDetector(camera.id);
+  const token = {};
+  starting.set(camera.id, token); // after the stop above, which takes away any earlier start's token
+  await stopped;
+  if (starting.get(camera.id) !== token) return; // a later start or a stop took over while we waited (#1365)
+  starting.delete(camera.id);
   if (!motionLegWanted(camera)) return;
   // Activity-only when we want the leg but it isn't the alerting one (MQTT-source or motion-off, but
   // child-assigned). In that mode we record the movement signal and skip all alert bookkeeping.
@@ -635,6 +612,7 @@ export async function startMotionDetector(camera) {
     // both read the same stream, so they agree). One per launch, like the tracker: a relaunch starts with no
     // history and its first frame is never a gap.
     const frameGap = createFrameGapDetector({ floorMs: FRAME_GAP_MS });
+    const sinceLastFrame = createStepMeter(); // the gap is judged in real time, so a clock step cannot hide one
 
     const outPixels = mask ? FRAME_BYTES - zonePixels : 0; // area outside the bed zone (0 = whole frame)
 
@@ -664,7 +642,8 @@ export async function startMotionDetector(camera) {
         // #452: did this frame arrive after a gap? Once per analysed frame, ahead of both the bed-transition
         // block and the alert block (and outside the `!activityOnly` branch, so the detector's picture of the
         // stream's spacing has no holes on any leg).
-        const gap = frameGap.observe(now);
+        const mono = performance.now();
+        const gap = frameGap.observe(now, sinceLastFrame(now, mono).elapsed);
         // #500: when the room last moved, in EITHER channel, for the return-to-sub quiet gate. Set here, ahead of
         // the `!activityOnly` branch below: a sleep-tracking-only leg is exactly the one whose bed transitions
         // a relaunch could lose. Monotonic, like the other #369 stamps on the entry.
@@ -705,7 +684,8 @@ export async function startMotionDetector(camera) {
           const { events, believedOccupied: nextBelievedOccupied } = bedTransitionTracker.pushFrame(
             { cribActive, outActive, fraction, outFraction },
             now,
-            believedOccupied
+            believedOccupied,
+            mono
           );
           believedOccupied = nextBelievedOccupied;
           for (const ev of events) {
@@ -1000,16 +980,18 @@ export function stopMotionDetector(cameraId) {
   // FIRST, before the early return: a camera in the 5s restart gap has no entry but does have a
   // relaunch armed, and stop() used to return without cancelling it (#253).
   cancelPendingRestart(cameraId);
+  starting.delete(cameraId); // and a start still waiting for the old process gives up (#1365)
 
+  // With nothing of our own to stop, an earlier stop may still be waiting for its process to exit: wait for it too.
   const entry = detectors.get(cameraId);
-  if (!entry) return Promise.resolve();
+  if (!entry) return stopping.get(cameraId) ?? Promise.resolve();
   entry.stopped = true;
   detectors.delete(cameraId);
   disarmReturnCheck(entry); // #500: synchronously, before the kill, so no tick can race the stop
   // Caught during launch()'s async path-selection gap (no process spawned yet) — the launch
   // will see `stopped` and abort itself, so there's nothing to kill.
-  if (!entry.proc) return Promise.resolve();
-  return new Promise((resolve) => {
+  if (!entry.proc) return stopping.get(cameraId) ?? Promise.resolve();
+  const gone = new Promise((resolve) => {
     let resolved = false;
     const done = () => {
       if (!resolved) {
@@ -1031,12 +1013,15 @@ export function stopMotionDetector(cameraId) {
         done();
       }
     }, FORCE_KILL_TIMEOUT_MS);
-  });
+  }).then(() => { stopping.delete(cameraId); });
+  stopping.set(cameraId, gone);
+  return gone;
 }
 
 export async function stopAllMotionDetectors() {
-  // Union of both maps: a camera in its restart gap is in pendingRestarts only, and iterating
-  // detectors alone would leave its relaunch armed through shutdown.
-  const ids = new Set([...detectors.keys(), ...pendingRestarts.keys()]);
+  // Union of the four maps: a camera in its restart gap is in pendingRestarts only, and one waiting to start is
+  // in `starting` only, so iterating detectors alone would let either launch during shutdown. One in `stopping`
+  // only still has a process that has not exited.
+  const ids = new Set([...detectors.keys(), ...pendingRestarts.keys(), ...starting.keys(), ...stopping.keys()]);
   await Promise.all([...ids].map(stopMotionDetector));
 }

@@ -3398,8 +3398,8 @@
   {
     "label": "#451 M5: a refused or failed status call is also marked unknown",
     "file": "backend/src/lib/mediamtx.js",
-    "find": "? { ready: false, tracks: [], unknown: true } : { ready: false, tracks: [] }",
-    "replace": "? { ready: false, tracks: [], unknown: true } : { ready: false, tracks: [], unknown: true }",
+    "find": "unknown: true } : { ready: false, tracks: [], failed: true }",
+    "replace": "unknown: true } : { ready: false, tracks: [], unknown: true }",
     "expect": "killed",
     "tests": ["mediamtx-api-deadline.test.js"],
     "namePattern": "^T9:"
@@ -3550,7 +3550,7 @@
   },
   {
     "label": "#451 M20c: reconcileCameraPaths writes a path on an unknown config read",
-    "file": "backend/src/index.js",
+    "file": "backend/src/lib/cameraReconcile.js",
     "find": "if ((await isPathConfiguredCorrectly(cam.mediamtx_path)) === false) {",
     "replace": "if (!(await isPathConfiguredCorrectly(cam.mediamtx_path))) {",
     "expect": "killed",
@@ -7731,8 +7731,8 @@
   {
     "label": "#447 A34: recordSound is not given the receipt time",
     "file": "backend/src/lib/soundDetector.js",
-    "find": "      if (r.recordDb !== null) recordSound(camera.id, r.recordDb, atMs);",
-    "replace": "      if (r.recordDb !== null) recordSound(camera.id, r.recordDb);",
+    "find": "      if (r.recordDb !== null) recordSound(camera.id, r.recordDb, atMs, rms);",
+    "replace": "      if (r.recordDb !== null) recordSound(camera.id, r.recordDb, undefined, rms);",
     "expect": "killed",
     "tests": ["detector-observation-wiring.test.js"],
     "namePattern": "receipt minute"
@@ -9427,8 +9427,8 @@
   {
     "label": "#453 M10: the detector records a silent window only once the ambient is learned",
     "file": "backend/src/lib/soundDetector.js",
-    "find": "      if (r.recordDb !== null) recordSound(camera.id, r.recordDb, atMs);",
-    "replace": "      if (r.recordDb !== null && r.baseline !== null) recordSound(camera.id, r.recordDb, atMs);",
+    "find": "      if (r.recordDb !== null) recordSound(camera.id, r.recordDb, atMs, rms);",
+    "replace": "      if (r.recordDb !== null && r.baseline !== null) recordSound(camera.id, r.recordDb, atMs, rms);",
     "expect": "killed",
     "tests": ["sound-digital-silence.test.js"],
     "namePattern": "#453 C2:"
@@ -9436,8 +9436,8 @@
   {
     "label": "#453 M11: a silent window is filed by the detector's own Date.now(), not its event's receipt time",
     "file": "backend/src/lib/soundDetector.js",
-    "find": "      if (r.recordDb !== null) recordSound(camera.id, r.recordDb, atMs);",
-    "replace": "      if (r.recordDb !== null) recordSound(camera.id, r.recordDb, r.silent ? Date.now() : atMs);",
+    "find": "      if (r.recordDb !== null) recordSound(camera.id, r.recordDb, atMs, rms);",
+    "replace": "      if (r.recordDb !== null) recordSound(camera.id, r.recordDb, r.silent ? Date.now() : atMs, rms);",
     "expect": "killed",
     "tests": ["sound-digital-silence.test.js"],
     "namePattern": "#453 C2:"
@@ -9481,8 +9481,8 @@
   {
     "label": "#453 R9 (fix round 1): the staleness reset is skipped for a silent window (the 2026-09-02 defect, through silence after an outage)",
     "file": "backend/src/lib/soundBaseline.js",
-    "find": "    if (lastPush && now - lastPush > staleMs) {",
-    "replace": "    if (!silent && lastPush && now - lastPush > staleMs) {",
+    "find": "    if (elapsed > staleMs) {",
+    "replace": "    if (!silent && elapsed > staleMs) {",
     "expect": "killed",
     "tests": ["soundBaseline.test.js"],
     "namePattern": "#453"
@@ -9551,10 +9551,10 @@
     "namePattern": "#453"
   },
   {
-    "label": "#453 L1 (fix round 1): a silent window on a settled analyser does not advance the stream clock (lastPush)",
+    "label": "#453 L1 (fix round 1): a silent window on a settled analyser does not advance the stream clock",
     "file": "backend/src/lib/soundBaseline.js",
-    "find": "    lastPush = now;\r\n",
-    "replace": "    if (!silent) lastPush = now;\r\n",
+    "find": "= sinceLastPush(now, mono);",
+    "replace": "= silent ? { elapsed: 0, behind: 0 } : sinceLastPush(now, mono);",
     "expect": "killed",
     "tests": ["soundBaseline.test.js"],
     "namePattern": "#453"
@@ -9571,8 +9571,8 @@
   {
     "label": "#453 D6 (fix round 1): a silent window is filed by the handler's own clock (now), not its event's receipt time",
     "file": "backend/src/lib/soundDetector.js",
-    "find": "      if (r.recordDb !== null) recordSound(camera.id, r.recordDb, atMs);",
-    "replace": "      if (r.recordDb !== null) recordSound(camera.id, r.recordDb, r.silent ? now : atMs);",
+    "find": "      if (r.recordDb !== null) recordSound(camera.id, r.recordDb, atMs, rms);",
+    "replace": "      if (r.recordDb !== null) recordSound(camera.id, r.recordDb, r.silent ? now : atMs, rms);",
     "expect": "killed",
     "tests": ["sound-digital-silence.test.js"],
     "namePattern": "#453 C2:"
@@ -9906,8 +9906,8 @@
   {
     "label": "#452 M1: the tracker drops its gap branch on BOTH sides (a gap is never seen)",
     "file": "backend/src/lib/bedTransitionTracker.js",
-    "find": "const gap = gapDetector.observe(now);",
-    "replace": "const gap = (gapDetector.observe(now), null);",
+    "find": "const gap = gapDetector.observe(now, elapsed);",
+    "replace": "const gap = (gapDetector.observe(now, elapsed), null);",
     "expect": "killed",
     "tests": ["bedTransitionTracker.test.js"],
     "namePattern": "#452"
@@ -9915,8 +9915,8 @@
   {
     "label": "#452 M2: the gap bound is exclusive instead of inclusive (a delta equal to the bound counts as a gap)",
     "file": "backend/src/lib/bedTransitionRules.js",
-    "find": "const isGap = delta < 0 || delta > bound;",
-    "replace": "const isGap = delta < 0 || delta >= bound;",
+    "find": "const isGap = steppedBack || delta > bound;",
+    "replace": "const isGap = steppedBack || delta >= bound;",
     "expect": "killed",
     "tests": ["bedTransitionLink.test.js", "bedTransitionTracker.test.js"],
     "namePattern": "#452"
@@ -9996,7 +9996,7 @@
   {
     "label": "#452 M8: a backward clock step is not a gap (negative deltas are ignored)",
     "file": "backend/src/lib/bedTransitionRules.js",
-    "find": "const isGap = delta < 0 || delta > bound;",
+    "find": "const isGap = steppedBack || delta > bound;",
     "replace": "const isGap = delta > bound;",
     "expect": "killed",
     "tests": ["bedTransitionLink.test.js", "bedTransitionTracker.test.js"],
@@ -10030,8 +10030,8 @@
   {
     "label": "#452 M12 (replaces the plan's dropped M12): the tracker's gap detector observes only while a candidate is pending",
     "file": "backend/src/lib/bedTransitionTracker.js",
-    "find": "const gap = gapDetector.observe(now);",
-    "replace": "const gap = (oobPendingAt || ibPendingAt) ? gapDetector.observe(now) : null;",
+    "find": "const gap = gapDetector.observe(now, elapsed);",
+    "replace": "const gap = (oobPendingAt || ibPendingAt) ? gapDetector.observe(now, elapsed) : null;",
     "expect": "killed",
     "tests": ["bedTransitionTracker.test.js"],
     "namePattern": "#452"
@@ -11094,8 +11094,8 @@
   {
     "label": "#454 M17: the detection PUT forgets the stamp INSIDE its `if (!updated.disabled)` block, ahead of the start/stop calls",
     "file": "backend/src/routes/cameras.js",
-    "find": "    if (motionLegWanted(updated)) {\r\n      await startMotionDetector(updated).catch((e) =>",
-    "replace": "    forgetMotionAlert(updated.id);\r\n    if (motionLegWanted(updated)) {\r\n      await startMotionDetector(updated).catch((e) =>",
+    "find": "    await applyDetectionLegs(updated);",
+    "replace": "    forgetMotionAlert(req.params.id); await applyDetectionLegs(updated);",
     "expect": "killed",
     "tests": ["motion-alert-cooldown-routes.test.js"],
     "namePattern": "^#454 C5:.*ENABLED"
@@ -11103,8 +11103,8 @@
   {
     "label": "#454 M17b: PUT /:id forgets the stamp INSIDE its `if (!existing.disabled)` block",
     "file": "backend/src/routes/cameras.js",
-    "find": "    // ONVIF motion subscription follows the same restart (its endpoint/creds may have changed).",
-    "replace": "    forgetMotionAlert(updated.id);\r\n    // ONVIF motion subscription follows the same restart (its endpoint/creds may have changed).",
+    "find": "if (now && !now.disabled) await applyDetectionLegs(now);",
+    "replace": "forgetMotionAlert(req.params.id); if (now && !now.disabled) await applyDetectionLegs(now);",
     "expect": "killed",
     "tests": ["motion-alert-cooldown-routes.test.js"],
     "namePattern": "^#454 C5:.*ENABLED"
@@ -11112,8 +11112,8 @@
   {
     "label": "#454 M17c: PUT /:id/assign forgets the stamp INSIDE its `if (!updated.disabled)` block",
     "file": "backend/src/routes/cameras.js",
-    "find": "    else await stopMotionDetector(updated.id).catch(() => {});\r\n    reconcileClipRing(updated);",
-    "replace": "    else await stopMotionDetector(updated.id).catch(() => {});\r\n    forgetMotionAlert(updated.id);\r\n    reconcileClipRing(updated);",
+    "find": "    await motion.catch(() => {});",
+    "replace": "    forgetMotionAlert(req.params.id); await motion.catch(() => {});",
     "expect": "killed",
     "tests": ["motion-alert-cooldown-routes.test.js"],
     "namePattern": "^#454 C5:.*ENABLED"
@@ -11121,8 +11121,8 @@
   {
     "label": "#454 M17d: PUT /:id/enabled (enabled=true) forgets the stamp ahead of the detector start",
     "file": "backend/src/routes/cameras.js",
-    "find": "  if (motionLegWanted(cam)) await startMotionDetector(cam).catch(() => {});",
-    "replace": "  forgetMotionAlert(cam.id);\r\n  if (motionLegWanted(cam)) await startMotionDetector(cam).catch(() => {});",
+    "find": "  if (saved) await applyDetectionLegs(",
+    "replace": "  forgetMotionAlert(cam.id); if (saved) await applyDetectionLegs(",
     "expect": "killed",
     "tests": ["motion-alert-cooldown-routes.test.js"],
     "namePattern": "^#454 C5:.*enabled=true"
@@ -11130,8 +11130,8 @@
   {
     "label": "#454 M17e: PUT /:id/enabled (enabled=false) forgets the stamp inside the disable branch",
     "file": "backend/src/routes/cameras.js",
-    "find": "    await stopMotionDetector(req.params.id).catch(() => {});\r\n    await stopOnvifMotion(req.params.id).catch(() => {});",
-    "replace": "    await stopMotionDetector(req.params.id).catch(() => {});\r\n    forgetMotionAlert(req.params.id);\r\n    await stopOnvifMotion(req.params.id).catch(() => {});",
+    "find": "    await stopDetectionLegs(req.params.id);\r\n",
+    "replace": "    forgetMotionAlert(req.params.id); await stopDetectionLegs(req.params.id);\r\n",
     "expect": "killed",
     "tests": ["motion-alert-cooldown-routes.test.js"],
     "namePattern": "^#454 C5:.*enabled=false on an ENABLED"
@@ -11689,16 +11689,6 @@
     "namePattern": "^#353 an ALERTING"
   },
   {
-    "label": "#353 M-353-17: the index.js call site is reverted to the inline start/stop pair",
-    "file": "backend/src/index.js",
-    "find": "await reconcileMotionLeg(cam);",
-    "replace": "if (motionLegWanted(cam) && !isDetecting(cam.id)) { await startMotionDetector(cam); }",
-    "expect": "killed",
-    "tests": ["motion-leg-reconcile.test.js"],
-    "namePattern": "^#353 index.js reconcileCameraPaths",
-    "note": "A source-text check only (index.js cannot be imported by a test): it stops the call site being silently reverted, it does not prove the runtime behaviour."
-  },
-  {
     "label": "#353 M-353-18: the tail is long only for yesterday's night (a window that does not cross midnight loses its tail)",
     "file": "backend/src/lib/sleepAnalysis.js",
     "find": "now < endUtc.getTime() + trailMs",
@@ -11728,14 +11718,13 @@
     "namePattern": "^#353 MQTT source, alerts ON"
   },
   {
-    "label": "#353 M-353-21: the index.js call site is commented out",
-    "file": "backend/src/index.js",
+    "label": "#353 M-353-21: the call site in the camera check is commented out",
+    "file": "backend/src/lib/cameraReconcile.js",
     "find": "await reconcileMotionLeg(cam);",
     "replace": "// await reconcileMotionLeg(cam);",
     "expect": "killed",
-    "tests": ["motion-leg-reconcile.test.js"],
-    "namePattern": "^#353 index.js reconcileCameraPaths",
-    "note": "A source-text check only; the strengthened test requires the call to be a statement on its own line."
+    "tests": ["camera-reconcile.test.js"],
+    "namePattern": "^#1400 an undisturbed"
   },
   {
     "label": "#412 M-412-01: motion rises record every sample, not only the ones that raised the running peak",
@@ -22490,8 +22479,8 @@
   {
     "label": "#490 a camera save stops and restarts the clip ring again (every hold cleared, every segment deleted)",
     "file": "backend/src/routes/cameras.js",
-    "find": "    reconcileClipRing(updated);\r\n  }\r\n  subscribeAllCameraTopics();",
-    "replace": "    stopClipCapture(updated.id);\r\n    startClipCapture(updated);\r\n  }\r\n  subscribeAllCameraTopics();",
+    "find": "if (now && !now.disabled) await applyDetectionLegs(now);",
+    "replace": "stopClipCapture(now.id); if (now && !now.disabled) await applyDetectionLegs(now);",
     "expect": "killed",
     "tests": ["camera-edit-keeps-ring.test.js"],
     "namePattern": "a rename keeps the running ring"
@@ -24924,8 +24913,8 @@
   {
     "label": "#904 the never-empty rule removed: a discounted still night becomes `empty` (and loses its frames)",
     "file": "backend/src/lib/sleepAnalysis.js",
-    "find": "    if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !tooEarlyForEmpty && !sleepFloor) {",
-    "replace": "    if (true && !sleepFloor) {",
+    "find": "    if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !tooEarlyForEmpty && !burstProvesChild) {",
+    "replace": "    if (true && !burstProvesChild) {",
     "expect": "killed",
     "tests": ["sleep-faulty-mic.test.js"],
     "namePattern": "a still child, a quiet zone"
@@ -24942,8 +24931,8 @@
   {
     "label": "#904 the never-empty rule counts the whole window instead of the measured span: an evening-only fault blocks `empty`",
     "file": "backend/src/lib/sleepAnalysis.js",
-    "find": "    if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !tooEarlyForEmpty && !sleepFloor) {",
-    "replace": "    if (discountedIn(preMin, totalMin) === 0 && !unwitnessedSound && !tooEarlyForEmpty && !sleepFloor) {",
+    "find": "    if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !tooEarlyForEmpty && !burstProvesChild) {",
+    "replace": "    if (discountedIn(preMin, totalMin) === 0 && !unwitnessedSound && !tooEarlyForEmpty && !burstProvesChild) {",
     "expect": "killed",
     "tests": ["sleep-faulty-mic.test.js"],
     "namePattern": "discounted minutes all lie before its onset"
@@ -25226,7 +25215,7 @@
   {
     "label": "#917 M-917-24: a corrected wake keeps the sensor wake beside the parent's time",
     "file": "backend/src/lib/sleepReviews.js",
-    "find": "  if (wakeChanged) for (const k of SENSOR_SHADOW_KEYS) if (k in out) out[k] = null;\r\n",
+    "find": "  if (wakeCorrected) for (const k of SENSOR_SHADOW_KEYS) if (k in out) out[k] = null;\r\n",
     "replace": "",
     "expect": "killed",
     "tests": ["sleep-sensor-shadow.test.js"],
@@ -25236,7 +25225,7 @@
   {
     "label": "#917 M-917-25: every correction (in bed, onset, an unchanged wake) hides the sensor wake",
     "file": "backend/src/lib/sleepReviews.js",
-    "find": "  if (wakeChanged) for (const k of SENSOR_SHADOW_KEYS) if (k in out) out[k] = null;",
+    "find": "  if (wakeCorrected) for (const k of SENSOR_SHADOW_KEYS) if (k in out) out[k] = null;",
     "replace": "  if (true) for (const k of SENSOR_SHADOW_KEYS) if (k in out) out[k] = null;",
     "expect": "killed",
     "tests": ["sleep-sensor-shadow.test.js", "review-in-bed-and-lock.test.js"],
@@ -25325,11 +25314,11 @@
   {
     "label": "#919 cap boundary is exclusive",
     "file": "backend/src/lib/alertHold.js",
-    "find": "nowMs - entry.firstAt >= HOLD_CAP_MS",
-    "replace": "nowMs - entry.firstAt > HOLD_CAP_MS",
+    "find": "const held = nowMs < start + HOLD_CAP_MS;",
+    "replace": "const held = nowMs <= start + HOLD_CAP_MS;",
     "expect": "killed",
     "tests": ["alert-hold.test.js"],
-    "namePattern": "#919 first held alert"
+    "namePattern": "a put-down counts down"
   },
   {
     "label": "#919 cap is doubled",
@@ -25338,7 +25327,7 @@
     "replace": "90 * 60 * 1000",
     "expect": "killed",
     "tests": ["alert-hold.test.js"],
-    "namePattern": "#919 first held alert"
+    "namePattern": "a put-down counts down"
   },
   {
     "label": "#919 outside the window is allowed",
@@ -25371,7 +25360,7 @@
     "label": "#919 outside the window starts a cap clock",
     "file": "backend/src/lib/alertHold.js",
     "find": "if (asleep === undefined) return true;",
-    "replace": "if (asleep === undefined) { firstHeld.set(childId, { key: 0, firstAt: nowMs, expired: false }); return true; }",
+    "replace": "if (asleep === undefined) { logged.set(childId, { key: 0, start: 0, expired: false }); return true; }",
     "expect": "killed",
     "tests": ["alert-hold.test.js"],
     "namePattern": "#919 outside the gate holds"
@@ -25392,7 +25381,7 @@
     "replace": "import { childTracksSleep, currentNightDate as childWindowKeyNow } from './sleepAnalysis.js';",
     "expect": "killed",
     "tests": ["alert-hold.test.js"],
-    "namePattern": "#919 outside the gate has no clock"
+    "namePattern": "#602 a 00:02"
   },
   {
     "label": "#919 an asleep child is held",
@@ -26062,12 +26051,12 @@
   {
     "label": "#15 backend glob lock regresses below its advisory floor",
     "file": "backend/package-lock.json",
-    "find": "\"node_modules/glob\": {\n      \"version\": \"14.",
+    "find": "\"node_modules/glob\": {\n      \"version\": \"15.",
     "replace": "\"node_modules/glob\": {\n      \"version\": \"10.",
     "expect": "killed",
     "tests": ["dependency-hygiene.test.js"],
     "namePattern": "^T6:",
-    "note": "Anchored on the glob entry's key plus the 14. major, not on one patch version: it used to be the literal \"14.0.4\", so every Dependabot glob bump made this entry STALE and failed mutants-catalogue.test.js (found on the 14.0.7 bump, 2026-12-07). A move to glob 15 will still need this edited, on purpose."
+    "note": "Anchored on the glob entry's key plus the major, not on one patch version: it used to be the literal \"14.0.4\", so every Dependabot glob bump made this entry STALE and failed mutants-catalogue.test.js (found on the 14.0.7 bump, 2026-12-07). A new major needs this edited, on purpose (14 to 15: alerts 34, 35)."
   },
   {
     "label": "#1094 invite redeem: the clock is read BEFORE the hash await, not after",
@@ -26658,8 +26647,8 @@
   {
     "label": "#355-F7 stored endpoint validates snapshot despite fresh drift",
     "file": "backend/src/lib/sleepReviews.js",
-    "find": "const snapshot = storedSpan ? validSnapshot(r, storedSpan) : null;",
-    "replace": "const snapshot = storedSpan ? validSnapshot(r, { ...storedSpan, onset_at: night.onset_at, wake_at: night.wake_at }) : null;",
+    "find": ": validSnapshot(r, storedSpan);",
+    "replace": ": validSnapshot(r, { ...storedSpan, onset_at: night.onset_at, wake_at: night.wake_at });",
     "expect": "killed",
     "tests": ["sleep-night-facts.test.js"],
     "namePattern": "snapshot freezes the uncorrected endpoint"
@@ -27561,8 +27550,8 @@
   {
     "label": "sleep empty in progress: the early guard is dropped",
     "file": "backend/src/lib/sleepAnalysis.js",
-    "find": "if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !tooEarlyForEmpty && !sleepFloor) {",
-    "replace": "if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !sleepFloor) {",
+    "find": "if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !tooEarlyForEmpty && !burstProvesChild) {",
+    "replace": "if (discountedIn(onset, sleepEnd) === 0 && !unwitnessedSound && !burstProvesChild) {",
     "expect": "killed",
     "tests": [
       "sleep-empty-in-progress.test.js"
@@ -28138,8 +28127,8 @@
   {
     "label": "#1341 the wake watcher loses the onset the card is withholding",
     "file": "backend/src/lib/wakeWatcher.js",
-    "find": "(night.onset_at ?? night.unconfirmed_onset_at) != null",
-    "replace": "night.onset_at != null",
+    "find": "night?.onset_at ?? night?.unconfirmed_onset_at ?? null",
+    "replace": "night?.onset_at ?? null",
     "expect": "killed",
     "tests": [
       "wake-watcher.test.js"
@@ -28219,7 +28208,7 @@
   {
     "label": "#1343 a put-down burst can still end in \"empty\"",
     "file": "backend/src/lib/sleepAnalysis.js",
-    "find": "&& !tooEarlyForEmpty && !sleepFloor) {",
+    "find": "&& !tooEarlyForEmpty && !burstProvesChild) {",
     "replace": "&& !tooEarlyForEmpty) {",
     "expect": "killed",
     "tests": [
@@ -28395,5 +28384,1052 @@
     "tests": [
       "sleep-late-exit.test.js"
     ]
+  },
+  {
+    "label": "#919 hold countdown: no-put-down backstop starts at the window",
+    "file": "backend/src/lib/alertHold.js",
+    "find": "{ start: key + PUTDOWN_LATEST_MS, putDown: false }",
+    "replace": "{ start: key, putDown: false }",
+    "expect": "killed",
+    "tests": ["alert-hold.test.js"],
+    "namePattern": "no put-down seen"
+  },
+  {
+    "label": "#919 hold countdown: a clock step back re-holds",
+    "file": "backend/src/lib/alertHold.js",
+    "find": "return !entry.expired;",
+    "replace": "return held;",
+    "expect": "killed",
+    "tests": ["alert-hold.test.js"],
+    "namePattern": "stays out if the clock steps back"
+  },
+  {
+    "label": "#1393 a put-down is ignored",
+    "file": "backend/src/lib/putDown.js",
+    "find": "return row ? Date.parse",
+    "replace": "return false ? Date.parse",
+    "expect": "killed",
+    "tests": [
+      "alert-hold.test.js"
+    ],
+    "namePattern": "noise before the put-down"
+  },
+  {
+    "label": "#1393 a wrong-marked into_bed counts",
+    "file": "backend/src/lib/putDown.js",
+    "find": "AND COALESCE(verdict, '') <> 'wrong' ",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "alert-hold.test.js"
+    ],
+    "namePattern": "sleep camera, into_bed"
+  },
+  {
+    "label": "#1393 the earliest early-range put-down wins",
+    "file": "backend/src/lib/putDown.js",
+    "find": "ORDER BY created_at DESC LIMIT 1",
+    "replace": "ORDER BY created_at LIMIT 1",
+    "expect": "killed",
+    "tests": [
+      "alert-hold.test.js"
+    ],
+    "namePattern": "restarts the countdown"
+  },
+  {
+    "label": "#1393 the latest late put-down wins",
+    "file": "backend/src/lib/putDown.js",
+    "find": "AND created_at <= ? ORDER BY created_at LIMIT 1",
+    "replace": "AND created_at <= ? ORDER BY created_at DESC LIMIT 1",
+    "expect": "killed",
+    "tests": [
+      "alert-hold.test.js"
+    ],
+    "namePattern": "the late range"
+  },
+  {
+    "label": "#1393 a late put-down is ignored",
+    "file": "backend/src/lib/putDown.js",
+    "find": "?? firstLateQ.get(cameraId, sqlUtc(key + PUTDOWN_LATEST_MS), sqlUtc(key + PUTDOWN_LATE_MS));",
+    "replace": ";",
+    "expect": "killed",
+    "tests": [
+      "alert-hold.test.js"
+    ],
+    "namePattern": "late first put-down"
+  },
+  {
+    "label": "#1393 an early put-down is not moved to the gate",
+    "file": "backend/src/lib/alertHold.js",
+    "find": "Math.max(at, key - GATE_LEAD_MS)",
+    "replace": "at",
+    "expect": "killed",
+    "tests": [
+      "alert-hold.test.js"
+    ],
+    "namePattern": "up to 60 minutes early"
+  },
+  {
+    "label": "#1393 an empty quiet room counts before the put-down",
+    "file": "backend/src/lib/wakeWatcher.js",
+    "find": "if (gated && (putDown === null",
+    "replace": "if (false && (putDown === null",
+    "expect": "killed",
+    "tests": [
+      "put-down-gate.test.js"
+    ],
+    "namePattern": "quiet empty room|only the quiet minutes|from bedtime"
+  },
+  {
+    "label": "#1393 quiet before the put-down counts towards it",
+    "file": "backend/src/lib/wakeWatcher.js",
+    "find": ": at - MINUTE_MS < putDown))",
+    "replace": ": false))",
+    "expect": "killed",
+    "tests": [
+      "put-down-gate.test.js"
+    ],
+    "namePattern": "only the quiet minutes"
+  },
+  {
+    "label": "#1393 a camera with no bed zone waits for a put-down",
+    "file": "backend/src/lib/wakeWatcher.js",
+    "find": "const gated = key !== null && main !== null && canSeePutDown(main);",
+    "replace": "const gated = key !== null && main !== null;",
+    "expect": "killed",
+    "tests": [
+      "put-down-gate.test.js"
+    ],
+    "namePattern": "no usable bed zone"
+  },
+  {
+    "label": "#1393 a live onset arms with no put-down",
+    "file": "backend/src/lib/wakeWatcher.js",
+    "find": "&& !(gated && putDown === null)) {",
+    "replace": ") {",
+    "expect": "killed",
+    "tests": [
+      "put-down-gate.test.js"
+    ],
+    "namePattern": "does not arm before a put-down"
+  },
+  {
+    "label": "#1393 a live onset from before the put-down arms",
+    "file": "backend/src/lib/wakeWatcher.js",
+    "find": "!(gated && !(onsetMs >= putDown - (putDown % MINUTE_MS)));",
+    "replace": "true;",
+    "expect": "killed",
+    "tests": [
+      "put-down-gate.test.js"
+    ],
+    "namePattern": "does not arm before a put-down"
+  },
+  {
+    "label": "#1393 a latch without a put-down survives one",
+    "file": "backend/src/lib/wakeWatcher.js",
+    "find": "if (st.hadPutDown !== false) return false;",
+    "replace": "return false;",
+    "expect": "killed",
+    "tests": [
+      "put-down-gate.test.js"
+    ],
+    "namePattern": "drops a latch|after a restart"
+  },
+  {
+    "label": "#1393 the alert hold waits for the next minute to drop the latch",
+    "file": "backend/src/lib/wakeWatcher.js",
+    "find": " && !superseded(childId, st, key);",
+    "replace": ";",
+    "expect": "killed",
+    "tests": [
+      "put-down-gate.test.js"
+    ],
+    "namePattern": "drops a latch"
+  },
+  {
+    "label": "#1393 a restart forgets that no put-down was seen",
+    "file": "backend/src/lib/wakeWatcher.js",
+    "find": "st.hadPutDown = row.had_putdown !== 0;",
+    "replace": "st.hadPutDown = true;",
+    "expect": "killed",
+    "tests": [
+      "put-down-gate.test.js"
+    ],
+    "namePattern": "after a restart"
+  },
+  {
+    "label": "#1393 any camera says the child is asleep",
+    "file": "backend/src/lib/wakeWatcher.js",
+    "find": "const st = state.get(mainCameraId(childId));",
+    "replace": "const st = state.get(childId) ?? [...state.values()].find((v) => v.asleep);",
+    "expect": "killed",
+    "tests": [
+      "put-down-gate.test.js"
+    ],
+    "namePattern": "only the sleep camera"
+  },
+  {
+    "label": "#1393 a moved camera keeps the asleep state",
+    "file": "backend/src/lib/wakeWatcher.js",
+    "find": "(st.window !== key || st.childId !== camera.child_id)",
+    "replace": "(st.window !== key)",
+    "expect": "killed",
+    "tests": [
+      "put-down-gate.test.js"
+    ],
+    "namePattern": "#1366"
+  },
+  {
+    "label": "#1393 a latch from before the gate applied counts at once",
+    "file": "backend/src/lib/wakeWatcher.js",
+    "find": " || Date.now() < key + NO_PUTDOWN_QUIET_FROM_MS + ONSET_QUIET_MIN * MINUTE_MS;",
+    "replace": ";",
+    "expect": "killed",
+    "tests": [
+      "put-down-gate.test.js"
+    ],
+    "namePattern": "armed without the gate"
+  },
+  {
+    "label": "#1359 a bed made before the window keeps an empty night ok",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "(sleepFloor + PUTDOWN_LEAD_IN_MIN >= preMin || bedOccupiedAfter(onset) || faintMovementAfter(onset))",
+    "replace": "true",
+    "expect": "killed",
+    "tests": [
+      "sleep-scoring-review.test.js"
+    ],
+    "namePattern": "#1359"
+  },
+  {
+    "label": "#1359 only the first hours can show a child after a burst",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "bedOccupiedAfter(onset) || faintMovementAfter(onset)",
+    "replace": "bedOccupiedAfter(onset)",
+    "expect": "killed",
+    "tests": [
+      "sleep-scoring-review.test.js"
+    ],
+    "namePattern": "#1359"
+  },
+  {
+    "label": "#1356 an exit before the reported start can be the wake",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "const reportedOnset = USE_TRANSITION_TIMES && transitionOnset != null ? transitionOnset : algoOnset;",
+    "replace": "const reportedOnset = algoOnset;",
+    "expect": "killed",
+    "tests": [
+      "sleep-scoring-review.test.js"
+    ],
+    "namePattern": "#1356"
+  },
+  {
+    "label": "#1358 a child who kept moving is a quiet bed",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "const LATE_EXIT_MAX_MOVES = 3;",
+    "replace": "const LATE_EXIT_MAX_MOVES = 4;",
+    "expect": "killed",
+    "tests": [
+      "sleep-scoring-review.test.js"
+    ],
+    "namePattern": "#1358"
+  },
+  {
+    "label": "#1360 a skipped hour moves back west of UTC",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "(exists ? off : Math.min(first, off))",
+    "replace": "off",
+    "expect": "killed",
+    "tests": [
+      "sleep-scoring-review.test.js"
+    ],
+    "namePattern": "#1360"
+  },
+  {
+    "label": "#1364 activity after the wake is drawn as a wake-up",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "(i < morningRunEnd ? 'wake' : 'awake')",
+    "replace": "'wake'",
+    "expect": "killed",
+    "tests": [
+      "sleep-scoring-review.test.js"
+    ],
+    "namePattern": "#1364"
+  },
+  {
+    "label": "#1363 a night saved by hand is never reported",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "if (!existing || savedByHand) {",
+    "replace": "if (!existing) {",
+    "expect": "killed",
+    "tests": [
+      "sleepReportNotify.test.js"
+    ],
+    "namePattern": "saved by hand"
+  },
+  {
+    "label": "#1363 a night that scores late with no wake is not corrected",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "(summary.wake_at != null || (summary.status === 'ok' && existing.status !== 'ok')) &&",
+    "replace": "summary.wake_at != null &&",
+    "expect": "killed",
+    "tests": [
+      "sleepReportNotify.test.js"
+    ],
+    "namePattern": "no sleep data"
+  },
+  {
+    "label": "#1368 the live state does not wait for the last minute's row",
+    "file": "backend/src/lib/nightLiveState.js",
+    "find": "  flush_grace_s: 10,",
+    "replace": "  flush_grace_s: 0,",
+    "expect": "killed",
+    "tests": [
+      "sleep-score-routes.test.js"
+    ],
+    "namePattern": "#1368"
+  },
+  {
+    "label": "#1365 an overtaken motion start launches anyway",
+    "file": "backend/src/lib/motionDetector.js",
+    "find": "  if (starting.get(camera.id) !== token) return; // a later start or a stop took over while we waited (#1365)",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "detector-double-start.test.js"
+    ],
+    "namePattern": "#1365 motion"
+  },
+  {
+    "label": "#1365 an overtaken sound start launches anyway",
+    "file": "backend/src/lib/soundDetector.js",
+    "find": "  if (starting.get(camera.id) !== token) return; // a later start or a stop took over while we waited (#1365)",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "detector-double-start.test.js"
+    ],
+    "namePattern": "#1365 sound"
+  },
+  {
+    "label": "#1365 a stop does not cancel a waiting motion start",
+    "file": "backend/src/lib/motionDetector.js",
+    "find": "  starting.delete(cameraId); // and a start still waiting for the old process gives up (#1365)",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "detector-double-start.test.js"
+    ],
+    "namePattern": "#1365 motion"
+  },
+  {
+    "label": "#1365 two ONVIF starts at once both keep a subscription",
+    "file": "backend/src/lib/onvifMotion.js",
+    "find": "  stopOnvifMotion(camera.id);\n  if (!onvifMotionWanted(camera)) return;",
+    "replace": "  await stopOnvifMotion(camera.id);\n  if (!onvifMotionWanted(camera)) return;",
+    "expect": "killed",
+    "tests": [
+      "onvif-motion-dispatch.test.js"
+    ],
+    "namePattern": "#1365"
+  },
+  {
+    "label": "#1369 a clock step back links an old bed movement to an exit",
+    "file": "backend/src/lib/bedTransitionTracker.js",
+    "find": "      cribLastActive = moved(cribLastActive);",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "detection-clock-steps.test.js"
+    ],
+    "namePattern": "#1369"
+  },
+  {
+    "label": "#1369 a clock step back stretches the pause after an exit",
+    "file": "backend/src/lib/bedTransitionTracker.js",
+    "find": "      oobLastLog = moved(oobLastLog);",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "detection-clock-steps.test.js"
+    ],
+    "namePattern": "#1369"
+  },
+  {
+    "label": "#1369 a clock step back links an old outside movement to an entry",
+    "file": "backend/src/lib/bedTransitionTracker.js",
+    "find": "      outLastActive = moved(outLastActive);",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "detection-clock-steps.test.js"
+    ],
+    "namePattern": "#1369"
+  },
+  {
+    "label": "#1369 a clock step back stretches the pause after an entry",
+    "file": "backend/src/lib/bedTransitionTracker.js",
+    "find": "      ibLastLog = moved(ibLastLog);",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "detection-clock-steps.test.js"
+    ],
+    "namePattern": "#1369"
+  },
+  {
+    "label": "#1370 a clock step back stretches the sound cooldown",
+    "file": "backend/src/lib/soundBaseline.js",
+    "find": "      if (lastAlert) lastAlert += step;",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "detection-clock-steps.test.js"
+    ],
+    "namePattern": "#1370"
+  },
+  {
+    "label": "#1370 a clock step back stalls the absorb of a loud steady sound",
+    "file": "backend/src/lib/soundBaseline.js",
+    "find": "      if (loudSince) loudSince += step;",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "detection-clock-steps.test.js"
+    ],
+    "namePattern": "#1370"
+  },
+  {
+    "label": "#1370 a clock step back stalls the dead-band escape",
+    "file": "backend/src/lib/soundBaseline.js",
+    "find": "      if (frozenSince) frozenSince += step;",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "detection-clock-steps.test.js"
+    ],
+    "namePattern": "#1370"
+  },
+  {
+    "label": "#1371 a short confirm time makes clumped audio a hole",
+    "file": "backend/src/lib/soundBaseline.js",
+    "find": "export const STALE_MIN_MS = 4000;",
+    "replace": "export const STALE_MIN_MS = 0;",
+    "expect": "killed",
+    "tests": [
+      "detection-clock-steps.test.js"
+    ],
+    "namePattern": "#1371"
+  },
+  {
+    "label": "#1372 the found events path is not used",
+    "file": "backend/src/lib/onvif.js",
+    "find": "events: { path: path ?? EVENTS_PATH_FALLBACKS[0] }",
+    "replace": "events: { path: EVENTS_PATH_FALLBACKS[0] }",
+    "expect": "killed",
+    "tests": [
+      "onvif-events-path.test.js"
+    ],
+    "namePattern": "#1372"
+  },
+  {
+    "label": "#1372 a camera that is off is not asked again",
+    "file": "backend/src/lib/onvif.js",
+    "find": "    if (!answered) {",
+    "replace": "    if (false) {",
+    "expect": "killed",
+    "tests": [
+      "onvif-events-path.test.js"
+    ],
+    "namePattern": "#1372"
+  },
+  {
+    "label": "#1373 a Motion value matches inside another word",
+    "file": "backend/src/lib/mqttClient.js",
+    "find": "    if (wordBreak(payload, m.index) &&",
+    "replace": "    if (true || wordBreak(payload, m.index) &&",
+    "expect": "killed",
+    "tests": [
+      "mqtt-motion-payload.test.js"
+    ],
+    "namePattern": "#1373"
+  },
+  {
+    "label": "#1373 a truthy state outvotes \"motion: false\"",
+    "file": "backend/src/lib/mqttClient.js",
+    "find": "      if (known.some((f) => saysNoMotion(j[f]))) return false;",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "mqtt-motion-payload.test.js"
+    ],
+    "namePattern": "#1373"
+  },
+  {
+    "label": "#1373 a battery reading counts as motion",
+    "file": "backend/src/lib/mqttClient.js",
+    "find": "!OTHER_READINGS.has(k.toLowerCase())",
+    "replace": "true",
+    "expect": "killed",
+    "tests": [
+      "mqtt-motion-payload.test.js"
+    ],
+    "namePattern": "#1373"
+  },
+  {
+    "label": "#1373 a zone numbered 0 reads as off",
+    "file": "backend/src/lib/mqttClient.js",
+    "find": ".replace(/(?<=[a-z][ _\\-/]?)0(?=[ _\\-/][a-z]|\"\\s*:)/g, '')",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "mqtt-motion-payload.test.js"
+    ],
+    "namePattern": "#1373"
+  },
+  {
+    "label": "#1373 a retained message alerts",
+    "file": "backend/src/lib/mqttClient.js",
+    "find": "packet?.retain === true",
+    "replace": "false",
+    "expect": "killed",
+    "tests": [
+      "mqtt-motion-payload.test.js"
+    ],
+    "namePattern": "#1373"
+  },
+  {
+    "label": "#1374 a sliver outside the bed zone is measured",
+    "file": "backend/src/lib/zoneMask.js",
+    "find": "export const MIN_OUTSIDE_PIXELS = 100;",
+    "replace": "export const MIN_OUTSIDE_PIXELS = 0;",
+    "expect": "killed",
+    "tests": [
+      "detection-clock-steps.test.js"
+    ],
+    "namePattern": "#1374"
+  },
+  {
+    "label": "#1375 ffmpeg is started against a stream that is not there",
+    "file": "backend/src/lib/soundDetector.js",
+    "find": "    if ((!st || st.unknown || st.failed) && Date.now() > deadline) return main;",
+    "replace": "    if (Date.now() > deadline) return main;",
+    "expect": "killed",
+    "tests": [
+      "sound-camera-outage.test.js"
+    ],
+    "namePattern": "#1375"
+  },
+  {
+    "label": "#1375 a failure on an unconfirmed stream counts as no microphone",
+    "file": "backend/src/lib/soundDetector.js",
+    "find": "      } else if (!sawReading && !entry.pathReady && !entry.inputOpened) {",
+    "replace": "      } else if (false) {",
+    "expect": "killed",
+    "tests": [
+      "sound-camera-outage.test.js"
+    ],
+    "namePattern": "#1375"
+  },
+  {
+    "label": "#1375 an error answer from MediaMTX is waited out for ever",
+    "file": "backend/src/lib/soundDetector.js",
+    "find": "st.unknown || st.failed)",
+    "replace": "st.unknown)",
+    "expect": "killed",
+    "tests": [
+      "sound-camera-outage.test.js"
+    ],
+    "namePattern": "#1375"
+  },
+  {
+    "label": "#1375 a silent camera is never reported while MediaMTX cannot say",
+    "file": "backend/src/lib/soundDetector.js",
+    "find": "      if (line.includes('Input #0,')) entry.inputOpened = true;",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "sound-camera-outage.test.js"
+    ],
+    "namePattern": "#1375"
+  },
+  {
+    "label": "#1365 a third motion start does not wait for the first process",
+    "file": "backend/src/lib/motionDetector.js",
+    "find": "  if (!entry) return stopping.get(cameraId) ?? Promise.resolve();",
+    "replace": "  if (!entry) return Promise.resolve();",
+    "expect": "killed",
+    "tests": [
+      "detector-double-start.test.js"
+    ],
+    "namePattern": "#1365 motion"
+  },
+  {
+    "label": "#1365 a third sound start does not wait for the first process",
+    "file": "backend/src/lib/soundDetector.js",
+    "find": "  if (!entry) return stopping.get(cameraId) ?? Promise.resolve();",
+    "replace": "  if (!entry) return Promise.resolve();",
+    "expect": "killed",
+    "tests": [
+      "detector-double-start.test.js"
+    ],
+    "namePattern": "#1365 sound"
+  },
+  {
+    "label": "#1372 a camera that answers only a subscription is called absent",
+    "file": "backend/src/lib/onvif.js",
+    "find": "answered: answered || (await answersSubscription(cam))",
+    "replace": "answered",
+    "expect": "killed",
+    "tests": [
+      "onvif-events-path.test.js"
+    ],
+    "namePattern": "#1372"
+  },
+  {
+    "label": "#1369 a clock step hides an outage from the bed exits",
+    "file": "backend/src/lib/bedTransitionTracker.js",
+    "find": "sinceLastFrame(now, mono)",
+    "replace": "sinceLastFrame(now, null)",
+    "expect": "killed",
+    "tests": [
+      "detection-clock-steps.test.js"
+    ],
+    "namePattern": "#1369"
+  },
+  {
+    "label": "#1369 the motion alert does not see an outage a clock step hides",
+    "file": "backend/src/lib/motionDetector.js",
+    "find": "sinceLastFrame(now, mono).elapsed",
+    "replace": "sinceLastFrame(now, null).elapsed",
+    "expect": "killed",
+    "tests": [
+      "motion-frame-gap.test.js"
+    ],
+    "namePattern": "#1369"
+  },
+  {
+    "label": "#1370 a clock step hides an outage from the sound alerts",
+    "file": "backend/src/lib/soundDetector.js",
+    "find": "analyser.push(rms, now, performance.now())",
+    "replace": "analyser.push(rms, now)",
+    "expect": "killed",
+    "tests": [
+      "sound-digital-silence.test.js"
+    ],
+    "namePattern": "#1370"
+  },
+  {
+    "label": "#1365 a save waits for the video leg before it claims the others",
+    "file": "backend/src/routes/cameras.js",
+    "find": "function applyDetectionLegs(cam) {\r\n  const failed = (leg) => (e) => logger.error(`[${leg}] could not apply the settings of \"${cam.name}\": ${e.message}`);\r\n  const claimed = [\r\n    (motionLegWanted(cam) ?",
+    "replace": "async function applyDetectionLegs(cam) {\r\n  const failed = (leg) => (e) => logger.error(`[${leg}] could not apply the settings of \"${cam.name}\": ${e.message}`);\r\n  const claimed = [\r\n    await (motionLegWanted(cam) ?",
+    "expect": "killed",
+    "tests": [
+      "camera-save-overlap-routes.test.js"
+    ],
+    "namePattern": "#1365"
+  },
+  {
+    "label": "#1365 a delete does not stop what started meanwhile",
+    "file": "backend/src/routes/cameras.js",
+    "find": "  await stopDetectionLegs(req.params.id); // a save may",
+    "replace": "  // a save may",
+    "expect": "killed",
+    "tests": [
+      "camera-save-overlap-routes.test.js"
+    ],
+    "namePattern": "#1365"
+  },
+  {
+    "label": "#1365 a disable does not stop what started meanwhile",
+    "file": "backend/src/routes/cameras.js",
+    "find": "  if (!enabled) await stopDetectionLegs(req.params.id);",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "camera-save-overlap-routes.test.js"
+    ],
+    "namePattern": "#1365"
+  },
+  {
+    "label": "#1365 an edit starts legs from the row it read before the sub-stream change",
+    "file": "backend/src/routes/cameras.js",
+    "find": "    const now = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);",
+    "replace": "    const now = updated;",
+    "expect": "killed",
+    "tests": [
+      "camera-save-overlap-routes.test.js"
+    ],
+    "namePattern": "#1365"
+  },
+  {
+    "label": "#1365 an enable starts the legs of a camera deleted meanwhile",
+    "file": "backend/src/routes/cameras.js",
+    "find": "  const saved = db.prepare('SELECT * FROM cameras WHERE id = ?').get(cam.id);",
+    "replace": "  const saved = cam;",
+    "expect": "killed",
+    "tests": [
+      "camera-save-overlap-routes.test.js"
+    ],
+    "namePattern": "#1365"
+  },
+  {
+    "label": "#1372 a refused login is tried on every path",
+    "file": "backend/src/lib/onvif.js",
+    "find": "  if (first.refused) return { path: null, answered: true };",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "onvif-events-path.test.js"
+    ],
+    "namePattern": "#1372"
+  },
+  {
+    "label": "#1372 a web page on the usual path ends the search",
+    "file": "backend/src/lib/onvif.js",
+    "find": "  return saysLocked(msg) || saysBadLogin(msg)",
+    "replace": "  return !!friendlyAuthError(err) || saysLocked(msg) || saysBadLogin(msg)",
+    "expect": "killed",
+    "tests": [
+      "onvif-events-path.test.js"
+    ],
+    "namePattern": "#1372"
+  },
+  {
+    "label": "#1373 a \"no\" from an alarm field hides a state that says motion",
+    "file": "backend/src/lib/mqttClient.js",
+    "find": "state.some((f) => namesMotion(j[f]))",
+    "replace": "false",
+    "expect": "killed",
+    "tests": [
+      "mqtt-motion-payload.test.js"
+    ],
+    "namePattern": "#1373"
+  },
+  {
+    "label": "#1373 a status that names motion outvotes \"motion: false\"",
+    "file": "backend/src/lib/mqttClient.js",
+    "find": " && !MOTION_ONLY_FIELDS.some((f) => saysNoMotion(j[f]))",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "mqtt-motion-payload.test.js"
+    ],
+    "namePattern": "#1373"
+  },
+  {
+    "label": "#1365 an enable misses a detection save made while it was starting the legs",
+    "file": "backend/src/routes/cameras.js",
+    "find": "reapply.push(applyDetectionLegs(fresh));",
+    "replace": "{}",
+    "expect": "killed",
+    "tests": [
+      "camera-save-overlap-routes.test.js"
+    ],
+    "namePattern": "#1365"
+  },
+  {
+    "label": "#1376 a camera that never alerted counts as missing alert history",
+    "file": "backend/src/lib/sleepRewrite.js",
+    "find": "if (!audioOn || !lastEventId.get()?.seq) return true;",
+    "replace": "if (!audioOn) return true;",
+    "expect": "killed",
+    "tests": [
+      "sleep-rewrite.test.js"
+    ],
+    "namePattern": "#1376"
+  },
+  {
+    "label": "#1377 the summary quotes the detector's wake list beside a re-measured count",
+    "file": "backend/src/lib/nightSummary.js",
+    "find": "if (counted && input.corrected && finite(night.wake_count)",
+    "replace": "if (false && input.corrected && finite(night.wake_count)",
+    "expect": "killed",
+    "tests": [
+      "night-summary.test.js"
+    ],
+    "namePattern": "#1377"
+  },
+  {
+    "label": "#1378 today's view of a corrected night shows the saved camera's figures",
+    "file": "backend/src/routes/children.js",
+    "find": "night.scoring_view?.applied === 'current';",
+    "replace": "false;",
+    "expect": "killed",
+    "tests": [
+      "display-stored-context.test.js"
+    ],
+    "namePattern": "#1378"
+  },
+  {
+    "label": "#1381 the sensor wake is judged against the fresh compute's wake",
+    "file": "backend/src/lib/sleepReviews.js",
+    "find": "(snapshot ? storedSpan.wake_at : night.wake_at)",
+    "replace": "night.wake_at",
+    "expect": "killed",
+    "tests": [
+      "sleep-night-facts.test.js"
+    ],
+    "namePattern": "#1381"
+  },
+  {
+    "label": "#1382 the longest stretch of a reopened corrected night is not capped",
+    "file": "backend/src/lib/sleepReviews.js",
+    "find": "  if (night.status === 'ok') {\n    if (snapshot) {",
+    "replace": "  if (finished) {\n    if (snapshot) {",
+    "expect": "killed",
+    "tests": [
+      "sleep-night-facts.test.js"
+    ],
+    "namePattern": "#1382"
+  },
+  {
+    "label": "#1382 a review is stored under a date that does not exist",
+    "file": "backend/src/routes/children.js",
+    "find": "  if (!isRealDate(req.params.date)) return sendError(res, 400, 'sleep.date_format');\n\n  const body = req.body || {};",
+    "replace": "  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(req.params.date)) return sendError(res, 400, 'sleep.date_format');\n\n  const body = req.body || {};",
+    "expect": "killed",
+    "tests": [
+      "morning-review.test.js"
+    ],
+    "namePattern": "#1382"
+  },
+  {
+    "label": "#1377 \"most wake-ups\" ignores the count shown",
+    "file": "backend/src/lib/nightSummary.js",
+    "find": "cluster.count * 2 <= night.wake_count",
+    "replace": "false",
+    "expect": "killed",
+    "tests": [
+      "night-summary.test.js"
+    ],
+    "namePattern": "#1377"
+  },
+  {
+    "label": "#1381 the sensor wake comes from the fresh compute beside a saved correction",
+    "file": "backend/src/lib/sleepReviews.js",
+    "find": "if (k in out) out[k] = storedSpan[k] ?? null;",
+    "replace": "{}",
+    "expect": "killed",
+    "tests": [
+      "sleep-night-facts.test.js"
+    ],
+    "namePattern": "#1381"
+  },
+  {
+    "label": "#1394 a cry with pauses lifts the floor (the minute is judged on its middle)",
+    "file": "backend/src/lib/sleepSoundLevel.js",
+    "find": "const EVIDENCE_PERCENTILE = 0.10;",
+    "replace": "const EVIDENCE_PERCENTILE = 0.50;",
+    "expect": "killed",
+    "tests": [
+      "sleep-sound-level.test.js"
+    ],
+    "namePattern": "#1394"
+  },
+  {
+    "label": "#1394 a fan is learned in half an hour",
+    "file": "backend/src/lib/sleepSoundLevel.js",
+    "find": "const FLOOR_PERCENTILE = 0.25;",
+    "replace": "const FLOOR_PERCENTILE = 0.50;",
+    "expect": "killed",
+    "tests": [
+      "sleep-sound-level.test.js"
+    ],
+    "namePattern": "#1394"
+  },
+  {
+    "label": "#1394 a floor from a single minute",
+    "file": "backend/src/lib/sleepSoundLevel.js",
+    "find": "if (usable.length < MIN_MINUTES) return null;",
+    "replace": "if (usable.length < 1) return null;",
+    "expect": "killed",
+    "tests": [
+      "sleep-sound-level.test.js"
+    ],
+    "namePattern": "#1394"
+  },
+  {
+    "label": "#1394 sparse minutes are enough for a floor",
+    "file": "backend/src/lib/sleepSoundLevel.js",
+    "find": "if (usable.reduce((n, m) => n + m.audible, 0) < MIN_AUDIBLE_WINDOWS) return null;",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "sleep-sound-level.test.js"
+    ],
+    "namePattern": "#1394"
+  },
+  {
+    "label": "#1394 rows labelled after the minute set its floor",
+    "file": "backend/src/lib/sleepSoundLevel.js",
+    "find": "AND bucket_start <= ?",
+    "replace": "AND ? IS NOT NULL",
+    "expect": "killed",
+    "tests": [
+      "sleep-sound-level.test.js"
+    ],
+    "namePattern": "#1394"
+  },
+  {
+    "label": "#1394 a replay uses rows written after the one it works out",
+    "file": "backend/src/lib/sleepSoundLevel.js",
+    "find": "AND id < ?",
+    "replace": "AND ? IS NOT NULL",
+    "expect": "killed",
+    "tests": [
+      "sleep-sound-level.test.js"
+    ],
+    "namePattern": "#1394"
+  },
+  {
+    "label": "#1394 a silent window is not counted",
+    "file": "backend/src/lib/activityTracker.js",
+    "find": "if (levelDb === -Infinity) s.silentWindows++;",
+    "replace": "if (levelDb === -Infinity) return;",
+    "expect": "killed",
+    "tests": [
+      "sleep-sound-level.test.js"
+    ],
+    "namePattern": "#1394"
+  },
+  {
+    "label": "#1394 a failure noting a window reaches the sound detector",
+    "file": "backend/src/lib/activityTracker.js",
+    "find": "  } catch {\n    s.soundLevels = null;\n  }",
+    "replace": "  } catch (err) {\n    throw err;\n  }",
+    "expect": "killed",
+    "tests": [
+      "sleep-sound-level.test.js"
+    ],
+    "namePattern": "#1394"
+  },
+  {
+    "label": "#1394 a failure summing up a minute loses its row",
+    "file": "backend/src/lib/activityTracker.js",
+    "find": "    return [slowFloor([...past, m]), m.p10, m.hist, m.silent];\n  } catch {\n    return [null, null, null, null];\n  }",
+    "replace": "    return [slowFloor([...past, m]), m.p10, m.hist, m.silent];\n  } catch (err) {\n    throw err;\n  }",
+    "expect": "killed",
+    "tests": [
+      "sleep-sound-level.test.js"
+    ],
+    "namePattern": "#1394"
+  },
+  {
+    "label": "#1394 the detector does not pass the level on",
+    "file": "backend/src/lib/soundDetector.js",
+    "find": "recordSound(camera.id, r.recordDb, atMs, rms);",
+    "replace": "recordSound(camera.id, r.recordDb, atMs);",
+    "expect": "killed",
+    "tests": [
+      "sound-digital-silence.test.js"
+    ],
+    "namePattern": "#453 C2:"
+  },
+  {
+    "label": "#1394 a minute that is never written keeps every level",
+    "file": "backend/src/lib/activityTracker.js",
+    "find": " && s.soundLevels.length < MAX_MINUTE_LEVELS",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "sleep-sound-level.test.js"
+    ],
+    "namePattern": "#1394"
+  },
+  {
+    "label": "#1394 the past hour is read without a limit",
+    "file": "backend/src/lib/sleepSoundLevel.js",
+    "find": " LIMIT 240",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "sleep-sound-level.test.js"
+    ],
+    "namePattern": "#1394"
+  },
+  {
+    "label": "#1399 a silent subscription is never made again",
+    "file": "backend/src/lib/onvif.js",
+    "find": "    drop(current);\r\n    start();",
+    "replace": "    drop(current);",
+    "expect": "killed",
+    "tests": ["onvif-events-path.test.js"],
+    "namePattern": "^#1399 (motion comes back|a pull the camera)"
+  },
+  {
+    "label": "#1399 the old client is left running beside the new one",
+    "timeoutMs": 60000,
+    "note": "Reported as HANG: the client this leaks keeps the test process alive after the assertion failed.",
+    "file": "backend/src/lib/onvif.js",
+    "find": "    drop(current);\r\n    start();",
+    "replace": "    start();",
+    "expect": "killed",
+    "tests": ["onvif-events-path.test.js"],
+    "namePattern": "^#1399 a pull the camera"
+  },
+  {
+    "label": "#1399 an answered pull does not count",
+    "file": "backend/src/lib/onvif.js",
+    "find": "      wait = silenceMs;\r\n      told = false;\r\n      toldRefused = false;\r\n      watch();",
+    "replace": "      told = false;\r\n      toldRefused = false;",
+    "expect": "killed",
+    "tests": ["onvif-events-path.test.js"],
+    "namePattern": "^#1399 a quiet camera"
+  },
+  {
+    "label": "#1399 a refused login is tried again as soon as anything else",
+    "file": "backend/src/lib/onvif.js",
+    "find": "      wait = refusedMs;\r\n      watch();",
+    "replace": "",
+    "expect": "killed",
+    "tests": ["onvif-events-path.test.js"],
+    "namePattern": "^#1399 a refused login"
+  },
+  {
+    "label": "#1399 the wait does not double",
+    "file": "backend/src/lib/onvif.js",
+    "find": "Math.min(wait * 2, maxSilenceMs)",
+    "replace": "wait",
+    "expect": "killed",
+    "tests": ["onvif-events-path.test.js"],
+    "namePattern": "^#1399 the wait doubles"
+  },
+  {
+    "label": "#1399 stop() leaves the watchdog going",
+    "file": "backend/src/lib/onvif.js",
+    "find": "      clearTimeout(timer);\r\n      drop(current);",
+    "replace": "      drop(current);",
+    "expect": "killed",
+    "tests": ["onvif-events-path.test.js"],
+    "namePattern": "^#1399 stop"
+  },
+  {
+    "label": "#1400 a camera disabled during the pass is started",
+    "file": "backend/src/lib/cameraReconcile.js",
+    "find": "return row && !row.disabled ? row : null;",
+    "replace": "return row || null;",
+    "expect": "killed",
+    "tests": ["camera-reconcile.test.js"],
+    "namePattern": "^#1400"
+  },
+  {
+    "label": "#1400 the transcoder starts from the row read before the path check",
+    "file": "backend/src/lib/cameraReconcile.js",
+    "find": "  if (!(cam = enabledRow())) return fixed;\r\n  if (!isRunning(cam.id)) {",
+    "replace": "  if (!isRunning(cam.id)) {",
+    "expect": "killed",
+    "tests": ["camera-reconcile.test.js"],
+    "namePattern": "^#1400"
+  },
+  {
+    "label": "#1400 sound starts from the row read before the ONVIF start",
+    "file": "backend/src/lib/cameraReconcile.js",
+    "find": "  if (!(cam = enabledRow())) return fixed;\r\n  if (cam.detect_sound_enabled",
+    "replace": "  if (cam.detect_sound_enabled",
+    "expect": "killed",
+    "tests": ["camera-reconcile.test.js"],
+    "namePattern": "^#1400"
   }
 ]

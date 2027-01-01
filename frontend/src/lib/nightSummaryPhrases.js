@@ -138,13 +138,14 @@ function utcDate(s) {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 const wholeNumber = (v) => (typeof v === 'number' && Number.isFinite(v) ? String(Math.round(v)) : null);
-// A UTC time as the clock reads in the home zone, in the language's own form (`o.display`, English when absent).
-const timeText = (v, o) => { const d = utcDate(v); return d ? formatInZone(d, o?.zone, TIME, false, o?.display) || null : null; };
+// A UTC time as the clock reads in the home zone, in the language's own form (`o.display`, English when absent), with the
+// zone named when the caller says the device is elsewhere (`o.zoneLabel`, #1384: this file never asks the device itself).
+const timeText = (v, o) => { const d = utcDate(v); return d ? formatInZone(d, o?.zone, TIME, o?.zoneLabel === true, o?.display) || null : null; };
 // A duration in the language's own form (`o.t`, English when absent: minutesText's own default).
 const durationText = (v, o) => minutesText(v, typeof o?.t === 'function' ? o.t : undefined);
 
 // Every parameter the server can send, but `direction` (which picks a group and is never printed), and how it reads.
-// `opts`: { zone, tempUnit, t, display }. A formatter returns null for a value it cannot read; the observation is then dropped.
+// `opts`: { zone, zoneLabel, tempUnit, t, display }. A formatter returns null for a value it cannot read; the observation is then dropped.
 export const PARAM_FORMATTERS = Object.freeze({
   minutes: durationText,
   usual_minutes: durationText,

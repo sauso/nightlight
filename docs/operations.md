@@ -855,8 +855,9 @@ browser you happen to be using.
   date filter and its "today" use home days, so two people never see the same clip on different days),
   the **Recordings** card, a camera tile's **silenced until** time, and the nightly timelapse dates (a
   night is a calendar date worked out in home time, so it never shifts).
-- **Not affected:** ages such as "3h ago" (elapsed time is the same everywhere), the sleep screens (they
-  were already in home time), and the build date under **About**.
+  The child's page, the sleep night page and **Why this score** do the same. The hour marks along the sleep
+  timeline stay short; the times at its two ends carry the label.
+- **Not affected:** ages such as "3h ago" (elapsed time is the same everywhere), and the build date under **About**.
 - **Known limits.** The label appears whenever the device's zone *name* differs from home, even if the two
   happen to share an offset today (Paris and Berlin, say); it never hides a real difference. A time from
   before a daylight-saving change shows the offset that applied then. Right after the page opens, before the setting has

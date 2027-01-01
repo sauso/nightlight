@@ -401,6 +401,16 @@ describe('SleepScoreCard: the detail page card and the breakdown sheet', () => {
     expect(numbers.textContent).not.toMatch(/In bed|Room |Measured from|Longest stretch/);
   });
 
+  // #1384: 719 of 720 minutes rounds to 100, and "100%" says nothing was missed. The detail page's own line has the same cap.
+  test('a night with any uncovered minute never reads Coverage 100%, and a full one does', async () => {
+    const base = { ...NIGHT, window_start: '2026-09-01 19:00:00', window_end: '2026-09-02 07:00:00', score: SCORE };
+    const first = show({ ...base, coverage_minutes: 719 });
+    expect((await open(first.user)).textContent).toContain('Coverage 99%');
+    first.unmount();
+    const second = show({ ...base, coverage_minutes: 720 });
+    expect((await open(second.user)).textContent).toContain('Coverage 100%');
+  });
+
   // The old stats row said "from X · still asleep at <window end>" for a night with no confirmed wake; the sheet
   // replaced that row for scored nights, so it has to say the same. Fails if the window end is dropped again.
   test('a night with no confirmed wake says it was still asleep at the window end; with a wake it does not', async () => {

@@ -410,6 +410,12 @@ belong to the video-comparison source. A **Sound confirm** of 0 still averages o
 three analysis windows (about 0.6 s), in addition to the detector's initial calibration of the room's
 ambient level (about 5 s after it starts), so it is never a literal first-window trigger.
 
+**ONVIF motion after an outage.** When the camera has not answered for 3 minutes, Nightlight connects to its
+events again, then keeps trying at growing intervals of up to 10 minutes. So motion alerts can take a few minutes to come
+back, up to about 10 after a long outage. If the camera refuses the login, it is tried only once an hour, so a wrong
+password does not lock the camera's account. While this goes on, the camera's status still shows the motion source
+as running. Saving the camera's settings tries again at once.
+
 ### Alert image URL (optional)
 
 If your camera exposes an HTTP snapshot endpoint, put it here and alert images are grabbed from it
@@ -463,9 +469,22 @@ stays unavailable until the app restarts; see [KNOWN-ISSUES.md](../KNOWN-ISSUES.
 
 ### Hold alerts until asleep
 
-On a child's settings page, an admin can turn on **Hold alerts until asleep** while **Track sleep** is on. It is off by default. Motion and sound alerts from that child's cameras are dropped until the watcher detects that the child is asleep. Outside the sleep window, the watcher cannot detect sleep, so those alerts stay held without a time limit. An evening crying spell or a daytime nap can therefore be silent. Inside the sleep window (including about five minutes on each side), the child's sleep camera can detect sleep from two consecutive minute calculations of the current night's onset, at least a minute apart; every camera can also detect it after 15 observed quiet minutes. The live-onset path applies only inside the configured window, not its five-minute margins. If sleep has not been detected, alerts are allowed once 45 minutes have passed since the first held alert that night. That cap applies only inside the window and is a design choice, not a measured safe duration. Once the watcher arms, a later withdrawal of the onset does not restore the hold for that window. Held alerts are never sent later and make no alert clip or in-app event. A held cry is dropped before it gets a detection event row, so the onset calculation cannot use its cry label; a cry with sound and no movement can end the hold early. Camera-offline, long-silence and sleep-report alerts are never held. **This is not a safety device.**
+On a child's settings page, an admin can turn on **Hold alerts until asleep** while **Track sleep** is on. It is off by default. Motion and sound alerts from that child's cameras are dropped until the watcher detects that the child is asleep. Outside the sleep window, the watcher cannot detect sleep, so those alerts stay held without a time limit. An evening crying spell or a daytime nap can therefore be silent.
 
-The hold allows alerts when tracking is off or the check fails. Each night starts unarmed, even when the sleep window stays open almost or exactly 24 hours: the first alert is held again until the watcher detects sleep or the 45-minute cap expires. The window key changes when the night changes: at the next night's five-minute lead edge for a window that crosses midnight, or at local midnight for a window such as 00:02–23:56. With a 07:00–07:00 window, alerts are held again from about 06:55; when the new night's onset is visible, two minute calculations can re-arm the watcher by about 07:01, while the quiet fallback takes 15 observed quiet minutes. A restart inside the same window remembers an asleep result, so alerts can pass at once. A restart before sleep is detected loses the quiet count and starts a fresh 45-minute cap; held alerts are dropped, not queued. A saved result is discarded if the camera belongs to a different child, tracking is off, or the camera is disabled. Changing the sleep window's start time or the timezone during the night resets the watcher at once, so the hold starts again and held alerts are dropped; changing only the end time does not. For tracked children whose hold is off, the same reset delays wake clips until the watcher arms again; clips record only after arming. The recording-status field `alerting_now` still reports only the Alert schedule and silence state. Demo sample events are unaffected; the hold applies only to live alerts.
+**Which camera and which put-down.** Only the child's [sleep camera](sleep-tracking.md#one-camera-does-the-measuring) decides that the child is asleep. The night's *put-down* is the time that camera saw someone being put into the bed: the latest one from 60 minutes before the window starts to 90 minutes after it, or, if there was none, the first one up to 3 hours after the start.
+
+**Inside the window** (including about five minutes on each side):
+
+| | What happens |
+|---|---|
+| A put-down is seen | Only quiet that follows it counts towards asleep: 15 observed quiet minutes, or two calculations in a row (at least a minute apart) of a sleep start at or after it. If sleep is not detected, alerts are allowed 45 minutes after the put-down |
+| No put-down is seen (yet) | A quiet, empty room does not count. Quiet starts counting 2 hours after the window starts, and alerts are allowed 2 hours 15 minutes after the start at the latest |
+| The first put-down comes late (1.5 to 3 hours after the start) | Alerts are held again, even if they had started coming through |
+| The sleep camera has no usable bed zone | It cannot see a put-down, so 15 observed quiet minutes or the live sleep start count from the window start, and alerts are allowed 45 minutes after 90 minutes past the start at the latest. **A quiet empty room can release the hold.** Paint a bed zone to avoid that |
+
+Limits: a false put-down early in the evening can use up the 45 minutes, so the real one can then alert; a noise made while putting the child down, before the put-down is recorded, can alert; a second bedtime attempt more than 90 minutes after the start does not hold alerts again; a restart during the put-down can miss it; and moving the start of the window during the evening can hold alerts for longer. The times are design choices made on one household's cameras, not measured safe durations. Once the watcher arms, a later withdrawal of the onset does not restore the hold for that window. Held alerts are never sent later and make no alert clip or in-app event. A held cry is dropped before it gets a detection event row, so the onset calculation cannot use its cry label; a cry with sound and no movement can end the hold early. Camera-offline, long-silence and sleep-report alerts are never held. **This is not a safety device.**
+
+The hold allows alerts when tracking is off or the check fails. Each night starts unarmed, even when the sleep window stays open almost or exactly 24 hours: alerts are held again until the watcher detects sleep or that night's 45 minutes run out. The window key changes when the night changes: at the next night's five-minute lead edge for a window that crosses midnight, or at local midnight for a window such as 00:02–23:56. With a 07:00–07:00 window, alerts are held again from about 06:55; when the new night's onset is visible, two minute calculations can re-arm the watcher by about 07:01, while the quiet fallback takes 15 observed quiet minutes. A restart inside the same window remembers an asleep result, so alerts can pass at once. A restart before sleep is detected loses the quiet count but not the countdown, which is worked out from the recorded put-down; held alerts are dropped, not queued. A saved result is discarded if the camera belongs to a different child, tracking is off, or the camera is disabled. Changing the sleep window's start time or the timezone during the night resets the watcher at once, so the hold starts again and held alerts are dropped; changing only the end time does not. For tracked children whose hold is off, the same reset delays wake clips until the watcher arms again; clips record only after arming. The recording-status field `alerting_now` still reports only the Alert schedule and silence state. Demo sample events are unaffected; the hold applies only to live alerts.
 
 ### Alert schedule (quiet hours)
 
@@ -550,6 +569,14 @@ This is the one that surprises people, because motion sensitivity does **not** c
 also decides when a *steady* background noise gets absorbed into the room's ambient level, and sleep
 tracking counts a minute as "awake" partly from sound.
 
+**A separate level for sleep is being recorded, but not used yet.** Each minute, the app also stores a slower room
+level that ignores the alert settings. It changes no alert and no sleep figure today. It is there so that real nights
+can be compared before sleep tracking switches to it. Cameras with sound alerts off record nothing.
+
+**What is kept.** For each minute, the app stores how many moments were at each loudness. No audio is kept, and speech
+cannot be rebuilt from it. It does show when a room was noisy or quiet, minute by minute. It is deleted after 30 days,
+or when you delete the camera or its child, but a [backup](operations.md#3-backing-up) made before then still holds it.
+
 **How long a steady noise takes to be learned.** A source that starts up mid-night — a white-noise
 machine switched on at bedtime, a fan, an air purifier, a heater — is folded into the room's ambient
 level, after which it stops both alerting and counting toward "awake". How long that takes depends on
@@ -592,7 +619,7 @@ before that fix.
 *digital silence* (every audio sample exactly zero: muted, gated, or a codec that encodes silence that way)
 gives `peak=?dB` whenever every window since the last line was silent, and `ambient=?dB` until it has
 learned the room's level from about 5 seconds of real sound in a row (bursts of sound shorter than that,
-separated by silences longer than the **Sound confirm** time, may never teach it one). Silence is treated as
+separated by silences longer than the **Sound confirm** time (or 4 seconds, if that is longer), may never teach it one). Silence is treated as
 a moment exactly at the room's ambient level: on its own it never alerts, it is recorded as quiet (0 over
 ambient) in the sleep data, and it breaks up separate noises rather than letting them add up to an alert.
 Unlike real quiet, it cannot lower the ambient level, so `ambient=` normally holds still through a silent
@@ -666,10 +693,14 @@ replace — so on a night that plays out that way, the correction lands as an ad
 than a replacement. (A child whose report is switched off does not count: see the switches above.) This only ever fills in a
 wake time that was missing; it does not re-send if a wake time that was already reported later shifts by
 some amount — the original stands, since a later recompute is not always a more accurate one. **At most
-one follow-up per child per night** — if the wake time still hasn't settled after that, only the *stored*
+one follow-up with a wake time per child per night** — if the wake time still hasn't settled after that, only the *stored*
 report (the child's sleep card and detail page) keeps catching up, not another push. And if the wake time
 never resolves at all within that window, there is no follow-up to send — the original
 report, with no wake time listed, is what you get.
+
+**A night first reported as "no sleep data" or "no one in the bed" can be corrected too.** If it turns out to have
+been a night's sleep within those same 3 hours or so, you get a "Sleep report updated" with the figures, even if the
+wake time isn't known yet. If the wake time then becomes known, that sends its own update.
 
 **Correcting a night stops its follow-up.** Once you have corrected a night in the morning review (for
 that child and that night) — typed or picked an in-bed, asleep or wake time, confirmed it with **That's
@@ -696,7 +727,7 @@ summary still catches up on its next check, but no "Sleep report updated" goes o
 
 | | First "Sleep report" | "Sleep report updated" follow-up |
 |---|---|---|
-| Night not corrected | sent when the window closes | sent once, if the wake time was unknown and becomes known within about 3 hours |
+| Night not corrected | sent when the window closes | sent once if the wake time was unknown and becomes known within about 3 hours, and once if a night reported as no data or an empty bed turns out to be a night's sleep |
 | Night corrected after the first report | already sent, not recalled | not sent |
 | Night corrected before the first report | still sent, with the cameras' figures | not sent |
 | Correction removed after those ~3 hours | already sent | not sent (the saved summary still updates) |

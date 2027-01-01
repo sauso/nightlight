@@ -1114,6 +1114,16 @@ if (!activitySamplesColumns.includes('sound_sd')) {
   db.exec('ALTER TABLE activity_samples ADD COLUMN sound_sd REAL');
 }
 
+// #1394 step 3a: the slow room level for sleep tracking and what it was worked out from (lib/sleepSoundLevel.js), in
+// dBFS. Nothing reads them yet. NULL = not known: an older row, no sound in the minute, or too little to go on.
+// `sound_silent_windows` is last-sentinel, and is NULL rather than 0 on rows from before it was counted.
+if (!activitySamplesColumns.includes('sound_silent_windows')) {
+  db.exec('ALTER TABLE activity_samples ADD COLUMN sound_db_floor REAL');
+  db.exec('ALTER TABLE activity_samples ADD COLUMN sound_db_p10 REAL');
+  db.exec('ALTER TABLE activity_samples ADD COLUMN sound_db_hist BLOB');
+  db.exec('ALTER TABLE activity_samples ADD COLUMN sound_silent_windows INTEGER');
+}
+
 // Sleep Stage 2 phase 5 (temp/humidity correlation): store each computed night's average room
 // temperature (Celsius) and humidity (%), derived from the child's cameras' sensor_readings over the
 // window. Kept on the night row so the insights correlation reads them without re-scanning sensor
@@ -1323,6 +1333,12 @@ db.exec(`
     asleep_at INTEGER NOT NULL
   )
 `);
+// #1393: 0 = the watcher marked the child asleep before any put-down was seen, so the first one drops the latch.
+// Stored rather than worked out from asleep_at, so a server clock stepped backwards cannot reorder the two.
+// Rows written before this column count as 1: an upgrade must not wake a child who is already asleep.
+if (!db.prepare('PRAGMA table_info(wake_asleep_latch)').all().some((c) => c.name === 'had_putdown')) {
+  db.exec('ALTER TABLE wake_asleep_latch ADD COLUMN had_putdown INTEGER NOT NULL DEFAULT 1');
+}
 
 // Nightlight Camera sensors (lib/nightlightCamera.js, lib/cameraSensors.js). All additive; an older version ignores them.
 //  - cameras.sensor_source: NULL, or 'nightlight-api' when the owner chose to use the camera's own sensors.

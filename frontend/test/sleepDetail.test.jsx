@@ -274,7 +274,7 @@ describe('which night it opens on', () => {
     expect(await screen.findByText('Thanks — that’s recorded')).toBeVisible();
     // 08:49Z is 6:49 pm in Melbourne (the locale is pinned to en-AU in test/setup.js, so this exact string is
     // deterministic). The detector's 09:28Z / 20:14Z (7:28 pm, 6:14 am) are in the response and not said.
-    expect(screen.getByText('You said in bed 6:49 pm. Tap to change it.')).toBeInTheDocument();
+    expect(screen.getByText('You said in bed 6:49 pm AEST. Tap to change it.')).toBeInTheDocument();
     expect(screen.queryByText(/7:28 pm|6:14 am/)).not.toBeInTheDocument();
   });
 
@@ -496,7 +496,7 @@ describe('timeline legend and night-event tabs', () => {
     expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', wakeTab.id);
     expect(screen.getByRole('tabpanel')).toHaveTextContent('10m');
     expect(within(screen.getByRole('tabpanel')).getByText('Up for the day')).toBeVisible();
-    expect(within(screen.getByRole('tabpanel')).getByText('6:15 am')).toBeVisible();
+    expect(within(screen.getByRole('tabpanel')).getByText('6:15 am AEST')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: /10mclip/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Play the clip recorded at the start of this wake' }));
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
@@ -600,8 +600,8 @@ describe('timeline legend and night-event tabs', () => {
       const { container } = mount();
       await screen.findByRole('tab', { name: /Wake-ups/ });
       const [left, right] = endsOf(container);
-      expect(left).toMatch(/^7:00\s?pm$/i);
-      expect(right).toMatch(/^Now, 8:31\s?pm$/i);
+      expect(left).toMatch(/^7:00\s?pm AEST$/i);
+      expect(right).toMatch(/^Now, 8:31\s?pm AEST$/i);
       expect(right, 'never the configured window end').not.toMatch(/7:00\s?am/i);
       // 7p sits on the left end (named below the bar already), so only 8p is labelled; every hour while the night is this short.
       expect(tickLabels(container)).toEqual(['8p']);
@@ -613,7 +613,7 @@ describe('timeline legend and night-event tabs', () => {
       await screen.findByRole('tab', { name: /Wake-ups/ });
       // #1093, Codex plan review 2026-11-17: the suppressed 7p end tick no longer consumes parity, so 8p starts the sequence.
       expect(tickLabels(container)).toEqual(['8p', '10p', '12a']);
-      expect(endsOf(container)[1]).toMatch(/^Now, 1:00\s?am$/i);
+      expect(endsOf(container)[1]).toMatch(/^Now, 1:00\s?am AEST$/i);
     });
 
     // The 4-hour edge of "label every hour while the live night is short". Melbourne is UTC+10 in August: 09:00Z is 7 pm.
@@ -667,7 +667,7 @@ describe('timeline legend and night-event tabs', () => {
       mockSleep({ night: live('2026-08-30 10:31:00', { display_start: '2026-08-30 08:40:00' }) });
       const { container } = mount();
       await screen.findByRole('tab', { name: /Wake-ups/ });
-      expect(endsOf(container)[0]).toMatch(/^6:40\s?pm$/i);
+      expect(endsOf(container)[0]).toMatch(/^6:40\s?pm AEST$/i);
     });
 
     test('a finished night is unchanged: window start and end, first and last hour labelled', async () => {
@@ -675,8 +675,8 @@ describe('timeline legend and night-event tabs', () => {
       const { container } = mount();
       await screen.findByRole('tab', { name: /Wake-ups/ });
       const [left, right] = endsOf(container);
-      expect(left).toMatch(/^7:00\s?pm$/i);
-      expect(right).toMatch(/^7:00\s?am$/i);
+      expect(left).toMatch(/^7:00\s?pm AEST$/i);
+      expect(right).toMatch(/^7:00\s?am AEST$/i);
       // Every second hour from the first tick, and on a finished night the tick at each end keeps its label (the live
       // end-tick suppression must not leak): 7 pm is the first, 7 am (12 h on) the last.
       const labels = tickLabels(container);
@@ -996,7 +996,7 @@ describe('what it shows for a night', () => {
     mount();
     // UI consistency (PR-C): the stat sits under the label "Asleep", so its value is "<time>, ongoing", not "asleep since <time> (ongoing)".
     const value = await screen.findByText(/, ongoing$/);
-    expect(value.textContent).toMatch(/^\d{1,2}:\d{2}(\s?[ap]m)?, ongoing$/i);
+    expect(value.textContent).toMatch(/^\d{1,2}:\d{2}(\s?[ap]m)? AEST, ongoing$/i);
     expect(screen.queryByText(/asleep since/i)).toBeNull();
   });
 
@@ -1980,7 +1980,7 @@ describe('#907 the saved frame on a Room activity row (expands like a wake-up ro
 
     await user.click(head);
     expect(head.getAttribute('aria-expanded')).toBe('true');
-    expect(within(rowOf('Out of bed')).getByRole('button', { name: /Show the frame from 1:00 am \(got out of bed\)/ })).toBeTruthy();
+    expect(within(rowOf('Out of bed')).getByRole('button', { name: /Show the frame from 1:00 am AEST \(got out of bed\)/ })).toBeTruthy();
     expect(screen.getAllByRole('button', { name: /Show the frame/ })).toHaveLength(1);
     expect(screen.queryByRole('dialog')).toBeNull();
 
@@ -1992,7 +1992,7 @@ describe('#907 the saved frame on a Room activity row (expands like a wake-up ro
     // Re-queried: closing the row unmounted the first button.
     await user.click(within(rowOf('Out of bed')).getByRole('button', { name: /Show the frame/ }));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText(/Bed transition · 1:00 am/)).toBeTruthy();
+    expect(within(dialog).getByText(/Bed transition · 1:00 am AEST/)).toBeTruthy();
     expect(within(dialog).getByText(/Got out of bed/)).toBeTruthy();
     expect(dialog.querySelector('img.image-preview').getAttribute('src')).toContain('/cameras/bed-transitions/42/snapshot');
   });
@@ -2025,7 +2025,7 @@ describe('#907 the saved frame on a Room activity row (expands like a wake-up ro
     fireEvent.click(await screen.findByRole('tab', { name: /Room activity/ }));
     expect(within(rowOf('Out of bed')).queryByRole('button'), 'the other row is a plain line').toBeNull();
     await expand(user, 'Movement outside the bed');
-    const button = within(rowOf('Movement outside the bed')).getByRole('button', { name: /Show the frame from 3:02 am \(got into bed\)/ });
+    const button = within(rowOf('Movement outside the bed')).getByRole('button', { name: /Show the frame from 3:02 am AEST \(got into bed\)/ });
 
     await user.click(button);
     const dialog = await screen.findByRole('dialog');
@@ -2707,11 +2707,67 @@ describe('the "Up for the day" row and a wake the detector doubted', () => {
   ])('★ %s whose wake a parent gave still shows "Up for the day" with that time', async (_name, over) => {
     await show(over);
     expect(upRow()).not.toBeNull();
-    expect(within(screen.getByRole('tabpanel')).getByText('6:15 am')).toBeVisible();
+    expect(within(screen.getByRole('tabpanel')).getByText('6:15 am AEST')).toBeVisible();
   });
 
   test('no doubt at all shows the row (unchanged)', async () => {
     await show({});
     expect(upRow()).not.toBeNull();
+  });
+});
+
+// #1379: a corrected night whose minutes have aged out is served from its saved row, which has totals and NO `segments`
+// or `wakes` key. An empty list is a different thing: a measured night with nothing in it.
+describe('#1379 a night with totals but no minute-by-minute record', () => {
+  const TOTALS_ONLY = { ...NIGHT, corrected: true, asleep_minutes: 590, wake_count: 3, longest_stretch_minutes: 200, wakes: undefined, visits: undefined };
+
+  test('says there is no timeline and draws neither an empty bar nor an empty wake-up list', async () => {
+    mockSleep({ night: TOTALS_ONLY });
+    const { container } = mount();
+    expect(await screen.findByText('There is no timeline or wake-up list for this night, only its times and totals.')).toBeVisible();
+    expect(screen.getByText('Wake-ups').closest('.sleep-stat')).toHaveTextContent('3');
+    expect(screen.queryByText('No wake-ups recorded.')).toBeNull();
+    expect(screen.queryByRole('tablist', { name: /wake-ups/i })).toBeNull();
+    expect(container.querySelector('.sleep-tl')).toBeNull();
+    expect(container.querySelector('.sleep-events')).toBeNull();
+  });
+
+  test('a measured night with no wake-ups keeps its timeline and its list', async () => {
+    mockSleep({ night: { ...NIGHT, wake_count: 0 } });
+    const { container } = mount();
+    await screen.findByText('Wake-ups');
+    expect(container.querySelector('.sleep-tl')).not.toBeNull();
+    expect(container.querySelector('.sleep-events')).not.toBeNull();
+    expect(screen.queryByText(/There is no timeline/)).toBeNull();
+  });
+});
+
+// #1380: the strip compares the movement-only time with what bed entry/exit detection made of it. A time the parent typed
+// is neither, and "the times above use bed entry/exit detection" would be false of it.
+describe('#1380 the movement-only strip and a parent\'s correction', () => {
+  const ALGO = { onset_at_algo: '2026-08-30 09:40:00', wake_at_algo: '2026-08-30 20:30:00' };
+  const strip1380 = (container) => container.querySelector('.sleep-refined');
+  const show = async (over) => {
+    mockSleep({ night: { ...NIGHT, ...ALGO, ...over } });
+    const view = mount();
+    await screen.findByText('Wake-ups');
+    return strip1380(view.container);
+  };
+
+  test('both times corrected: no strip', async () => {
+    expect(await show({ corrected: true, onset_at: '2026-08-30 10:00:00', wake_at: '2026-08-30 19:00:00',
+      algo_onset_at: NIGHT.onset_at, algo_wake_at: NIGHT.wake_at })).toBeNull();
+  });
+
+  test('only the wake corrected: the strip keeps the time asleep and leaves the wake out', async () => {
+    const el = await show({ corrected: true, wake_at: '2026-08-30 19:00:00', algo_onset_at: NIGHT.onset_at, algo_wake_at: NIGHT.wake_at });
+    expect(el).toHaveTextContent('Asleep');
+    expect(el).not.toHaveTextContent('Woke');
+  });
+
+  test('no correction: both are shown, as before', async () => {
+    const el = await show({});
+    expect(el).toHaveTextContent('Asleep');
+    expect(el).toHaveTextContent('Woke');
   });
 });

@@ -646,6 +646,19 @@ test('/sleep/live, tonight: a wake that ended 2 minutes ago is still awake (wake
   assert.deepEqual(night.live, { state: 'awake', since: sqlAt(nowMin - 7 * MIN) });
 });
 
+test('#1368 /sleep/live, tonight: the few seconds before a minute\'s row is saved do not read as asleep in the middle of a wake', async (t) => {
+  // Awake for five minutes, quiet for three (one wake-up to the detector), then moving again for one minute that has
+  // just ended. Its row is written 7 s after the minute ends, so a read 3 s in cannot see it yet.
+  const { nowMin } = layTonight([[9, 4], [1, 0]]);
+  const row = db.prepare('SELECT * FROM activity_samples WHERE bucket_start = ?').get(sqlAt(nowMin - MIN));
+  db.prepare('DELETE FROM activity_samples WHERE bucket_start = ?').run(sqlAt(nowMin - MIN));
+  t.mock.timers.enable({ apis: ['Date'], now: nowMin + 3000 });
+  assert.deepEqual((await liveNight()).live, { state: 'awake', since: sqlAt(nowMin - 9 * MIN) }, 'before the row lands');
+  insertSample.run(CAM, row.bucket_start, 0.4, 0.4);
+  t.mock.timers.setTime(nowMin + 8000);
+  assert.deepEqual((await liveNight()).live, { state: 'awake', since: sqlAt(nowMin - 9 * MIN) }, 'after it: the same wake-up went on');
+});
+
 test('/sleep/live, tonight: a wake that ended 6 minutes ago reads asleep, since the end of that wake', async () => {
   const { nowMin } = layTonight([[11, 6]]); // moving from 11 until 6 minutes ago
   const night = await liveNight();

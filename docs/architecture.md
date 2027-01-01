@@ -155,7 +155,9 @@ reconciliation. Three independent mechanisms keep the pipeline alive without man
 - `reconcileCameraPaths()` runs at startup and every 5 minutes: re-creates any MediaMTX path
   that's missing/misconfigured and restarts any camera whose transcoder isn't running. It only
   *writes* to MediaMTX when something is actually wrong, since every write forces a path reload
-  that disconnects the current publisher.
+  that disconnects the current publisher. What it does for one camera is in `lib/cameraReconcile.js`, which reads the
+  camera's row again before every start or stop, so a camera disabled or edited during the pass is not started from
+  the old row (#1400).
 - The same pass decides each camera's pixel-diff motion leg through `reconcileMotionLeg()`
   (`lib/motionDetector.js`; it lives there, not inline, because `index.js` spawns MediaMTX at import so
   no test can import it). A frame-diff camera with alerts on runs around the clock; an *activity-only*
@@ -249,8 +251,14 @@ condition, manual recording availability, mirrors `can_record` in `routes/camera
 **Live alert hold (`backend/src/lib/alertHold.js`).** Motion and sound detectors, MQTT motion and ONVIF motion call `shouldHold` after
 schedule and cooldown checks. With Track sleep and Hold alerts until asleep on, alerts are dropped outside
 the sleep window because the watcher cannot detect sleep there; no cap clock starts. Inside the window,
-the first held alert starts a per-child, per-window 45-minute clock, after which alerts may pass even
-without detected sleep. The child's sleep camera can detect sleep from two consecutive live onset results at least a minute apart, while every camera can use 15 observed quiet minutes. Detected sleep allows alerts immediately, including after a restart in the same window: the watcher saves each camera's asleep result with its child and window start. A restart before sleep is detected starts a fresh cap. A withdrawn onset does not restore the hold. The hold does not affect the
+alerts may pass even without detected sleep 45 minutes after the put-down (with none, 45 minutes after 90
+minutes past the window start). The put-down is one rule, `backend/src/lib/putDown.js`, shared with the wake
+watcher: the latest `into_bed` from the child's sleep camera from 60 minutes before the window start to 90
+after it, else the first one up to 3 hours after. It is read from the database, not held in memory. The sleep
+camera can detect sleep from two consecutive live onset results at least a minute apart, or 15 observed quiet
+minutes; where it has a usable bed zone, neither counts before the put-down (with none seen, quiet counts from
+2 hours after the start), and a result saved without a put-down is dropped when the first one arrives. Only
+that camera's result releases the hold; other cameras still arm for their own wake clips. Detected sleep allows alerts immediately, including after a restart in the same window: the watcher saves each camera's asleep result with its child and window start. A restart before sleep is detected does not restart the countdown. A withdrawn onset does not restore the hold. The hold does not affect the
 `alerting_now` readiness field or camera-offline, long-silence and sleep-report alerts.
 
 ## Auth (`backend/src/middleware/auth.js`, `backend/src/routes/auth.js`)
@@ -900,6 +908,20 @@ trusted in the span it was computed in. `GET /review/:date` adds `settings: { ke
 Not covered by the key: a night with no usable saved context, whose key is `''` before and after a settings change.
 
 **A child's manual recordings** are listed by `GET /api/recordings/child/:childId` (#1112). It returns a plain array, with an optional `limit` (1–200, default 50) and paired `before_created_at` and `before_id` query values for older pages. Rows are ordered by `created_at DESC, id DESC`; the last row's values form the next cursor, even if that row is later deleted.
+
+**`activity_samples` holds a second, slow room level** (#1394, `lib/sleepSoundLevel.js`) beside the figures measured
+against the alert baseline. **Nothing reads it yet**, except the tracker working out the next minute's floor. All four
+columns are NULL on older rows and in a minute without sound:
+
+| Column | Meaning | Also NULL when |
+|---|---|---|
+| `sound_db_floor` | The room's level in dBFS: the 25th percentile of the last 60 minutes' `sound_db_p10` | fewer than 15 usable minutes, or under 12 minutes of audible sound, in that hour |
+| `sound_db_p10` | The minute's 10th percentile level in dBFS | under 150 audible windows (30 s) |
+| `sound_db_hist` | Audible windows per 1 dB step; read it with `decodeLevels` | no audible window |
+| `sound_silent_windows` | Digitally silent windows; 0 means none | |
+
+A clock set back can store a minute twice. To work out a stored floor again, use `EVIDENCE_SQL` with the row's own id:
+only rows **written before it** count, as when it was stored, and at most 240 of them.
 
 **Deleting a child or a camera is `lib/entityPurge.js`** (#540, #554), and it deletes everything that belongs to
 it. `detection_events.protected` and `recordings.protected` are 0/1 clip flags. The protected-list and

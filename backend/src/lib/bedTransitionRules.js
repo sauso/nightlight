@@ -506,8 +506,10 @@ export const FRAME_DELTA_MIN_MS = 50;
 export const FRAME_GAP_WINDOW_N = 16;
 
 /**
- * `observe(now)` returns `null` when the frame arrived in time (or is the first one seen), otherwise
- * `{ gapMs: now - previous }`. A BACKWARD wall-clock step (`now < previous`) ALWAYS counts as a gap and
+ * `observe(now, elapsed)` returns `null` when the frame arrived in time (or is the first one seen), otherwise
+ * `{ gapMs: now - previous }`. `elapsed` is the real time since the previous frame (clockStep.js). When given, it is
+ * what is judged and reported, so a clock step that lands the frame just after the previous one hides no gap (#1369).
+ * A BACKWARD wall-clock step (`now < previous`) ALWAYS counts as a gap and
  * `gapMs` is then negative: that is conservative (the caller restarts a confirmation once and never
  * confirms early), and a caller can say "clock stepped back" from the sign. Throws if `floorMs` is not > 0,
  * so an omitted value is a caller bug and not a silently disabled fix.
@@ -535,16 +537,17 @@ export function createFrameGapDetector({
     return sorted[sorted.length - minHeld];
   }
 
-  function observe(now) {
+  function observe(now, elapsed = null) {
     if (prev === null) { // the first frame has nothing before it to be late after
       prev = now;
       return null;
     }
-    const delta = now - prev;
+    const steppedBack = now < prev;
+    const delta = steppedBack ? now - prev : elapsed ?? now - prev;
     prev = now;
     const bound = Math.max(floorMs, factor * typicalIntervalMs());
     // Judged against the bound as it stood BEFORE this delta joins the window, then recorded either way.
-    const isGap = delta < 0 || delta > bound;
+    const isGap = steppedBack || delta > bound;
     if (delta > minDeltaMs) {
       deltas.push(delta);
       if (deltas.length > windowN) deltas.shift();

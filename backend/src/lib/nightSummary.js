@@ -309,7 +309,13 @@ export function selectSummary(night, score, ctx = {}) {
   // The counted wake-ups from `summary_facts`, with a correction's span applied (also used for the facts below). A
   // correction inside the tolerance can still cut a counted wake-up out of the parent's night: then the detector's
   // COUNT includes one the parent's times exclude, so the count is not quoted (Codex review of PR #1052).
-  const counted = spanMoved ? null : countedWakes(facts, input, night);
+  let counted = spanMoved ? null : countedWakes(facts, input, night);
+  // #1377: a correction measured over the parent's span (sleepReviews.js, the #355 snapshot) brings its own wake-up
+  // COUNT but not a new wake list: the stored one is the detector's. A few minutes can add a wake-up or cut one
+  // short, and "1 of the 2 wake-ups" beside a count of 1 or 3 contradicts the card. When the count is neither the
+  // list's own nor the list's after the span filter, the list describes another night and no line is built from it.
+  if (counted && input.corrected && finite(night.wake_count)
+      && night.wake_count !== counted.wakes.length && night.wake_count !== counted.wakes.length + counted.dropped) counted = null;
   if (!spanMoved) {
     const continuity = component(score, 'continuity');
     const wakeTerm = hasScore && !reduced ? term(continuity, 'wake_count') : null;
@@ -342,7 +348,10 @@ export function selectSummary(night, score, ctx = {}) {
   if (!spanMoved) {
     if (counted) {
       const cluster = wakeCluster(counted.wakes);
-      if (cluster) add(observation('wake_clustering', cluster), N.wake_clustering);
+      // #1377: "most" has to hold for the count on the card too. A correction can cut two wakes from the stored list and
+      // measure two new ones, so the counts match by chance while 3 of the 4 left is only 3 of the 6 shown.
+      const mostOfShown = cluster && !(input.corrected && finite(night.wake_count) && cluster.count * 2 <= night.wake_count);
+      if (mostOfShown) add(observation('wake_clustering', cluster), N.wake_clustering);
       // How many wake-ups had movement in the room around them is a count over ALL the night's wake-ups: once a
       // correction has dropped any of them, which ones had it is unknown, so the figure is not quoted. Needs at least
       // two wake-ups, so the sentence is never "1 of the 1".

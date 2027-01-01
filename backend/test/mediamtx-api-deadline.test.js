@@ -218,8 +218,7 @@ describe('every MediaMTX API call has a deadline (#451)', () => {
   });
 
   test('T3c (tripwire, fail closed): no caller in src/ reads isPathConfiguredCorrectly except as `=== false`', () => {
-    // Covers index.js's reconcileCameraPaths, which T3b cannot reach because importing index.js boots the
-    // app. `!(await isPathConfiguredCorrectly(...))` is exactly the pre-#451 shape: it treats null
+    // Covers lib/cameraReconcile.js, which T3b does not drive. `!(await isPathConfiguredCorrectly(...))` is exactly the pre-#451 shape: it treats null
     // (unknown) as "misconfigured" and writes. Scans every file rather than a list, so a new caller added
     // anywhere is held to the same rule on the day it lands.
     const sites = [];
@@ -240,7 +239,7 @@ describe('every MediaMTX API call has a deadline (#451)', () => {
       }
     }
     const callers = [...new Set(sites.map((s) => s.rel))].sort();
-    for (const rel of ['index.js', 'lib/subStream.js', 'lib/transcoder.js']) {
+    for (const rel of ['lib/cameraReconcile.js', 'lib/subStream.js', 'lib/transcoder.js']) {
       assert.ok(callers.includes(rel), `the scan no longer finds the call in ${rel}: it has stopped matching, or the caller moved`);
     }
     const bad = sites.filter((s) => !s.ok);
@@ -326,10 +325,10 @@ describe('every MediaMTX API call has a deadline (#451)', () => {
     // which is evidence; marking it unknown would switch the watchdog off for a MediaMTX that is down.
     handler = destroySocket;
     const refused = await settles('socket destroyed', () => getPathStatus('cam_t9'));
-    assert.deepEqual(refused.result, { ready: false, tracks: [] });
+    assert.deepEqual(refused.result, { ready: false, tracks: [], failed: true }); // `failed` is for the sound detector (#1375)
 
     handler = json(500, { error: 'boom' });
     const failed = await settles('500', () => getPathStatus('cam_t9'));
-    assert.deepEqual(failed.result, { ready: false, tracks: [] });
+    assert.deepEqual(failed.result, { ready: false, tracks: [], failed: true });
   });
 });
