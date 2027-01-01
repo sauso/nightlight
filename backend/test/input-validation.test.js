@@ -256,6 +256,20 @@ describe('photos: an image data URL, within the cap', () => {
     assert.equal(user.status, 400);
     assert.equal(db.prepare("SELECT COUNT(*) AS c FROM users WHERE username = 'pic'").get().c, 0);
   });
+
+  test('#1301 PUT /api/auth/me refuses a name that is not text with a 400 and writes nothing', async () => {
+    const stored = () => db.prepare("SELECT first_name, last_name, photo, language FROM users WHERE id = 'u-carer'").get();
+    const before = stored();
+    for (const bad of [5, true, ['a'], { first: 'a' }]) {
+      for (const field of ['first_name', 'last_name']) {
+        // The other name is a good one: a refused request must not store the half that was fine.
+        const body = { first_name: 'Half', last_name: 'Half', [field]: bad };
+        const res = await api('/api/auth/me', { method: 'PUT', token: caregiverToken, body });
+        assert.equal(res.status, 400, `${field} = ${JSON.stringify(bad)}`);
+      }
+    }
+    assert.deepEqual(stored(), before);
+  });
 });
 
 // ---- snooze ----------------------------------------------------------------------------------------------

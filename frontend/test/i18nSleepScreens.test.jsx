@@ -1472,7 +1472,8 @@ describe('#1282 phase 2d-2: reads in French (the stub), the way a person would',
   test('the child page\'s sleep card: the name in French\'s order, the band word spoken in French, and the vitals sentence', async () => {
     vi.spyOn(api, 'get').mockResolvedValue({ scope: 'last', night: { ...OK_NIGHT, score: SCORE, vitals: { hr: { avg: 82 } } } });
     renderAs(FR_ADMIN, wrapped(<SleepSummaryCard childId="kid-1" />), { kids: [KID] });
-    await frWait('Voir le détail du sommeil');
+    // Wait for the SCORE, not the card's fixed wording: that is on screen while the night is still loading (#1350).
+    await frWait('Score de sommeil 82');
     expect(screen.getByRole('button').getAttribute('aria-label')).toBe('Dernière nuit 10h 37m de sommeil. Voir le détail du sommeil. Score de sommeil 82, Bon. Fréquence cardiaque moyenne 82 (estimation du capteur)');
     expect(document.querySelector('.score-ring__word')).toHaveTextContent('Bon');
     expect(document.querySelector('.night__sleep-unit')).toHaveTextContent('de sommeil');
@@ -1501,7 +1502,8 @@ describe('#1282 phase 2d-2: reads in French (the stub), the way a person would',
     });
     vi.spyOn(api, 'put').mockRejectedValue(new Error(''));
     const { user } = renderAs(FR_ADMIN, wrapped(routedReview), { kids: [{ id: 'c-1', name: 'Child A' }], route: '/children/c-1/review/2026-08-28' });
-    await frWait('Votre nuit');
+    // The question needs the night's data; the page title does not (#1350).
+    await frWait('Levé à');
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Votre nuit');
     expect(document.querySelector('.review-question')).toHaveTextContent(/^Levé à .* \?$/);
     await user.click(screen.getByRole('button', { name: 'Not quite' }));
@@ -1516,7 +1518,8 @@ describe('#1282 phase 2d-2: reads in French (the stub), the way a person would',
       summary: { ...weekReport().summary, onset_clock: { value: 450, n: 1, ready: true }, wake_clock: { value: 1110, n: 1, ready: true } } });
     vi.spyOn(api, 'get').mockResolvedValue(report);
     renderAs(FR_ADMIN, wrapped(<Routes><Route path="/children/:id/reports" element={<SleepReport />} /></Routes>), { kids: [KID], route: '/children/kid-1/reports' });
-    await frWait('Rapport de sommeil');
+    // The list of nights arrives with the report; the title is there before it (#1350).
+    await frWait('Chaque nuit de cette semaine');
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Rapport de sommeil');
     expect(screen.getByRole('button', { name: 'Semaine précédente' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Semaine suivante' })).toBeInTheDocument();

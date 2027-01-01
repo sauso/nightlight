@@ -268,3 +268,17 @@ test('a new login after the offer starts the offer on again, even if it was swit
   const second = await screen.findByRole('group', { name: 'Nightlight Camera detected' });
   expect(within(second).getByRole('switch', { name: 'Use its room sensors' })).toBeChecked();
 });
+
+// #1309: the caught Error itself is handed to LoadFailed. React cannot draw an object, so this pins that its
+// message is what reaches the screen.
+test('#1309 a failed first read of the sensors says so, with the reason, and offers to try again', async () => {
+  api.get.mockRejectedValue(new Error('server down'));
+  renderAsAdmin(
+    <Routes><Route path="/cameras/:id/nightlight" element={<NightlightCameraSettings />} /></Routes>,
+    { cameras: [CAMERA], route: '/cameras/cam-nl/nightlight', settings: { temp_unit: 'C' } },
+  );
+  const banner = await screen.findByRole('alert');
+  expect(banner).toHaveTextContent('this camera\'s sensors');
+  expect(banner).toHaveTextContent('server down');
+  expect(within(banner).getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+});

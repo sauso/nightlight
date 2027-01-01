@@ -1194,6 +1194,10 @@ router.put('/users/:id', requireAuth, requireAdmin, asyncHandler(async (req, res
   res.json(toPublicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id)));
 }));
 
+// A name field as the profile and invite routes accept it: absent, null, or text. (The admin password path keeps its
+// old handling.)
+const optionalText = (v) => v === undefined || v === null || typeof v === 'string';
+
 // Self-service: any logged-in user can change their own display name (first/last), photo and, since #1282, their
 // own language. The username (login id) is deliberately not editable here — that stays an admin action, and so would
 // another person's language (no route sets it in phase 0).
@@ -1201,6 +1205,8 @@ router.put('/me', requireAuth, (req, res) => {
   const { first_name, last_name } = req.body || {};
   const existing = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
   if (!existing) return sendError(res, 404, 'auth.user_not_found');
+  // #1301: anything else has no .trim() and the request ended as a 500. Refused before the UPDATE, so nothing is written.
+  if (!optionalText(first_name) || !optionalText(last_name)) return sendError(res, 400, 'auth.names_not_text');
   let photo;
   try { photo = normalizePhoto(req.body?.photo, existing.photo); } catch (e) { return sendCaught(res, 400, e); }
   // #1282, the language, three cases and nothing else:
@@ -1828,8 +1834,6 @@ function inviteFields(u, state) {
   };
 }
 
-// A names field the invite path accepts: absent, null, or text. (The password path keeps its old handling.)
-const optionalText = (v) => v === undefined || v === null || typeof v === 'string';
 
 // POST /users with `invite: true` (see that route). Every field is type-checked (Opus plan review L3) before anything
 // costs a hash; then the same discipline as the password path: the hash first, then adminRightsEnded and the
