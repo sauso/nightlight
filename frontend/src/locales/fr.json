@@ -1043,6 +1043,7 @@
   },
   "esphome.testingConnection": "Test de la connexion…",
   "esphome.tryAgain": "Réessayer",
+  "esphome.vitalNameHint": "Non utilisé comme fréquence cardiaque ou respiratoire : nommez-le « heart rate » ou « respiratory rate » dans la configuration de l’appareil.",
   "esphome.yourDevices": "Vos appareils",
   "esphomeDiscovery.encrypted": "Chiffrement annoncé",
   "esphomeDiscovery.help": "Aucun appareil trouvé. La découverte exige que Nightlight soit sur le même segment réseau que les appareils. Le pont Docker par défaut n’expose pas le multicast du réseau local ; un autre VLAN nécessite un relais mDNS. Vous pouvez toujours ajouter un appareil manuellement.",

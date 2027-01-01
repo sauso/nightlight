@@ -318,11 +318,13 @@ describe('#1282 phase 2f-2: ★ ESPHome page, every state', () => {
 
   test('the sensor list: values, units, on and off, every category, no reading and no update', async () => {
     const categories = ['heart_rate', 'respiratory_rate', 'target_number', 'occupancy', 'distance', 'illuminance', 'temperature', 'humidity', 'something_new'];
-    const entities = categories.map((category, index) => ({ id: index + 1, name: `Sensor ${index + 1}`, category, value: [70, 14.25, null, true, false, 'idle', 21, 44, 3][index], unit: index === 0 ? 'bpm' : '', age_s: [20, 120, null, 5, 59, 60, 1, 2, 3][index] }));
+    const entities = categories.map((category, index) => ({ id: index + 1, name: `Sensor ${index + 1}`, category, value: [70, 14.25, null, true, false, 'idle', 21, 44, 3][index], unit: index === 0 || index === 2 ? 'bpm' : '', age_s: [20, 120, null, 5, 59, 60, 1, 2, 3][index] }));
     const view = await showEsphome({ entities });
     await view.user.click(screen.getByRole('button', { name: new RegExp(fill('esphome.sensors')) }));
     await screen.findByText('Sensor 1');
     const list = document.querySelector('.esphome-entities');
+    // #1390: the third sensor reports in bpm without being a vital sign, so its note shows.
+    expect(list).toHaveTextContent(fill('esphome.vitalNameHint'));
     for (const key of ['heartRate', 'breathingRate', 'targets', 'presence', 'distance', 'light', 'temperature', 'humidity']) expect(list).toHaveTextContent(fill(`esphome.category.${key}`));
     expect(list).toHaveTextContent(fill('esphome.noReading'));
     expect(list).toHaveTextContent(fill('esphome.noUpdateYet'));

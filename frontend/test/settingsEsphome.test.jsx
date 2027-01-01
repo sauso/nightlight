@@ -272,6 +272,25 @@ describe('the device list', () => {
     await waitFor(() => expect(screen.getAllByRole('button', { name: 'Add by IP address' }).at(-1)).toBeEnabled());
   });
 
+  // #1390: heart and breathing rate are recognised by name only, so a bpm sensor that was not recognised says why.
+  test('an unrecognised bpm sensor is told what to be named; recognised and unrelated sensors are not', async () => {
+    mockApi({
+      entities: [
+        { id: 1, object_id: 'hr', name: 'Heart rate', category: 'heart_rate', unit: 'bpm', value: 72, age_s: 3 },
+        { id: 2, object_id: 'pulse', name: 'Pulse', category: null, unit: ' BPM ', value: 70, age_s: 3 },
+        { id: 3, object_id: 'lux', name: 'Light', category: null, unit: 'lx', value: 1, age_s: 3 },
+        { id: 4, object_id: 'up', name: 'Uptime', category: null, unit: null, value: 5, age_s: 3 },
+        { id: 5, object_id: 'br', name: 'Breaths', category: 'distance', unit: 'brpm', value: 20, age_s: 3 },
+        { id: 6, object_id: 'rr', name: 'Respiratory rate', category: 'respiratory_rate', unit: 'brpm', value: 20, age_s: 3 },
+      ],
+    });
+    const { user } = renderAsAdmin(<SettingsEsphome />);
+    await user.click(await screen.findByRole('button', { name: /Sensors/ }));
+    const hints = await screen.findAllByText(/Not used as heart or breathing rate/);
+    expect(hints.map((h) => h.closest('li').querySelector('.esphome-entities__name').firstChild.textContent))
+      .toEqual(['Pulse', 'Breaths']);
+  });
+
   test('Sensors lists each entity with its latest value and age', async () => {
     mockApi({
       entities: [

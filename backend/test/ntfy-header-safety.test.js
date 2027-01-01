@@ -76,11 +76,28 @@ test('★ the BODY keeps its line breaks: the multi-line sleep report must not b
   assert.equal(received[0].body.toString('utf8'), report);
 });
 
-test('a plain title and the original latin1 stripping still behave as before', async () => {
-  const result = await sendNtfy({ title: 'Nursery Cam - motion 😀 café', message: 'm' });
-  assert.deepEqual(result, { ok: true });
-  // The emoji is above U+00FF and is dropped (as before); the accented letter is latin1 and kept.
-  assert.equal(received[0].headers.title, 'Nursery Cam - motion  café');
+// #1332: ntfy reads header bytes as UTF-8, so anything beyond ASCII travels as an RFC 2047 word. The receiver here
+// sees what ntfy sees before it decodes: pure ASCII, and the original text inside.
+function decodeWord(value) {
+  const m = /^=\?UTF-8\?B\?([A-Za-z0-9+/]+=*)\?=$/.exec(value);
+  assert.ok(m, `not an encoded word: ${JSON.stringify(value)}`);
+  return Buffer.from(m[1], 'base64').toString('utf8');
+}
+
+test('#1332: an ASCII title and message are sent exactly as written', async () => {
+  const image = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
+  assert.deepEqual(await sendNtfy({ title: 'Nursery Cam - motion ~!=?', message: 'Motion detected', image }), { ok: true });
+  assert.equal(received[0].headers.title, 'Nursery Cam - motion ~!=?');
+  assert.equal(received[0].headers.message, 'Motion detected');
+});
+
+test('#1332: accents, emoji and other scripts in the title and message header arrive whole', async () => {
+  const image = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
+  const title = 'Pr\u00eat \u00e0 jour \u{1F319} \u5bdd\u5ba4';
+  const message = 'Cam\u00e9ra\nd\u00e9tect\u00e9e';
+  assert.deepEqual(await sendNtfy({ title, message, image }), { ok: true });
+  assert.equal(decodeWord(received[0].headers.title), title);
+  assert.equal(decodeWord(received[0].headers.message), 'Cam\u00e9ra d\u00e9tect\u00e9e');
 });
 
 // #643 N7: the nightly sleep report is the ntfy BODY, and #551 made the title/header path stricter without touching

@@ -20,8 +20,7 @@
 //   - the detection alert's words on the app's push (title = the camera's name), including the unknown-type
 //     fallback ("Alert" / "alert");
 //   - Pushover's link title, "Open in Nightlight", on every kind that has a tap link.
-// ntfy's title shows the em dash stripped ("Cam  offline", two spaces): that is how ntfy.js treats a character
-// outside Latin-1 in a header, pinned as it behaves, not as an endorsement.
+// ntfy's title carries the em dash like the others since #1332 (before, it was stripped: "Cam  offline").
 //
 // NOT covered (negative space): whether any provider accepts or renders these requests (the e2e/manual layer), and
 // which devices receive what (push.test.js).
@@ -30,6 +29,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { useTempDataDir, cleanupTempDataDirs, makeUser, makeSession, makeCamera, signToken, mountRouter, call } from './helpers/harness.js';
+import { readNtfyHeader } from './helpers/ntfyHeader.js';
 
 const dataDir = useTempDataDir();
 
@@ -122,7 +122,7 @@ function words() {
     const { title, message } = JSON.parse(options.body);
     return { title, message };
   });
-  const ntfy = from('ntfy.example').map(({ options }) => ({ title: options.headers.Title, body: options.body }));
+  const ntfy = from('ntfy.example').map(({ options }) => ({ title: readNtfyHeader(options.headers.Title), body: options.body }));
   return { fcm, pushover, gotify, ntfy };
 }
 
@@ -132,7 +132,7 @@ function expectEverywhere(title, text, { urlTitle = 'Open in Nightlight' } = {})
   assert.deepEqual(w.fcm, [{ title, body: text }], 'the app\'s own push');
   assert.deepEqual(w.pushover, [{ title, message: text, url_title: urlTitle }], 'Pushover');
   assert.deepEqual(w.gotify, [{ title, message: text }], 'Gotify');
-  assert.deepEqual(w.ntfy, [{ title: title.replace('—', '').trim(), body: text }], 'ntfy (the em dash is stripped from its header)');
+  assert.deepEqual(w.ntfy, [{ title, body: text }], 'ntfy');
 }
 
 describe('camera offline and back online', () => {
@@ -279,7 +279,7 @@ describe('the detection alert', () => {
       assert.deepEqual(w.fcm, [{ title: 'Nursery Cam', body }], 'the app\'s own push');
       assert.deepEqual(w.pushover, [{ title: `Nursery Cam — ${suffix}`, message: body, url_title: 'Open in Nightlight' }], 'Pushover');
       assert.deepEqual(w.gotify, [{ title: `Nursery Cam — ${suffix}`, message: body }], 'Gotify');
-      assert.deepEqual(w.ntfy, [{ title: `Nursery Cam  ${suffix}`, body }], 'ntfy');
+      assert.deepEqual(w.ntfy, [{ title: `Nursery Cam — ${suffix}`, body }], 'ntfy');
     });
   }
 });
