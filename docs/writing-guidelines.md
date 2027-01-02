@@ -37,7 +37,7 @@ Don't add feature descriptions, environment variables or troubleshooting to the 
 ## Rules that are enforced
 
 - Some README headings are pinned by tests (`Quick start` and `Running on Unraid`, in `backend/test/shutdown-grace-declared.test.js`), and `CHANGELOG.md`, `KNOWN-ISSUES.md`, `docs/recording.md` and `docs/notifications.md` are asserted on too. A change to them runs the whole test suite; it is not a docs-only change.
-- Every `docker run` example in the docs (the README and `docker-hub-overview.md` included) must carry `--stop-timeout 30`, and the documented values must match the code.
+- Every `docker run` example in the docs (the README, which is also the Docker Hub page, included) must carry `--stop-timeout 30`, and the documented values must match the code.
 - A user-visible change gets one `CHANGELOG.md` entry under `[Unreleased]`, under the existing heading for its type.
 - Never write a child's name, or any other detail that identifies a household, into the docs. Say "a child".
 - Don't hard-code one house's timezone, camera or setup into an example without saying it's an example.
