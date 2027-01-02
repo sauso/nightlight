@@ -41,7 +41,7 @@ import { talkConfigured } from './lib/twoWayAudio.js';
 import { handleTalkConnection } from './lib/talkSocket.js';
 import db from './db.js';
 import { MEDIAMTX_INTERNAL_HOST } from './lib/mediamtx.js';
-import { reconcileCamera } from './lib/cameraReconcile.js';
+import { reconcileCameras } from './lib/cameraReconcile.js';
 import { stopAllTranscoders } from './lib/transcoder.js';
 import { stopAllMotionDetectors } from './lib/motionDetector.js';
 import { stopAllOnvifMotion } from './lib/onvifMotion.js';
@@ -497,24 +497,20 @@ safeInterval('detector-watchdog', DETECTOR_CHECK_INTERVAL_MS, createDetectorWatc
 async function reconcileCameraPaths(attempt = 1) {
   const cameras = db.prepare('SELECT * FROM cameras').all();
   if (cameras.length === 0) return;
-  try {
-    let fixedCount = 0;
-    // One camera's checks live in lib/cameraReconcile.js, where a test can reach them (this file boots the app at import).
-    // Only the id is handed over: the rest of this row may be out of date by the time the loop gets to it (#1400).
-    for (const cam of cameras) {
-      if (await reconcileCamera(cam.id)) fixedCount++;
-    }
-    if (fixedCount > 0) {
-      logger.info(`Reconciled ${fixedCount} of ${cameras.length} camera path(s) with MediaMTX.`);
-    }
-  } catch (err) {
-    if (attempt >= 10) {
-      logger.error('Giving up reconciling camera paths with MediaMTX:', err.message);
-      return;
-    }
-    // MediaMTX may not have finished starting up yet — retry for a while.
-    setTimeout(() => reconcileCameraPaths(attempt + 1), 3000);
+  // The loop lives in lib/cameraReconcile.js, where a test can reach it (this file boots the app at import).
+  const { fixed, failed } = await reconcileCameras(cameras);
+  if (fixed > 0) {
+    logger.info(`Reconciled ${fixed} of ${cameras.length} camera path(s) with MediaMTX.`);
   }
+  if (failed.length === 0) return;
+  if (attempt >= 10) {
+    for (const { name, error } of failed) {
+      logger.error(`Giving up reconciling camera "${name}" with MediaMTX: ${error.message}`);
+    }
+    return;
+  }
+  // MediaMTX may not have finished starting up yet — retry for a while.
+  setTimeout(() => reconcileCameraPaths(attempt + 1), 3000);
 }
 
 // Clean shutdown: stop every FFmpeg transcoder, MediaMTX, and the MQTT connection,

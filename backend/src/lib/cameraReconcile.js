@@ -31,8 +31,26 @@ const DEFAULT_DEPS = {
   reconcileClipRing,
 };
 
+// One pass over every camera, in order. Each camera has its own catch: the loop used to share one try in index.js, so a
+// camera that threw (MediaMTX refusing its path, say) skipped every camera after it, on all ten retries and again on
+// each 5-minute pass. Failures are returned, not swallowed: index.js decides whether to retry and what to log.
+// Only the id is handed on: the rest of a row may be out of date by the time the loop gets to it (#1400).
+export async function reconcileCameras(cameras, reconcile = reconcileCamera) {
+  let fixed = 0;
+  const failed = [];
+  for (const { id, name } of cameras) {
+    try {
+      if (await reconcile(id)) fixed++;
+    } catch (error) {
+      failed.push({ name, error });
+    }
+  }
+  return { fixed, failed };
+}
+
 // Returns true when the camera's MediaMTX path had to be written. Rejects when MediaMTX refuses the write (it may still be
-// starting up): index.js then retries the whole pass.
+// starting up): index.js then retries the whole pass,
+// which leaves healthy cameras alone.
 export async function reconcileCamera(id, overrides = {}) {
   const {
     readCamera, upsertPath, isPathConfiguredCorrectly, startTranscoder, isRunning, subConfigured, isSubRunning, startSubStream,
