@@ -9,6 +9,10 @@
 // saw 0 and queued a start behind the stop (the sub-stream half is in transcoder-start-chain.test.js, cases r1/r2).
 // The flag is now written before the first await.
 //
+// #1409 (the s and x cases, at the bottom): a start made from a row read before a wait, for a camera switched off or
+// removed during that wait. The recorders have no start queue, so those cases check the ORDER of the calls: a start made
+// before the last stop is one the real queue cancels (transcoder-start-chain.test.js), one made after it keeps running.
+//
 // HOW THIS IS OBSERVED. The route, SQLite schema and MediaMTX client are real; transcoder.js and subStream.js are
 // replaced by recorders (neither is in test:core's coverage include list, so mock.module() is safe) whose startTranscoder
 // can be HELD by the test, which is how the enable is parked part-way through its starts. The edit that lands meanwhile is
@@ -44,6 +48,7 @@ mock.module('../src/lib/transcoder.js', {
       ops.push({ type: 'start', id, url });
       const gate = gates.shift();
       if (gate) await gate.promise;
+      if (gate?.fail) throw new Error('planted start failure');
     },
     stopTranscoder: async (id) => { ops.push({ type: 'stop', id }); const gate = gates.shift(); if (gate && gate.onStop) await gate.promise; },
     isRunning: () => false,
@@ -60,7 +65,17 @@ mock.module('../src/lib/subStream.js', {
 });
 
 let mediaStatus = 200;
-const mediamtx = createServer((req, res) => {
+// While set, the next MediaMTX request it matches waits for it ({ match, promise, resolve, reached }); `paths` is what each asked.
+let mediaGate = null;
+const paths = [];
+const mediamtx = createServer(async (req, res) => {
+  paths.push(`${req.method} ${req.url}`);
+  const gate = mediaGate;
+  if (gate?.match.test(paths.at(-1))) {
+    mediaGate = null;
+    gate.reached = true;
+    await gate.promise;
+  }
   res.writeHead(mediaStatus, { 'content-type': 'application/json' });
   res.end(mediaStatus === 200 ? '{}' : '{"error":"rejected"}');
 });
@@ -97,6 +112,8 @@ afterEach(() => {
 beforeEach(() => {
   ops.length = 0;
   gates.length = 0;
+  paths.length = 0;
+  mediaGate = null;
   mediaStatus = 200;
   db.prepare('DELETE FROM cameras WHERE id = ?').run(CAM);
   makeCamera(db, { id: CAM, extra: { disabled: 1, sub_rtsp_url: SUB_A, detect_motion_enabled: 0, detect_sound_enabled: 0 } });
@@ -214,4 +231,123 @@ test('d1: a disable records disabled = 1 before its first stop, so an edit readi
   const res = await pending;
   assert.equal(res.status, 200, JSON.stringify(res.body));
   assert.equal(row().disabled, 1);
+});
+
+// --- #1409 ---------------------------------------------------------------------------------------------------------
+const UPSERT = /^PATCH .*path_cam-806$/;
+function holdMedia(match) {
+  const gate = Object.assign(deferred(), { match, reached: false });
+  mediaGate = gate;
+  return gate;
+}
+const switchOn = () => db.prepare('UPDATE cameras SET disabled = 0 WHERE id = ?').run(CAM);
+const gone = () => db.prepare('DELETE FROM cameras WHERE id = ?').run(CAM);
+const lastIndex = (...types) => ops.findLastIndex((o) => types.includes(o.type));
+// Nothing was started after the last stop of its leg.
+function assertEndsStopped() {
+  assert.ok(lastIndex('stop') > lastIndex('start'), `the main stream was started after its last stop: ${JSON.stringify(ops)}`);
+  assert.ok(lastIndex('sub-stop') > lastIndex('sub-start'), `the Low stream was started after its last stop: ${JSON.stringify(ops)}`);
+}
+
+test('#1409 s1: a disable while Restart stream is starting the main stream starts no Low stream', async () => {
+  switchOn();
+  const gate = deferred();
+  gates.push(gate);
+  const restarting = call(url('/restart'), { method: 'POST', token });
+  await until(() => lastIndex('start') >= 0, 'the restart to reach its transcoder start');
+  assert.equal((await enable(false)).status, 200);
+  gate.resolve();
+  assert.equal((await restarting).status, 200);
+  assertEndsStopped();
+});
+
+test('#1409 s2: a disable while an enable is starting the main stream starts no Low stream', async () => {
+  const res = await enableWith(async () => { assert.equal((await enable(false)).status, 200); });
+  assert.equal(res.status, 200);
+  assertEndsStopped();
+});
+
+test('#1409 s3: an enable whose main stream cannot start leaves no Low stream running on a camera that stays off', async () => {
+  const gate = Object.assign(deferred(), { fail: true });
+  gates.push(gate);
+  const pending = enable(true);
+  await until(() => lastIndex('start') >= 0, 'the enable to reach its transcoder start');
+  gate.resolve();
+  assert.ok((await pending).status >= 500);
+  assert.equal(row().disabled, 1);
+  assertEndsStopped();
+});
+
+test('#1409 x1: a stream started while the camera is being deleted is stopped once the camera is gone', async () => {
+  switchOn();
+  const removal = holdMedia(/^DELETE .*path_cam-806$/); // every stop is done, the row is still there
+  const deleting = call(url(), { method: 'DELETE', token });
+  await until(() => removal.reached, 'the delete to remove the path');
+  assert.equal((await call(url('/restart'), { method: 'POST', token })).status, 200);
+  const before = paths.length;
+  removal.resolve();
+  assert.equal((await deleting).status, 204);
+  assertEndsStopped();
+  const removed = paths.slice(before).filter((p) => p.startsWith('DELETE')).map((p) => p.split('/').at(-1));
+  assert.ok(removed.includes('path_cam-806'), 'the path was not removed again after the row had gone');
+});
+
+test('#1409 x2: a camera deleted while an enable registers its path is not started, and its path is taken away again', async () => {
+  const upsert = holdMedia(UPSERT);
+  const pending = enable(true);
+  await until(() => upsert.reached, 'the enable to register the path');
+  assert.equal((await call(url(), { method: 'DELETE', token })).status, 204);
+  ops.length = 0;
+  paths.length = 0;
+  upsert.resolve();
+  assert.equal((await pending).status, 404);
+  assert.deepEqual(ops, []);
+  assert.ok(paths.some((p) => /^DELETE .*path_cam-806$/.test(p)), 'the path of a deleted camera was left registered');
+});
+
+test('#1409 x3: a camera deleted while an enable is starting it answers 404', async () => {
+  const res = await enableWith(async () => { assert.equal((await call(url(), { method: 'DELETE', token })).status, 204); });
+  assert.equal(res.status, 404, JSON.stringify(res.body));
+  assertEndsStopped();
+});
+
+test('#1409 x4: an address saved while an enable registers the path is the one it starts, once', async () => {
+  const upsert = holdMedia(UPSERT);
+  const pending = enable(true);
+  await until(() => upsert.reached, 'the enable to register the path');
+  db.prepare('UPDATE cameras SET sub_rtsp_url = ? WHERE id = ?').run(SUB_B, CAM);
+  upsert.resolve();
+  assert.equal((await pending).status, 200);
+  assert.deepEqual(ops.filter((o) => o.type === 'sub-start').map((o) => o.url), [SUB_B]);
+});
+
+for (const [what, change] of [['switched off', () => db.prepare('UPDATE cameras SET disabled = 1 WHERE id = ?').run(CAM)], ['gone', gone]]) {
+  test(`#1409 x5: a camera ${what} while a failed delete brings it back is not started`, async () => {
+    switchOn();
+    // A delete fails when its last statement is refused: the row stays, and the route brings the camera back.
+    db.exec("CREATE TEMP TRIGGER refuse_1409 BEFORE DELETE ON cameras BEGIN SELECT RAISE(ABORT, 'planted'); END");
+    try {
+      const upsert = holdMedia(UPSERT);
+      const deleting = call(url(), { method: 'DELETE', token });
+      await until(() => upsert.reached, 'the failed delete to register the path again');
+      db.exec('DROP TRIGGER refuse_1409');
+      change();
+      upsert.resolve();
+      assert.equal((await deleting).status, 409);
+      assert.equal(lastIndex('start', 'sub-start'), -1, JSON.stringify(ops));
+    } finally {
+      db.exec('DROP TRIGGER IF EXISTS refuse_1409');
+    }
+  });
+}
+
+test('#1409 x5 control: a failed delete does bring back a camera nobody touched', async () => {
+  switchOn();
+  db.exec("CREATE TEMP TRIGGER refuse_1409 BEFORE DELETE ON cameras BEGIN SELECT RAISE(ABORT, 'planted'); END");
+  try {
+    assert.equal((await call(url(), { method: 'DELETE', token })).status, 409);
+    assert.ok(lastIndex('start') > lastIndex('stop') && lastIndex('sub-start') > lastIndex('sub-stop'), JSON.stringify(ops));
+  } finally {
+    db.exec('DROP TRIGGER IF EXISTS refuse_1409');
+  }
 });

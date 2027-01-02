@@ -28,7 +28,7 @@ useTempDataDir();
 const { logger } = await import('../src/lib/logger.js');
 const { resetGuardRateLimit } = await import('../src/lib/processGuards.js');
 const watchdogs = await import('../src/lib/cameraWatchdogs.js');
-const { createCameraWatchdog, createAudioWatchdog } = watchdogs;
+const { createCameraWatchdog, createAudioWatchdog, createRestartRequests } = watchdogs;
 const { EVENT } = await import('../src/lib/cameraEvents.js');
 
 const READY = Object.freeze({ ready: true, tracks: ['H264'] });
@@ -67,13 +67,14 @@ const camera = (id, { name = `Cam ${id}`, sub = false, disabled = 0 } = {}) => (
 // `mainRestartSec` / `subRestartSec` make a restart take that long ON THE FAKE CLOCK: the promise settles
 // only when `runTo` walks the clock past it. A real restart stops ffmpeg (up to a 3s force-kill), probes
 // the camera (up to 9s) and asks MediaMTX about the path (up to 5s each way), so 16s is reachable.
-function cameraHarness(cameras, { offline = { enabled: 0, minutes: 5 }, mainRestartSec = 0, subRestartSec = 0 } = {}) {
+function cameraHarness(cameras, { offline = { enabled: 0, minutes: 5 }, mainRestartSec = 0, subRestartSec = 0, overrides = {} } = {}) {
   const h = {
     clock: EPOCH,
     reading: () => READY,
     status: [],
     restarts: [],
     subRestarts: [],
+    started: [], // what each start was given, main and sub alike: the address and the name
     events: [],
     offline: [],
     recovered: [],
@@ -83,18 +84,22 @@ function cameraHarness(cameras, { offline = { enabled: 0, minutes: 5 }, mainRest
   const takes = (sec) =>
     sec ? new Promise((resolve) => slow.push({ due: h.clock + sec * 1000, resolve })) : Promise.resolve();
   h.deps = {
-    listCameras: () => cameras,
+    // A copy, as the real query gives: a test that removes a camera mid-check must not shorten the list being walked.
+    listCameras: () => [...cameras],
+    readCamera: (id) => cameras.find((c) => c.id === id),
     offlineAlertConfig: () => offline,
     getPathStatus: (p) => {
       h.status.push(p);
       return Promise.resolve(h.reading(p));
     },
-    startTranscoder: async (id) => {
+    startTranscoder: async (id, url, path, name) => {
       h.restarts.push({ at: at(), id });
+      h.started.push({ url, name });
       await takes(mainRestartSec);
     },
     startSubStream: async (cam) => {
       h.subRestarts.push({ at: at(), id: cam.id });
+      h.started.push({ url: cam.sub_rtsp_url, name: cam.name });
       await takes(subRestartSec);
     },
     subConfigured: (cam) => !!cam.sub_rtsp_url,
@@ -103,6 +108,7 @@ function cameraHarness(cameras, { offline = { enabled: 0, minutes: 5 }, mainRest
     notifyCameraOffline: (cam, minutes) => h.offline.push({ at: at(), id: cam.id, minutes }),
     notifyCameraRecovered: (cam, since) => h.recovered.push({ at: at(), id: cam.id, since: secondsOf(since) }),
     now: () => h.clock,
+    ...overrides,
   };
   h.wd = createCameraWatchdog(h.deps);
   // Start a tick `sec` seconds after EPOCH on the fake clock. Returns its promise: await it for a tick
@@ -132,10 +138,11 @@ function cameraHarness(cameras, { offline = { enabled: 0, minutes: 5 }, mainRest
 }
 
 function audioHarness(cameras) {
-  const h = { clock: EPOCH, reading: () => WITH_AUDIO, probe: () => true, status: [], probes: [], restarts: [], events: [] };
+  const h = { clock: EPOCH, reading: () => WITH_AUDIO, probe: () => true, status: [], probes: [], restarts: [], started: [], events: [] };
   const at = () => secondsOf(h.clock);
   h.deps = {
-    listCameras: () => cameras,
+    listCameras: () => [...cameras],
+    readCamera: (id) => cameras.find((c) => c.id === id),
     getPathStatus: (p) => {
       h.status.push(p);
       return Promise.resolve(h.reading(p));
@@ -144,7 +151,7 @@ function audioHarness(cameras) {
       h.probes.push({ at: at(), p });
       return Promise.resolve(h.probe(p));
     },
-    startTranscoder: async (id) => { h.restarts.push({ at: at(), id }); },
+    startTranscoder: async (id, url, path, name) => { h.restarts.push({ at: at(), id }); h.started.push({ url, name }); },
     recordCameraEvent: (id, name, type) => h.events.push({ at: at(), id, type }),
     now: () => h.clock,
   };
@@ -487,6 +494,173 @@ describe('audio watchdog', () => {
   });
 });
 
+// #1409: a check reads the camera, waits (the status answer, or the audio probe for up to 6 s), and only then restarts.
+// A camera switched off, removed or given a new address in that wait was started from the OLD row: that start is queued
+// AFTER the stop the change made, so nothing cancels it, and a camera that was off kept an ffmpeg until the app restarted.
+// Each case holds the answer, changes the camera, and lets the answer arrive. The change REPLACES the row, as a fresh
+// SELECT does: editing it in place would also change the row the check is holding, and hide the bug.
+describe('#1409: a camera changed while its check is waiting', () => {
+  const replace = (list, patch) => { list[0] = { ...list[0], ...patch }; };
+  const OFF = ['switched off', (list) => replace(list, { disabled: 1 })];
+  const GONE = ['removed', (list) => { list.length = 0; }];
+  const MOVED = ['given a new address', (list) => replace(list, { rtsp_url: 'rtsp://192.0.2.99:554/new' })];
+  const SUB_MOVED = ['given a new Low address', (list) => replace(list, { sub_rtsp_url: 'rtsp://192.0.2.99:554/new-sub' })];
+  const SUB_CLEARED = ['left without a Low stream', (list) => replace(list, { sub_rtsp_url: null })];
+  const SUB_ONLY = (p) => (reading) => (path) => (path.endsWith('-sub') === p ? reading : READY);
+  const requests = () => {
+    const restartRequests = createRestartRequests();
+    return { restartRequests, motionLegWanted: () => true, getMotionDetectorHealth: () => null };
+  };
+
+  // Start a tick whose answer for one leg is held, change the camera, then let the answer arrive.
+  async function changeDuring(h, list, sec, { sub = false, answer, change }) {
+    const held = deferred();
+    const before = h.status.length;
+    h.reading = SUB_ONLY(sub)(held.promise);
+    const tick = h.tickAt(sec);
+    await flush();
+    assert.ok(h.status.length > before, 'precondition: the check is waiting for its answer');
+    change(list);
+    held.resolve(answer);
+    await tick;
+  }
+
+  for (const [what, change] of [OFF, GONE, MOVED]) {
+    test(`main: ${what}, a due restart does not happen`, async () => {
+      const list = [camera('m')];
+      const h = cameraHarness(list);
+      h.reading = () => NOT_READY;
+      await h.tickAt(0); // the 30s run starts here, so the check at t45 is due to restart
+      await changeDuring(h, list, 45, { answer: NOT_READY, change });
+      assert.deepEqual(h.started, []);
+      assert.deepEqual(h.events, []);
+    });
+
+    test(`main: ${what}, no offline event and no push`, async () => {
+      const list = [camera('m')];
+      const h = cameraHarness(list, { offline: { enabled: 1, minutes: 0 } });
+      await h.tickAt(0); // online
+      await changeDuring(h, list, 15, { answer: NOT_READY, change });
+      assert.deepEqual(h.events, []);
+      assert.deepEqual(h.offline, []);
+    });
+
+    test(`main: ${what}, the detector watchdog's restart request is dropped`, async () => {
+      const list = [camera('m')];
+      const overrides = requests();
+      const h = cameraHarness(list, { overrides });
+      overrides.restartRequests.post('m', 'main', 'test');
+      await changeDuring(h, list, 0, { answer: READY, change });
+      assert.deepEqual(h.started, []);
+      assert.deepEqual(h.events, []);
+    });
+  }
+
+  for (const [what, change] of [OFF, GONE, SUB_MOVED, SUB_CLEARED]) {
+    test(`sub: ${what}, a due restart does not happen`, async () => {
+      const list = [camera('s', { sub: true })];
+      const h = cameraHarness(list);
+      h.reading = SUB_ONLY(true)(NOT_READY);
+      await h.tickAt(0);
+      await changeDuring(h, list, 45, { sub: true, answer: NOT_READY, change });
+      assert.deepEqual(h.started, []);
+      assert.deepEqual(h.events, []);
+    });
+
+    test(`sub: ${what}, the detector watchdog's restart request is dropped`, async () => {
+      const list = [camera('s', { sub: true })];
+      const overrides = requests();
+      const h = cameraHarness(list, { overrides });
+      overrides.restartRequests.post('s', 'sub', 'test');
+      await changeDuring(h, list, 0, { sub: true, answer: READY, change });
+      assert.deepEqual(h.started, []);
+      assert.deepEqual(h.events, []);
+    });
+  }
+
+  for (const [what, change] of [OFF, GONE, MOVED]) {
+    test(`audio: ${what}, a second stall does not restart it`, async () => {
+      const list = [camera('a')];
+      const a = audioHarness(list);
+      a.probe = () => false;
+      await a.tickAt(0); // stall 1
+      const held = deferred();
+      a.probe = () => held.promise;
+      const tick = a.tickAt(30);
+      await flush();
+      assert.equal(a.probes.length, 2, 'precondition: the check is waiting for its probe');
+      change(list);
+      held.resolve(false); // stall 2
+      await tick;
+      assert.deepEqual(a.started, []);
+      assert.deepEqual(a.events, []);
+
+      if (what === OFF[0]) list[0] = { ...list[0], disabled: 0 };
+      if (what === GONE[0]) return;
+      a.probe = () => false;
+      await a.tickAt(60);
+      assert.deepEqual(a.started, [], 'the first stall was still counted after the change');
+      await a.tickAt(90);
+      assert.equal(a.started.length, 1, 'control: two fresh stalls did not restart it');
+    });
+  }
+
+  test('a camera switched off during a check, then on again, starts with no history of the outage', async () => {
+    for (const reading of [READY, NOT_READY]) {
+      const list = [camera('m')];
+      const h = cameraHarness(list);
+      await h.tickAt(0); // online
+      h.reading = () => NOT_READY;
+      await h.tickAt(15); // offline, and the 30s run starts
+      await changeDuring(h, list, 30, { answer: NOT_READY, change: OFF[1] });
+      replace(list, { disabled: 0 });
+      h.reading = () => reading;
+      await h.tickAt(60);
+      assert.deepEqual(h.events.map((e) => e.type), [EVENT.OFFLINE], 'it came back from, or was restarted over, an outage it was switched off in');
+    }
+  });
+
+  test('a new address restarts the 30s run but not the outage clock', async () => {
+    const list = [camera('m')];
+    const h = cameraHarness(list, { offline: { enabled: 1, minutes: 5 } });
+    h.reading = () => NOT_READY;
+    await h.tickAt(0); // the outage and the run both start
+    await changeDuring(h, list, 45, { answer: NOT_READY, change: MOVED[1] });
+    h.reading = () => NOT_READY;
+    for (const s of [60, 75, 90]) await h.tickAt(s);
+    assert.deepEqual(h.started, [], 'the new address was restarted on the old one\'s readings');
+    await h.tickAt(105);
+    assert.deepEqual(h.started, [{ url: 'rtsp://192.0.2.99:554/new', name: 'Cam m' }]);
+    await h.tickAt(300);
+    assert.deepEqual(h.offline, [{ at: 300, id: 'm', minutes: 5 }], 'the edit reset the outage the parent is waiting to hear about');
+  });
+
+  test('controls: a renamed camera is still restarted, under its new name, on all three legs', async () => {
+    const rename = (list) => replace(list, { name: 'Renamed' });
+    const main = [camera('m')];
+    const h = cameraHarness(main);
+    h.reading = () => NOT_READY;
+    await h.tickAt(0);
+    await changeDuring(h, main, 45, { answer: NOT_READY, change: rename });
+    assert.deepEqual(h.started, [{ url: 'rtsp://192.0.2.10:554/m', name: 'Renamed' }]);
+
+    const sub = [camera('s', { sub: true })];
+    const s = cameraHarness(sub);
+    s.reading = SUB_ONLY(true)(NOT_READY);
+    await s.tickAt(0);
+    await changeDuring(s, sub, 45, { sub: true, answer: NOT_READY, change: rename });
+    assert.deepEqual(s.started, [{ url: 'rtsp://192.0.2.10:554/s-sub', name: 'Renamed' }]);
+
+    const audio = [camera('a')];
+    const a = audioHarness(audio);
+    a.probe = () => false;
+    await a.tickAt(0);
+    a.probe = () => { rename(audio); return false; };
+    await a.tickAt(30);
+    assert.deepEqual(a.started, [{ url: 'rtsp://192.0.2.10:554/a', name: 'Renamed' }]);
+  });
+});
+
 describe('production bindings', () => {
   test('W12: every default dep is the real function it names, so a missing or swapped binding fails here, not on staging', async () => {
     const mediamtx = await import('../src/lib/mediamtx.js');
@@ -498,6 +672,7 @@ describe('production bindings', () => {
 
     const expectedCamera = {
       listCameras: watchdogs.listCameras,
+      readCamera: watchdogs.readCamera,
       offlineAlertConfig: watchdogs.readOfflineAlertConfig,
       getPathStatus: mediamtx.getPathStatus,
       startTranscoder: transcoder.startTranscoder,
@@ -511,6 +686,7 @@ describe('production bindings', () => {
     };
     const expectedAudio = {
       listCameras: watchdogs.listCameras,
+      readCamera: watchdogs.readCamera,
       getPathStatus: mediamtx.getPathStatus,
       tracksHaveAudio: audio.tracksHaveAudio,
       probeAudioFlowing: audio.probeAudioFlowing,
@@ -533,6 +709,8 @@ describe('production bindings', () => {
     const { default: db } = await import('../src/db.js');
     makeCamera(db, { id: 'w12-cam', name: 'W12' });
     assert.ok(watchdogs.listCameras().some((c) => c.id === 'w12-cam'), 'listCameras does not read the cameras table');
+    assert.equal(watchdogs.readCamera('w12-cam')?.name, 'W12', 'readCamera does not read the cameras table');
+    assert.equal(watchdogs.readCamera('w12-gone'), undefined);
     db.prepare("UPDATE settings SET camera_offline_alert_enabled = 1, camera_offline_alert_minutes = 7 WHERE id = 'app'").run();
     assert.deepEqual({ ...watchdogs.readOfflineAlertConfig() }, { enabled: 1, minutes: 7 }, 'readOfflineAlertConfig reads the wrong columns');
   });

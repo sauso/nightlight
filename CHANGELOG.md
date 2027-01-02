@@ -15,6 +15,7 @@ features, patch bumps for fixes. History before 0.1.0 exists only as git history
 ### Fixed
 - Accented letters in ntfy notification titles arrived garbled, as did the text of a notification with a snapshot. They now arrive as written, and so do emoji, other scripts and the dash in titles such as "Nursery — motion", which used to be dropped. A very old self-hosted ntfy server would show encoded text instead (#1332).
 - Saving your own profile with a first or last name that is not text is now refused with a clear message, instead of a server error (#1301).
+- Switching a camera off or removing it at the moment the app was restarting its stream could leave the app pulling video from it until the next restart of the container. The stream now stays off, and a camera switched off at that moment no longer sends an offline alert (#1409).
 
 ## [0.54.1] - 2027-01-01
 
