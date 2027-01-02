@@ -258,7 +258,7 @@ export async function startSoundDetector(camera) {
       // The analyser reports that the ALERT RULES are satisfied; the quiet-hours schedule is this
       // layer's business. `markAlerted` only runs when a notification actually went out, so the
       // cooldown is never consumed by an alert that was suppressed by the schedule.
-      if (r.wouldAlert && inActiveWindow(camera) && !shouldHold(camera)) {
+      if (r.wouldAlert && inActiveWindow(camera) && !shouldHold(camera, now, 'sound')) {
         analyser.markAlerted(now);
         fireDetectionAlert(camera, ALERT.SOUND, `+${Math.round(r.over)} dB over ambient`, { snapshotPath: path }).catch(() => {});
       }

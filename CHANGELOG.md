@@ -9,6 +9,9 @@ features, patch bumps for fixes. History before 0.1.0 exists only as git history
 
 ## [Unreleased]
 
+### Added
+- **The server can now keep a child's naps (#1412).** Any signed-in user can start and end a nap, add a past one, change it or delete it. There is no screen for it yet: the nap card on the child's page comes next. While a nap is running, sound alerts come through **Hold alerts until asleep**; motion alerts stay held, and the camera's alert schedule still applies. A nap nobody ended stops doing this at bedtime, or after 6 hours. Naps do not change sleep nights, scores or reports.
+
 ### Changed
 - **The ESPHome sensor list now says when a sensor is not used as heart or breathing rate (#1390).** Those two are recognised by the sensor's name or ID only ("heart rate", "respiratory rate"). A sensor measured in `bpm` or `brpm` that is used as neither now says what to call it. Which sensors are used is unchanged.
 

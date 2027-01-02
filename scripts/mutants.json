@@ -25413,8 +25413,8 @@
   {
     "label": "#919 sound hold checked before camera schedule",
     "file": "backend/src/lib/soundDetector.js",
-    "find": "inActiveWindow(camera) && !shouldHold(camera)",
-    "replace": "!shouldHold(camera) && inActiveWindow(camera)",
+    "find": "inActiveWindow(camera) && !shouldHold(camera, now, 'sound')",
+    "replace": "!shouldHold(camera, now, 'sound') && inActiveWindow(camera)",
     "expect": "killed",
     "tests": ["sound-digital-silence.test.js"],
     "namePattern": "#919 snoozed sound"
@@ -29574,5 +29574,192 @@
       "camera-reconcile.test.js"
     ],
     "namePattern": "^a camera that fails does not stop"
+  },
+  {
+    "label": "#1412 M1: the sound detector does not say its alert is a sound",
+    "file": "backend/src/lib/soundDetector.js",
+    "find": "!shouldHold(camera, now, 'sound')",
+    "replace": "!shouldHold(camera, now)",
+    "expect": "killed",
+    "tests": [
+      "sound-digital-silence.test.js"
+    ],
+    "namePattern": "^#1412 a cry during a nap"
+  },
+  {
+    "label": "#1412 M2: a nap lets motion through as well",
+    "file": "backend/src/lib/alertHold.js",
+    "find": "kind === 'sound' && liftsSoundHold",
+    "replace": "liftsSoundHold",
+    "expect": "killed",
+    "tests": [
+      "alert-hold.test.js"
+    ],
+    "namePattern": "^#1412 a running nap lets sound"
+  },
+  {
+    "label": "#1412 M3: a running nap lifts the hold for ever",
+    "file": "backend/src/lib/naps.js",
+    "find": "nowMs - startMs < NAP_HOLD_LIFT_MS && ",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "alert-hold.test.js"
+    ],
+    "namePattern": "^#1412 a running nap stops counting after"
+  },
+  {
+    "label": "#1412 M4: bedtime does not end a forgotten nap",
+    "file": "backend/src/lib/naps.js",
+    "find": " && !sleepWindowStartedSince(childId, startMs, nowMs)",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "alert-hold.test.js"
+    ],
+    "namePattern": "^#1412 a running nap stops counting when bedtime"
+  },
+  {
+    "label": "#1412 M5: the gate lead is not counted as bedtime",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "start <= nowMs + WINDOW_MARGIN_MS",
+    "replace": "start <= nowMs",
+    "expect": "killed",
+    "tests": [
+      "alert-hold.test.js"
+    ],
+    "namePattern": "^#1412 a running nap stops counting when bedtime"
+  },
+  {
+    "label": "#1412 M6: a window that opened before the nap ends it",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "if (start > sinceMs && start",
+    "replace": "if (start > sinceMs - DAY && start",
+    "expect": "killed",
+    "tests": [
+      "alert-hold.test.js"
+    ],
+    "namePattern": "^#1412 a window that opened and closed"
+  },
+  {
+    "label": "#1412 M7: only the UTC date is searched for bedtime",
+    "file": "backend/src/lib/sleepAnalysis.js",
+    "find": "for (let t = sinceMs - DAY; t < nowMs + 2 * DAY; t += DAY)",
+    "replace": "for (let t = sinceMs; t <= nowMs; t += DAY)",
+    "expect": "killed",
+    "tests": [
+      "alert-hold.test.js"
+    ],
+    "namePattern": "^#1412 bedtime is read in the home timezone"
+  },
+  {
+    "label": "#1412 M8: a repeated time is the later one",
+    "file": "backend/src/lib/naps.js",
+    "find": "{ timeZone: tz, dateStyle",
+    "replace": "{ timeZone: 'UTC', dateStyle",
+    "expect": "killed",
+    "tests": [
+      "naps.test.js"
+    ],
+    "namePattern": "^a time that happens twice"
+  },
+  {
+    "label": "#1412 M9: overlapping naps are stored",
+    "file": "backend/src/lib/naps.js",
+    "find": "if (overlapsAnother(childId, napId, startMs, endMs)) return",
+    "replace": "if (false) return",
+    "expect": "killed",
+    "tests": [
+      "naps.test.js"
+    ],
+    "namePattern": "^naps of one child cannot overlap"
+  },
+  {
+    "label": "#1412 M10: a nap of any length is stored",
+    "file": "backend/src/lib/naps.js",
+    "find": "> NAP_MAX_HOURS * HOUR_MS",
+    "replace": "> Infinity",
+    "expect": "killed",
+    "tests": [
+      "naps.test.js"
+    ],
+    "namePattern": "^the rules:"
+  },
+  {
+    "label": "#1412 M11: a nap in the future is stored",
+    "file": "backend/src/lib/naps.js",
+    "find": "> nowMs + FUTURE_SLACK_MS",
+    "replace": "> Infinity",
+    "expect": "killed",
+    "tests": [
+      "naps.test.js"
+    ],
+    "namePattern": "^the rules:"
+  },
+  {
+    "label": "#1412 M12: a second End moves the end",
+    "file": "backend/src/routes/naps.js",
+    "find": "  if (nap.ended_at !== null) return sendError(res, 409, 'nap.already_ended');\n",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "naps.test.js"
+    ],
+    "namePattern": "^a second start and a second end"
+  },
+  {
+    "label": "#1412 M13: a nap of another child can be changed",
+    "file": "backend/src/lib/naps.js",
+    "find": "FROM naps WHERE id = ? AND child_id = ?`",
+    "replace": "FROM naps WHERE id = ? AND child_id IS NOT NULL AND ? IS NOT NULL`",
+    "expect": "killed",
+    "tests": [
+      "naps.test.js"
+    ],
+    "namePattern": "^a nap of another child"
+  },
+  {
+    "label": "#1412 M14: a nap of another child can be deleted",
+    "file": "backend/src/lib/naps.js",
+    "find": "'DELETE FROM naps WHERE id = ? AND child_id = ?'",
+    "replace": "'DELETE FROM naps WHERE id = ? AND ? IS NOT NULL'",
+    "expect": "killed",
+    "tests": [
+      "naps.test.js"
+    ],
+    "namePattern": "^a nap of another child"
+  },
+  {
+    "label": "#1412 M15: a camera that is off counts as able to alert",
+    "file": "backend/src/lib/naps.js",
+    "find": "camera.disabled || !camera",
+    "replace": "!camera",
+    "expect": "killed",
+    "tests": [
+      "naps.test.js"
+    ],
+    "namePattern": "^soundAlerts:"
+  },
+  {
+    "label": "#1412 M16: two naps may run at once in the database",
+    "file": "backend/src/db.js",
+    "find": "CREATE UNIQUE INDEX IF NOT EXISTS idx_naps_running",
+    "replace": "CREATE INDEX IF NOT EXISTS idx_naps_running",
+    "expect": "killed",
+    "tests": [
+      "naps.test.js"
+    ],
+    "namePattern": "^the database itself allows one"
+  },
+  {
+    "label": "#1412 M17: deleting a child leaves its naps to the foreign key",
+    "file": "backend/src/lib/entityPurge.js",
+    "find": "    db.prepare('DELETE FROM naps WHERE child_id = ?').run(childId);\n",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "naps.test.js"
+    ],
+    "namePattern": "^deleting a child deletes its naps"
   }
 ]

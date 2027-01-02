@@ -352,6 +352,25 @@ describe('#917 sleep_nights.wake_at_sensor and sleep_nights.sensor_rejects', () 
   }
 });
 
+describe('naps (#1412)', () => {
+  test('a database from before the table gains it, and later boots keep the naps', () => {
+    const dir = freshDir();
+    assert.equal(bootDbJs(dir).status, 0);
+    const full = columnsOf(dir, 'naps');
+    const inDb = (fn) => { const db = new Database(dbFile(dir)); try { return fn(db); } finally { db.close(); } };
+    inDb((db) => { db.exec('DROP TABLE naps'); db.exec("INSERT INTO children (id, name) VALUES ('kid', 'A child')"); });
+    assert.deepEqual(columnsOf(dir, 'naps'), [], 'setup: an install from before the table');
+    assert.equal(bootDbJs(dir).status, 0);
+    assert.deepEqual(columnsOf(dir, 'naps'), full);
+    inDb((db) => db.exec("INSERT INTO naps (id, child_id, started_at) VALUES ('n', 'kid', '2026-07-15 01:00:00')"));
+    assert.equal(bootDbJs(dir).status, 0);
+    inDb((db) => {
+      assert.equal(db.prepare('SELECT started_at FROM naps').get().started_at, '2026-07-15 01:00:00');
+      assert.throws(() => db.exec("INSERT INTO naps (id, child_id, started_at) VALUES ('n2', 'kid', '2026-07-15 02:00:00')"), /UNIQUE/, 'the one-running-nap index came with the upgrade');
+    });
+  });
+});
+
 describe('sleep_reviews.nobody_in_bed ("no one was in the bed")', () => {
   // Plan review R6. The loop beside this migration adds its columns as a bare INTEGER, which leaves every
   // EXISTING review NULL — a third state that `nobody_in_bed = 1` / `= 0` in SQL silently fails to match.

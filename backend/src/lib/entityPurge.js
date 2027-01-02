@@ -307,6 +307,8 @@ export function purgeChild(childId) {
     db.prepare('DELETE FROM sleep_nights WHERE child_id = ?').run(childId);
     db.prepare('DELETE FROM sleep_night_rewrites WHERE child_id = ?').run(childId);
     db.prepare('DELETE FROM sleep_reviews WHERE child_id = ?').run(childId);
+    // Also cascades with the child row; by name here so the purge does not depend on foreign-key enforcement alone.
+    db.prepare('DELETE FROM naps WHERE child_id = ?').run(childId);
     db.prepare('UPDATE cameras SET child_id = NULL WHERE child_id = ?').run(childId);
     // These cameras now belong to nobody, so no OTHER child may keep naming one as its primary (#655).
     for (const camId of cameraIds) {

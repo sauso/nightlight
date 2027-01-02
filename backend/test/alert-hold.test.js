@@ -37,6 +37,8 @@ beforeEach(() => {
   _reset();
   _state().clear();
   db.prepare('DELETE FROM bed_transitions').run();
+  db.prepare('DELETE FROM naps').run();
+  db.prepare("UPDATE settings SET timezone = 'UTC' WHERE id = 'app'").run();
   db.prepare('UPDATE cameras SET disabled = 0').run();
   for (const id of ['a', 'b']) { window_(id, '19:00', '07:00'); flag(id, 0); track(id, 1); }
 });
@@ -266,5 +268,80 @@ test('#919 an internal database failure allows the alert', () => {
   const original = db.prepare;
   db.prepare = () => { throw new Error('private detail'); };
   try { assert.equal(shouldHold({ id: 'ca' }), false); }
+  finally { db.prepare = original; }
+});
+
+// #1412: while a nap runs, sound alerts come through the hold; motion alerts do not. BEDTIME is 19:00 UTC.
+const sqlTime = (ms) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
+const nap = (childId, startMs, endMs = null) => db.prepare('INSERT INTO naps (id, child_id, started_at, ended_at) VALUES (?, ?, ?, ?)')
+  .run(`nap-${childId}-${startMs}`, childId, sqlTime(startMs), endMs === null ? null : sqlTime(endMs));
+const sound = (cameraId, ms) => { clock(ms); return shouldHold({ id: cameraId }, ms, 'sound'); };
+const motion = (cameraId, ms) => { clock(ms); return shouldHold({ id: cameraId }, ms); };
+const HOUR = 60 * MIN;
+
+test('#1412 a running nap lets sound through and still holds motion, for that child only', () => {
+  flag('a', 1); flag('b', 1);
+  const noon = at(-7 * 60);
+  assert.equal(sound('ca', noon), true, 'no nap: a daytime cry is held');
+  nap('a', noon);
+  assert.equal(sound('ca', noon + MIN), false);
+  assert.equal(motion('ca', noon + MIN), true);
+  assert.equal(sound('cb', noon + MIN), true, 'the other child is not napping');
+  assert.equal(holdState().size, 0, 'no countdown is started');
+});
+
+test('#1412 a nap that is over lets nothing through', () => {
+  flag('a', 1);
+  const noon = at(-7 * 60);
+  nap('a', noon, noon + HOUR);
+  assert.equal(sound('ca', noon + 30 * MIN), true);
+  assert.equal(sound('ca', noon + 2 * HOUR), true);
+});
+
+test('#1412 a running nap stops counting after 6 hours', () => {
+  flag('a', 1);
+  const start = at(-12 * 60);
+  nap('a', start);
+  assert.equal(sound('ca', start + 6 * HOUR - 1000), false);
+  assert.equal(sound('ca', start + 6 * HOUR), true);
+});
+
+test('#1412 a running nap stops counting when bedtime comes, 5 minutes before the window', () => {
+  flag('a', 1);
+  nap('a', at(-120));
+  assert.equal(sound('ca', at(-5) - 1000), false);
+  assert.equal(sound('ca', at(-5)), true);
+  assert.equal(sound('ca', at(30)), true);
+});
+
+test('#1412 a window that opened and closed during the nap still ends it; one that opened before the nap does not', () => {
+  flag('a', 1);
+  window_('a', '13:00', '13:30');
+  nap('a', at(-7 * 60)); // noon
+  assert.equal(sound('ca', at(-7 * 60 + 50)), false);
+  assert.equal(sound('ca', at(-5 * 60)), true, '14:00, the window closed at 13:30');
+  db.prepare('DELETE FROM naps').run();
+  nap('a', at(-7 * 60 + 65)); // 13:05, inside the window
+  assert.equal(sound('ca', at(-5 * 60)), false);
+});
+
+test('#1412 bedtime is read in the home timezone, also when its date is not the UTC date', () => {
+  flag('a', 1);
+  for (const [tz, bedtime] of [['Pacific/Kiritimati', '2026-10-31T05:00:00Z'], ['Pacific/Pago_Pago', '2026-11-01T06:00:00Z']]) { // UTC+14, UTC-11
+    db.prepare('DELETE FROM naps').run();
+    db.prepare("UPDATE settings SET timezone = ? WHERE id = 'app'").run(tz);
+    const bed = Date.parse(bedtime);
+    nap('a', bed - 2 * HOUR);
+    assert.equal(sound('ca', bed - 6 * MIN), false, tz);
+    assert.equal(sound('ca', bed - 5 * MIN), true, tz);
+  }
+});
+
+test('#1412 a failed nap check allows the alert', () => {
+  flag('a', 1);
+  const noon = at(-7 * 60);
+  const original = db.prepare;
+  db.prepare = function (sql) { if (/FROM naps/.test(sql)) throw new Error('private detail'); return original.call(this, sql); };
+  try { assert.equal(sound('ca', noon), false); }
   finally { db.prepare = original; }
 });
