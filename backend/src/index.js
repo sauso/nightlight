@@ -504,8 +504,11 @@ async function reconcileCameraPaths(attempt = 1) {
   }
   if (failed.length === 0) return;
   if (attempt >= 10) {
-    for (const { name, error } of failed) {
-      logger.error(`Giving up reconciling camera "${name}" with MediaMTX: ${error.message}`);
+    // The name is read now, not taken from the pass: an old name in the log can get past the diagnostics bundle's
+    // scrubber, which learns names from the current rows. A camera deleted meanwhile needs no message.
+    for (const { id, error } of failed) {
+      const cam = db.prepare('SELECT name FROM cameras WHERE id = ?').get(id);
+      if (cam) logger.error(`Giving up reconciling camera "${cam.name}" with MediaMTX: ${error.message}`);
     }
     return;
   }

@@ -126,5 +126,5 @@ test('a camera that fails does not stop the ones after it from being checked', a
   });
   assert.deepEqual(seen, ['a', 'b', 'c', 'd']);
   assert.equal(fixed, 2);
-  assert.deepEqual(failed, [{ name: 'Cam b', error: refused }]);
+  assert.deepEqual(failed, [{ id: 'b', error: refused }]);
 });

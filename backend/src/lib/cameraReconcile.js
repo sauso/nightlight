@@ -38,11 +38,11 @@ const DEFAULT_DEPS = {
 export async function reconcileCameras(cameras, reconcile = reconcileCamera) {
   let fixed = 0;
   const failed = [];
-  for (const { id, name } of cameras) {
+  for (const { id } of cameras) {
     try {
       if (await reconcile(id)) fixed++;
     } catch (error) {
-      failed.push({ name, error });
+      failed.push({ id, error });
     }
   }
   return { fixed, failed };
