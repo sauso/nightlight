@@ -569,8 +569,9 @@ router.post('/:id/restart', requireAuth, asyncHandler(async (req, res) => {
   if (!cam) return sendError(res, 404, 'camera.not_found');
   if (cam.disabled) return sendError(res, 400, 'camera.disabled');
   try {
-    await startTranscoder(cam.id, cam.rtsp_url, cam.mediamtx_path, cam.name);
-    if (subConfigured(cam)) await startSubStream(cam).catch((e) => logger.error(`[restart] sub: ${e.message}`));
+    await startStreams(cam, '[restart] sub');
+    // #1409: deleted while it started. Its history went with it, and a row written now would bring some back for good.
+    if (!db.prepare('SELECT 1 FROM cameras WHERE id = ?').get(cam.id)) return sendError(res, 404, 'camera.not_found');
     recordCameraEvent(cam.id, cam.name, EVENT.RESTART, 'stream restarted manually', actor);
     res.json({ ok: true });
   } catch (e) {
@@ -1199,9 +1200,10 @@ router.post('/', requireAdmin, asyncHandler(async (req, res) => {
     ptz, onvifUser, onvifPass, profileToken,
     talkBackend, talkUser, talkPass, subUrl
   );
-  await startTranscoder(id, rtsp_url, mediamtx_path, name.trim());
+  await startStreams(db.prepare('SELECT * FROM cameras WHERE id = ?').get(id), '[substream] add failed');
+  // Read again: the starts above take seconds, and a camera switched off or removed meanwhile must not get a buffer (#1409).
   const added = db.prepare('SELECT * FROM cameras WHERE id = ?').get(id);
-  if (subConfigured(added)) await startSubStream(added).catch((e) => logger.error(`[substream] add failed: ${e.message}`));
+  if (!added) return sendError(res, 404, 'camera.not_found');
   // Start buffering straight away. This call was simply MISSING: a new camera got no ring until
   // something else happened to start one, so with on-demand recording on (the default) and detection
   // clips off (also the default) the tile's Record button never appeared on a newly added camera —
@@ -1471,6 +1473,30 @@ function stopDetectionLegs(cameraId) {
   return Promise.all(stopped.map((p) => p.catch(() => {})));
 }
 
+// Start a camera's main stream and, if it has one, its sub-stream (Low), and wait for both. Rejects if the main one fails;
+// a sub failure is only logged, after `subFailed`.
+// ⚠️ BOTH ARE QUEUED BEFORE THE FIRST AWAIT (#1409; startSubStream reaches startTranscoder before its own first await). A
+// disable or delete cancels what is already queued and nothing that is queued later, and the main start takes seconds:
+// with the sub start made after it, a camera switched off in that wait got a sub-stream ffmpeg that nothing stopped. For
+// the same reason a CALLER must not await between reading `cam` from the database and calling this.
+function startStreams(cam, subFailed) {
+  return Promise.all([
+    startTranscoder(cam.id, cam.rtsp_url, cam.mediamtx_path, cam.name),
+    subConfigured(cam) && startSubStream(cam).catch((e) => logger.error(`${subFailed}: ${e.message}`)),
+  ]);
+}
+
+// Remove a camera's MediaMTX paths once its row has gone, when a request that overlapped the delete may have registered
+// them again (#1409). Best effort: with nothing publishing, a path left behind is harmless.
+async function removePathsOfDeleted(cam) {
+  try {
+    await removePath(cam.mediamtx_path);
+    await removePath(hlsPathName(cam.mediamtx_path)); // sibling AAC/HLS path
+  } catch (e) {
+    logger.error('Failed to remove the MediaMTX path of a deleted camera:', e.message);
+  }
+}
+
 // Start every leg of a camera that is about to run: the transcoder, the sub-stream, motion, ONVIF motion, sound
 // and the clip ring, each only if the camera wants it. Its MediaMTX path must already exist. Extracted from the
 // enable route below, unchanged, so the DELETE route can bring a camera straight back when its delete fails
@@ -1478,8 +1504,7 @@ function stopDetectionLegs(cameraId) {
 // per-camera body is inline there (index.js cannot be imported by a test, and structural tests and catalogue
 // entries are anchored on that body), so it is not shared with this. Returns the row the detection legs were started from.
 async function startCameraLegs(cam, { enabling = false } = {}) {
-  await startTranscoder(cam.id, cam.rtsp_url, cam.mediamtx_path, cam.name);
-  if (subConfigured(cam)) await startSubStream(cam).catch((e) => logger.error(`[substream] enable failed: ${e.message}`));
+  await startStreams(cam, '[substream] enable failed');
   // The starts above take seconds: the camera may have been deleted, or its detection settings saved, since `cam` was
   // read (#1365). While a camera is being enabled its row still says disabled, so that one is set here.
   const saved = db.prepare('SELECT * FROM cameras WHERE id = ?').get(cam.id);
@@ -1492,7 +1517,7 @@ async function startCameraLegs(cam, { enabling = false } = {}) {
 // entirely; enabling re-registers the path and restarts the transcoder. The row (and its
 // settings/history) is kept - this is a reversible on/off switch, not a delete.
 router.put('/:id/enabled', requireAdmin, asyncHandler(async (req, res) => {
-  const existing = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);
+  let existing = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);
   if (!existing) return sendError(res, 404, 'camera.not_found');
   const enabled = !!(req.body || {}).enabled;
   let startedFrom; // the row the detection legs were started from, on an enable
@@ -1502,8 +1527,17 @@ router.put('/:id/enabled', requireAdmin, asyncHandler(async (req, res) => {
     } catch (e) {
       return sendError(res, 502, 'camera.stream_reregister_failed', { params: { detail: detailOf(e) } });
     }
+    // #1409: read again after that wait, with no await before the starts below. The camera may have been deleted meanwhile:
+    // starting it then left an ffmpeg running for a camera that no longer exists, and the write above put back the path the
+    // delete had removed. An address saved meanwhile is the one to start from, and to compare with at the bottom.
+    const registered = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);
+    if (!registered) {
+      await removePathsOfDeleted(existing);
+      return sendError(res, 404, 'camera.not_found');
+    }
+    existing = registered;
     // ⚠️ THE START CALLS MUST SEE THE CAMERA AS IT IS ABOUT TO BE, NOT AS IT IS. `existing` was read
-    // at the top of this handler, before the UPDATE at the bottom, so its `disabled` is still 1 — and
+    // before the UPDATE at the bottom, so its `disabled` is still 1 — and
     // `motionLegWanted`, `onvifMotionWanted`, `startSoundDetector` and `clipRingWanted` ALL return
     // early for a disabled camera. Handing them `existing` made four of the five restarts below
     // silent no-ops: re-enabling a camera brought its stream back but left motion detection, ONVIF
@@ -1514,7 +1548,17 @@ router.put('/:id/enabled', requireAdmin, asyncHandler(async (req, res) => {
     // The UPDATE deliberately stays at the bottom: a failed upsertPath above returns 502 and must
     // leave the camera recorded as disabled, so the flag is corrected here rather than written early.
     const cam = { ...existing, disabled: 0 };
-    startedFrom = await startCameraLegs(cam, { enabling: true });
+    try {
+      startedFrom = await startCameraLegs(cam, { enabling: true });
+    } catch (e) {
+      // The main stream could not start, so the camera stays recorded as off. Its sub-stream was queued beside it (#1409)
+      // and would keep running, since nothing looks after a disabled camera. Not if the row says enabled: it was on already.
+      // Only the sub-stream: the main one has nothing running, and stopping it would cancel the start a second, overlapping
+      // enable has queued, which would then report a camera switched on with no stream.
+      const current = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);
+      if (!current || current.disabled) await stopSubStream(cam).catch(() => {});
+      throw e;
+    }
   } else {
     // #806: RECORD THE DISABLE BEFORE THE FIRST AWAIT, and again at the bottom (unchanged). The stops below take seconds
     // (three detector stops, then two MediaMTX removals), and every other route decides "may I start this camera?" by
@@ -1541,7 +1585,7 @@ router.put('/:id/enabled', requireAdmin, asyncHandler(async (req, res) => {
   if (!enabled) await stopDetectionLegs(req.params.id); // an enable may have started them during the waits above (#1365)
   if (enabled) {
     // #806: AN EDIT THAT SAVED A NEW ADDRESS WHILE THIS ENABLE WAS STARTING THE CAMERA. The legs above started from
-    // `existing`, read before any await, and `disabled` was still 1 until the UPDATE just above, so that edit skipped
+    // `existing`, read before those starts, and `disabled` was still 1 until the UPDATE just above, so that edit skipped
     // its own start (it only restarts an enabled camera) and the old address kept running until the 5-minute reconcile.
     // Read the row again with NO await between the UPDATE and this read (SQLite is synchronous): an edit either saved
     // before the flag write, and is seen here, or saw 0 and applies its own start. Compared with `existing`, the
@@ -1566,7 +1610,9 @@ router.put('/:id/enabled', requireAdmin, asyncHandler(async (req, res) => {
       await Promise.all(reapply);
     }
   }
-  res.json(publicCamera(db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id), true));
+  const answer = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);
+  if (!answer) return sendError(res, 404, 'camera.not_found'); // deleted during the waits above; the delete stopped its streams (#1409)
+  res.json(publicCamera(answer, true));
 }));
 
 // Motion-detection settings for a camera (admin). Applies immediately — starts/stops/restarts
@@ -1791,14 +1837,22 @@ router.delete('/:id', requireAdmin, asyncHandler(async (req, res) => {
     if (cam && !cam.disabled) {
       try {
         await upsertPath(cam.mediamtx_path);
-        await startCameraLegs(cam);
+        // Read again after that wait: switched off or deleted meanwhile, it must not be started (#1409).
+        const current = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);
+        if (current && !current.disabled) await startCameraLegs(current);
       } catch (re) {
         logger.error(`Could not restart camera ${req.params.id} after the failed delete (the reconcile will):`, re.message);
       }
     }
     return refusal(res, e);
   }
+  // #1409: and the streams, for the same reason. The row still said "enabled" while the legs above were being stopped, so a
+  // watchdog or a Restart stream could queue a start behind those stops. Everything queued while the row existed is
+  // cancelled here; anything later finds no row. All three are claimed before the first wait.
+  const streams = Promise.all([stopTranscoder(req.params.id), stopSubStream(existing).catch(() => {})]);
   await stopDetectionLegs(req.params.id); // a save may have started them while the row was still there (#1365)
+  await streams;
+  await removePathsOfDeleted(existing);
   res.status(204).end();
 }));
 

@@ -55,7 +55,7 @@ mock.module('node:child_process', {
   },
 });
 mock.module('../src/lib/transcoder.js', {
-  exports: { startTranscoder: () => pass('transcoder'), stopTranscoder: async () => {}, isRunning: () => false },
+  exports: { startTranscoder: (id) => pass(id.endsWith('-sub') ? 'transcoder sub' : 'transcoder'), stopTranscoder: async () => {}, isRunning: () => false },
 });
 
 const { default: db } = await import('../src/db.js');
@@ -187,5 +187,29 @@ for (const [later, act, meanwhile] of [
     assert.ok((await acting).status < 300);
     await sleep(EXIT_MS * 3);
     assert.deepEqual(legs(id), NOTHING);
+  });
+}
+
+// #1409: adding a camera starts its stream, which takes seconds, and then its recording buffer. It started the buffer from
+// the row read before that wait, so a camera switched off or removed meanwhile kept a recorder running.
+for (const [what, act, status] of [
+  ['switched off', (id) => request('PUT', `${id}/enabled`, { enabled: false }), 201],
+  ['removed', (id) => request('DELETE', id), 404],
+]) {
+  test(`#1409 a camera ${what} while it is being added gets no recording buffer`, async () => {
+    db.prepare("UPDATE settings SET ondemand_enabled = 1 WHERE id = 'app'").run(); // the one reason a new camera has a buffer
+    try {
+      const step = holdAt(/transcoder sub/);
+      const adding = request('POST', '', { name: 'Added 1409', rtsp_host: '192.0.2.10', rtsp_path: '/stream', sub_rtsp_path: '/low', force: true });
+      await until(() => step.reached, 'the add to start the stream');
+      const { id } = db.prepare("SELECT id FROM cameras WHERE name = 'Added 1409'").get();
+      assert.ok((await act(id)).status < 300);
+      step.release();
+      assert.equal((await adding).status, status);
+      assert.equal(isSegmenterRunning(id), false);
+    } finally {
+      db.prepare("UPDATE settings SET ondemand_enabled = 0 WHERE id = 'app'").run();
+      db.prepare("DELETE FROM cameras WHERE name = 'Added 1409'").run();
+    }
   });
 }

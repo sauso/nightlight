@@ -51,11 +51,22 @@ const STUCK_THRESHOLD_MS = 30 * 1000;
 export const AUDIO_CHECK_INTERVAL_MS = 30 * 1000;
 const AUDIO_STALL_RESTART_THRESHOLD = 2;
 
-// The two DB reads, as named functions so the bindings test (camera-watchdogs.test.js W12) can check what
-// they read. Called at the top of every tick; better-sqlite3 throws SYNCHRONOUSLY on SQLITE_BUSY, which
+// The DB reads, as named functions so the bindings test (camera-watchdogs.test.js W12) can check what
+// they read. The list and the alert settings are read at the top of every tick; better-sqlite3 throws SYNCHRONOUSLY on SQLITE_BUSY, which
 // makes the tick reject and is reported under the watchdog's own label by safeInterval.
 export function listCameras() {
   return db.prepare('SELECT * FROM cameras').all();
+}
+
+// ⚠️ #1409: ONE CAMERA, READ AGAIN AFTER A CHECK HAS WAITED. Every check below is handed a row from the start of the tick and
+// then waits (the status answer up to 5 s, the audio probe up to 6 s more). A camera switched off, removed or given a new
+// address in that wait was restarted from the OLD row: that start is queued after the stop the change made, so the start
+// queue (transcoder.js) cannot tell it is stale, and nothing stops the ffmpeg of a disabled camera until the app restarts.
+// So each check reads the row again straight after its last wait, and must not await anything between that read and its
+// start: a stop that lands later then finds the start already queued and cancels it. Same rule as cameraReconcile.js (#1400).
+// Not caught, on purpose: a change made and undone inside one wait. It costs at most one restart with the right settings.
+export function readCamera(id) {
+  return db.prepare('SELECT * FROM cameras WHERE id = ?').get(id);
 }
 
 export function readOfflineAlertConfig() {
@@ -68,6 +79,7 @@ export function readOfflineAlertConfig() {
 // round 2, P1): a missing or swapped binding then fails the suite instead of staging.
 export const DEFAULT_CAMERA_WATCHDOG_DEPS = Object.freeze({
   listCameras,
+  readCamera,
   offlineAlertConfig: readOfflineAlertConfig,
   getPathStatus,
   startTranscoder,
@@ -82,6 +94,7 @@ export const DEFAULT_CAMERA_WATCHDOG_DEPS = Object.freeze({
 
 export const DEFAULT_AUDIO_WATCHDOG_DEPS = Object.freeze({
   listCameras,
+  readCamera,
   getPathStatus,
   tracksHaveAudio,
   probeAudioFlowing,
@@ -211,6 +224,14 @@ export function createCameraWatchdog(overrides = {}) {
     await restart();
   }
 
+  // Nothing is being watched for this camera: it starts clean (seeds silently, no event) if it comes back.
+  function forgetMain(id) {
+    notReadySince.delete(id);
+    onlineState.delete(id);
+    offlineSince.delete(id);
+    offlineAlerted.delete(id);
+  }
+
   async function checkMain(cam, offlineCfg, ctx) {
     // #369: FIRST, before any early return, so a request never outlives the check that saw it.
     const request = takeRequest(cam, 'main');
@@ -219,13 +240,23 @@ export function createCameraWatchdog(overrides = {}) {
     // it. Clear any tracked state so re-enabling starts clean (seeds silently, no event).
     // (The sub leg clears its own timer in checkSub.)
     if (cam.disabled) {
-      notReadySince.delete(cam.id);
-      onlineState.delete(cam.id);
-      offlineSince.delete(cam.id);
-      offlineAlerted.delete(cam.id);
+      forgetMain(cam.id);
       return;
     }
     const status = await deps.getPathStatus(cam.mediamtx_path);
+    // #1409 (see readCamera): before anything below records, notifies or restarts.
+    const fresh = deps.readCamera(cam.id);
+    if (!fresh || fresh.disabled) {
+      forgetMain(cam.id);
+      return;
+    }
+    if (fresh.rtsp_url !== cam.rtsp_url) {
+      // The reading is about the old address, and the edit starts the new one itself: a new 30s run. The outage clock is
+      // kept, or correcting a camera's address would postpone the offline alert someone is waiting for.
+      notReadySince.delete(cam.id);
+      return;
+    }
+    cam = fresh;
     // Timestamped WHEN READ (#451). The restart comparison used to take the clock after the sub leg, which
     // can be slow (a sub restart stops and relaunches ffmpeg), so 15s of readings could pass as 35s. Since
     // the legs were split nothing is awaited between this reading and the decision below, so this equals
@@ -323,6 +354,13 @@ export function createCameraWatchdog(overrides = {}) {
       return;
     }
     const sub = await deps.getPathStatus(deps.subPathName(cam.mediamtx_path));
+    // #1409 (see readCamera). A cleared sub address is a changed one, so it ends here too.
+    const fresh = deps.readCamera(cam.id);
+    if (!fresh || fresh.disabled || fresh.sub_rtsp_url !== cam.sub_rtsp_url) {
+      subNotReadySince.delete(cam.id);
+      return;
+    }
+    cam = fresh;
     // Taken right after the read, like observedAt, and nothing is awaited before the decision.
     const observedAt = deps.now();
     // Stale, if a later tick skipped this leg while its reading was pending (onSubSkip already cleared
@@ -397,6 +435,13 @@ export function createAudioWatchdog(overrides = {}) {
       return;
     }
     const flowing = await deps.probeAudioFlowing(cam.mediamtx_path);
+    // #1409 (see readCamera): a stall heard on the old address says nothing about the new one.
+    const fresh = deps.readCamera(cam.id);
+    if (!fresh || fresh.disabled || fresh.rtsp_url !== cam.rtsp_url) {
+      audioStallCounts.delete(cam.id);
+      return;
+    }
+    cam = fresh;
     // Stale, if a later tick skipped this camera while the probe ran (up to 6s): its stall must not
     // count toward "2 consecutive", or a resumed check could restart on a broken run (Codex round 2, P0).
     if (ctx.skipped) return;

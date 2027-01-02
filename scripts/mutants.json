@@ -6576,8 +6576,8 @@
   {
     "label": "#369 M16o (claim 16, review fix round): a MAIN request survives the disabled early return (a lazy take)",
     "file": "backend/src/lib/cameraWatchdogs.js",
-    "find": "      offlineAlerted.delete(cam.id);\r\n      return;",
-    "replace": "      offlineAlerted.delete(cam.id);\r\n      if (request) deps.restartRequests.post(cam.id, 'main', request.reason); // (mutant: survives the disable)\r\n      return;",
+    "find": "      forgetMain(cam.id);\r\n      return;\r\n    }\r\n    const status",
+    "replace": "      forgetMain(cam.id);\r\n      if (request) deps.restartRequests.post(cam.id, 'main', request.reason); // (mutant: survives the disable)\r\n      return;\r\n    }\r\n    const status",
     "expect": "killed",
     "tests": ["detector-watchdog.test.js"],
     "namePattern": "^C16j: a MAIN request disabled",
@@ -14417,8 +14417,8 @@
   {
     "label": "#552 PR2 M02: restart reads the actor AFTER the await (an account deleted mid-restart is named by its stale token claim)",
     "file": "backend/src/routes/cameras.js",
-    "find": "  const actor = actorOf(req);\r\n  const cam = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);\r\n  if (!cam) return sendError(res, 404, 'camera.not_found');\r\n  if (cam.disabled) return sendError(res, 400, 'camera.disabled');\r\n  try {\r\n    await startTranscoder(cam.id, cam.rtsp_url, cam.mediamtx_path, cam.name);",
-    "replace": "  let actor = null;\r\n  const cam = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);\r\n  if (!cam) return sendError(res, 404, 'camera.not_found');\r\n  if (cam.disabled) return sendError(res, 400, 'camera.disabled');\r\n  try {\r\n    await startTranscoder(cam.id, cam.rtsp_url, cam.mediamtx_path, cam.name);\r\n    actor = actorOf(req);",
+    "find": "  const actor = actorOf(req);\r\n  const cam = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);\r\n  if (!cam) return sendError(res, 404, 'camera.not_found');\r\n  if (cam.disabled) return sendError(res, 400, 'camera.disabled');\r\n  try {\r\n    await startStreams(cam, '[restart] sub');",
+    "replace": "  let actor = null;\r\n  const cam = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);\r\n  if (!cam) return sendError(res, 404, 'camera.not_found');\r\n  if (cam.disabled) return sendError(res, 400, 'camera.disabled');\r\n  try {\r\n    await startStreams(cam, '[restart] sub');\r\n    actor = actorOf(req);",
     "expect": "killed",
     "tests": [
       "who-did-it.test.js"
@@ -29431,5 +29431,137 @@
     "expect": "killed",
     "tests": ["camera-reconcile.test.js"],
     "namePattern": "^#1400"
+  },
+  {
+    "label": "#1409 M1: the main check acts on the row it read before waiting",
+    "file": "backend/src/lib/cameraWatchdogs.js",
+    "find": "    if (!fresh || fresh.disabled) {\n      forgetMain(cam.id);",
+    "replace": "    if (false) {\n      forgetMain(cam.id);",
+    "expect": "killed",
+    "tests": [
+      "camera-watchdogs.test.js"
+    ],
+    "namePattern": "^main: (switched off|removed)"
+  },
+  {
+    "label": "#1409 M2: the main check ignores a new address",
+    "file": "backend/src/lib/cameraWatchdogs.js",
+    "find": "    if (fresh.rtsp_url !== cam.rtsp_url) {",
+    "replace": "    if (false) {",
+    "expect": "killed",
+    "tests": [
+      "camera-watchdogs.test.js"
+    ],
+    "namePattern": "^main: given a new address"
+  },
+  {
+    "label": "#1409 M3: the sub check acts on the row it read before waiting",
+    "file": "backend/src/lib/cameraWatchdogs.js",
+    "find": "    if (!fresh || fresh.disabled || fresh.sub_rtsp_url !== cam.sub_rtsp_url) {",
+    "replace": "    if (false) {",
+    "expect": "killed",
+    "tests": [
+      "camera-watchdogs.test.js"
+    ],
+    "namePattern": "^sub: "
+  },
+  {
+    "label": "#1409 M4: the audio check acts on the row it read before waiting",
+    "file": "backend/src/lib/cameraWatchdogs.js",
+    "find": "    if (!fresh || fresh.disabled || fresh.rtsp_url !== cam.rtsp_url) {",
+    "replace": "    if (false) {",
+    "expect": "killed",
+    "tests": [
+      "camera-watchdogs.test.js"
+    ],
+    "namePattern": "^audio: "
+  },
+  {
+    "label": "#1409 M5: the sub start is made only after the main start has finished",
+    "file": "backend/src/routes/cameras.js",
+    "find": "function startStreams(cam, subFailed) {\n  return Promise.all([\n    startTranscoder(",
+    "replace": "async function startStreams(cam, subFailed) {\n  return Promise.all([\n    await startTranscoder(",
+    "expect": "killed",
+    "tests": [
+      "camera-enable-edit-race.test.js"
+    ],
+    "namePattern": "^#1409 s[12]:"
+  },
+  {
+    "label": "#1409 M6: a delete does not stop the streams again after the row has gone",
+    "file": "backend/src/routes/cameras.js",
+    "find": "  const streams = Promise.all([stopTranscoder(req.params.id), stopSubStream(existing).catch(() => {})]);",
+    "replace": "  const streams = null;",
+    "expect": "killed",
+    "tests": [
+      "camera-enable-edit-race.test.js"
+    ],
+    "namePattern": "^#1409 x1:"
+  },
+  {
+    "label": "#1409 M7: the enable does not read the camera again after registering its path",
+    "file": "backend/src/routes/cameras.js",
+    "find": "    existing = registered;",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "camera-enable-edit-race.test.js"
+    ],
+    "namePattern": "^#1409 x4:"
+  },
+  {
+    "label": "#1409 M8: the enable starts a camera deleted while its path was registered",
+    "file": "backend/src/routes/cameras.js",
+    "find": "    if (!registered) {",
+    "replace": "    if (false) {",
+    "expect": "killed",
+    "tests": [
+      "camera-enable-edit-race.test.js"
+    ],
+    "namePattern": "^#1409 x2:"
+  },
+  {
+    "label": "#1409 M9: a failed delete restarts a camera switched off or deleted meanwhile",
+    "file": "backend/src/routes/cameras.js",
+    "find": "        if (current && !current.disabled) await startCameraLegs(current);",
+    "replace": "        await startCameraLegs(cam);",
+    "expect": "killed",
+    "tests": [
+      "camera-enable-edit-race.test.js"
+    ],
+    "namePattern": "^#1409 x5:"
+  },
+  {
+    "label": "#1409 M10: an enable that fails leaves the sub-stream running",
+    "file": "backend/src/routes/cameras.js",
+    "find": "      if (!current || current.disabled) await stopSubStream(cam)",
+    "replace": "      if (false) await stopSubStream(cam)",
+    "expect": "killed",
+    "tests": [
+      "camera-enable-edit-race.test.js"
+    ],
+    "namePattern": "^#1409 s3:"
+  },
+  {
+    "label": "#1409 M11: the add starts a recording buffer from the row it read before the streams started",
+    "file": "backend/src/routes/cameras.js",
+    "find": "  await startStreams(db.prepare('SELECT * FROM cameras WHERE id = ?').get(id), '[substream] add failed');\n",
+    "replace": "  const early = db.prepare('SELECT * FROM cameras WHERE id = ?').get(id);\n  await startStreams(early, '[substream] add failed');\n  startClipCapture(early);\n",
+    "expect": "killed",
+    "tests": [
+      "camera-save-overlap-routes.test.js"
+    ],
+    "namePattern": "^#1409 a camera switched off"
+  },
+  {
+    "label": "#1409 M12: a restart of a camera deleted meanwhile still records and answers ok",
+    "file": "backend/src/routes/cameras.js",
+    "find": "    if (!db.prepare('SELECT 1 FROM cameras WHERE id = ?').get(cam.id)) return sendError(res, 404, 'camera.not_found');\n    recordCameraEvent",
+    "replace": "    recordCameraEvent",
+    "expect": "killed",
+    "tests": [
+      "camera-enable-edit-race.test.js"
+    ],
+    "namePattern": "^#1409 x6:"
   }
 ]

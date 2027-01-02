@@ -279,6 +279,7 @@ describe('probeAudioFlowing (characterization: unchanged by #369, first direct t
       let clock = Date.UTC(2026, 8, 30, 3, 0, 0);
       const w = createAudioWatchdog({
         listCameras: () => [cam],
+        readCamera: () => cam,
         getPathStatus: async () => ({ ready: true, tracks: ['H264', 'G711'] }),
         startTranscoder: async (id) => { restarts.push(id); },
         recordCameraEvent: () => {},
@@ -374,6 +375,7 @@ describe('probeAudioFlowing (characterization: unchanged by #369, first direct t
     // defaults, the probe spawning through this file's mocked child_process.
     const w = createAudioWatchdog({
       listCameras: () => [cam],
+      readCamera: () => cam,
       getPathStatus: async () => ({ ready: true, tracks: ['H264', 'G711'] }),
       startTranscoder: async (id) => { restarts.push(id); },
       recordCameraEvent: () => {},

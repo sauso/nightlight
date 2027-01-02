@@ -200,6 +200,7 @@ describe('C1/C2: the clocks', () => {
     const recovered = [];
     const w = createCameraWatchdog({
       listCameras: () => [c],
+      readCamera: () => c,
       offlineAlertConfig: () => ({ enabled: 1, minutes: 0 }),
       getPathStatus: async () => (ready ? READY : NOT_READY),
       startTranscoder: async () => {},
@@ -1254,6 +1255,7 @@ function consumerHarness(c, { subRestartSec = 0 } = {}) {
   h.mailbox = createRestartRequests({ now: () => h.mono });
   h.deps = {
     listCameras: () => [c],
+    readCamera: () => c,
     offlineAlertConfig: () => ({ enabled: 0, minutes: 5 }),
     getPathStatus: (p) => Promise.resolve(h.reading(p)),
     startTranscoder: async (id, url, p, name) => { h.restarts.push({ id, url, p, name }); },
@@ -1569,6 +1571,7 @@ async function simulate({ phase, subRestartSec }) {
   });
   const camera = createCameraWatchdog({
     listCameras: () => [c],
+    readCamera: () => c,
     offlineAlertConfig: () => ({ enabled: 0, minutes: 5 }),
     getPathStatus: async () => READY,
     startTranscoder: async () => {},
