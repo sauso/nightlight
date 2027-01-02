@@ -91,7 +91,7 @@ const files = (words = FRENCH) => ({ '../locales/fr.json': async () => ({ defaul
 
 // Every key of these screens, plus the shared ones they read: the navigation labels, the camera words the tile and the Cameras page share,
 // and the photo picker's two labels.
-const AREAS = /^(childDetail|childSettings|childList|childTile|children|alerts|eventLog|recentAlerts|morningReview|nav|cameras|camera|avatar)\./;
+const AREAS = /^(childDetail|childSettings|childList|childTile|children|alerts|eventLog|recentAlerts|morningReview|nav|cameras|camera|avatar|naps)\./;
 const markedWords = markedWordsFor(AREAS);
 
 function memoryStorage(initial = {}) {
@@ -301,6 +301,25 @@ describe('#1282 phase 2c: ★ every phrase of a child\'s page comes from the wor
     await user.click(screen.getByRole('button', { name: `${M}View Child B's photo` }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(check().join(' | ')).toBe('');
+  });
+
+  // #1412: the card with everything on it, then its two dialogs.
+  test('the naps card: a running nap, the warning, the list, the form and the delete question', async () => {
+    mockGet({ '/naps': {
+      running: { id: 'r', started_at: '2026-07-15 03:05:00', ended_at: null }, soundAlerts: 'off',
+      naps: [{ id: 'n', started_at: '2026-07-14 03:05:00', ended_at: '2026-07-14 04:05:00' }],
+    } });
+    const { user } = await show(allWords(childRoutes), at('/children/kid-1'));
+    const row = await screen.findByRole('button', { name: /Edit nap$/ });
+    // A row is two phrases built only of values (times, a day, a length), so all that can be checked is that each came marked.
+    const values = [...row.querySelectorAll('.alert-item__name, .alert-item__meta')].map((el) => el.textContent);
+    for (const text of values) expect(text.startsWith(M)).toBe(true);
+    expect(check(values).join(' | ')).toBe('');
+    await user.click(row);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(check(values).join(' | ')).toBe('');
+    await user.click(screen.getByRole('button', { name: `${M}Delete nap` }));
+    expect(check(values).join(' | ')).toBe('');
   });
 
   test('the cameras line: an admin is told to assign one, a caregiver is told who can', async () => {

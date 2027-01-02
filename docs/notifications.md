@@ -467,7 +467,7 @@ stays unavailable until the app restarts; see [KNOWN-ISSUES.md](../KNOWN-ISSUES.
 
 ### Hold alerts until asleep
 
-On a child's settings page, an admin can turn on **Hold alerts until asleep** while **Track sleep** is on. It is off by default. Motion and sound alerts from that child's cameras are dropped until the watcher detects that the child is asleep. Outside the sleep window, the watcher cannot detect sleep, so those alerts stay held without a time limit. An evening crying spell or a daytime nap can therefore be silent.
+On a child's settings page, an admin can turn on **Hold alerts until asleep** while **Track sleep** is on. It is off by default. Motion and sound alerts from that child's cameras are dropped until the watcher detects that the child is asleep. Outside the sleep window, the watcher cannot detect sleep, so those alerts stay held without a time limit. An evening crying spell, or a daytime nap nobody logs, can therefore be silent.
 
 **During a nap you have logged**, sound alerts come through and motion alerts stay held. This lasts while the [nap](sleep-tracking.md#naps) is running, for at most 6 hours, and ends about five minutes before the child's next sleep window starts, so a nap nobody ended does not cancel the evening's hold. It applies to the cameras assigned to that child: in a shared room, a camera assigned to another child still holds its alerts. The **Alert schedule** and a silenced camera still stop sound alerts during a nap.
 

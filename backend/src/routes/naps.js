@@ -3,7 +3,7 @@ import db from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { sendError } from '../lib/apiError.js';
 import {
-  addNap, changeNap, getNap, recentNaps, removeNap, runningNap, soundAlertState, wallClockToMs,
+  addNap, changeNap, getNap, napHoldCanReturn, recentNaps, removeNap, runningNap, soundAlertState, wallClockToMs,
 } from '../lib/naps.js';
 
 // Logging naps by hand (#1412), mounted at /api/children/:id/naps (so mergeParams, for :id). Any signed-in person may
@@ -26,7 +26,9 @@ const answer = (res, status, { nap, refused }) =>
 router.get('/', (req, res) => {
   const { id } = req.params;
   if (!childExists(id)) return sendError(res, 404, 'child.not_found');
-  res.json({ running: runningNap(id), naps: recentNaps(id), soundAlerts: soundAlertState(id) });
+  res.json({
+    running: runningNap(id), naps: recentNaps(id), soundAlerts: soundAlertState(id), soundCanBeHeld: napHoldCanReturn(id),
+  });
 });
 
 // No times: start now. `start`: it started earlier. Both: a nap that is over.

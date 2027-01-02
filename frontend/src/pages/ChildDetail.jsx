@@ -9,6 +9,7 @@ import Avatar from '../components/Avatar.jsx';
 import Modal from '../components/Modal.jsx';
 import ChildCameraTile from '../components/ChildCameraTile.jsx';
 import AlertList from '../components/AlertList.jsx';
+import NapCard from '../components/NapCard.jsx';
 import LoadFailed from '../components/LoadFailed.jsx';
 import { loadState } from '../lib/loadState.js';
 import SensorHistoryCard from '../components/SensorHistoryCard.jsx';
@@ -128,12 +129,12 @@ export default function ChildDetail() {
       <AppHeader title={kid.name} back={{ to: '/children', label: t('nav.children') }} />
       {/* ★ LAYOUT (UI refresh PR D). The DOM is the PHONE order, which is also the reading and tab order: night card, camera,
           recent alerts, recordings, sensor history. From 1024px the same elements are placed in two columns by
-          CSS grid (index.css, `.child-page`), alerts under the night card and everything else in the other column, as drawn.
+          CSS grid (index.css, `.child-page`), naps and alerts under the night card and everything else in the other column.
           Nothing is reordered with `order`, so a keyboard or screen-reader user never gets an order that disagrees with the
           screen. Each section sits in its own wrapper because RecordingsCard renders NOTHING until there
           is something to show; the wrapper is then an empty box that takes no space. (The nightly timelapse is not on this page:
           it is on each night's page, under the Timeline.) */}
-      {/* The alerts and recordings cards are keyed by child (below): this component is reused when only :id changes, and
+      {/* The naps, alerts and recordings cards are keyed by child (below): this component is reused when only :id changes, and
           each card keeps local state ("See all alerts" / "See all recordings" expanded, an open player) that must not carry from one
           child to the next. */}
       <main className="app-main child-page">
@@ -177,6 +178,8 @@ export default function ChildDetail() {
         <ReportLink childId={id} className="report-link--child" />
         </div>
 
+        <div className="child-page__naps"><NapCard key={id} childId={id} /></div>
+
         {/* The camera(s): one large tile each, no "Cameras · n" heading (a child's page is about the child; the count and the
             capability badges are on the Cameras tab). "Watch live" goes to the Live tab, where every camera is. */}
         <div className="child-page__cameras">
@@ -215,12 +218,15 @@ export default function ChildDetail() {
           )}
         </div>
 
+        {/* One box, so that at 1024px the right column is as tall as it likes without opening a gap in the left one. */}
+        <div className="child-page__more">
         <div className="child-page__recordings"><RecordingsCard key={id} childId={id} /></div>
 
         <div className="child-page__sensors">
           {childCams.filter((c) => usesCameraClimate(c) || (!climateOff(c) && (c.mqtt_topic || usesEsphomeClimate(c)))).map((c) => (
             <SensorHistoryCard key={c.id} camera={c} />
           ))}
+        </div>
         </div>
       </main>
 

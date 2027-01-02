@@ -19,7 +19,7 @@ A child can have more than one camera; the night is measured from one of them (s
 
 Under **Track sleep** there is also **Show sleep score** (on by default, admin only): off hides that child's [sleep score](#turning-the-score-off) and changes nothing else.
 
-An admin can also switch on [Hold alerts until asleep](notifications.md#hold-alerts-until-asleep) under **Track sleep**. It is off by default. Motion and sound alerts are dropped until the watcher detects sleep. Outside the sleep window there is no sleep signal, so the hold has no time limit: an evening crying spell or daytime nap may be silent (while a [logged nap](#naps) is running, sound alerts come through). Inside the window, alerts can resume 45 minutes after the child is put to bed even if sleep is not detected, and by 2 hours 15 minutes after the window starts when no put-down is seen ([the full rules](notifications.md#hold-alerts-until-asleep)). These are design choices, not measured safety limits. A restart in the same window remembers detected sleep; a restart before detection starts the quiet count again, but not the 45 minutes. Held alerts are not sent later. Camera-offline alerts continue normally. This is not a safety device.
+An admin can also switch on [Hold alerts until asleep](notifications.md#hold-alerts-until-asleep) under **Track sleep**. It is off by default. Motion and sound alerts are dropped until the watcher detects sleep. Outside the sleep window there is no sleep signal, so the hold has no time limit: an evening crying spell, or a daytime nap nobody logs, may be silent (while a [logged nap](#naps) is running, sound alerts come through). Inside the window, alerts can resume 45 minutes after the child is put to bed even if sleep is not detected, and by 2 hours 15 minutes after the window starts when no put-down is seen ([the full rules](notifications.md#hold-alerts-until-asleep)). These are design choices, not measured safety limits. A restart in the same window remembers detected sleep; a restart before detection starts the quiet count again, but not the 45 minutes. Held alerts are not sent later. Camera-offline alerts continue normally. This is not a safety device.
 
 ## What you see
 
@@ -1473,14 +1473,21 @@ building it failed; the night is then returned as usual and one line is logged.
 
 Nightlight can keep a record of naps you log yourself. It does not detect them, and no camera is needed.
 
-**There is no screen for this yet.** The server part is in place, and the nap card on the child's page comes in a later update.
+Use the **Naps** card on the child's page:
 
-- Anyone signed in can start and end a nap, add one that is already over, change its times or delete it. A TV cannot see or change naps.
-- A child can have one nap running at a time, and their naps cannot overlap. A nap lasts at most 12 hours and cannot be in the future. If nobody ended a nap and 12 hours have passed, end it by giving the time it really ended.
+- **Start nap** and **End nap** record the time you press them.
+- **Ended earlier** ends a running nap at a time you give. If you press **End nap** more than 12 hours after the start, the card asks for the real end.
+- **Add past nap** adds one that is already over.
+- Tap a nap to change its times or delete it. For a running nap, **Edit** changes the start.
+
+The card lists naps that started today or in the six days before; older naps are kept but not shown. Today's total counts finished naps that started today. The card checks for changes made by someone else once a minute.
+
+- Anyone signed in can do all of this. A TV cannot see or change naps.
+- A child can have one nap running at a time, and their naps cannot overlap. A nap lasts at most 12 hours and cannot be in the future.
 - Times are in the app timezone (**Settings → General**). On the night the clocks go back, a time that happens twice means the earlier one. ([Corrected nights](#known-limits-all-documented-rather-than-fixed) differ: there it depends on the timezone.)
 - Naps are kept until you delete them, and deleting a child deletes their naps.
 
-**Naps and alerts.** While a nap is running, sound alerts come through [Hold alerts until asleep](notifications.md#hold-alerts-until-asleep), and motion alerts stay held. This stops at bedtime or after 6 hours, whichever comes first, in case nobody ended the nap. The 6 hours is a choice, not a measurement. The camera's alert schedule still applies, and sound detection has to be on. This is not a safety device.
+**Naps and alerts.** While a nap is running, sound alerts come through [Hold alerts until asleep](notifications.md#hold-alerts-until-asleep), and motion alerts stay held. This stops at bedtime or after 6 hours, whichever comes first, in case nobody ended the nap. The 6 hours is a choice, not a measurement. The camera's alert schedule still applies, and sound detection has to be on. While a nap is running, the card warns you if the child has no camera, if sound detection or the camera is off, if alerts are silenced or outside their schedule, or if they may be held again. It goes by the settings: no warning does not mean the camera is working or that notifications reach your phone. This is not a safety device.
 
 **Naps and nights.** A nap changes nothing about a night: not its times, its score, its summary or the reports.
 
@@ -1490,7 +1497,7 @@ All under `/api/children/:id/naps`, for any signed-in user.
 
 | Request | What it does |
 | --- | --- |
-| `GET /` | `{ running, naps, soundAlerts }`: the running nap or `null`, the finished naps that started today or in the six days before, newest first, and whether a cry could alert |
+| `GET /` | `{ running, naps, soundAlerts, soundCanBeHeld }`: the running nap or `null`, the finished naps that started today or in the six days before, newest first, and whether a cry could alert |
 | `POST /` | No body: start now. `start`: it started earlier. `start` and `end`: a nap that is over. Answers `201` |
 | `POST /:napId/end` | End now, or at `end`. `409` if it has already ended |
 | `PATCH /:napId` | Change `start`, `end` or both. A time you do not send is not changed |
@@ -1498,7 +1505,7 @@ All under `/api/children/:id/naps`, for any signed-in user.
 
 You send times as `YYYY-MM-DDTHH:MM` in the app timezone. A nap comes back as `{ id, started_at, ended_at }` in UTC (`YYYY-MM-DD HH:MM:SS`), with `ended_at` `null` while it runs. "Now" is the server's clock. An invalid time is a `400`; an overlap or a second running nap is a `409`.
 
-`soundAlerts` describes the child's cameras by their settings, taking the best one: `on`, `silenced`, `outside_hours`, `off` (sound detection or the camera is off) or `no_camera`. It does not check that the detector is running, and it does not include **Hold alerts until asleep**: once a nap has stopped lifting the hold, it can say `on` while alerts are held.
+`soundAlerts` describes the child's cameras by their settings, taking the best one: `on`, `silenced`, `outside_hours`, `off` (sound detection or the camera is off) or `no_camera`. It does not check that the detector is running, and it does not include **Hold alerts until asleep**. `soundCanBeHeld` covers that: it is `true` when a nap is running but no longer lets sound through the hold (6 hours or bedtime), for a child with **Hold alerts until asleep** and **Track sleep** on.
 
 ## Correcting a night
 
