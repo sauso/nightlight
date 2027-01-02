@@ -1,0 +1,38 @@
+name: Docker Hub overview
+
+# Publishes README.md as the Docker Hub overview page (scripts/dockerhub-readme.mjs). On main only: the page
+# describes :latest, and dev's README may describe things no release has yet.
+# A workflow of its own, so a refusal from Docker Hub can never fail or hold up an image publish.
+on:
+  push:
+    branches: [main]
+    paths:
+      - README.md
+      - scripts/dockerhub-readme.mjs
+      - .github/workflows/dockerhub-description.yml
+  # To send it again without a README change (GitHub offers this once the file is on main).
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    # A dispatch can name any branch; only main's README may go out.
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '26'
+      # Docker Hub wants more than a push needs here: a token without the delete scope is answered 403.
+      - name: Publish the overview
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: node scripts/dockerhub-readme.mjs --publish

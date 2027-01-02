@@ -13,6 +13,7 @@ features, patch bumps for fixes. History before 0.1.0 exists only as git history
 - **You can log a child's naps (#1412).** A new **Naps** card on the child's page starts and ends a nap, adds a past one, and changes or deletes one, for any signed-in user. It shows the last 7 days and today's total. While a nap is running, sound alerts come through **Hold alerts until asleep**; motion alerts stay held, and the camera's alert schedule still applies. A nap nobody ended stops doing this at bedtime, or after 6 hours. The card says so when cry alerts are off, silenced, outside their schedule or may be held again. Naps do not change sleep nights, scores or reports.
 
 ### Changed
+- The Docker Hub page is now the same as the README on GitHub, and is updated when a release changes it. The old page was out of date.
 - **The ESPHome sensor list now says when a sensor is not used as heart or breathing rate (#1390).** Those two are recognised by the sensor's name or ID only ("heart rate", "respiratory rate"). A sensor measured in `bpm` or `brpm` that is used as neither now says what to call it. Which sensors are used is unchanged.
 
 ### Fixed
