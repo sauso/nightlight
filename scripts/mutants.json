@@ -29563,5 +29563,16 @@
       "camera-enable-edit-race.test.js"
     ],
     "namePattern": "^#1409 x6:"
+  },
+  {
+    "label": "reconcile-loop M1: one failing camera stops the pass",
+    "file": "backend/src/lib/cameraReconcile.js",
+    "find": "      failed.push({ id, error });\n",
+    "replace": "      failed.push({ id, error });\n      break;\n",
+    "expect": "killed",
+    "tests": [
+      "camera-reconcile.test.js"
+    ],
+    "namePattern": "^a camera that fails does not stop"
   }
 ]

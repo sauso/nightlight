@@ -7,7 +7,7 @@ import { useTempDataDir, cleanupTempDataDirs, makeCamera } from './helpers/harne
 
 useTempDataDir();
 const { default: db } = await import('../src/db.js');
-const { reconcileCamera } = await import('../src/lib/cameraReconcile.js');
+const { reconcileCamera, reconcileCameras } = await import('../src/lib/cameraReconcile.js');
 after(() => { db.close(); cleanupTempDataDirs(); });
 
 // Every leg wanted and none running, so an undisturbed pass goes through all of these, in this order.
@@ -113,4 +113,18 @@ test('#1400 without a fake, the row comes from the database', async () => {
   assert.deepEqual(steps(), ALL);
   await reconcileCamera('gone', deps);
   assert.equal(steps().length, ALL.length);
+});
+
+test('a camera that fails does not stop the ones after it from being checked', async () => {
+  const cameras = ['a', 'b', 'c', 'd'].map((id) => ({ id, name: `Cam ${id}` }));
+  const seen = [];
+  const refused = new Error('no');
+  const { fixed, failed } = await reconcileCameras(cameras, async (id) => {
+    seen.push(id);
+    if (id === 'b') throw refused;
+    return id !== 'c';
+  });
+  assert.deepEqual(seen, ['a', 'b', 'c', 'd']);
+  assert.equal(fixed, 2);
+  assert.deepEqual(failed, [{ id: 'b', error: refused }]);
 });

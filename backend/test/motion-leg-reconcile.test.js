@@ -217,7 +217,7 @@ test('#353 an unassigned camera and a tracking-off child both stop a running act
 // transcoders at load), so this reads its SOURCE TEXT. It cannot prove runtime behaviour. What the pass does for one camera,
 // this leg included, is tested for real in camera-reconcile.test.js since #1400 moved it to lib/cameraReconcile.js; all
 // that is left to pin here is that index.js still hands every camera to it.
-test('#353 #1400 index.js reconcileCameraPaths hands each camera to reconcileCamera (structural; cannot prove runtime behaviour)', () => {
+test('#353 #1400 index.js reconcileCameraPaths hands the cameras to reconcileCameras (structural; cannot prove runtime behaviour)', () => {
   const src = fs.readFileSync(fileURLToPath(new URL('../src/index.js', import.meta.url)), 'utf8').replace(/\r\n/g, '\n');
   const start = src.indexOf('async function reconcileCameraPaths');
   assert.ok(start >= 0, 'reconcileCameraPaths must exist');
@@ -226,6 +226,6 @@ test('#353 #1400 index.js reconcileCameraPaths hands each camera to reconcileCam
   const next = rest.search(/\n(async function|function|const|let) /);
   const body = rest.slice(0, next >= 0 ? next : undefined);
   // A real statement at the start of its line, so commenting it out fails.
-  assert.match(body, /^[ \t]*if \(await reconcileCamera\(cam\.id\)\) fixedCount\+\+;/m);
-  assert.match(src, /import \{ reconcileCamera \} from '\.\/lib\/cameraReconcile\.js'/, 'and it must be imported');
+  assert.match(body, /^[ \t]*const \{ fixed, failed \} = await reconcileCameras\(cameras\);/m);
+  assert.match(src, /import \{ reconcileCameras \} from '\.\/lib\/cameraReconcile\.js'/, 'and it must be imported');
 });
