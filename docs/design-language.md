@@ -1061,7 +1061,12 @@ The `.night` card is described under "Child hero card" above. Below it, in this 
 reading order and the keyboard order). The nightly **Timelapse** is not on this page: it moved to each night's page,
 under the Timeline (`components/TimelapseCard.jsx`, see "Timelapse card" under the sleep page frame; owner, 2026-11-15).
 
-1. **Camera tile** (`components/ChildCameraTile.jsx`, `.child-cam`): one **slim row** per camera of the child (about 64px
+1. **Naps** (`components/NapCard.jsx`, `.nap-card`, #1412): the Recent alerts card's frame, title and rows, with the buttons above the rows.
+   Not napping: **Start nap** (primary). Napping: "Napping since 1:05 pm", a warning line with a bell-off icon when a cry alert
+   cannot arrive or may be held, **End nap** (primary), then **Ended earlier** and **Edit** side by side. Below: today's total, the
+   newest three naps (each row opens the edit sheet; **Show all from the last 7 days** expands the rest) and **Add past nap**. Until
+   the home timezone has loaded it shows "Loading…" and no time. Its failures stay on the card.
+2. **Camera tile** (`components/ChildCameraTile.jsx`, `.child-cam`): one **slim row** per camera of the child (about 64px
    tall, 18px radius, the dark navy gradient from `--thumb-hi`/`--thumb-lo` in both themes). It used to be a 192px tile with a large
    empty bed icon where a picture would be; this tile never has a picture, so that space was always empty and pushed the page
    down (owner, staging phone 2026-11-13). The row holds, left to right, a status chip (a dot and the camera's name; offline and
@@ -1075,7 +1080,7 @@ under the Timeline (`components/TimelapseCard.jsx`, see "Timelapse card" under t
    PTZ/TALK badges (the Cameras tab shows ONVIF, PTZ and Two-way Audio badges). Instead, one quiet muted line under the camera's name, **for every role**, says whether detection is on in words: "Motion on · Sound on", or "Motion off" / "Sound off" for what is off (from the camera's `detect_motion_enabled` and `detect_sound_enabled`; owner decision, 2026-11-13: the first version had no such line, so a caregiver could not tell). It is left out on a disabled camera and on a camera object that carries neither field. A child with no camera gets a plain card with the existing
    "No cameras assigned yet" sentence (the admin and caregiver wordings differ, as before).
    A camera whose status check timed out reads **Status unknown**, and one that is starting reads **Connecting**, instead of **Offline** (#1077).
-2. **Recent alerts** (`components/AlertList.jsx`, `.alert-list`): the newest **three**, each row 56px or more: a 56 × 40 thumbnail,
+3. **Recent alerts** (`components/AlertList.jsx`, `.alert-list`): the newest **three**, each row 56px or more: a 56 × 40 thumbnail,
    the kind (icon and word, "Motion" or "Sound") and under it the **clock time** in the home timezone ("3:12 AM"; an earlier day
    adds "Wed, 11 Nov, "; the zone label appears when the device is elsewhere, as on every time in the app). A row **with a clip**
    is one button (the whole row; accessible name "Play clip from <camera>") with a chevron; a row without one is plain, with no
@@ -1083,7 +1088,7 @@ under the Timeline (`components/TimelapseCard.jsx`, see "Timelapse card" under t
    expands the rest in place (the page already holds the newest 20), and becomes "Show fewer". There is no alerts page to link
    to. The empty and failed states keep the title and say what happened, as before ("No alerts for <name> yet.", or the failed
    message with Retry).
-3. **Recordings** (`components/RecordingsCard.jsx`): the same card as Recent alerts (it reuses its `.alert-list` and
+4. **Recordings** (`components/RecordingsCard.jsx`): the same card as Recent alerts (it reuses its `.alert-list` and
    `.alert-item` classes, so the two cannot drift apart), with the title "Recordings" and a video icon (owner, 2026-11-15: "make
    recordings look like recent alerts"). The newest **three** recordings are listed at once, newest first, each a 56px-or-more row:
    a 56 × 40 thumbnail with a play mark, the **camera name** (video icon and name; "Camera" when it has none) and under it the
@@ -1096,21 +1101,21 @@ under the Timeline (`components/TimelapseCard.jsx`, see "Timelapse card" under t
    when there are more than three) shows the rest in place and becomes "Show fewer"; the list is the whole list the server
    returns, so nothing more is requested. Older recordings stay reachable that way (recordings have no retention). Renders
    nothing when there are none.
-4. **Sensor history** (a camera with an MQTT topic), unchanged.
+5. **Sensor history** (a camera with an MQTT topic), unchanged.
 
 On these child-page cards, the alert and recording rows and the "See all" rows keep the card colour at rest. A pointer hover gives them
 a light tint, and pressing gives a slightly stronger one; on a touch screen there is no lingering hover fill after a tap.
 Focus rings stay visible for keyboard users. The camera tile's controls retain their own light-on-dark colours and only show
 hover feedback to a hovering pointer.
 
-From **1024px** the same elements sit in two columns by grid placement (never `order`): the night card then recent alerts on the
+From **1024px** the same elements sit in two columns by grid placement (never `order`): the night card, naps and recent alerts on the
 left; the camera, recordings and sensor history on the right. The camera column stretches to the night card's height.
 The page is 1040px wide at that size (the other pages stay at 720px). Cards take their margin on the inside of their wrapper, so
 an absent section leaves no gap.
 
 Known trade-off (accepted in review): because the DOM stays in phone order, at 1024px and wider the keyboard and reading order
-(night card, camera, alerts, recordings) no longer matches the screen order in the left column (night card, then
-alerts), so Tab leaves the night card for the camera tile in the right column before reaching the alerts under it.
+(night card, naps, camera, alerts, recordings) no longer matches the screen order in the left column (night card, naps, then
+alerts), so Tab leaves the naps card for the camera tile in the right column before reaching the alerts under it.
 
 Known limits: the layout has been checked in a desktop browser at 375 and 1280 wide, light and dark; it has not been seen on a
 real phone or tablet, and a screen reader has not been run over it.

@@ -48,12 +48,12 @@ test('start and end inside one minute, by the server clock, with seconds', async
   const started = await api('POST', 'a/naps');
   assert.equal(started.status, 201);
   assert.deepEqual(started.body, { id: started.body.id, started_at: '2026-07-15 13:05:20', ended_at: null });
-  assert.deepEqual((await api('GET', 'a/naps')).body, { running: started.body, naps: [], soundAlerts: 'no_camera' });
+  assert.deepEqual((await api('GET', 'a/naps')).body, { running: started.body, naps: [], soundAlerts: 'no_camera', soundCanBeHeld: false });
   clock('2026-07-15T13:05:50Z');
   const ended = await api('POST', `a/naps/${started.body.id}/end`);
   assert.equal(ended.status, 200);
   assert.equal(ended.body.ended_at, '2026-07-15 13:05:50');
-  assert.deepEqual((await api('GET', 'a/naps')).body, { running: null, naps: [ended.body], soundAlerts: 'no_camera' });
+  assert.deepEqual((await api('GET', 'a/naps')).body, { running: null, naps: [ended.body], soundAlerts: 'no_camera', soundCanBeHeld: false });
 });
 
 test('a second start and a second end are refused, and change nothing', async () => {
@@ -211,6 +211,33 @@ test('soundAlerts: what the camera settings allow now, by the best camera', asyn
   assert.equal(await state(), 'silenced');
   makeCamera(db, { id: 'c2', childId: 'a', extra: { detect_sound_enabled: 1 } });
   assert.equal(await state(), 'on', 'one camera that can alert is enough');
+});
+
+test('soundCanBeHeld: a running nap has stopped lifting the hold, only where the hold is in use', async () => {
+  const held = async () => (await api('GET', 'a/naps')).body.soundCanBeHeld;
+  const child = (track, hold, from, to) => db.prepare(`UPDATE children SET track_sleep = ?, hold_alerts_until_asleep = ?,
+    sleep_window_start = ?, sleep_window_end = ? WHERE id = 'a'`).run(track, hold, from, to);
+  try {
+    child(1, 1, '22:00', '23:00');
+    assert.equal(await held(), false, 'no nap');
+    const { body: nap } = await api('POST', 'a/naps'); // 13:05:20
+    assert.equal(await held(), false);
+    clock('2026-07-15T19:05:19Z');
+    assert.equal(await held(), false);
+    clock('2026-07-15T19:05:20Z');
+    assert.equal(await held(), true, '6 hours');
+    child(1, 0, '22:00', '23:00');
+    assert.equal(await held(), false, 'the hold is off');
+    child(0, 1, '22:00', '23:00');
+    assert.equal(await held(), false, 'the hold does nothing without Track sleep');
+    child(1, 1, '15:00', '16:00');
+    clock('2026-07-15T14:54:00Z');
+    assert.equal(await held(), false);
+    clock('2026-07-15T14:55:00Z');
+    assert.equal(await held(), true, 'bedtime');
+    await api('POST', `a/naps/${nap.id}/end`);
+    assert.equal(await held(), false, 'the nap is over');
+  } finally { child(1, 0, '19:00', '07:00'); }
 });
 
 test('deleting a child deletes its naps even where foreign keys are not enforced', () => {

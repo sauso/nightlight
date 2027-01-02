@@ -1498,32 +1498,30 @@ body.in-pip .tile-menu-backdrop {
 .child-cam__watch:active { background: #aeb6ff; }
 .child-cam__settings:focus-visible, .child-cam__watch:focus-visible { outline: 2px solid #c7caff; outline-offset: 2px; }
 
-/* The child page's layout (pages/ChildDetail.jsx; UI refresh PR D). A phone is one column in DOM order: night card, camera,
+/* The child page's layout (pages/ChildDetail.jsx; UI refresh PR D). A phone is one column in DOM order: night card, naps, camera,
    alerts, recordings, sensor history (the nightly timelapse is not here any more: it is on each night's page, under the
-   Timeline). From 1024px the same elements go into two columns as drawn (night card then
+   Timeline). From 1024px the same elements go into two columns as drawn (night card, naps and
    alerts on the left; camera, recordings and sensor history on the right) by grid placement ONLY, never `order`, so the
    keyboard and reading order stay the DOM order. The rows are
      1  night card | camera(s)        (the camera column stretches to the card's height)
-     2  alerts ...  | recordings
-     3  alerts ...  | sensor history
-     4  alerts ...  | (spare)
-   with the alerts card spanning rows 2 to the end and the last row `1fr`: a spanning item that touches a flexible track is
-   sized by that track, so an alerts list expanded to 20 rows grows into the spare row instead of pushing a gap under the
-   recordings. Sections that render nothing (no recordings) leave an empty zero-height box, and the margins live
+     2  naps        | recordings, sensor history ...
+     3  alerts      | ...
+   with the last row `1fr`: a spanning item that touches a flexible track is sized by that track, so a long recordings list
+   grows into row 3 instead of pushing a gap between the naps and the alerts. Sections that render nothing (no recordings) leave an empty zero-height box, and the margins live
    on the cards INSIDE the boxes, so an empty one adds no gap. */
 .child-page__cameras { display: flex; flex-direction: column; }
 .child-page__nocam { color: var(--text-secondary); font-size: 13px; }
 @media (min-width: 1024px) {
   .app-main.child-page { max-width: 1040px; }
   .child-page {
-    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr;
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr;
     column-gap: 20px; align-items: start;
   }
   .child-page__night { grid-column: 1; grid-row: 1; }
   .child-page__cameras { grid-column: 2; grid-row: 1; align-self: start; }
-  .child-page__alerts { grid-column: 1; grid-row: 2 / -1; }
-  .child-page__recordings { grid-column: 2; grid-row: 2; }
-  .child-page__sensors { grid-column: 2; grid-row: 3; }
+  .child-page__naps { grid-column: 1; grid-row: 2; }
+  .child-page__alerts { grid-column: 1; grid-row: 3; }
+  .child-page__more { grid-column: 2; grid-row: 2 / -1; }
 }
 
 /* Child hero ("night") card — identity now, last night's sleep later. */
@@ -2234,6 +2232,23 @@ button.sleep-wakes__thumbwrap:focus-visible { outline: 2px solid var(--accent-li
 @media (hover: hover) {
   :root[data-theme='dark'] .child-card:hover { box-shadow: 0 18px 40px -24px rgba(0, 0, 0, 0.9); }
 }
+
+/* Naps on a child's page (components/NapCard.jsx, #1412): the Recent alerts card's frame and rows, with the buttons above them. */
+.nap-card__body { padding-top: 6px; border-bottom: 1px solid var(--border); }
+.nap-card .alert-list__more + .alert-list__more { border-top: 1px solid var(--border); }
+.nap-card__banner { padding: 0 16px; }
+.nap-card__since { margin: 0 0 12px; font-size: 16px; font-weight: 700; }
+.nap-card__warning { display: flex; gap: 8px; margin: 0 0 12px; font-size: 14px; line-height: 1.4; }
+.nap-card__warning svg { flex: none; margin-top: 2px; color: var(--offline); }
+.nap-card__actions { display: flex; gap: 8px; margin-top: 8px; }
+.nap-card__actions > .btn { flex: 1 1 0; min-width: 0; }
+.nap-card__note { margin: 12px 0 0; font-size: 13px; line-height: 1.4; color: var(--text-secondary); }
+.modal-card .nap-card__note { margin: 0 0 14px; }
+/* iOS gives a datetime-local input its own width, which can be wider than the sheet. */
+.nap-form__field input { min-width: 0; max-width: 100%; }
+/* The browser draws the calendar button black unless it is told the field is dark. */
+:root[data-theme='dark'] .nap-form__field input { color-scheme: dark; }
+.nap-form__delete { margin-top: 8px; }
 
 /* Recent alerts on a child's page (components/AlertList.jsx; UI refresh PR D): one card, one row per alert: thumbnail, kind
    (icon + word) with the clock time under it, and a chevron on a row that opens a clip. The card has NO padding of its own so

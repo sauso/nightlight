@@ -1,6 +1,6 @@
 import { v4 as uuid } from 'uuid';
 import db from '../db.js';
-import { localDateStr, sleepWindowStartedSince, zonedToUtc } from './sleepAnalysis.js';
+import { childTracksSleep, localDateStr, sleepWindowStartedSince, zonedToUtc } from './sleepAnalysis.js';
 import { inActiveWindow, isSnoozed } from './detectSchedule.js';
 
 // Naps a person logs by hand (#1412). A nap is a start and, once it is over, an end. Nothing here is read by the
@@ -131,9 +131,19 @@ export function liftsSoundHold(childId, nowMs) {
 }
 
 /**
+ * Is a nap running that no longer lifts "Hold alerts until asleep", for a child who has that setting working (it needs
+ * Track sleep, as in lib/alertHold.js)? Then a cry alert can be held although the nap still shows as running, and the
+ * nap card must say so. "Can": once the night watcher sees the child asleep, alerts come through again.
+ */
+export function napHoldCanReturn(childId, nowMs = Date.now()) {
+  const holds = db.prepare('SELECT hold_alerts_until_asleep AS on_ FROM children WHERE id = ?').get(childId)?.on_ === 1;
+  return holds && childTracksSleep(childId) && runningNap(childId) !== null && !liftsSoundHold(childId, nowMs);
+}
+
+/**
  * Could a cry alert arrive for this child right now, going by the SETTINGS of their cameras? The best camera decides:
  * 'on', else 'silenced' (quick silence), 'outside_hours' (alert schedule), 'off' (sound detection or the camera is
- * off), 'no_camera'. It does not look at whether the detector is running, nor at "Hold alerts until asleep".
+ * off), 'no_camera'. It does not look at whether the detector is running, nor at "Hold alerts until asleep" (napHoldCanReturn).
  */
 export function soundAlertState(childId) {
   const cameras = db.prepare(

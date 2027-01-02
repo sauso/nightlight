@@ -29761,5 +29761,71 @@
       "naps.test.js"
     ],
     "namePattern": "^deleting a child deletes its naps"
+  },
+  {
+    "label": "#1412 C1: the nap form sends times nobody changed",
+    "file": "frontend/src/components/NapCard.jsx",
+    "find": "filter(([field, value]) => value !== initial[field])",
+    "replace": "filter(() => true)",
+    "expect": "killed",
+    "tests": [
+      "napCard.test.jsx"
+    ],
+    "namePattern": "an edit sends only the time that was changed"
+  },
+  {
+    "label": "#1412 C2: times show before the timezone is known",
+    "file": "frontend/src/components/NapCard.jsx",
+    "find": "const zoneReady = settings?.loaded === true;",
+    "replace": "const zoneReady = true;",
+    "expect": "killed",
+    "tests": [
+      "napCard.test.jsx"
+    ],
+    "namePattern": "before the timezone is known"
+  },
+  {
+    "label": "#1412 C3: the card does not say that cry alerts may be held again",
+    "file": "frontend/src/components/NapCard.jsx",
+    "find": "data.soundAlerts === 'on' && data.soundCanBeHeld === true",
+    "replace": "false",
+    "expect": "killed",
+    "tests": [
+      "napCard.test.jsx"
+    ],
+    "namePattern": "running, soundAlerts on, soundCanBeHeld true"
+  },
+  {
+    "label": "#1412 C4: a late answer undoes a tap",
+    "file": "frontend/src/components/NapCard.jsx",
+    "find": "if (mine !== latest.current) return;",
+    "replace": "",
+    "expect": "killed",
+    "tests": [
+      "napCard.test.jsx"
+    ],
+    "namePattern": "an answer sent before a tap"
+  },
+  {
+    "label": "#1412 C5: one nap card is shared by every child",
+    "file": "frontend/src/pages/ChildDetail.jsx",
+    "find": "<NapCard key={id} childId={id} />",
+    "replace": "<NapCard childId={id} />",
+    "expect": "killed",
+    "tests": [
+      "napCard.test.jsx"
+    ],
+    "namePattern": "nap, loaded or late, is not shown on another"
+  },
+  {
+    "label": "#1412 C6: the API says a hold that has returned has not",
+    "file": "backend/src/lib/naps.js",
+    "find": "runningNap(childId) !== null && !liftsSoundHold(childId, nowMs)",
+    "replace": "false",
+    "expect": "killed",
+    "tests": [
+      "naps.test.js"
+    ],
+    "namePattern": "^soundCanBeHeld"
   }
 ]
