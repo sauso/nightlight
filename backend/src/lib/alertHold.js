@@ -2,6 +2,7 @@ import db from '../db.js';
 import { logger } from './logger.js';
 import { childTracksSleep, childWindowKeyNow } from './sleepAnalysis.js';
 import { isChildAsleep } from './wakeWatcher.js';
+import { liftsSoundHold } from './naps.js';
 import { mainCameraId, nightPutDown, PUTDOWN_LATEST_MS } from './putDown.js';
 
 // #919: owner/design choice, not measured. The watcher can arm from two persistent live-onset
@@ -27,7 +28,8 @@ function countdownStart(childId, key) {
 }
 
 // A live alert calls this only after schedule and cooldown eligibility. Held alerts are dropped.
-export function shouldHold(camera, nowMs = Date.now()) {
+// `kind` is 'sound' from the sound detector and nothing from the motion callers.
+export function shouldHold(camera, nowMs = Date.now(), kind = null) {
   try {
     if (!camera?.id) return false;
     const row = db.prepare(`SELECT c.child_id, k.hold_alerts_until_asleep
@@ -36,6 +38,9 @@ export function shouldHold(camera, nowMs = Date.now()) {
     const childId = row.child_id;
     // #919: the setting needs Track sleep; without it the watcher cannot detect asleep, so allow alerts.
     if (!childTracksSleep(childId)) return false;
+    // #1412, owner decision: a cry always comes through while a nap is running; motion stays held. Before the asleep
+    // check, because outside the window the watcher never reports asleep and everything would be held.
+    if (kind === 'sound' && liftsSoundHold(childId, nowMs)) return false;
     const asleep = isChildAsleep(childId);
     if (asleep === true) return false;
     // Owner decision, 2026-11-10: alerts reached a phone before the window opened on staging.

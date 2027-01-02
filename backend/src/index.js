@@ -12,6 +12,7 @@ import authRoutes from './routes/auth.js';
 // `import <name> from` form, and the router's default import just above must stay readable to it.
 import { purgeTvPairings } from './routes/auth.js';
 import childrenRoutes from './routes/children.js';
+import napsRoutes from './routes/naps.js';
 import camerasRoutes from './routes/cameras.js';
 import setupRoutes from './routes/setup.js';
 import settingsRoutes from './routes/settings.js';
@@ -258,6 +259,7 @@ app.use(demoGuard);
 
 app.use('/api/auth', authRoutes);
 app.use('/api/children', childrenRoutes);
+app.use('/api/children/:id/naps', napsRoutes);
 app.use('/api/cameras', camerasRoutes);
 app.use('/api/setup', setupRoutes);
 app.use('/api/settings', settingsRoutes);

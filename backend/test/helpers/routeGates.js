@@ -92,6 +92,12 @@ export const ROUTE_GATES = {
   'GET /api/children/:id/review/:date': SIGNED_IN,
   'PUT /api/children/:id/review/:date': SIGNED_IN, //    saving the morning review is acting in the moment (owner)
   'DELETE /api/children/:id': ADMIN, //                  deletes the child's media too
+  // #1412 naps (routes/naps.js): logging, correcting and removing one is acting in the moment, like the morning review (owner)
+  'GET /api/children/:id/naps': SIGNED_IN,
+  'POST /api/children/:id/naps': SIGNED_IN,
+  'POST /api/children/:id/naps/:napId/end': SIGNED_IN,
+  'PATCH /api/children/:id/naps/:napId': SIGNED_IN,
+  'DELETE /api/children/:id/naps/:napId': SIGNED_IN,
 
   // /api/cameras — four media routes come BEFORE `router.use(requireAuth)` so an <img>/<video> can load
   // them with ?token=; everything after that line needs a session.

@@ -258,7 +258,9 @@ after it, else the first one up to 3 hours after. It is read from the database, 
 camera can detect sleep from two consecutive live onset results at least a minute apart, or 15 observed quiet
 minutes; where it has a usable bed zone, neither counts before the put-down (with none seen, quiet counts from
 2 hours after the start), and a result saved without a put-down is dropped when the first one arrives. Only
-that camera's result releases the hold; other cameras still arm for their own wake clips. Detected sleep allows alerts immediately, including after a restart in the same window: the watcher saves each camera's asleep result with its child and window start. A restart before sleep is detected does not restart the countdown. A withdrawn onset does not restore the hold. The hold does not affect the
+that camera's result releases the hold; other cameras still arm for their own wake clips. Detected sleep allows alerts immediately, including after a restart in the same window: the watcher saves each camera's asleep result with its child and window start. A restart before sleep is detected does not restart the countdown. A withdrawn onset does not restore the hold. A running nap (`lib/naps.js`, #1412) lets alerts
+through the hold for sound only: `soundDetector.js` passes `'sound'` to `shouldHold` and the motion callers pass nothing. It
+stops counting after 6 hours, or once a sleep window has started since the nap did (`sleepWindowStartedSince`). The hold does not affect the
 `alerting_now` readiness field or camera-offline, long-silence and sleep-report alerts.
 
 ## Auth (`backend/src/middleware/auth.js`, `backend/src/routes/auth.js`)
@@ -906,6 +908,10 @@ trusted in the span it was computed in. `GET /review/:date` adds `settings: { ke
 `409 settings_changed`, before anything is written, when the key it would compute now differs, and one without it
 (a page from before) is not checked. Typed times keep today's zone (`localHmToUtcSql`), the zone the page shows.
 Not covered by the key: a night with no usable saved context, whose key is `''` before and after a settings change.
+
+**Naps** (#1412) are in `naps`, one row each, written only by `routes/naps.js`. Times are UTC with seconds (not
+`toSqlUtc`, which floors to the minute), `ended_at` is NULL while the nap runs, and a partial unique index allows one
+running nap per child. No night, score or report reads the table; only the live alert hold does.
 
 **A child's manual recordings** are listed by `GET /api/recordings/child/:childId` (#1112). It returns a plain array, with an optional `limit` (1–200, default 50) and paired `before_created_at` and `before_id` query values for older pages. Rows are ordered by `created_at DESC, id DESC`; the last row's values form the next cursor, even if that row is later deleted.
 

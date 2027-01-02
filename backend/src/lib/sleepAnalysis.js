@@ -810,6 +810,21 @@ export function childWindowKeyNow(childId) {
   return openWindowStartUtc(childId, WINDOW_MARGIN_MS, WINDOW_MARGIN_MS, true);
 }
 
+// Has one of this child's sleep windows started after `sinceMs`? #1412: a nap nobody ended stops counting at bedtime
+// (lib/naps.js). "Started" includes the 5-minute lead, as in the gates above. It looks at the STARTS between the two
+// instants, not at whether a window is open now, so a short window that has already closed still counts.
+// A day either side of the UTC dates covers every timezone's local date. Read-only: no night is computed from this.
+export function sleepWindowStartedSince(childId, sinceMs, nowMs) {
+  const cfg = childSleepConfig(childId);
+  const tz = appSettings().timezone || 'UTC';
+  const DAY = 24 * 60 * 60 * 1000;
+  for (let t = sinceMs - DAY; t < nowMs + 2 * DAY; t += DAY) {
+    const start = windowBoundsUtc(new Date(t).toISOString().slice(0, 10), tz, cfg.start, cfg.end).startUtc.getTime();
+    if (start > sinceMs && start <= nowMs + WINDOW_MARGIN_MS) return true;
+  }
+  return false;
+}
+
 // Should the activity-only SAMPLING leg be running now? The window opened ONSET_LOOKBEHIND_MS early and
 // closed WAKE_LOOKAHEAD_MS + WINDOW_MARGIN_MS late.
 //

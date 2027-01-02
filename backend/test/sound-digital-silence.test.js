@@ -185,6 +185,28 @@ test('#919 held sound does not consume analyser cooldown and alerts after asleep
   _state().delete(cam.id);
 });
 
+test('#1412 a cry during a nap alerts through the hold, and is held again once the nap is over', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: T0 }); // noon: outside the window, where nothing else releases the hold
+  makeChild(db, { id: 'nap-child', start: '19:00', end: '07:00' });
+  db.prepare("UPDATE children SET hold_alerts_until_asleep = 1 WHERE id = 'nap-child'").run();
+  const cam = { ...soundCam('nap-sound', { childId: 'nap-child' }), sound_cooldown_s: 1 };
+  resetAlertHold();
+  const proc = await start(cam);
+  t.after(() => stopSoundDetector(cam.id));
+  const alerts = () => rowsFor('detection_events', cam.id).length;
+  deliver(t, proc, [...rep(30, AMBIENT), ...rep(30, LOUD)], T0);
+  await settle();
+  assert.equal(alerts(), 0, 'no nap: held');
+  db.prepare("INSERT INTO naps (id, child_id, started_at) VALUES ('nap', 'nap-child', '2026-09-25 11:30:00')").run();
+  deliver(t, proc, rep(2, LOUD), T0 + 60 * STEP_MS);
+  await settle();
+  assert.equal(alerts(), 1, 'a cry during the nap did not alert');
+  db.prepare("UPDATE naps SET ended_at = '2026-09-25 12:00:12' WHERE id = 'nap'").run();
+  deliver(t, proc, rep(20, LOUD), T0 + 62 * STEP_MS);
+  await settle();
+  assert.equal(alerts(), 1, 'the nap is over: held again');
+});
+
 test('#1370 a minute without audio that a clock step hides does not let old loud audio alert', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: T0 });
   const cam = soundCam('hidden-hole');

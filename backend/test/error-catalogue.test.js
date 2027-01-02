@@ -173,7 +173,7 @@ describe('#1282 phase 4b: a device\'s own words, and the converted files', () =>
 
   // Grows with each slice. A file listed here answers every refusal through lib/apiError.js (so it carries a code the browser can translate); the
   // check is on tokens, so a reformat cannot break it, and it also catches the `message: { error: ... }` of a rate limiter.
-  const CONVERTED = ['routes/setup.js', 'routes/cameras.js', 'routes/children.js', 'routes/settings.js', 'routes/recordings.js', 'routes/timelapses.js',
+  const CONVERTED = ['routes/setup.js', 'routes/cameras.js', 'routes/children.js', 'routes/naps.js', 'routes/settings.js', 'routes/recordings.js', 'routes/timelapses.js',
     'routes/esphome.js', 'routes/push.js', 'routes/gotify.js', 'routes/ntfy.js', 'routes/pushover.js', 'routes/diagnostics.js', 'routes/remoteAccess.js',
     'routes/tailscale.js', 'lib/mediaFiles.js', 'index.js',
     // Phase 4e. routes/auth.js keeps five answer objects of its own (the machine tokens), which this pattern does not see
@@ -211,7 +211,7 @@ describe('#1282 phase 4b: a device\'s own words, and the converted files', () =>
     const walk = (dir) => { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const p = path.join(dir, e.name); if (e.isDirectory()) walk(p); else if (p.endsWith('.js')) files.push(p); } };
     walk(path.resolve(HERE, '..', 'src'));
     const all = files.filter((f) => !f.endsWith('errorCatalogue.js')).map((f) => fs.readFileSync(f, 'utf8')).join('\n');
-    for (const code of Object.keys(ERRORS).filter((k) => /^(camera|child|photo|sleep|settings|recording|timelapse|esphome|push|gotify|ntfy|pushover|diagnostics|tailscale|media|http|auth|demo)\./.test(k) && !/^http\.\d/.test(k))) {
+    for (const code of Object.keys(ERRORS).filter((k) => /^(camera|child|nap|photo|sleep|settings|recording|timelapse|esphome|push|gotify|ntfy|pushover|diagnostics|tailscale|media|http|auth|demo)\./.test(k) && !/^http\.\d/.test(k))) {
       assert.ok(all.includes(`'${code}'`), `${code} is in the catalogue but no route sends it`);
     }
   });

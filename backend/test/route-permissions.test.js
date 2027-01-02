@@ -99,6 +99,7 @@ const APP_REGISTRATIONS = [
   'use demoGuard',
   'use /api/auth authRoutes',
   'use /api/children childrenRoutes',
+  'use /api/children/:id/naps napsRoutes',
   'use /api/cameras camerasRoutes',
   'use /api/setup setupRoutes',
   'use /api/settings settingsRoutes',
