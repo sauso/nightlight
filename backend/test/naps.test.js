@@ -86,6 +86,7 @@ test('a time that happens twice when the clocks go back is the earlier one, on b
     ['Europe/London', '2026-10-25T01:30', '2026-10-25 00:30:00'],
     ['America/New_York', '2026-11-01T01:30', '2026-11-01 05:30:00'],
     ['Australia/Lord_Howe', '2026-04-05T01:45', '2026-04-04 14:45:00'], // half an hour
+    ['Antarctica/Troll', '2026-10-25T01:30', '2026-10-24 23:30:00'], // two hours
     ['Europe/London', '2026-10-25T03:30', '2026-10-25 03:30:00'], // an ordinary time the same night
   ]) {
     db.prepare('DELETE FROM naps').run();

@@ -46,8 +46,9 @@ export function wallClockToMs(text) {
   const tz = timezone();
   const clock = new Intl.DateTimeFormat('en-GB', { timeZone: tz, dateStyle: 'short', timeStyle: 'short' });
   const ms = zonedToUtc(y, mo - 1, d, h, mi, tz).getTime();
-  // Clocks go back by an hour almost everywhere, by half an hour on Lord Howe Island.
-  for (const back of [HOUR_MS, HOUR_MS / 2]) {
+  // Clocks go back by an hour almost everywhere, by two at Antarctica/Troll, by half an hour on Lord Howe Island.
+  // Largest first, so the earliest match wins.
+  for (const back of [2 * HOUR_MS, HOUR_MS, HOUR_MS / 2]) {
     if (clock.format(ms - back) === clock.format(ms)) return ms - back;
   }
   return ms;
