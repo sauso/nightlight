@@ -275,7 +275,21 @@ test('#1409 s3: an enable whose main stream cannot start leaves no Low stream ru
   gate.resolve();
   assert.ok((await pending).status >= 500);
   assert.equal(row().disabled, 1);
-  assertEndsStopped();
+  assert.ok(lastIndex('sub-stop') > lastIndex('sub-start'), `the Low stream was left running: ${JSON.stringify(ops)}`);
+  // The main stream has nothing to stop, and a stop would cancel a second, overlapping enable's queued start.
+  assert.equal(lastIndex('stop'), -1, JSON.stringify(ops));
+});
+
+test('#1409 x6: a camera deleted while Restart stream is starting it answers 404 and gets no history back', async () => {
+  switchOn();
+  const gate = deferred();
+  gates.push(gate);
+  const restarting = call(url('/restart'), { method: 'POST', token });
+  await until(() => lastIndex('start') >= 0, 'the restart to reach its transcoder start');
+  assert.equal((await call(url(), { method: 'DELETE', token })).status, 204);
+  gate.resolve();
+  assert.equal((await restarting).status, 404);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM camera_events WHERE camera_id = ?').get(CAM).n, 0);
 });
 
 test('#1409 x1: a stream started while the camera is being deleted is stopped once the camera is gone', async () => {

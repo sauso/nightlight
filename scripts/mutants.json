@@ -29534,8 +29534,8 @@
   {
     "label": "#1409 M10: an enable that fails leaves the sub-stream running",
     "file": "backend/src/routes/cameras.js",
-    "find": "      if (!current || current.disabled) await Promise.all([stopTranscoder(cam.id)",
-    "replace": "      if (false) await Promise.all([stopTranscoder(cam.id)",
+    "find": "      if (!current || current.disabled) await stopSubStream(cam)",
+    "replace": "      if (false) await stopSubStream(cam)",
     "expect": "killed",
     "tests": [
       "camera-enable-edit-race.test.js"
@@ -29552,5 +29552,16 @@
       "camera-save-overlap-routes.test.js"
     ],
     "namePattern": "^#1409 a camera switched off"
+  },
+  {
+    "label": "#1409 M12: a restart of a camera deleted meanwhile still records and answers ok",
+    "file": "backend/src/routes/cameras.js",
+    "find": "    if (!db.prepare('SELECT 1 FROM cameras WHERE id = ?').get(cam.id)) return sendError(res, 404, 'camera.not_found');\n    recordCameraEvent",
+    "replace": "    recordCameraEvent",
+    "expect": "killed",
+    "tests": [
+      "camera-enable-edit-race.test.js"
+    ],
+    "namePattern": "^#1409 x6:"
   }
 ]

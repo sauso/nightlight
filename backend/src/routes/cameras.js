@@ -570,6 +570,8 @@ router.post('/:id/restart', requireAuth, asyncHandler(async (req, res) => {
   if (cam.disabled) return sendError(res, 400, 'camera.disabled');
   try {
     await startStreams(cam, '[restart] sub');
+    // #1409: deleted while it started. Its history went with it, and a row written now would bring some back for good.
+    if (!db.prepare('SELECT 1 FROM cameras WHERE id = ?').get(cam.id)) return sendError(res, 404, 'camera.not_found');
     recordCameraEvent(cam.id, cam.name, EVENT.RESTART, 'stream restarted manually', actor);
     res.json({ ok: true });
   } catch (e) {
@@ -1551,8 +1553,10 @@ router.put('/:id/enabled', requireAdmin, asyncHandler(async (req, res) => {
     } catch (e) {
       // The main stream could not start, so the camera stays recorded as off. Its sub-stream was queued beside it (#1409)
       // and would keep running, since nothing looks after a disabled camera. Not if the row says enabled: it was on already.
+      // Only the sub-stream: the main one has nothing running, and stopping it would cancel the start a second, overlapping
+      // enable has queued, which would then report a camera switched on with no stream.
       const current = db.prepare('SELECT * FROM cameras WHERE id = ?').get(req.params.id);
-      if (!current || current.disabled) await Promise.all([stopTranscoder(cam.id), stopSubStream(cam).catch(() => {})]);
+      if (!current || current.disabled) await stopSubStream(cam).catch(() => {});
       throw e;
     }
   } else {
